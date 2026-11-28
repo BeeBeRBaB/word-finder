@@ -38,7 +38,7 @@ export async function findRunsInGrid(page: Page, word?: string): Promise<{ word:
     const N = Math.round(Math.sqrt(letters.length));
     const words = target
       ? [target]
-      // Every `.w` chip's textContent is set from a word string in view.js, so it is
+      // Every `.w` chip's textContent is set from a word string in view.ts, so it is
       // never actually null; the cast avoids widening this to a defensive `?? ''`
       // that would silently hide a real regression instead of throwing on one.
       : [...document.querySelectorAll('.w')].map(e => (e.textContent as string).toUpperCase());
@@ -203,4 +203,12 @@ export async function controlled(): Promise<boolean> {
   await navigator.serviceWorker.ready;
   for (let i = 0; i < 40 && !navigator.serviceWorker.controller; i++) await new Promise(r => setTimeout(r, 250));
   return !!navigator.serviceWorker.controller;
+}
+
+/** The paths a built sw.js's precache manifest lists, relative to the app (`index.html`,
+ * `assets/…`), lazy chunks included. Throws when the text holds no manifest. */
+export function precacheManifest(sw: string): string[] {
+  const list = [...sw.matchAll(/"url":"([^"]+)"/g)].map((m) => m[1]);
+  if (!list.includes('index.html')) throw new Error('could not find the precache manifest in sw.js');
+  return list;
 }

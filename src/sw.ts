@@ -43,11 +43,14 @@ const lazy = new CacheFirst({
   ],
 });
 registerRoute(({ url }) => isLazy(url), async (options) => {
-  const res = await lazy.handle(options);
-  // A page of an older build asks for a chunk a deploy has since renamed: this build's copy.
+  // A page of an older build asks for a chunk under that build's name: this build's copy first,
+  // since the old copy's shared imports left the precache with that build. Offline, the old one.
   const now = lazyNow.get(stem(options.url.pathname));
-  if (res.ok || !now || now === options.url.origin + options.url.pathname) return res;
-  return lazy.handle({ ...options, request: new Request(now) });
+  if (now && now !== options.url.origin + options.url.pathname) {
+    const res = await lazy.handle({ ...options, request: new Request(now) }).catch(() => undefined);
+    if (res?.ok) return res;
+  }
+  return lazy.handle(options);
 });
 
 // Fonts outside the Latin set the shell precaches (Latin Extended, Vietnamese).

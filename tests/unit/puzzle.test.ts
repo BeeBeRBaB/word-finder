@@ -289,8 +289,8 @@ test('every placement in a real puzzle matches at its own run and nowhere else',
   }
 });
 
-// The shuffle bag reaches puzzle.js as a plain Set, so the preference is testable with no
-// storage and puzzle.js stays pure. Ordering rather than filtering is what keeps the
+// The shuffle bag reaches puzzle.ts as a plain Set, so the preference is testable with no
+// storage and puzzle.ts stays pure. Ordering rather than filtering is what keeps the
 // bucket contract intact: a bag that cannot fill a bucket must not produce a short board.
 
 const BAG_POOL = [

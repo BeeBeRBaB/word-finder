@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { makePane } from '../../src/pane.js';
 
 let focused: any = null;
-/** A stand-in element: just the style, attributes, inert flag and focus pane.js uses. */
+/** A stand-in element: just the style, attributes, inert flag and focus pane.ts uses. */
 function el() {
   const attrs: Record<string,string> = {};
   const e = {

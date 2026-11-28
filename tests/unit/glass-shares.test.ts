@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { GLASS_SHARES, glassVars } from '../../src/glass-shares.js';
 import { BACKGROUNDS } from '../../src/backgrounds.js';
 
-// Subject motion runs another background and takes that one's glass (main.js), so it has none.
+// Subject motion runs another background and takes that one's glass (main.ts), so it has none.
 test('every background but Subject motion has its own glass in both flavours, and nothing else does', () => {
   assert.deepEqual(Object.keys(GLASS_SHARES).sort(), BACKGROUNDS.map(b => b.id).filter(id => id !== 'motion').sort());
   for (const [id, s] of Object.entries(GLASS_SHARES)) for (const pref of (['dark', 'light'] as const)) {

@@ -62,7 +62,7 @@ test('progress and puzzle survive a reload', async ({ page }) => {
   // again instead of the restore-from-save branch this test exists to exercise.
   // One attempt, no retry. This used to loop up to 50 times because the catalog
   // listed more categories than had a module on disk, so a random draw could 404 to
-  // "Offline". content.test.js now fails if any of the 25 lacks a module, so that
+  // "Offline". content.test.ts now fails if any of the 25 lacks a module, so that
   // cannot happen -- and the loop had become actively harmful: an unpinned boot
   // failing half the time would be retried away into a green tick, which is exactly
   // the regression this test is positioned to catch, since it is the only one that

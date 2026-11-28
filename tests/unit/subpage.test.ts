@@ -2,7 +2,7 @@ import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import { makeSubpage } from '../../src/subpage.js';
 
-/** A stand-in element: just the attributes, focus and click listeners subpage.js uses. */
+/** A stand-in element: just the attributes, focus and click listeners subpage.ts uses. */
 function el(name: string) {
   const attrs: Record<string,string> = {};
   const clicks: (() => void)[] = [];

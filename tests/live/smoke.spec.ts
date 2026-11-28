@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test';
 import type { Page } from '@playwright/test';
+import { controlled, precacheManifest } from '../e2e/helpers.js';
 
 // Opt-in smoke suite against the REAL deployed site (see playwright.live.config.ts).
 // Never run by `npm test` — this needs network and a Pages deploy, and its own
@@ -22,17 +23,11 @@ test('the deployed app boots', async ({ page }) => {
 
 test('the service worker installs, takes control, and launches the shell offline', async ({ page, context }) => {
   await page.goto('./');
-  const controlled = await page.evaluate(async () => {
+  await page.evaluate(async () => {
     for (const r of await navigator.serviceWorker.getRegistrations()) await r.unregister();
     for (const k of await caches.keys()) await caches.delete(k);
-    await navigator.serviceWorker.register('./sw.js');
-    await navigator.serviceWorker.ready;
-    for (let i = 0; i < 40 && !navigator.serviceWorker.controller; i++) {
-      await new Promise(r => setTimeout(r, 250));
-    }
-    return !!navigator.serviceWorker.controller;
   });
-  expect(controlled).toBe(true);
+  expect(await page.evaluate(controlled)).toBe(true);
   // Offline for the worker too: the page, its code and its fonts from the precache under
   // /word-finder/, and the word pool from the lazy cache main.ts refilled once it took control.
   await expect.poll(() => page.evaluate(async () => (await (await caches.open('wordfinder-lazy')).keys()).length)).toBeGreaterThan(0);
@@ -45,9 +40,7 @@ test('the service worker installs, takes control, and launches the shell offline
  * lazy chunks, which it lists only to know their names and caches on first use. */
 async function precacheList(page: Page): Promise<string[]> {
   const sw = await (await page.request.get('./sw.js', { headers: { 'Cache-Control': 'no-cache' } })).text();
-  const list = [...sw.matchAll(/"url":"([^"]+)"/g)].map((m) => m[1]);
-  if (!list.includes('index.html')) throw new Error('could not find the precache manifest in sw.js');
-  return list.filter((p) => !p.startsWith('assets/lazy/'));
+  return precacheManifest(sw).filter((p) => !p.startsWith('assets/lazy/'));
 }
 
 // Same guard as tests/e2e/sw.spec.ts's precache test, but run against the live origin: a path

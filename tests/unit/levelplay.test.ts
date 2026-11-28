@@ -209,7 +209,7 @@ test('a session that lapses while the category loads deals nothing', async () =>
   await play.signUp('ana', 'secret1');
   const gate = deferred();
   const dealing = play.deal(IDS, async (id) => { await gate.promise; return loadCategory(id); }, 'normal');
-  cloud.signOut();   // what cloud.js does when Auth refuses the refresh token
+  cloud.signOut();   // what cloud.ts does when Auth refuses the refresh token
   gate.resolve();
   assert.equal(await dealing, null);
 });
@@ -591,7 +591,7 @@ test('once the session has expired, nothing is sent until the player signs in ag
   const deal = (await play.deal(IDS, loadCategory, 'normal') as import('../../src/levelplay.js').Deal);
   play.start(deal, WORDS, 10);
   const sent = cloud.saves.length;
-  cloud.signOut();   // what cloud.js does when Auth refuses the refresh token
+  cloud.signOut();   // what cloud.ts does when Auth refuses the refresh token
   play.note('OWL', false);
   play.pause();
   await settle();

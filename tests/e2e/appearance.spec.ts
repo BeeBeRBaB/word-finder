@@ -21,7 +21,7 @@ async function switchMode(page: Page, to?: 'light'|'dark'): Promise<void> {
 }
 
 
-// The pill colours moved out of view.js's PAL and into the palette. A found word that paints
+// The pill colours moved out of view.ts's PAL and into the palette. A found word that paints
 // nothing means the class/variable wiring broke, which no other test would notice: they all
 // assert on the word list, not the grid. Each style paints it its own way: Beads as a gradient of
 // beads, Glass as a solid bar, Tiles on the letters' tiles.
@@ -132,7 +132,7 @@ const inkOf = (page: Page) => page.locator('.cell').first().evaluate(el => getCo
 // Finding 1: the inline resolver used to write any non-'system' stored value straight
 // into data-appearance, unvalidated. A garbage value under a light OS made that
 // concrete: painted dark (data-appearance="banana" matches no CSS selector, so
-// styles.css's bare :root — dark — took over), then main.js's own normalizePref
+// styles.css's bare :root — dark — took over), then main.ts's own normalizePref
 // coerced 'banana' to 'system' and repainted light. A visible flip on load, which is
 // the exact bug class this feature exists to prevent. This must fail against the
 // pre-fix inline script and pass after it allowlists to only 'light'/'dark'. The stored
@@ -162,7 +162,7 @@ test('an invalid stored preference resolves through the allowlist, never verbati
 // Same bug class as the allowlist test above, reached through a different door: the
 // inline resolver used to sit entirely inside one try, so a throwing
 // localStorage.getItem (iOS Safari's "Block All Cookies", Chrome with site data
-// blocked -- storage.test.js's "Safari private mode" case) aborted the whole thing
+// blocked -- storage.test.ts's "Safari private mode" case) aborted the whole thing
 // before data-appearance was ever set. Unlike the tests above, this leaves main.ts
 // unblocked: a `readystatechange` listener installed before the document is parsed
 // captures data-appearance the instant `document.readyState` becomes 'interactive',

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { playBreakdown, formatPoints } from '../../src/scorecard.js';
 
-// A DOM just big enough for scorecard.js, and a window whose clock, frames and timers the
+// A DOM just big enough for scorecard.ts, and a window whose clock, frames and timers the
 // test drives. Frames run every 16ms; timers fire in order, `late` ms after they are due,
 // as a browser's do.
 
@@ -491,7 +491,7 @@ test('a card mounted while the page is hidden starts its reveal when it shows', 
   assert.deepEqual(shownRows(env.host), [true, false, false, false]);
 });
 
-// Hiding the page drops the countdown, and that is main.js's call (hold()), as for the plain card.
+// Hiding the page drops the countdown, and that is main.ts's call (hold()), as for the plain card.
 test('once the reveal is over, hiding the page leaves the card alone', () => {
   const env = makeEnv();
   const { calls } = play(env);

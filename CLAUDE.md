@@ -113,10 +113,12 @@ one class of visitor, or serves a stale build, with no error anywhere:
 - **[src/sw.ts](src/sw.ts)** — Workbox, built by vite-plugin-pwa. The precache is the shell
   (every file outside `assets/lazy/`, the Latin fonts, icons, manifest); `assets/lazy/`
   (backgrounds, icon drawings, word pools) is cache-first on first use, ignoring `?retry=N` and
-  `Vary`; a route serves old `/src/*.js` URLs from the pre-Vite worker's caches to pages still
-  running that build, and `main.ts` deletes those caches (`wordfinder-v<N>`,
-  `wordfinder-subjects`) once a page of this build runs. Every Pages site on the account shares
-  the origin, so the worker and the page touch only Word Finder's caches.
+  `Vary`, and a page still running an older build gets this build's chunk under its old name
+  (that is why lazy chunks are listed in the manifest). A route serves old `/src/*.js` URLs from
+  the pre-Vite worker's caches to pages still running that build; the worker deletes those caches
+  (`wordfinder-v<N>`, `wordfinder-subjects`) when a page of this build asks and no other window
+  is open. Every Pages site on the account shares the origin, so only Word Finder's caches are
+  touched.
   `node tools/sims/sw/upgrade.mjs` plays the upgrade from the pre-Vite build in Chromium and WebKit.
 
 Dispatch the **cascade-and-cache-reviewer** subagent when a change touches either,

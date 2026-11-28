@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test';
-import { openBoard, controlled, lazyChunkPath, ENTRY } from './helpers.js';
+import { readFileSync, readdirSync } from 'node:fs';
+import { openBoard, controlled, lazyChunkPath, ENTRY, precacheManifest } from './helpers.js';
 
 import type { Page } from '@playwright/test';
 
@@ -73,7 +74,7 @@ test('icons, the entry chunk and fonts come from cache without reaching the serv
   await openBoard(page, '/?subject=nature/birds');
   expect(await page.evaluate(controlled)).toBe(true);
   const sw = await (await fetch(`${baseURL}/sw.js`)).text();
-  const precached = [...sw.matchAll(/"url":"([^"]+)"/g)].map((m) => `/${m[1]}`);
+  const precached = precacheManifest(sw).map((p) => `/${p}`);
   const entry = precached.find((u) => ENTRY.test(u));
   const latin = precached.find((u) => u.endsWith('.woff2'));
   // A Latin Extended font: not precached, so its first fetch is the one that caches it.
@@ -102,7 +103,7 @@ test('every same-origin file the app loads is precached or lazy, and every liste
   const sw = await (await fetch(`${baseURL}/sw.js`)).text();
   // Lazy chunks are listed too, so the worker knows this build's name for each, but only the shell
   // is precached.
-  const listed = [...sw.matchAll(/"url":"([^"]+)"/g)].map((m) => `/${m[1]}`);
+  const listed = precacheManifest(sw).map((p) => `/${p}`);
   const isLazy = (p: string) => p.startsWith('/assets/lazy/');
   const shell = new Set(listed.filter((p) => !isLazy(p)));
   expect(shell.has('/index.html')).toBe(true);
@@ -211,19 +212,64 @@ test('a navigation to a file other than the page gets that file, not index.html'
   expect(await page.evaluate(() => !!navigator.serviceWorker.controller)).toBe(true);
 });
 
+/** This build's word pool for space under a name another build could have given it. */
+function olderName(): string {
+  const now = lazyChunkPath('subjects', 'space');
+  const hash = /-([\w-]{8})\.js$/.exec(now)?.[1];
+  return now.replace(`-${hash}.js`, `-${hash === 'Zz0_-9aB' ? 'Yy1-_8cD' : 'Zz0_-9aB'}.js`);
+}
+
 // A page of an older build asks for a chunk under the name that build gave it; once a deploy has
 // renamed it, the server 404s and the worker serves this build's chunk of the same module.
 test('a lazy chunk asked for under another build\'s hash loads this build\'s chunk', async ({ page }) => {
   await openBoard(page, '/?subject=nature/birds');
   expect(await page.evaluate(controlled)).toBe(true);
-  const now = lazyChunkPath('subjects', 'space');
-  const hash = /-([\w-]{8})\.js$/.exec(now)?.[1];
-  const fake = hash === 'Zz0_-9aB' ? 'Yy1-_8cD' : 'Zz0_-9aB';
-  const old = now.replace(`-${hash}.js`, `-${fake}.js`);
+  const old = olderName();
   const load = (u: string) => page.evaluate((u) => import(u).then((m) => Object.keys(m.WORDS).length, (e) => String(e)), u);
   expect(await load(old)).toBeGreaterThan(0);
   // A module this build does not have still fails.
   expect(typeof await load('/assets/lazy/subjects/no-such-pool-Zz0_-9aB.js')).toBe('string');
+});
+
+// An older build's copy already in the lazy cache can import shared chunks that left the precache
+// with that build, so while online this build's copy wins.
+test('an older build\'s cached chunk gives way to this build\'s', async ({ page }) => {
+  await openBoard(page, '/?subject=nature/birds');
+  expect(await page.evaluate(controlled)).toBe(true);
+  const words = await page.evaluate(async (u) => {
+    const body = 'export const WORDS = { stale: "OLD" };';
+    await (await caches.open('wordfinder-lazy')).put(new URL(u, location.href).href, new Response(body, { headers: { 'content-type': 'text/javascript' } }));
+    return import(u).then((m) => Object.keys(m.WORDS));
+  }, olderName());
+  expect(words).not.toContain('stale');
+  expect(words.length).toBeGreaterThan(0);
+});
+
+// Offline, an older build's name still finds this build's copy once that is cached.
+test('offline, an older build\'s name loads this build\'s cached chunk', async ({ page, context }) => {
+  await openBoard(page, '/?subject=nature/birds');
+  expect(await page.evaluate(controlled)).toBe(true);
+  const url = lazyChunkPath('subjects', 'space');
+  await page.evaluate((u) => import(u), url);
+  await expect.poll(async () => ((await cached(page))['wordfinder-lazy'] ?? []).map((u) => new URL(u).pathname)).toContain(url);
+  await context.route('**/*', (route) => route.abort());
+  expect(await page.evaluate((u) => import(u).then((m) => Object.keys(m.WORDS).length, (e) => String(e)), olderName())).toBeGreaterThan(0);
+});
+
+// After a deploy an open page keeps its build's code, but the server and the new precache have
+// only the new build's. So a shell chunk may load another by name only when the entry already
+// loads it with the page; everything else lazy goes through the worker's renamed-chunk route.
+test('the shell imports no chunk on demand that the page has not loaded at start', () => {
+  const dist = new URL('../../dist/', import.meta.url);
+  const html = readFileSync(new URL('index.html', dist), 'utf8');
+  const atStart = new Set([...html.matchAll(/(?:src|href)="\.\/(assets\/[^"]+\.js)"/g)].map((m) => m[1]));
+  const late: string[] = [];
+  for (const f of readdirSync(new URL('assets/', dist)).filter((f) => f.endsWith('.js'))) {
+    const code = readFileSync(new URL(`assets/${f}`, dist), 'utf8');
+    for (const m of code.matchAll(/import\(\s*["'`]\.\/([^"'`]+\.js)["'`]\s*\)/g)) if (!atStart.has(`assets/${m[1]}`)) late.push(`${f} -> ${m[1]}`);
+  }
+  expect(atStart.size).toBeGreaterThan(1);
+  expect(late).toEqual([]);
 });
 
 // A deploy changes index.html's revision. Installed with the browser's HTTP cache still holding

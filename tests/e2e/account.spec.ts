@@ -198,7 +198,7 @@ async function mountChoice(page: Page, status: { signedIn: boolean; }, progress:
     const host = document.createElement('div');
     host.id = 'lv-host';
     document.querySelector('#pickercard h2')?.after(host);
-    // As levelplay.js: no progress without a session, though the device keeps its copy.
+    // As levelplay.ts: no progress without a session, though the device keeps its copy.
     const play = { status: () => status, progress: () => (status.signedIn ? progress : null) };
     w.result = m.renderLevelChoice(host, play, { difficulty: 'easy', onSignIn: () => w.calls.push(['onSignIn']), onRetry: () => w.calls.push(['onRetry']) });
   }, { status, progress });

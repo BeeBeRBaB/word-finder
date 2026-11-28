@@ -1,4 +1,4 @@
-// Shared fixtures for the node:test unit specs, mirroring tests/e2e/helpers.js.
+// Shared fixtures for the Vitest unit specs, mirroring tests/e2e/helpers.ts.
 
 /** A Map-backed stand-in for localStorage. Returns `null` for a missing key, the
  * way the real thing does — several tests depend on that rather than `undefined`. */

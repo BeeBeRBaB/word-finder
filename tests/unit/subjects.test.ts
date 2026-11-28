@@ -2,7 +2,7 @@ import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import { loadSubject, loadCategory, makeSubjectLoader, SubjectLoadError } from '../../src/subjects.js';
 
-// nature.js is complete (not one of the in-flight parallel writes), so its keys are
+// nature.ts is complete (not one of the in-flight parallel writes), so its keys are
 // stable ground to test against.
 const CATEGORY = 'nature';
 const SUBJECT = 'nature/birds';
@@ -60,7 +60,7 @@ test('an unknown category id rejects as "unknown", without importing anything', 
   assert.equal(calls, 0, 'a bad category must not cost a network request');
 });
 
-// A real category whose module loads but has no such key. content.test.js catches this
+// A real category whose module loads but has no such key. content.test.ts catches this
 // before it ships, so at runtime it is treated as unknown rather than crashing the boot.
 test('a subject missing from a loaded category rejects as "unknown"', async () => {
   const { loadSubject: load } = makeSubjectLoader(async () => ({ WORDS: {} }));

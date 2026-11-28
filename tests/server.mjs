@@ -18,7 +18,7 @@ const PAGES = { 'Cache-Control': 'max-age=600', 'Access-Control-Allow-Origin': '
 
 // How many times each path was actually served from this process. A request the
 // service worker answered from its cache never arrives here, which is what the
-// cache-first assertions in regressions.spec.ts measure.
+// cache-first assertions in sw.spec.ts measure (through /__stats).
 const hits = Object.create(null);
 // A second build, as sw.spec.ts deploys it: index.html changed, and sw.js's precache manifest
 // naming its new revision. Null serves dist/ as built.

@@ -259,7 +259,7 @@ test('the board and the words are clear glass over the background, the header fr
   expect((await card('#list .w')).a).toBe(0);
 });
 
-// Each background brings its own glass in each flavour (src/glass-shares.js), and the board and
+// Each background brings its own glass in each flavour (src/glass-shares.ts), and the board and
 // the words take the lesser of that and the look's: over a calm background they sit on next to
 // nothing, over a busy one they keep the look's glass.
 test('each background brings its own glass, and the board and the words take the lesser', async ({ page }) => {

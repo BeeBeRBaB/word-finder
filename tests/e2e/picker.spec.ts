@@ -73,7 +73,7 @@ test('choosing a category deals a subject from it', async ({ page }) => {
 });
 
 test('New game deals a random game in one click, without opening the picker', async ({ page }) => {
-  // Truly random: content.test.js guarantees all 25 categories have a module, so the
+  // Truly random: content.test.ts guarantees all 25 categories have a module, so the
   // draw can be what it says it is rather than a pinned Math.random.
   await openBoard(page, '/?seed=1&subject=nature/birds');
   const before = await page.locator('#letters').textContent();

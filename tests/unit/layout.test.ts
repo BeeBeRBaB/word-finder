@@ -206,7 +206,7 @@ test('a large monitor stops the board at 96px cells', () => {
 
 
 // Pinned: a level's board is dealt at these, so a change re-deals levels in progress
-// (tests/unit/puzzle.test.js pins the layout itself).
+// (tests/unit/puzzle.test.ts pins the layout itself).
 test('the board shapes and difficulty mixes are pinned', () => {
   const shape = (p: import('../../src/layout.js').Preset) => [p.size, p.count,
     ...((['easy', 'normal', 'hard'] as const)).map(d => mixFor(p, d).map(b => [b.min, b.max, b.take]))];

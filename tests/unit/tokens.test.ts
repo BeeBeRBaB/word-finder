@@ -69,7 +69,7 @@ test('every var() the stylesheet references is declared in the palettes or the t
   assert.deepEqual([...used].filter(t => !declared.has(t)), [], 'referenced but never declared');
 });
 
-// main.js reads these names by template (`--confetti-${i}`), so no var() appears
+// main.ts reads these names by template (`--confetti-${i}`), so no var() appears
 // in the stylesheet for the parity test above to catch a missing one.
 test('all six confetti slots exist in both palettes', () => {
   for (const block of [DEFAULT_DARK, LIGHT_ONLY]) {
@@ -140,7 +140,7 @@ test('the category list rows match the catalog', async () => {
   assert.equal(Number(m[1]), Math.ceil((CATEGORIES.length + 1) / 2));
 });
 
-// The old palette lived as bare literals in styles.css, view.js and effects.js.
+// The old palette lived as bare literals in styles.css, view.ts and effects.ts.
 // Any survivor is a colour that cannot follow the appearance setting. The two palette
 // blocks can appear in either order in the stylesheet (dark leads as of the
 // attribute-less-default swap), so this locates the closing brace of *whichever*

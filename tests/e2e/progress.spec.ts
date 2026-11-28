@@ -154,14 +154,14 @@ test('a fully covered category is marked done in the select', async ({ page }) =
 });
 
 test('the picker action buttons stay reachable on a short landscape phone', async ({ page }) => {
-  // 844x300 is the tightest shape in tests/viewport.js, and the dialog gained a row.
+  // 844x300 is the tightest shape in tests/viewport.ts, and the dialog gained a row.
   // Opened WITH a game in progress and an error showing, which is the tallest the card
   // ever gets: #picker-warning and #picker-error are both hidden on a fresh board, and a
   // version of this test that skipped them missed ~58px and passed while Start sat 37px
   // below the fold.
   await page.setViewportSize({ width: 844, height: 300 });
   // The worker would serve the pool from its own cache where page.route cannot see the
-  // request -- see blockServiceWorker's comment in helpers.js.
+  // request -- see blockServiceWorker's comment in helpers.ts.
   await blockServiceWorker(page);
   await page.route(lazyChunk('subjects', 'nature'), route => route.abort());
   await page.goto('/?subject=sports/golf');

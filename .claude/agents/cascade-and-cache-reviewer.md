@@ -75,10 +75,14 @@ all of them, and read `vite.config.ts` and `tools/vite/lazy-chunks.ts` with it:
 - **What goes into `assets/lazy/`**: each background module that exports `start()`, each
   icon drawings file, each word pool. A helper that exports no `start()` (`stage.ts`,
   `frame-loop.ts`, …) must stay an ordinary chunk, precached with the shell.
+- **Renamed lazy chunks.** A page still running an older build asks for lazy chunks by that
+  build's hashed names; the lazy route serves this build's chunk of the same stem (from the
+  manifest, where lazy chunks are listed but not precached), preferring it over an old cached
+  copy whose shared imports left the precache. Breaking it fails backgrounds on open tabs.
 - **The legacy route** serves old `/src/*.js` URLs from the pre-Vite worker's caches to
-  pages still running that build; `src/main.ts` deletes those caches (`wordfinder-v<N>`,
-  `wordfinder-subjects`) once a page of this build runs. Removing either early breaks a
-  page left open across the upgrade.
+  pages still running that build; the worker deletes those caches (`wordfinder-v<N>`,
+  `wordfinder-subjects`) on main.ts's 'drop-legacy-caches' message, only with one window open.
+  Removing either early breaks a page left open across the upgrade.
 - **Shared origin.** Every Pages site on the account shares it, so the worker and the page
   may touch only Word Finder's caches. A `caches.keys()` sweep without that filter
   deletes other sites' data.

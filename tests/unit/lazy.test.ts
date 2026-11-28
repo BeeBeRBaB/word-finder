@@ -1,4 +1,4 @@
-import { test, vi } from 'vitest';
+import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import { importLazy } from '../../src/lazy.js';
 import { drawingsFor, iconsFor } from '../../src/backgrounds/icon-scene.js';
@@ -20,24 +20,4 @@ test('every category with icons has a drawings chunk under its own name', async 
 
 test('a module the build does not have is an error naming it', async () => {
   await assert.rejects(importLazy('icons', 'flat/animals', ''), /No icons module named flat\/animals/);
-});
-
-test('in a page the URL map is asked for at once, and a failed load is tried again', async () => {
-  vi.resetModules();
-  vi.stubGlobal('window', {});
-  let calls = 0;
-  vi.doMock('virtual:lazy-chunks', () => {
-    if (++calls === 1) throw new Error('offline');
-    return { default: { backgrounds: {}, icons: {}, subjects: {} } };
-  });
-  try {
-    const fresh = await import('../../src/lazy.js');
-    await vi.waitFor(() => assert.equal(calls, 1));
-    await assert.rejects(fresh.importLazy('subjects', 'animals', ''), /No subjects module named animals/);
-    assert.equal(calls, 2);
-  } finally {
-    vi.doUnmock('virtual:lazy-chunks');
-    vi.unstubAllGlobals();
-    vi.resetModules();
-  }
 });

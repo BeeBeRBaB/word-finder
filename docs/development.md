@@ -59,9 +59,9 @@ have no DOM access at all, which is what makes them cheap to unit-test:
 | `src/subjects.ts` | Resolves a subject id to its pool, memoising each category module. | pure-ish |
 | `src/importer.ts` | A dynamic import that can be tried again after it fails, used for the word pools and backgrounds: each retry asks for a fresh `?retry=N` URL, since a page never retries one it has failed on. | pure |
 | `src/appearance.ts` | The look, a theme in its light or dark flavour: resolve onto `<html>` and persist. | DOM |
-| `src/lazy.ts` | `importLazy()`: loads a background, icon drawings file or word pool by its built URL from `virtual:lazy-chunks`, with `importer.ts`'s retry query on it. | pure-ish |
+| `src/lazy.ts` | `importLazy()`: loads a background, icon drawings file or word pool by its built URL from `virtual:lazy-chunks` (statically imported by main.ts, so it is in the entry chunk), with `importer.ts`'s retry query on it. | pure-ish |
 | `src/styles.css` | All styling. Starts with the Fontsource `@import`s (Atkinson Hyperlegible 400/700, Space Grotesk 500/700, self-hosted), then the token blocks. | |
-| `src/sw.ts` | The service worker (Workbox, built by vite-plugin-pwa into `dist/sw.js`): precaches the shell, caches `assets/lazy/` on first use. | worker |
+| `src/sw.ts` | The service worker (Workbox, built by vite-plugin-pwa into `dist/sw.js`): precaches the shell, caches `assets/lazy/` on first use and serves this build's chunk to a page asking under an older build's name. | worker |
 | `src/vite-env.d.ts` | Types for Vite's globals and `virtual:lazy-chunks`. | |
 
 ### Reproducible puzzles

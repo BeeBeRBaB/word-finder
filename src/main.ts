@@ -20,6 +20,9 @@ import { makeSubpage } from './subpage.js';
 import { makePane } from './pane.js';
 import { tilesMarkup as lookTilesMarkup, summaryMarkup as lookSummaryMarkup, readLooks, varsOf, lookId } from './lookpicker.js';
 import { makeCloud } from './cloud.js';
+// The lazy modules' URL map rides in this chunk, so lazy.ts's import of it never touches the
+// network and cannot fail on its own.
+import 'virtual:lazy-chunks';
 import { makeLevelPlay, levelPuzzle, replaySelections } from './levelplay.js';
 import { renderAccount, renderSignIn, renderLevelChoice, showLevelWin, clearLevelWin } from './account.js';
 
