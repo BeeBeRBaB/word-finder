@@ -1,0 +1,43 @@
+# Deploys the site to GitHub Pages. Needs Settings > Pages > Source set to "GitHub Actions".
+name: Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+# One deploy at a time; a queued one waits rather than cancelling a deploy mid-flight.
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      # The site is still static files: copy what Pages served from the branch, plus a stamp
+      # that shows which commit the live site is.
+      - name: Assemble the site
+        run: |
+          mkdir dist
+          cp -r index.html styles.css sw.js manifest.webmanifest icon-192.png icon-512.png src dist/
+          echo "$GITHUB_SHA" > dist/version.txt
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
