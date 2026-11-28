@@ -1,6 +1,6 @@
 // The levels screens outside the board: the Account section of Settings, the sign-in form, the
-// Levels side of New game and a level's score card. Each renders into a host main.js gives it,
-// and talks to the account only through levelplay.js; how dialogs and pages open is main.js's.
+// Levels side of New game and a level's score card. Each renders into a host main.ts gives it,
+// and talks to the account only through levelplay.ts; how dialogs and pages open is main.ts's.
 import { playBreakdown, make, grouped } from './scorecard.js';
 import { codeOf } from './levelplay.js';
 import { DIFFICULTY_NAMES } from './scoring.js';

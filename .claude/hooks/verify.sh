@@ -51,7 +51,7 @@ cd "$root" || fail "verify.sh: could not enter $root"
 # the page has no importers, so those run the token and markup tests by name.
 case "$rel" in
   *.ts) targets=("$rel") ;;
-  *) targets=(tests/unit/tokens.test.ts tests/unit/scorecard.test.ts) ;;
+  *) targets=(tests/unit/tokens.test.ts tests/unit/scorecard.test.ts tests/unit/appearance.test.ts) ;;
 esac
 if ! out=$(./node_modules/.bin/vitest related --run --passWithNoTests "${targets[@]}" 2>&1); then
   fail "unit tests failed (npm run test:unit):
@@ -59,8 +59,10 @@ if ! out=$(./node_modules/.bin/vitest related --run --passWithNoTests "${targets
 $out"
 fi
 
-# Types: the app and the service worker, each its own program.
-for cfg in tsconfig.json tsconfig.sw.json; do
+# Types: the app and the service worker, each its own program; the build config is in the Node one.
+cfgs=(tsconfig.json tsconfig.sw.json)
+case "$rel" in vite.config.ts | tools/vite/*.ts) cfgs+=(tsconfig.node.json) ;; esac
+for cfg in "${cfgs[@]}"; do
   if ! out=$(./node_modules/.bin/tsc --noEmit -p "$cfg" 2>&1); then
     fail "typecheck failed ($cfg, npm run typecheck):
 

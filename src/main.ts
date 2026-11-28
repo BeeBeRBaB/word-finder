@@ -49,7 +49,7 @@ const PRESET = pickPreset({ screenW: screen.width, screenH: screen.height });
 // An iPad Home Screen app: iPadOS scales the frame on screen while the app's window grows at
 // launch and lays the page out afresh only after, so a board shown first opens zoomed in.
 const IPAD_APP = (navigator as {standalone?: boolean}).standalone === true && PRESET === PRESETS.full;
-// The player's preferences (settings.js). Read at the moment each one matters.
+// The player's preferences (settings.ts). Read at the moment each one matters.
 const cfg = makeSettings();
 /** The board the next deal uses: the device's own unless Settings picks a size. */
 const shapeFor = (): Preset => {
@@ -86,7 +86,7 @@ const els: Els = {
   solved: must('solved'),
 };
 
-// The board, its finds, the drag on it and its layout. Everything else main.js tracks (the deal
+// The board, its finds, the drag on it and its layout. Everything else main.ts tracks (the deal
 // counters, the board's subject and seed, the level it is) is a module-level let beside the code
 // that uses it. `dims` is a placeholder newPuzzle() replaces before any event can fire.
 const state: State = {
@@ -145,7 +145,7 @@ function sweep(): void {
  *   must REPRODUCE a grid rather than consume coverage: a restored board was already
  *   dealt, so recording it again would advance the bag twice for one puzzle, and letting
  *   player state pick the words would mean one `?seed=` dealt different grids to
- *   different players. rng.js keeps its pinned branches away from the rng for exactly
+ *   different players. rng.ts keeps its pinned branches away from the rng for exactly
  *   that second reason.
  * @param dealt a saved board to put back instead of building one
  * @param level the level this board is; start timing it once its finds are back
@@ -364,7 +364,7 @@ els.gridbox.addEventListener('pointermove', (e) => {
  * and the win card if it was the last. Shared by a drag and by Reveal. */
 function claim(hit: string, s: Selection, revealed: boolean = false): void {
   // A local, so the narrowing survives into the win timer's closure, the same reason
-  // effects.js aliases `ac`.
+  // effects.ts aliases `ac`.
   const puzzle = (state.puzzle as Puzzle);
   state.found[hit] = revealed ? { sel: s, revealed } : { sel: s };
   state.foundOrder.push(hit);
@@ -821,7 +821,7 @@ function catchUp(): void {
   else if (levelBoard) afterSync();
 }
 
-// appearance.js owns the preference and resolves it onto <html>; this callback is the
+// appearance.ts owns the preference and resolves it onto <html>; this callback is the
 // page-shaped half. The status-bar colour is read back off the resolved look rather than
 // duplicated here, so a colour edit has exactly one home.
 const themeColorMeta = document.querySelector('meta[name="theme-color"]');
@@ -1081,7 +1081,7 @@ els.appearance.addEventListener('click', () => {
   if (settingsPane.isOpen()) closeSettings(); else openSettings();
 });
 /** Show the stored settings in the pane's controls. Every control under [data-setting] is a
- * settings.js field: a checkbox (data-on/data-off map it to a two-value choice), a select, or
+ * settings.ts field: a checkbox (data-on/data-off map it to a two-value choice), a select, or
  * a .seg group of buttons. */
 function syncSettings(): void {
   const now = (cfg.get() as Record<string, unknown>);
@@ -1298,11 +1298,17 @@ let launched = boot();
 // './sw.js' resolves against the document, so it holds on Pages' /word-finder/ path. The dev
 // server has no worker.
 if (import.meta.env.PROD && 'serviceWorker' in navigator) {
-  window.addEventListener('load', () => {
-    navigator.serviceWorker.register('./sw.js').catch(() => {});
-    // The hand-written worker's caches, which served pages of the build before Vite; none is left
-    // once this page runs. Only this app's: every Pages site on the account shares the origin.
-    void caches.keys().then((ks) => Promise.all(ks.filter((k) => /^wordfinder-(v\d+|subjects)$/.test(k)).map((k) => caches.delete(k))));
+  window.addEventListener('load', () => { navigator.serviceWorker.register('./sw.js').catch(() => {}); });
+  // Under this build's worker, the caches of the worker before Vite can go (sw.ts decides when).
+  // The old worker ignores the message.
+  const dropLegacy = () => navigator.serviceWorker.controller?.postMessage('drop-legacy-caches');
+  dropLegacy();
+  // A tab left open looks for a deploy when shown again, at most every ten minutes.
+  let checked = Date.now();
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden || Date.now() - checked < 6e5) return;
+    checked = Date.now();
+    void navigator.serviceWorker.getRegistration().then((r) => r?.update()).catch(() => {});
   });
   // A first visit loads its word pool and background before the worker controls the page, so
   // neither passed through the worker's caches: the next launch offline said "Offline", or came
@@ -1327,5 +1333,5 @@ if (import.meta.env.PROD && 'serviceWorker' in navigator) {
   // An update taking over a page it already controlled leaves this build's modules running, and a
   // background not loaded yet can need exports they lack. The page reloads when next hidden.
   let controlled = !!navigator.serviceWorker.controller;
-  navigator.serviceWorker.addEventListener('controllerchange', () => { updated ||= controlled; controlled = true; refetch(); });
+  navigator.serviceWorker.addEventListener('controllerchange', () => { updated ||= controlled; controlled = true; refetch(); dropLegacy(); });
 }

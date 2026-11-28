@@ -19,7 +19,7 @@
 import { chromium } from '@playwright/test';
 import { mkdirSync, rmSync } from 'node:fs';
 import { DEVICES, measure } from '../tests/viewport.js';
-import { serve } from './sims/site.mjs';
+import { serve, NAME_SHIM } from './sims/site.mjs';
 
 const OUT = new URL('../.shots/', import.meta.url);
 const DEFAULT_SUBJECT = 'history/industrial-revolution';
@@ -55,9 +55,7 @@ const browser = await chromium.launch();
 
 for (const d of shapes) {
   const ctx = await browser.newContext({ viewport: { width: d.w, height: d.h } });
-  // tsx compiles tests/viewport.ts keeping function names through a `__name` helper, which a
-  // function sent to page.evaluate takes along but the page does not have.
-  await ctx.addInitScript('globalThis.__name = (f) => f;');
+  await ctx.addInitScript(NAME_SHIM);
   const page = await ctx.newPage();
   // Set the stored flavour before any script runs — index.html's inline resolver reads it
   // before first paint. Light is set too, as an unset one resolves to dark.

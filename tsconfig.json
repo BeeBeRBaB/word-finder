@@ -1,6 +1,7 @@
 // The app (DOM). The service worker (tsconfig.sw.json, WebWorker) and Node (tsconfig.node.json:
-// config, tests, tools) are programs of their own, since their globals clash. `npx tsc --noEmit`
-// checks the app; `npm run typecheck` checks all three.
+// the configs, tests/**/*.ts and tools/vite/**/*.ts) are programs of their own, since their
+// globals clash; the .mjs tools and servers are plain JavaScript no program checks.
+// `npx tsc --noEmit` checks the app; `npm run typecheck` checks all three.
 {
   "extends": "./tsconfig.base.json",
   "compilerOptions": {

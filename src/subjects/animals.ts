@@ -1,10 +1,10 @@
 // Word pools for the Animals category. Data, not logic.
 //
-// Loaded LAZILY by src/subjects.js and never imported statically: the picker needs
+// Loaded LAZILY by src/subjects.ts and never imported statically: the picker needs
 // only category names, and a player needs the one category they chose. A static
 // import of this file anywhere in src/ would pull every word into the shell.
 //
-// Contract, enforced by tests/unit/content.test.js: 40+ words per subject, bare
+// Contract, enforced by tests/unit/content.test.ts: 40+ words per subject, bare
 // uppercase A-Z, 3-12 letters, no duplicates, and enough in every length bucket for
 // both board presets to deal from. Short words are the scarce ones; write those first.
 export const WORDS: Record<string,string> = {

@@ -46,9 +46,9 @@ export default defineConfig({
     { name: 'desktop', grepInvert: /@dev/, use: desktop },
     // account.ts, picker.ts and scoring.ts mounted on their own in the page, from /src/*.ts.
     { name: 'dev', grep: /@dev/, use: { ...desktop, baseURL: DEV } },
-    // Layout again in WebKit: Safari once applied no stylesheet until a cross-origin font sheet
-    // arrived, so the first layout sized the board without #app's padding and overflowed.
-    // Chromium cannot show that class of bug, so only this engine catches it.
+    // Layout again in WebKit, the engine of every iPhone: the board is sized from dvh units, safe
+    // areas and a first layout whose timing WebKit has differed on before (it once laid the board
+    // out before its styles applied, and it overflowed). Chromium cannot show that class of bug.
     {
       name: 'safari',
       testMatch: /layout\.spec\.ts/,

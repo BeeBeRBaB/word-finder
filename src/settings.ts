@@ -1,4 +1,4 @@
-// Player preferences other than the look (appearance.js) and least-seen (progress.js):
+// Player preferences other than the look (appearance.ts) and least-seen (progress.ts):
 // one record, validated field by field, stored under one key. Pure: the store is injected,
 // and a missing, throwing or garbled one degrades to the defaults, never into the game.
 import { safeStore } from './storage.js';
@@ -9,7 +9,7 @@ export const SETTINGS_KEY = 'wordfinder-settings-v1';
 // The standalone key auto-start was stored under before this record existed.
 const LEGACY_AUTO_KEY = 'wordfinder-autonext';
 
-/** bgmode: how the background is chosen (backgrounds.js resolveBackground); art is Manual's pick.
+/** bgmode: how the background is chosen (backgrounds.ts resolveBackground); art is Manual's pick.
  * play: the side of New game last chosen. It has no Settings control.
  * style: how found words and the cards are drawn (STYLES), or Random, which picks one per deal. */
 export type Settings = {bgmode:'theme'|'random'|'manual', art:string, board:'auto'|'compact'|'full',

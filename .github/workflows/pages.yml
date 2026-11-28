@@ -26,10 +26,10 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      # The cheap gates: a type error or a failing unit test never reaches the site. The e2e suite
-      # runs locally before a push (npm test).
+      # The cheap gates: a type error, a failing unit test or a file under 90% coverage never
+      # reaches the site. The e2e suite runs locally before a push (npm test).
       - run: npm run typecheck
-      - run: npx vitest run
+      - run: npm run test:unit
       - run: npm run build
       # Which commit the live site is.
       - run: echo "$GITHUB_SHA" > dist/version.txt

@@ -11,10 +11,8 @@ playwright-report/
 # default and every file that genuinely belongs there is listed back in.
 /*.png
 /*.json
-!/icon-192.png
-!/icon-512.png
 !/package-lock.json
 !/package.json
-!/tsconfig.json
+!/tsconfig*.json
 dist/
 coverage/

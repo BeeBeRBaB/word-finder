@@ -1,5 +1,5 @@
 // Appearance: the theme and its flavour, light or dark, chosen together as one look. Split
-// like storage.js: the decisions are pure functions any unit test can call, and every side
+// like storage.ts: the decisions are pure functions any unit test can call, and every side
 // effect goes through an injectable dependency, so nothing here needs a browser.
 //
 // This module knows nothing about the Theme page or the theme-color meta tag; those are

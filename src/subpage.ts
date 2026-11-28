@@ -1,9 +1,9 @@
 // A page inside the Settings card, opened from a row on the main page: it takes the card's
-// place until Back returns to that row. Owns no setting; main.js reads and writes those.
+// place until Back returns to that row. Owns no setting; main.ts reads and writes those.
 
 /** `card` holds the main page and every subpage; `name` is what card[data-page] says while open;
  * `onOpen` runs before the page shows, to fill it. `row` is a function when the row is
- * re-rendered: it is then looked up each time, and main.js opens the page itself.
+ * re-rendered: it is then looked up each time, and main.ts opens the page itself.
  * `focus` picks where focus lands instead of the current choice. */
 export type SubpageEls = {card:HTMLElement, page:HTMLElement, row:HTMLElement|(() => HTMLElement|null), back:HTMLElement,
   name:string, onOpen?:() => void, focus?:() => HTMLElement|null};

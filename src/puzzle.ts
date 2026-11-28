@@ -7,7 +7,7 @@ export type Puzzle = {name:string, cells:string[], words:string[], placements:Pl
 export type Selection = {x0:number, y0:number, x1:number, y1:number};
 
 const DIRS = [[1,0],[-1,0],[0,1],[0,-1],[1,1],[-1,-1],[1,-1],[-1,1]];
-// Every direction, by index into DIRS. Difficulty is carried by word length (layout.js
+// Every direction, by index into DIRS. Difficulty is carried by word length (layout.ts
 // MIXES), never by direction: every board uses all eight.
 const ALL_DIRS = DIRS.map((_, i) => i);
 const ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
@@ -35,7 +35,7 @@ function choosePlacement(g: (string|null)[][], w: string, size: number, used: nu
  * with no spot at all is swapped, never dropped — dropping made boards one word short.
  * A swap stays made for the layouts that follow, and 'swap' gives up after half the swaps
  * 'relaxed' may make. Both are how the first build with levels dealt, and a level has to deal
- * the same board on every build: either changed re-deals some seeds (tests/unit/puzzle.test.js). */
+ * the same board on every build: either changed re-deals some seeds (tests/unit/puzzle.test.ts). */
 export type Laid = {g:(string|null)[][], placements:Placement[]};
 /**
  * @param words swapped in place

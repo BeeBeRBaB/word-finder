@@ -3,7 +3,7 @@
 // tools/sims/backgrounds/glass.mjs measured across every look, shape, style, frame and subject.
 // styles.css takes the lesser of this and the look's own share (--glass-board, --glass-list), so
 // over a calm background the words sit on next to nothing. The backgrounds that draw the subject's
-// icons share one row, from the worst of them, since their icons change with every subject. Subject motion has no row of its own: main.js gives it the row of the
+// icons share one row, from the worst of them, since their icons change with every subject. Subject motion has no row of its own: main.ts gives it the row of the
 // background it runs.
 // Written by tools/sims/backgrounds/glass-shares.mjs from 1018 runs: re-run it, don't edit by hand.
 

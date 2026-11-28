@@ -81,7 +81,7 @@ export const FACING: Readonly<Record<string,number>> = Object.freeze({
 ${side.map(id => `  '${id}': ${facing.left.includes(id) ? -1 : 1},`).join('\n')}
 });
 
-// Motion ids (subject-motion.js) per category, and per subject where another fits better.
+// Motion ids (subject-motion.ts) per category, and per subject where another fits better.
 
 export const CATEGORY_MOTION: Readonly<Record<string,string>> = Object.freeze({
 ${table(sorted(motion.categories))}

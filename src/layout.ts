@@ -65,7 +65,7 @@ const HEADER_ROW = 60;
 const ROW_H = 37;
 export const reservePortrait = (count: number): number => RESERVE_BASE + Math.ceil(count / 2) * ROW_H;
 
-const GAP = 20;        // must equal #app[data-landscape]'s column-gap; tokens.test.js pins it
+const GAP = 20;        // must equal #app[data-landscape]'s column-gap; tokens.test.ts pins it
 // Rail floor: two columns of the widest word list plus the rail card's 20px padding a side.
 // 160, the first floor, squeezed the rail to 167-279 between roughly 725 and 950 CSS px and
 // clipped the second column OUTSIDE it, with `scroll` unset because the TRACKS fit even though

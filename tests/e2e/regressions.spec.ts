@@ -72,16 +72,15 @@ test('a diagonal drag selects exactly the cells under the pointer', async ({ pag
   expect(len).toBe(4);   // (0,0)..(3,3) inclusive. Pre-fix this measured 5 or 6.
 });
 
-// Regression for d468bd7. The service worker used to fall back to index.html for any
-// FAILED request (a rejected fetch(), e.g. offline), so a missing .js asset came back
-// as HTML and produced a baffling "Unexpected token '<'" instead of a clean network
-// error. The fix scopes that fallback to navigation requests only; everything else
-// rejects via Response.error(). A live-server 404 is a *resolved* response and never
-// exercises this .catch() path, so the fetch has to fail at the network level — force
-// that with context.setOffline(true) rather than requesting a merely-missing URL.
+// Regression for d468bd7, whose hand-written worker answered any failed request with index.html,
+// so a missing script offline came back as HTML ("Unexpected token '<'") instead of a network
+// error. The Workbox worker (src/sw.ts) serves index.html only from its NavigationRoute; this
+// guards that no catch-all or default handler ever answers a script request with the page. The
+// fetch has to fail at the network level, offline: a 404 is a response and never reaches a
+// fallback.
 test('the service worker only falls back to index.html for navigations', async ({ page, context }) => {
   await page.goto('/');
-  // Without control the offline fetch below rejects natively, which is what the fix expects too.
+  // Without control the offline fetch below rejects natively and proves nothing about the worker.
   expect(await page.evaluate(controlled)).toBe(true);
 
   await context.setOffline(true);
@@ -99,12 +98,11 @@ test('the service worker only falls back to index.html for navigations', async (
     await context.setOffline(false);
   }
 
-  // Fixed: the underlying fetch() rejects (network error), so the page's fetch()
-  // rejects too and never resolves with a body at all. Reverted (pre-d468bd7): the
-  // offline network failure still hits the unconditional index.html fallback, so the
-  // missing .js resolves with the precached index.html document.
+  // Unmatched by any route, the request goes to the network and rejects offline. With a catch
+  // handler serving the page, it would resolve with the precached index.html instead.
   const cameBackAsIndexHtml = !result.rejected && result.text.includes('<!DOCTYPE html>');
   expect(cameBackAsIndexHtml).toBe(false);
+  expect(result.rejected).toBe(true);
 });
 
 /** Whether the background's canvas has anything drawn on it. */

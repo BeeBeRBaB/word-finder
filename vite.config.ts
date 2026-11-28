@@ -26,11 +26,10 @@ export default defineConfig({
       manifest: false,
       injectManifest: {
         // The shell: the page, its code and styles, the Latin fonts and the icons. Lazy chunks
-        // (backgrounds, icon drawings, word pools) are cached by the worker as they are used.
+        // (backgrounds, icon drawings, word pools) are listed too, but sw.ts caches them as used.
         globPatterns: ['**/*.{html,js,css,webmanifest,png}', 'assets/*-latin-[0-9]*-normal-*.woff2'],
-        globIgnores: ['assets/lazy/**', 'sw.js'],
+        globIgnores: ['sw.js'],
       },
-      devOptions: { enabled: false },
     }),
   ],
   test: {
@@ -40,12 +39,10 @@ export default defineConfig({
       provider: 'v8',
       include: ['src/**/*.ts'],
       // Data (word pools, icon drawings), canvas animations that need a browser, the worker, and
-      // the DOM-bound modules the e2e suite covers. The old Node gate graded only the files the
-      // unit tests loaded; those that none loads are listed here, so a new one is graded at 0%.
-      // lazy.ts is a bridge to a Vite virtual module and cannot load under Node.
+      // the DOM-bound modules the e2e suite covers. Any other file no unit test loads grades at 0%.
       exclude: [
         'src/subjects/**', 'src/backgrounds/**', 'src/sw.ts', 'src/vite-env.d.ts',
-        'src/account.ts', 'src/effects.ts', 'src/main.ts', 'src/picker.ts', 'src/view.ts', 'src/lazy.ts',
+        'src/account.ts', 'src/effects.ts', 'src/main.ts', 'src/picker.ts', 'src/view.ts',
       ],
       // Per file, not in total: one new file at 0% barely moves a total over well-covered ones.
       thresholds: { perFile: true, lines: 90, branches: 90, functions: 90 },

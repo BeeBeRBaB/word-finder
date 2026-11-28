@@ -7,14 +7,14 @@
 
 /* Type roles — the only non-colour tokens here, so they sit outside the colour blocks: a
    typeface does not change with the look. This block must stay FIRST;
-   tokens.test.js locates it as the file's first root-level block. Hyperlegible does all
+   tokens.test.ts locates it as the file's first root-level block. Hyperlegible does all
    the reading (grid and word list); Space Grotesk is the display voice, for headings,
    buttons, labels and counts, its tabular digits keeping a count from shifting. */
 :root{
   --display:'Space Grotesk','Atkinson Hyperlegible',sans-serif;
 }
 
-/* The default theme, Phosphor, in its two flavours. index.html's resolver and src/appearance.js
+/* The default theme, Phosphor, in its two flavours. index.html's resolver and src/appearance.ts
    always set `data-appearance` on <html> to `light` or `dark`, and `data-theme` to a known
    theme. The attribute-less default hangs off DARK so a visitor with JS disabled gets the
    game's own look rather than an unstyled page. Every value is WCAG AA checked by
@@ -289,9 +289,9 @@ body{position:fixed;inset:0;width:100%;height:100%}
   grid-template-columns:1fr;grid-template-areas:"hdr" "grid" "side";
   justify-items:center;align-content:start;gap:10px}
 /* Rows are explicit so the header hugs its own height and the list takes the rest. The board and
-   the rail are centred as a pair: the rail is capped (layout.js RAIL_MAX), so a wide window shares
+   the rail are centred as a pair: the rail is capped (layout.ts RAIL_MAX), so a wide window shares
    its spare width on both sides rather than leaving it idle in the rail. `safe center`, never bare
-   `center`: the rail's floor (layout.js MIN_SIDE) can make the tracks wider than a narrow window,
+   `center`: the rail's floor (layout.ts MIN_SIDE) can make the tracks wider than a narrow window,
    and bare `center` splits that overflow across both edges, where the start half is unreachable;
    `safe` falls back to start, which can only overflow to the right, which IS scrollable. */
 #app[data-landscape]{grid-template-areas:"grid hdr" "grid side";grid-template-rows:min-content 1fr;align-content:start;justify-items:start;justify-content:safe center;column-gap:20px;row-gap:0}
@@ -316,7 +316,7 @@ body{position:fixed;inset:0;width:100%;height:100%}
    gives the height back. */
 #subject{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1 1 auto;min-width:5ch;padding-bottom:4px;margin-bottom:-4px}
 /* A 320px phone has 300px for two content-sized columns of 19px words, which peak at 316px
-   (tests/viewport.js "iPhone SE portrait" clipped 26px). Smaller type and padding there only. */
+   (tests/viewport.ts "iPhone SE portrait" clipped 26px). Smaller type and padding there only. */
 @media (max-width:359px){
   #list .w{font-size:16px}
   #list{column-gap:8px}
@@ -331,7 +331,7 @@ body{position:fixed;inset:0;width:100%;height:100%}
 #hdr{container:hdr/inline-size}
 /* Up to where every name fits on one line: the widest, 284px at the rail's 26px, beside 210px of
    buttons and Glass's 46px of padding. In portrait the grid gives up what the second line adds
-   (layout.js, `header`); in landscape the rail holds it. */
+   (layout.ts, `header`); in landscape the rail holds it. */
 @container hdr (max-width:559px){
   #subject{white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}
 }
@@ -350,7 +350,7 @@ body{position:fixed;inset:0;width:100%;height:100%}
 /* Words keep their size and give up vertical padding: 2px off each of 6 rows is 24px,
    the difference between fitting an iPhone landscape and overflowing it. */
 #app[data-landscape] .w{padding-top:2px;padding-bottom:2px}
-/* A rail tall enough for the words in one column (layout.js oneColumn) sets them larger, to match
+/* A rail tall enough for the words in one column (layout.ts oneColumn) sets them larger, to match
    the board beside it. */
 #app[data-onecol] #list{gap:2px}
 #app[data-onecol] .w{font-size:23px;padding:5px 0 5px 24px}
@@ -390,13 +390,13 @@ body{position:fixed;inset:0;width:100%;height:100%}
 #actions{display:flex;align-items:center;gap:8px}
 #appearance{flex:none;width:44px;height:44px;padding:0;display:flex;align-items:center;justify-content:center;border-radius:50%}
 #appearance svg{display:block;width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
-/* The border stays 1px in every theme: layout.js reserves exactly 2px for it. A hairline, as the
+/* The border stays 1px in every theme: layout.ts reserves exactly 2px for it. A hairline, as the
    board is a card like the header and the list. */
 #gridbox{grid-area:grid;position:relative;background:var(--surface);background-image:var(--board-texture);background-size:9px 9px;border:1px solid var(--hairline);border-radius:var(--radius-board);box-shadow:var(--card-shadow);
   outline:var(--board-outline);outline-offset:var(--board-outline-offset);touch-action:none;cursor:pointer;flex:none}
 #pills,#fx{position:absolute;inset:0;pointer-events:none}
 #app[data-landscape] #side{display:flex;flex-direction:column}
-/* Backgrounds (backgrounds.js): #bg fills the page behind #app. z-index:-1 puts it under the
+/* Backgrounds (backgrounds.ts): #bg fills the page behind #app. z-index:-1 puts it under the
    page's content and over the body's ground; a module fills its host, so it needs a box even while empty. */
 #bg{position:fixed;inset:0;pointer-events:none;overflow:hidden;z-index:-1}
 #side{position:relative}
@@ -424,8 +424,8 @@ body{position:fixed;inset:0;width:100%;height:100%}
   #app #side{background-color:transparent;background-image:linear-gradient(
     color-mix(in srgb,var(--surface) 90%,transparent) 44px,color-mix(in srgb,var(--surface) var(--glass-list),transparent) 56px)}
 }
-/* Most backgrounds need far less than the worst one: main.js sets each background's own shares in
-   its flavour (--clear-board, --clear-list, from src/glass-shares.js), and the glass takes the
+/* Most backgrounds need far less than the worst one: main.ts sets each background's own shares in
+   its flavour (--clear-board, --clear-list, from src/glass-shares.ts), and the glass takes the
    lesser, so over a calm one the words sit on next to nothing. Unset, the look's hold. The count
    row keeps its 90%: its small text met a passing shape at moments no run had caught. */
 @supports (background-color:color-mix(in srgb,red min(50%,60%),transparent)){
@@ -440,7 +440,7 @@ body{position:fixed;inset:0;width:100%;height:100%}
 .pill.sel{background:var(--pill-sel)}
 .pill.miss{background:var(--pill-miss)}
 /* A found word is strung as beads, one per letter, on a thread between the first and the last.
-   view.js sets --step, the letter spacing along the pill, and --bh, its height; a bead is a circle
+   view.ts sets --step, the letter spacing along the pill, and --bh, its height; a bead is a circle
    of the pill's height, repeated every step from the first letter's centre. The colours are
    opaque, so a later word's beads cover an earlier one's where they cross. */
 .pill:is(.p1,.p2,.p3,.p4){border-radius:0;box-shadow:none;background:
@@ -471,18 +471,18 @@ body{position:fixed;inset:0;width:100%;height:100%}
 #side{grid-area:side;flex:none;min-width:0;justify-self:stretch}
 /* The count and Reveal over a progress line, the words under it. */
 #listhdr{position:relative;display:flex;justify-content:flex-start;align-items:baseline;gap:9px;margin:10px 0 16px}
-/* One line always: layout.js reserves this row at 21px. The count never wraps; on a narrow
+/* One line always: layout.ts reserves this row at 21px. The count never wraps; on a narrow
    rail or a 320px phone it is Reveal that gives up width (ellipsis), not the row its height.
    Tabular digits, or it jitters sideways as the count climbs. */
 #count{font-family:var(--display);font-weight:500;font-size:15px;font-variant-numeric:tabular-nums;color:var(--text);white-space:nowrap;flex:none}
-/* The progress line across the card fills by --found, the share found (view.js renderList),
+/* The progress line across the card fills by --found, the share found (view.ts renderList),
    sliding where the browser can animate a registered property. */
 @property --found{syntax:'<number>';inherits:true;initial-value:0}
 #count{transition:--found .4s ease-out}
 #count::after{content:'';position:absolute;left:0;right:0;bottom:-8px;height:3px;border-radius:3px;
   background:linear-gradient(90deg,var(--accent) calc(var(--found,0) * 100%),var(--hairline) 0)}
 /* Reveal a word, a text button. A full 44px target whose negative margins give the height back,
-   so the header row stays 21px: layout.js's portrait reserve counts it at that. */
+   so the header row stays 21px: layout.ts's portrait reserve counts it at that. */
 #reveal{margin:-12px 0 -12px auto;min-height:44px;padding:0 0 0 12px;border:none;background:transparent;
   color:var(--accent-text);font-family:var(--display);font-weight:700;font-size:14px;
   cursor:pointer;white-space:nowrap;min-width:0;overflow:hidden;text-overflow:ellipsis}
@@ -492,7 +492,7 @@ body{position:fixed;inset:0;width:100%;height:100%}
 #reveal[disabled]{visibility:hidden}
 /* The words are plain text in the look's strongest ink, each after a mark in the theme's pill
    shape. A found word is struck through in the same ink, and its mark takes its beads' colour on
-   the board (view.js tags it p1-p4). The ink is the strongest, and a found word keeps it, because
+   the board (view.ts tags it p1-p4). The ink is the strongest, and a found word keeps it, because
    the list is clear glass: dimmer words need more surface behind them over every background
    (tools/sims/backgrounds/glass.mjs). The board's letters and the count are inked the same way. */
 #list{display:grid;gap:6px 14px}
@@ -505,10 +505,10 @@ body{position:fixed;inset:0;width:100%;height:100%}
 .w.done::before,.w.glow::before{background:var(--chip,var(--accent));transform:scale(1.25)}
 /* The strike spans the text, so its left inset matches .w's in every rule that sets it. */
 .w.done::after{content:'';position:absolute;left:20px;right:0;top:calc(50% - .75px);height:1.5px;background:currentColor}
-/* Pops for one beat, then main.js swaps in `.done`. Duration matches GLOW_MS. */
+/* Pops for one beat, then main.ts swaps in `.done`. Duration matches GLOW_MS. */
 .w.glow{animation:foundGlow .9s ease}
 @keyframes foundGlow{0%{transform:scale(1)}30%{transform:scale(1.14)}65%{transform:scale(.97)}100%{transform:scale(1)}}
-/* Styles (settings.js STYLES, main.js applyStyle sets the root's data-style). What is above is Beads:
+/* Styles (settings.ts STYLES, main.ts applyStyle sets the root's data-style). What is above is Beads:
    floating cards and found words strung as beads. */
 /* Glass: frosted bars along the screen's edges in place of the cards: a bar across the top and a sheet
    up from the bottom on a phone, one sidebar down the right edge in landscape. Each bar's negative
@@ -537,7 +537,7 @@ body{position:fixed;inset:0;width:100%;height:100%}
 /* Glass and Tiles draw found words as solid bars: Glass on the board, Tiles in the solved mark. */
 :root:is([data-style="glass"],[data-style="tiles"]) .pill:is(.p1,.p2,.p3,.p4){border-radius:var(--radius-pill);background:var(--bead,var(--pill-1))}
 /* Tiles: every letter on its own tile of the surface, the background showing between them, and a found
-   word colouring its tiles (view.js tags a found cell with its colour, p1-p4). The board itself is a
+   word colouring its tiles (view.ts tags a found cell with its colour, p1-p4). The board itself is a
    faint wash, so the tiles carry it. The drag is a ring above the tiles rather than a bar under them,
    and a miss a wash of its red over them. */
 :root[data-style="tiles"] #app #gridbox{background-color:color-mix(in srgb,var(--surface) 28%,transparent);background-image:none;
@@ -561,7 +561,7 @@ body{position:fixed;inset:0;width:100%;height:100%}
 /* The cards (this, Settings, New game, the toast) float on a soft shadow, like the board. */
 #wincard{position:relative;min-width:260px;background:var(--surface);border-radius:24px;padding:34px 42px;text-align:center;animation:popIn .45s ease;
   box-shadow:var(--card-shadow)}
-/* Sized in px to match SOLVED_BOX in view.js — the two have to agree or the mark is
+/* Sized in px to match SOLVED_BOX in view.ts — the two have to agree or the mark is
    cropped or floats. */
 #solved{position:relative;width:148px;height:148px;margin:0 auto 16px;
   border-radius:14px;background:var(--bg);overflow:hidden}
@@ -663,7 +663,7 @@ body{position:fixed;inset:0;width:100%;height:100%}
 /* The Background row's name, with Theme or Random under it when the player did not pick it. */
 .bgsum{display:flex;flex-direction:column;min-width:0;line-height:1.2}
 .bgtag{font-family:var(--display);font-size:12px;color:var(--muted)}
-/* A subpage (subpage.js) takes the card's place: card[data-page] hides everything else. */
+/* A subpage (subpage.ts) takes the card's place: card[data-page] hides everything else. */
 #settingscard[data-page] > :not(.subpage){display:none}
 .subpage{display:flex;flex-direction:column;gap:12px}
 .subpage[hidden]{display:none}
@@ -713,7 +713,7 @@ body{position:fixed;inset:0;width:100%;height:100%}
 .looktile:has(input:checked)::after{top:9px;right:9px;width:18px;height:18px;box-shadow:0 0 0 2px var(--surface)}
 .looktile:has(input:checked)::before{top:12.5px;right:15.5px;width:4.5px;height:8px;border-width:0 2px 2px 0}
 .looktile .lookname{font-weight:700;font-size:13.5px;line-height:1.2;color:var(--text-strong);text-align:center}
-/* A board and a word list in miniature, in a look's own colours: lookpicker.js sets the
+/* A board and a word list in miniature, in a look's own colours: lookpicker.ts sets the
    --look-* properties, and the current look's tokens stand in until it has. */
 .lookprev{display:flex;gap:4px;padding:5px;border-radius:8px;aspect-ratio:16/10;box-sizing:border-box;overflow:hidden;background:var(--look-bg,var(--bg))}
 .lookboard{position:relative;flex:2;display:flex;flex-direction:column;justify-content:space-around;min-width:0;padding:2px 4px;
@@ -734,7 +734,7 @@ body{position:fixed;inset:0;width:100%;height:100%}
 .navnow .lookpill.p1{top:calc(50% - 2.5px)}
 .navnow .lookrail{gap:2px}
 .navnow .lookrail i{height:3px}
-/* Tile pictures take their background's own colours: bgpicker.js writes them for both flavours,
+/* Tile pictures take their background's own colours: bgpicker.ts writes them for both flavours,
    and the theme's is shown. The theme's own colours stand in for any it leaves out. */
 .bgglyph .g1{fill:var(--g1,var(--confetti-1))}
 .bgglyph .g2{fill:var(--g2,var(--confetti-2))}
@@ -817,7 +817,7 @@ label[for="picker-select"]{display:block;font-family:var(--display);font-weight:
        a list cut at a row edge read as the entire list, one cut mid-row as a bug. 379px
        fits below the control on a 1366x768 laptop (640px viewport) even with the progress
        warning showing. Filled by column, so Down moves down, in source order. 13 is
-       ceil((categories + placeholder) / 2); tokens.test.js holds it to the catalog.
+       ceil((categories + placeholder) / 2); tokens.test.ts holds it to the catalog.
        :open only: on the bare ::picker it overrode the UA's display:none for the closed
        popover, and the invisible list sat over Cancel and Start taking every click. The
        closed control already shows the choice, so the tick goes to make room. */
@@ -893,7 +893,7 @@ label[for="picker-select"]{display:block;font-family:var(--display);font-weight:
   #pickercard,#settingscard{animation:none}
   #winbar{display:none}
   .w.glow{animation:none}
-  /* main.js already skips sweep() under reduced motion; this is the belt to that braces. */
+  /* main.ts already skips sweep() under reduced motion; this is the belt to that braces. */
   #gridbox.sweep::after{animation:none}
 }
 /* The same, when Settings asks for it on a device whose OS does not. */
@@ -902,8 +902,8 @@ label[for="picker-select"]{display:block;font-family:var(--display);font-weight:
 :root[data-motion="reduce"] #gridbox.sweep::after{animation:none}
 :root[data-motion="reduce"] #winbar{display:none}
 /* Level score card */
-/* scorecard.js's end-of-level breakdown, mounted in #wincard. Rows wipe in left to right, the
-   points counting up from part-way in (scorecard.test.js holds the two together); the
+/* scorecard.ts's end-of-level breakdown, mounted in #wincard. Rows wipe in left to right, the
+   points counting up from part-way in (scorecard.test.ts holds the two together); the
    countdown bar is scaled from JS. */
 /* Leaves a phone's card a margin; the card's own padding is 42px a side. */
 .sc{width:min(340px,100vw - 120px);margin:4px auto 0;text-align:left}
@@ -992,7 +992,7 @@ label[for="picker-select"]{display:block;font-family:var(--display);font-weight:
 }
 /* End level score card */
 /* Account */
-/* account.js's Account section in Settings and its sign-in form. */
+/* account.ts's Account section in Settings and its sign-in form. */
 .acct-row{display:flex;align-items:center;justify-content:space-between;gap:12px}
 .acct-who{min-width:0;font-size:15px;line-height:1.3;color:var(--text)}
 .acct-name{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -1022,7 +1022,7 @@ b.acct-name{color:var(--text-strong)}
 .acct-lvl-line{margin:2px 0 0;font-size:14.5px;color:var(--muted)}
 /* End account */
 /* Levels */
-/* main.js's wiring of the above. The Account section heads Settings; a .panegroup sets display,
+/* main.ts's wiring of the above. The Account section heads Settings; a .panegroup sets display,
    which would beat the hidden attribute. */
 #settings-account[hidden]{display:none}
 /* Hidden, it is still Look's previous sibling: no rule over Look under the header. */

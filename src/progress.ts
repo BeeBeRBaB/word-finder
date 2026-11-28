@@ -1,4 +1,4 @@
-// Word coverage. Pure aside from the store it's handed, like storage.js — but with the
+// Word coverage. Pure aside from the store it's handed, like storage.ts — but with the
 // OPPOSITE validation rule. A board save is all-or-nothing because half a grid is worse
 // than a fresh one; this record is merged field by field, because one bad counter must
 // never cost a player 600 shuffle bags.

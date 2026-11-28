@@ -1,5 +1,5 @@
 // The category dialog. Owns no game state: it reports a chosen category id and lets
-// main.js decide what that means.
+// main.ts decide what that means.
 import { makePane } from './pane.js';
 
 import type { Category } from './catalog.js';
@@ -93,7 +93,7 @@ opener?: HTMLElement; levels?: LevelSide; behind?: HTMLElement[]; onClose?: () =
   const modal = makePane({ root, heading, opener, behind, onClose });
   const close = () => { if (!pending) modal.close(); };
 
-  // Derived from main.js's shared failure record on every call, never tracked here, so
+  // Derived from main.ts's shared failure record on every call, never tracked here, so
   // a category the random draw found dead is disabled even though this dialog never
   // showed it failing. Start follows the select: nothing chosen, nothing to start; and nothing
   // while a deal is in flight, whatever is chosen meanwhile.

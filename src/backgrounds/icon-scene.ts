@@ -35,7 +35,7 @@ export function facingOf(id: string): number {
   return FACING[id] ?? 0;
 }
 
-/** The motion id the subject moves with (subject-motion.js), else its category's, else drift. */
+/** The motion id the subject moves with (subject-motion.ts), else its category's, else drift. */
 export function motionFor(subject: string): string {
   return SUBJECT_MOTION[subject] ?? CATEGORY_MOTION[categoryOf(subject)] ?? 'drift';
 }
@@ -54,13 +54,13 @@ export function withHero(ids: string[], hero: number): string[] {
 }
 
 /** A drawings file, icons/flat/<category>.ts, tried again under a new URL after a failure
- * (importer.js says why). */
+ * (importer.ts says why). */
 const importDrawings: (file: string) => Promise<{ ICONS: Readonly<Record<string,string>>; }> = retryingImport((file, query) => importLazy('icons', file, query));
 const drawings: Map<string,Promise<Readonly<Record<string,string>>>> = new Map();
 
 /** The drawings of every icon a subject's category maps, in their own flat colours: one file,
  * loaded once, and again after a failed load. */
-function drawingsFor(subject: string): Promise<Readonly<Record<string,string>>> {
+export function drawingsFor(subject: string): Promise<Readonly<Record<string,string>>> {
   const file = iconCategory(subject);
   let p = drawings.get(file);
   if (!p) {

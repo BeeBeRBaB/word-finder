@@ -75,7 +75,7 @@ Each cloud thread needs two things before testing, and the `SessionStart` hook [
 - `tools/sims/`: the million-board generator check, the adjacency check, the upgrade sim from the pre-Vite build, the theme cascade and resolver fuzz, and the Settings geometry, behaviour and contrast checks.
 
 ## Done, in order
-1. **sw.js stops caching cross-origin GETs**, before accounts shipped (2026-10-02). Everything cross-origin goes straight to the network now that the fonts are self-hosted; `node tools/levels-review/sw-cloud-probe.mjs` checks it against the Workbox worker.
+1. **sw.js stops caching cross-origin GETs**, before accounts shipped (2026-10-02). Everything cross-origin goes straight to the network now that the fonts are self-hosted; sw.spec.ts's "cross-origin requests are left to the network and never cached" checks it against the Workbox worker.
 2. **Background picker** (2026-10-02, 52cad50).
 3. **Subject art** (2026-10-02, 06bd47a), then more icons and motions (2026-10-04, 4c92ca6).
 4. **Levels and accounts** (2026-10-03, 0101aa9).

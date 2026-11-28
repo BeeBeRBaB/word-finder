@@ -5,9 +5,9 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <!-- Resolves the look before first paint; module scripts are deferred, so main.ts would land
      after a flash. Must stay equivalent to normalizePref() and normalizeTheme() in
-     src/appearance.js: anything but exactly 'light' is dark, and anything but a listed theme is
+     src/appearance.ts: anything but exactly 'light' is dark, and anything but a listed theme is
      the default. The storage read has its own inner try, so a throwing getItem (iOS "Block All
-     Cookies") falls through to the defaults rather than aborting. Covered by appearance.spec.js. -->
+     Cookies") falls through to the defaults rather than aborting. Covered by appearance.spec.ts. -->
 <script>try{var p=null,t=null;try{p=localStorage.getItem('wordfinder-appearance');t=localStorage.getItem('wordfinder-theme')}catch(e){}if(p!=='light')p='dark';if(['graphite','broadsheet','drafting','sticker','plum','grove'].indexOf(t)<0)t='phosphor';document.documentElement.dataset.appearance=p;document.documentElement.dataset.theme=t}catch(e){}</script>
 <!-- Hold the first paint until main.ts has laid the board out. The shell paints
      portrait with an unsized grid, and JS then flips orientation and sizes it, which
@@ -31,7 +31,7 @@
 <div id="app">
   <div id="hdr">
     <!-- The category is its own element, a chip above the name: #subject's textContent has to
-         stay the bare name (gameplay.spec.js compares it across two loads of one seed). -->
+         stay the bare name (gameplay.spec.ts compares it across two loads of one seed). -->
     <div id="titles"><div id="kickerline"><span id="category"></span></div>
       <div id="subjectline"><span id="subject">Loading…</span></div></div>
     <div id="actions">
@@ -78,7 +78,7 @@
     <h2 id="settings-title" tabindex="-1">Settings</h2>
     <button id="settings-close" class="paneclose" type="button" aria-label="Close">&times;</button></div>
   <div id="settings-body">
-  <!-- account.js draws it: Sign in, or the account and Sign out. Hidden until it has. -->
+  <!-- account.ts draws it: Sign in, or the account and Sign out. Hidden until it has. -->
   <section id="settings-account" class="panegroup" aria-label="Account" hidden></section>
   <section id="settings-look" class="panegroup" aria-labelledby="sec-look"><h3 class="panesection" id="sec-look">Look</h3>
     <div class="row"><span class="panelabel" id="lbl-theme">Theme</span>
@@ -108,8 +108,8 @@
     </div>
   </section>
   </div>
-  <!-- The Theme, Background and Sign in pages take the card's place while open; lookpicker.js
-       and bgpicker.js supply the tiles, account.js the sign-in form. -->
+  <!-- The Theme, Background and Sign in pages take the card's place while open; lookpicker.ts
+       and bgpicker.ts supply the tiles, account.ts the sign-in form. -->
   <div id="settings-themepage" class="subpage" hidden>
     <div class="panehead"><button id="theme-back" class="paneback" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>Back</button>
       <h2 id="theme-title">Theme</h2>
@@ -123,7 +123,7 @@
     <div class="row"><label class="panelabel" id="lbl-bgmode" for="settings-bgmode">Choose</label>
       <div class="selfield"><select id="settings-bgmode" data-setting="bgmode" aria-describedby="bgmode-note"><option value="theme">Theme</option><option value="random">Random</option><option value="manual">Manual</option></select></div></div>
     <p class="panenote" id="bgmode-note"></p>
-    <!-- bgpicker.js, shown under Manual: a dropdown of every background, with its menu. -->
+    <!-- bgpicker.ts, shown under Manual: a dropdown of every background, with its menu. -->
     <div id="bg-manual" hidden></div>
   </div>
   <div id="settings-signinpage" class="subpage" hidden>

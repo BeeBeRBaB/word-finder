@@ -41,12 +41,13 @@ test('the service worker installs, takes control, and launches the shell offline
   await expect(page.locator('.cell')).toHaveCount(169);
 });
 
-/** The precache manifest Workbox built into the deployed sw.js, as paths relative to the app. */
+/** The shell the deployed sw.js precaches, as paths relative to the app: its manifest without the
+ * lazy chunks, which it lists only to know their names and caches on first use. */
 async function precacheList(page: Page): Promise<string[]> {
   const sw = await (await page.request.get('./sw.js', { headers: { 'Cache-Control': 'no-cache' } })).text();
   const list = [...sw.matchAll(/"url":"([^"]+)"/g)].map((m) => m[1]);
   if (!list.includes('index.html')) throw new Error('could not find the precache manifest in sw.js');
-  return list;
+  return list.filter((p) => !p.startsWith('assets/lazy/'));
 }
 
 // Same guard as tests/e2e/sw.spec.ts's precache test, but run against the live origin: a path

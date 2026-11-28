@@ -1,4 +1,4 @@
-// Shared by the newer icon motions, and not a background itself: stage.js plus the dealt
+// Shared by the newer icon motions, and not a background itself: stage.ts plus the dealt
 // subject's icons, hero first, as sprites in the look's colours, and a call to draw one.
 
 import { stage } from './stage.js';

@@ -24,7 +24,7 @@ export function start(host: HTMLElement, opts: BackgroundOptions): () => void {
     if (!live || started) return;
     started = true;
     removeEventListener('online', load);
-    // The motion's own look, not this background's, and its own glass (main.js).
+    // The motion's own look, not this background's, and its own glass (main.ts).
     const look = opts.lookOf?.(MOTIONS[id] ? id : 'drift');
     if (look) host.style.background = look.ground;
     stop = m.start(host, look ? { ...opts, colors: [...look.colors], dark: look.dark } : opts);

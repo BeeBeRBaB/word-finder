@@ -1,5 +1,5 @@
 // Levels mode's bookkeeping: which level to deal, what happened while it was played, and
-// banking the result on this device and in the cloud. No DOM; main.js renders what it returns.
+// banking the result on this device and in the cloud. No DOM; main.ts renders what it returns.
 import {
   newProgress, normalizeProgress, levelSeed, levelCategory, levelSubject, recordLevel, saveCurrent, mergeProgress, makeLevelStore,
 } from './levels.js';
@@ -129,7 +129,7 @@ random?: () => number;
     return true;
   }
 
-  /** The in-progress level as levels.js stores it. */
+  /** The in-progress level as levels.ts stores it. */
   function remember(): void {
     if (!live || !prog) return;
     // A larger board's game stays the level until this board finds or reveals a word: opening

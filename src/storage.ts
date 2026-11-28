@@ -11,7 +11,7 @@ import type { Placement } from './puzzle.js';
 export type FoundWord = {word:string,x0:number,y0:number,x1:number,y1:number,revealed?:boolean};
 /** `cells` and `placements` are the board as dealt. Optional: a save written before they
  * existed still loads, and restore regenerates it from the seed. `bg` and `style` are the
- * board's Random background and style picks (main.js checks them). */
+ * board's Random background and style picks (main.ts checks them). */
 export type SaveData = {seed:number, subjectId:string, size:number, count:number, found:FoundWord[],
            cells?:string, placements?:Placement[], bg?:string, style?:string};
 

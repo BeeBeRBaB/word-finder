@@ -1,22 +1,18 @@
 // Upgrade sim: a player on OLD (the hand-written service worker, before Vite) gets NEW (the Vite
 // build and its Workbox worker) on the same origin, under Pages' /word-finder/ path.
-//   node tools/sims/sw/upgrade.mjs [old=2a61639]        (ENGINES=chromium,webkit, NEW=<built dir>)
+//   node tools/sims/sw/upgrade.mjs [old=2a61639]        (ENGINES=chromium,webkit, SITE=<built dir>)
 // It checks that the open old page keeps working once the new worker takes it over, that it
 // reloads into the new build when hidden with its board and settings intact, that only Word
 // Finder's old caches go, and that the new build then launches offline. Exits 1 on a failure.
 import { chromium, webkit } from '@playwright/test';
 import fs from 'node:fs';
-import os from 'node:os';
-import path from 'node:path';
-import { execFileSync } from 'node:child_process';
-import { serve, checkout, REPO } from '../site.mjs';
+import { serve, checkout, build } from '../site.mjs';
 
 const [oldRef = '2a61639'] = process.argv.slice(2);
 const oldDir = checkout(oldRef);
-// NEW=<dir> takes a build made elsewhere (a planted bug, say); else this tree is built into a dir
-// of its own, so a test run building dist/ meanwhile is left alone.
-const newDir = process.env.NEW || fs.mkdtempSync(path.join(os.tmpdir(), 'wf-new-'));
-if (!process.env.NEW) execFileSync('npx', ['vite', 'build', '--logLevel', 'error', '--outDir', newDir, '--emptyOutDir'], { cwd: REPO, stdio: 'inherit' });
+// This tree's build, made quietly into a temp dir of its own; SITE=<dir> takes a build made
+// elsewhere (a planted bug, say).
+const newDir = build();
 
 // Both builds under /word-finder/, as Pages serves them; the root swaps when the deploy lands.
 let root = /** @type {string | null} */ (oldDir);
@@ -102,6 +98,6 @@ for (const name of engines) {
   await browser.close();
 }
 site.close();
-for (const d of process.env.NEW ? [oldDir] : [oldDir, newDir]) fs.rmSync(d, { recursive: true, force: true });
+fs.rmSync(oldDir, { recursive: true, force: true });
 console.log(failed ? `${failed} check(s) failed` : 'all checks passed');
 process.exit(failed ? 1 : 0);

@@ -84,7 +84,7 @@ all of them, and read `vite.config.ts` and `tools/vite/lazy-chunks.ts` with it:
   deletes other sites' data.
 - **Cross-origin requests** (Firebase) go straight to the network and are never cached:
   a cached authenticated GET answers with stale account data.
-  `node tools/levels-review/sw-cloud-probe.mjs` checks it.
+  sw.spec.ts's "cross-origin requests are left to the network and never cached" test checks it.
 
 `tests/e2e/sw.spec.ts` covers the lazy cache, offline launch, cross-origin, the precache list
 and a second build replacing the first; `node tools/sims/sw/upgrade.mjs` plays the upgrade

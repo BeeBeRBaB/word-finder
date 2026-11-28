@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test';
 import { readdirSync } from 'node:fs';
 import type { Selection } from '../../src/puzzle.js';
+import type { LazyGroup } from '../../src/lazy.js';
 
 /** Waits for the board: the deal lands after `load`, so a navigation alone does not mean one. */
 const dealt = (page: Page): Promise<void> => page.locator('.cell').first().waitFor();
@@ -184,11 +185,11 @@ export const ENTRY = /\/assets\/index-[\w-]{8}\.js$/;
 /** The built URL of the lazily loaded module `name` of `group` (each module in src/backgrounds,
  * src/backgrounds/icons/flat or src/subjects), with or without a retry's query; any of the group's
  * modules without a name. */
-export const lazyChunk = (group: 'backgrounds' | 'icons' | 'subjects', name = '[^/]+'): RegExp =>
+export const lazyChunk = (group: LazyGroup, name = '[^/]+'): RegExp =>
   new RegExp(`/assets/lazy/${group}/${name}-[\\w-]{8}\\.js(\\?|$)`);
 
 /** The path of a lazy module's chunk in the build, for importing it into the page. */
-export function lazyChunkPath(group: 'backgrounds' | 'icons' | 'subjects', name: string): string {
+export function lazyChunkPath(group: LazyGroup, name: string): string {
   const dir = new URL(`../../dist/assets/lazy/${group}/`, import.meta.url);
   const file = readdirSync(dir).find((f) => lazyChunk(group, name).test(`/assets/lazy/${group}/${f}`));
   if (!file) throw new Error(`no ${group} chunk named ${name} in dist/`);

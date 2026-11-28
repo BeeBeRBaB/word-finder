@@ -489,8 +489,9 @@ export function resolveBackground(mode: string, art: string, theme: string, seed
   return from[makeRng(seed).int(from.length)];
 }
 
-/** A background's module, by its registry `file`, tried again under a new URL after a failure
- * (importer.js says why). Relative to this file, not the page. */
+/** A background's module, by its registry `file` (the module's name in src/backgrounds/, which
+ * names its built chunk in lazy.ts's map), tried again under a new URL after a failure
+ * (importer.ts says why). */
 export const importBackground: (file: string) => Promise<BackgroundModule> = retryingImport((file, query) => importLazy('backgrounds', file, query));
 
 /**

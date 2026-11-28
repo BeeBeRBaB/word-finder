@@ -1,0 +1,11 @@
+{
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": {
+    // DOM too: e2e specs pass callbacks that run in the page.
+    "lib": ["ES2023", "DOM", "DOM.Iterable"],
+    "types": ["node", "vite/client"],
+    // vite.config.ts names its import's .ts file, which Vite's native config loader needs.
+    "allowImportingTsExtensions": true
+  },
+  "include": ["src/vite-env.d.ts", "vite.config.ts", "playwright*.config.ts", "tools/vite/**/*.ts", "tests/**/*.ts"]
+}

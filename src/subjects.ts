@@ -21,7 +21,7 @@ export class SubjectLoadError extends Error {
   }
 }
 
-/** The real import, tried again under a new URL after a failure (importer.js says why). */
+/** The real import, tried again under a new URL after a failure (importer.ts says why). */
 const realImport = (): (category: string) => Promise<{ WORDS: Record<string,string>; }> => retryingImport((category, query) => importLazy('subjects', category, query));
 
 /**
@@ -56,7 +56,7 @@ export function makeSubjectLoader(importFn?: (category: string) => Promise<{ WOR
     if (!meta) throw new SubjectLoadError('unknown', id);
     const words = await fetchWords(meta.id, id);
     const raw = words[id];
-    // The module not having this key is a content bug that content.test.js catches
+    // The module not having this key is a content bug that content.test.ts catches
     // before it ships; treat it as unknown rather than crashing the boot.
     if (!raw) throw new SubjectLoadError('unknown', id);
     return { id, name: subjectName(id), category: meta.id, categoryName: meta.name, words: raw.split(',') };

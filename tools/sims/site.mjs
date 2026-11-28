@@ -1,7 +1,8 @@
 // Shared by the browser sims: a static server on a free port, this tree's Vite build in a temp dir
 // (what visitors get), a Vite dev server for sims that import internal modules in the page, and a
 // git ref exported to a temp dir so a sim can compare two builds. SITE=<dir> serves another built
-// site (a `vite build` output) instead of building this tree.
+// site (a `vite build` output) instead of building this tree. The content types and path handling
+// are tests/server.mjs's too, and the tsx shim is the screenshot tools'.
 import http from 'node:http';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -11,11 +12,36 @@ import { fileURLToPath } from 'node:url';
 
 export const REPO = fileURLToPath(new URL('../../', import.meta.url));
 
-const TYPES = {
-  '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript', '.mjs': 'text/javascript',
-  '.png': 'image/png', '.json': 'application/json', '.webmanifest': 'application/manifest+json',
-  '.woff2': 'font/woff2', '.woff': 'font/woff', '.txt': 'text/plain',
+/** Content types by extension, as GitHub Pages sends them; tests/server.mjs serves with it too. */
+export const MIME = {
+  '.html': 'text/html; charset=utf-8',
+  '.js': 'application/javascript; charset=utf-8',
+  '.mjs': 'application/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.json': 'application/json; charset=utf-8',
+  '.webmanifest': 'application/manifest+json; charset=utf-8',
+  '.txt': 'text/plain; charset=utf-8',
+  '.png': 'image/png',
+  '.svg': 'image/svg+xml',
+  '.woff': 'font/woff',
+  '.woff2': 'font/woff2',
 };
+
+/**
+ * A request's decoded URL path as a file path under the site root: a directory means its
+ * index.html, and no `..` climbs out of the root.
+ * @param {string} urlPath
+ */
+export function sitePath(urlPath) {
+  return path.normalize(urlPath.endsWith('/') ? urlPath + 'index.html' : urlPath).replace(/^(\.\.[/\\])+/, '');
+}
+
+/**
+ * An init script for a browser context driven from tsx: tsx compiles TypeScript (tests/viewport.ts,
+ * tests/e2e/helpers.ts) keeping function names through a `__name` helper, which a function sent
+ * to page.evaluate takes along but the page does not have. Pass to `context.addInitScript`.
+ */
+export const NAME_SHIM = 'globalThis.__name = (f) => f;';
 
 let built = '';
 /**
@@ -65,15 +91,14 @@ export async function serve(root = build(), { port = 0, cacheControl = 'no-store
       if (!p.startsWith(prefix + '/')) { res.writeHead(404); res.end(); return; }
       p = p.slice(prefix.length);
     }
-    if (p.endsWith('/')) p += 'index.html';
     const dir = typeof root === 'function' ? root() : root;
     // A root of null is a server that has gone away: offline, in every engine alike.
     if (dir === null) { req.socket.destroy(); return; }
-    const f = path.join(dir, path.normalize(p).replace(/^(\.\.[/\\])+/, ''));
+    const rel = sitePath(p), f = path.join(dir, rel);
     fs.readFile(f, (e, d) => {
       if (e) { res.writeHead(404); res.end(); return; }
-      res.writeHead(200, { 'content-type': TYPES[path.extname(f)] || 'application/octet-stream', 'cache-control': cacheControl });
-      res.end(rewrite ? rewrite(p, d) : d);
+      res.writeHead(200, { 'content-type': MIME[path.extname(f)] || 'application/octet-stream', 'cache-control': cacheControl });
+      res.end(rewrite ? rewrite(rel, d) : d);
     });
   });
   await new Promise((r) => srv.listen(port, () => r(undefined)));

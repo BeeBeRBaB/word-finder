@@ -9,7 +9,7 @@
 import { chromium } from '@playwright/test';
 import { mkdirSync } from 'node:fs';
 import { findRunsInGrid, dragCells } from '../tests/e2e/helpers.js';
-import { serve } from './sims/site.mjs';
+import { serve, NAME_SHIM } from './sims/site.mjs';
 
 const local = process.argv[2] === 'local' ? await serve() : null;
 const BASE = (local?.url ?? process.argv[2] ?? 'https://beeberbab.github.io/word-finder/').replace(/\/?$/, '/');
@@ -38,9 +38,7 @@ for (const s of SHOTS) {
     localStorage.setItem('wordfinder-theme', theme);
     localStorage.setItem('wordfinder-appearance', look);
   }, [s.theme, s.look]);
-  // tsx keeps function names through a `__name` helper, which the helpers' page.evaluate
-  // callbacks take along but the page does not have.
-  await ctx.addInitScript('globalThis.__name = (f) => f;');
+  await ctx.addInitScript(NAME_SHIM);
   const page = await ctx.newPage();
   await page.goto(`${BASE}?seed=7&subject=${s.subject}`);
   await page.locator('.cell').first().waitFor();

@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { openBoard, controlled, lazyChunkPath } from './helpers.js';
+import { openBoard, controlled, lazyChunkPath, ENTRY } from './helpers.js';
 
 import type { Page } from '@playwright/test';
 
@@ -74,7 +74,7 @@ test('icons, the entry chunk and fonts come from cache without reaching the serv
   expect(await page.evaluate(controlled)).toBe(true);
   const sw = await (await fetch(`${baseURL}/sw.js`)).text();
   const precached = [...sw.matchAll(/"url":"([^"]+)"/g)].map((m) => `/${m[1]}`);
-  const entry = precached.find((u) => /^\/assets\/index-[\w-]{8}\.js$/.test(u));
+  const entry = precached.find((u) => ENTRY.test(u));
   const latin = precached.find((u) => u.endsWith('.woff2'));
   // A Latin Extended font: not precached, so its first fetch is the one that caches it.
   const ext = await page.evaluate(() => [...document.styleSheets].flatMap((s) => [...s.cssRules].map((r) => {
@@ -93,26 +93,137 @@ test('icons, the entry chunk and fonts come from cache without reaching the serv
   for (const u of ['/icon-192.png', '/icon-512.png', entry as string, latin as string, extPath]) expect(after[u] ?? 0, u).toBe(before[u] ?? 0);
 });
 
-// Both directions. A file the page loads that is missing from the precache works online and breaks
-// only offline; a precached path the server lacks fails the whole install, and offline with it.
-test('every same-origin file the app loads is precached or lazy, and every precached file exists', async ({ page, baseURL }) => {
+// Both directions. A file the page loads that is missing from the manifest works online and breaks
+// only offline; a listed path the server lacks fails the whole install (or, for a lazy chunk, the
+// fallback a renamed chunk gets), and offline with it.
+test('every same-origin file the app loads is precached or lazy, and every listed file exists', async ({ page, baseURL }) => {
   await page.goto('/?subject=nature/birds', { waitUntil: 'networkidle' });
   await page.locator('.cell').first().waitFor();
   const sw = await (await fetch(`${baseURL}/sw.js`)).text();
-  const precached = new Set([...sw.matchAll(/"url":"([^"]+)"/g)].map((m) => `/${m[1]}`));
-  expect(precached.has('/index.html')).toBe(true);
+  // Lazy chunks are listed too, so the worker knows this build's name for each, but only the shell
+  // is precached.
+  const listed = [...sw.matchAll(/"url":"([^"]+)"/g)].map((m) => `/${m[1]}`);
+  const isLazy = (p: string) => p.startsWith('/assets/lazy/');
+  const shell = new Set(listed.filter((p) => !isLazy(p)));
+  expect(shell.has('/index.html')).toBe(true);
   const origin = new URL(page.url()).origin;
   const loaded: string[] = await page.evaluate(() => performance.getEntriesByType('resource').map((e) => e.name));
-  const missing = loaded.map((u) => new URL(u)).filter((u) => u.origin === origin).map((u) => u.pathname)
+  const paths = loaded.map((u) => new URL(u)).filter((u) => u.origin === origin).map((u) => u.pathname);
+  const missing = paths
     // Lazy chunks are cached on first use (sw.spec's first test), like the fonts outside Latin.
-    .filter((p) => !p.startsWith('/assets/lazy/') && !(p.endsWith('.woff2') && !/-latin-\d+-normal-/.test(p))
-      && !/^\/(sw\.js|__\w+)$/.test(p) && !precached.has(p));
+    .filter((p) => !isLazy(p) && !(p.endsWith('.woff2') && !/-latin-\d+-normal-/.test(p))
+      && !/^\/(sw\.js|__\w+)$/.test(p) && !shell.has(p));
   expect(missing, `loaded but not precached: ${missing.join(', ')}`).toEqual([]);
-  // Nothing lazy in the shell: precaching every pool and background would put them in every install.
-  expect([...precached].filter((p) => p.startsWith('/assets/lazy/'))).toEqual([]);
+  const unlisted = paths.filter((p) => isLazy(p) && !listed.includes(p));
+  expect(unlisted, `lazy chunks missing from the manifest: ${unlisted.join(', ')}`).toEqual([]);
+  // Nothing lazy in the precache: precaching every pool and background would put them in every
+  // install.
+  await page.evaluate(() => navigator.serviceWorker.ready);
+  const precached = Object.entries(await cached(page)).filter(([k]) => k.includes('precache')).flatMap(([, urls]) => urls);
+  expect(precached.map((u) => new URL(u).pathname)).toContain('/index.html');
+  expect(precached.filter((u) => new URL(u).pathname.startsWith('/assets/lazy/'))).toEqual([]);
   const absent: string[] = [];
-  for (const p of precached) if ((await fetch(`${baseURL}${p}`)).status !== 200) absent.push(p);
+  for (const p of listed) if ((await fetch(`${baseURL}${p}`)).status !== 200) absent.push(p);
   expect(absent).toEqual([]);
+});
+
+/** Puts `entries` (cache name to URL path and body) into the origin's caches from a page no worker
+ * controls yet: a file in scope, where no script registers one. */
+async function seedCaches(page: Page, entries: Record<string, Record<string, string>>): Promise<void> {
+  await page.goto('/icon-192.png');
+  await page.evaluate(async (entries) => {
+    for (const [name, files] of Object.entries(entries)) {
+      const c = await caches.open(name);
+      for (const [path, body] of Object.entries(files)) {
+        await c.put(location.origin + path, new Response(body, { headers: { 'Content-Type': 'text/javascript' } }));
+      }
+    }
+  }, entries);
+}
+const LEGACY = {
+  'wordfinder-v31': { '/src/x.js': 'export const x = 1;' },
+  'wordfinder-subjects': { '/src/subjects/x.js': 'export const WORDS = {};' },
+  'other-site-v1': { '/other/': 'theirs' },
+};
+const legacyLeft = (page: Page) => page.evaluate(async () => (await caches.keys())
+  .filter((k) => ['wordfinder-v31', 'wordfinder-subjects', 'other-site-v1'].includes(k)).sort());
+
+// The hand-written worker's caches go once this build's worker controls the page, and only
+// Word Finder's: every Pages site on the account shares the origin.
+test('the pre-Vite caches go once this build controls the only page, and other sites\' stay', async ({ page }) => {
+  await seedCaches(page, LEGACY);
+  expect(await legacyLeft(page)).toEqual(['other-site-v1', 'wordfinder-subjects', 'wordfinder-v31']);
+  await openBoard(page, '/?subject=nature/birds');
+  expect(await page.evaluate(controlled)).toBe(true);
+  await expect.poll(() => legacyLeft(page)).toEqual(['other-site-v1']);
+});
+
+// Another window may be a page of the old build, still importing modules from those caches.
+test('the pre-Vite caches stay while a second page is open, and go once it closes', async ({ page, context }) => {
+  // Neither page registers the worker until the test says so, so both are open when it takes over.
+  await context.addInitScript(() => {
+    const real = ServiceWorkerContainer.prototype.register;
+    ServiceWorkerContainer.prototype.register = function (this: ServiceWorkerContainer, ...args: Parameters<typeof real>) {
+      return (window as unknown as { allowSW?: boolean }).allowSW ? real.apply(this, args) : new Promise<ServiceWorkerRegistration>(() => {});
+    };
+  });
+  await seedCaches(page, LEGACY);
+  await openBoard(page, '/?subject=nature/birds');
+  const second = await context.newPage();
+  await openBoard(second, '/?subject=nature/trees');
+  await page.evaluate(() => { (window as unknown as { allowSW?: boolean }).allowSW = true; });
+  expect(await page.evaluate(controlled)).toBe(true);
+  await expect.poll(() => second.evaluate(() => !!navigator.serviceWorker.controller)).toBe(true);
+  // Both pages have asked by now (each on its controllerchange); give the worker time to act.
+  await page.waitForTimeout(1000);
+  expect(await legacyLeft(page)).toEqual(['other-site-v1', 'wordfinder-subjects', 'wordfinder-v31']);
+  await second.close();
+  await page.reload();
+  await page.locator('.cell').first().waitFor();
+  await expect.poll(() => legacyLeft(page)).toEqual(['other-site-v1']);
+});
+
+// The old /src/ route serves pages of the pre-Vite build from its own caches; another site's cache
+// on the same origin may hold a file at the same path.
+test('the old /src/ route never answers from another site\'s cache', async ({ page }) => {
+  await seedCaches(page, { 'other-site-v1': { '/src/foo.js': 'export const owner = "other";' } });
+  await openBoard(page, '/?subject=nature/birds');
+  expect(await page.evaluate(controlled)).toBe(true);
+  const res = await page.evaluate(() => fetch('/src/foo.js').then(async (r) => ({ status: r.status, body: await r.text() })));
+  expect(res.body).not.toContain('other');
+  expect(res.status).toBe(404);
+});
+
+// The navigation route answers the page itself; any other file opened as a page is that file. The
+// precached ones (the manifest, the icons) would be anyway, since the precache's route comes
+// first; a lazy chunk, an unprecached font or a 404 reaches the navigation route.
+test('a navigation to a file other than the page gets that file, not index.html', async ({ page }) => {
+  await openBoard(page, '/?subject=nature/birds');
+  expect(await page.evaluate(controlled)).toBe(true);
+  const manifest = await page.goto('/manifest.webmanifest');
+  expect(manifest?.headers()['content-type']).toContain('manifest+json');
+  expect(JSON.parse(await manifest?.text() ?? '').name).toBeTruthy();
+  const chunk = await page.goto(lazyChunkPath('subjects', 'space'));
+  expect(chunk?.headers()['content-type']).toContain('javascript');
+  expect(await chunk?.text()).toContain('WORDS');
+  const missing = await page.goto('/no-such-file.txt');
+  expect(missing?.status()).toBe(404);
+  expect(await page.evaluate(() => !!navigator.serviceWorker.controller)).toBe(true);
+});
+
+// A page of an older build asks for a chunk under the name that build gave it; once a deploy has
+// renamed it, the server 404s and the worker serves this build's chunk of the same module.
+test('a lazy chunk asked for under another build\'s hash loads this build\'s chunk', async ({ page }) => {
+  await openBoard(page, '/?subject=nature/birds');
+  expect(await page.evaluate(controlled)).toBe(true);
+  const now = lazyChunkPath('subjects', 'space');
+  const hash = /-([\w-]{8})\.js$/.exec(now)?.[1];
+  const fake = hash === 'Zz0_-9aB' ? 'Yy1-_8cD' : 'Zz0_-9aB';
+  const old = now.replace(`-${hash}.js`, `-${fake}.js`);
+  const load = (u: string) => page.evaluate((u) => import(u).then((m) => Object.keys(m.WORDS).length, (e) => String(e)), u);
+  expect(await load(old)).toBeGreaterThan(0);
+  // A module this build does not have still fails.
+  expect(typeof await load('/assets/lazy/subjects/no-such-pool-Zz0_-9aB.js')).toBe('string');
 });
 
 // A deploy changes index.html's revision. Installed with the browser's HTTP cache still holding

@@ -1,11 +1,11 @@
 // Word pools for the Jobs category. Data, not logic.
 //
-// Loaded LAZILY by src/subjects.js and never imported statically, which is the whole
+// Loaded LAZILY by src/subjects.ts and never imported statically, which is the whole
 // reason the catalog exists as a separate names-only module: the picker needs 600
 // names, and a player needs the one category they chose. Keep it that way — a static
 // import of this file anywhere in src/ would pull every word into the precached shell.
 //
-// Contract, enforced by tests/unit/content.test.js: 40+ words per subject, bare
+// Contract, enforced by tests/unit/content.test.ts: 40+ words per subject, bare
 // uppercase A-Z, 3-12 letters, no duplicates, and enough in every length bucket for
 // both board presets to deal from. Short words are the scarce ones; write those first.
 export const WORDS: Record<string,string> = {

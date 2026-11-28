@@ -1,4 +1,4 @@
-// The end-of-level score card: scoring.js's breakdown revealed a line at a time, then a
+// The end-of-level score card: scoring.ts's breakdown revealed a line at a time, then a
 // countdown to the next level. Every timer and frame is owned here and stops on cancel().
 
 import type { Breakdown } from './scoring.js';
@@ -177,7 +177,7 @@ export function playBreakdown(host: HTMLElement, breakdown: Breakdown, opts: Pla
     announce();
     skipBtn.hidden = true;
     next.hidden = false;
-    // The reveal is over, and a hidden page holds the countdown (main.js), never pauses it.
+    // The reveal is over, and a hidden page holds the countdown (main.ts), never pauses it.
     doc.removeEventListener('visibilitychange', onVisibility);
     if (auto && !held) {
       ticking = true;

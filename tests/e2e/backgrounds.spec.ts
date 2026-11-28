@@ -439,7 +439,7 @@ test('the subject backgrounds draw their category\'s icons in their own colours,
   });
   await page.setViewportSize({ width: 1280, height: 800 });
   const loaded: string[] = [];
-  page.on('requestfinished', r => { const m = r.url().match(/\/assets\/lazy\/icons\/([a-z]+)-[\w-]{8}\.js/); if (m) loaded.push(m[1]); });
+  page.on('requestfinished', r => { const m = lazyChunk('icons', '([a-z]+)').exec(r.url()); if (m) loaded.push(m[1]); });
   await page.goto('/?seed=1&subject=animals/dogs');
   await expect.poll(() => painted(page, '#bg > canvas')).toBe(true);
   // Its category's drawings alone.
@@ -466,7 +466,7 @@ test('Subject motion runs the motion its subject is mapped to, and a new subject
   await page.setViewportSize({ width: 1280, height: 800 });
   const loaded: string[] = [];
   const motions = new Set((Object.values(MOTIONS) as string[]));
-  page.on('requestfinished', r => { const m = r.url().match(/\/assets\/lazy\/backgrounds\/([a-z-]+)-[\w-]{8}\.js/); if (m && motions.has(m[1])) loaded.push(m[1]); });
+  page.on('requestfinished', r => { const m = lazyChunk('backgrounds', '([a-z-]+)').exec(r.url()); if (m && motions.has(m[1])) loaded.push(m[1]); });
   const moduleOf = (subject: string) => MOTIONS[(motionFor(subject) as keyof typeof MOTIONS)];
   expect(moduleOf('nature/fish')).not.toBe(moduleOf('space/rockets'));
   await page.goto('/?seed=1&subject=nature/fish');
