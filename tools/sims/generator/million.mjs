@@ -2,9 +2,9 @@
 // cores. Counts throws, misspelled placements, touching parallel words, direction balance,
 // cell coverage and nondeterminism. Exits 1 if any board throws, misspells, touches, skips or
 // overloads a direction, or replays differently.
-//   node tools/sims/generator/million.mjs                 1667 seeds x 600 subjects ~ 1M boards per preset
-//   SEEDS=20 LEVEL=hard PRESETS=compact node tools/sims/generator/million.mjs
-//   SRC=/path/to/other/src node tools/sims/generator/million.mjs     a baseline or planted copy
+//   npx tsx tools/sims/generator/million.mjs                 1667 seeds x 600 subjects ~ 1M boards per preset
+//   SEEDS=20 LEVEL=hard PRESETS=compact npx tsx tools/sims/generator/million.mjs
+//   SRC=/path/to/other/src npx tsx tools/sims/generator/million.mjs     a baseline or planted copy
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';

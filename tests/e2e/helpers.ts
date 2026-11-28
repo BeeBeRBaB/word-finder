@@ -1,4 +1,5 @@
 import type { Page } from '@playwright/test';
+import { readdirSync } from 'node:fs';
 import type { Selection } from '../../src/puzzle.js';
 
 /** Waits for the board: the deal lands after `load`, so a navigation alone does not mean one. */
@@ -170,4 +171,35 @@ export async function pickBackground(page: Page, id: string) {
   const drop = page.locator('#bgdrop');
   if (await drop.getAttribute('aria-expanded') !== 'true') await drop.click();
   await page.locator(`#bgmenu .bgtile[data-bg="${id}"]`).click();
+}
+
+/** Runs a test in the `dev` project, on the Vite dev server: for a test that imports one of the
+ * app's modules into the page from /src/, which the production build has no URL for. */
+export const DEV = { tag: '@dev' };
+
+/** The built entry chunk, dist/assets/index-<hash>.js. Blocking it leaves only index.html's
+ * inline scripts running. */
+export const ENTRY = /\/assets\/index-[\w-]{8}\.js$/;
+
+/** The built URL of the lazily loaded module `name` of `group` (each module in src/backgrounds,
+ * src/backgrounds/icons/flat or src/subjects), with or without a retry's query; any of the group's
+ * modules without a name. */
+export const lazyChunk = (group: 'backgrounds' | 'icons' | 'subjects', name = '[^/]+'): RegExp =>
+  new RegExp(`/assets/lazy/${group}/${name}-[\\w-]{8}\\.js(\\?|$)`);
+
+/** The path of a lazy module's chunk in the build, for importing it into the page. */
+export function lazyChunkPath(group: 'backgrounds' | 'icons' | 'subjects', name: string): string {
+  const dir = new URL(`../../dist/assets/lazy/${group}/`, import.meta.url);
+  const file = readdirSync(dir).find((f) => lazyChunk(group, name).test(`/assets/lazy/${group}/${f}`));
+  if (!file) throw new Error(`no ${group} chunk named ${name} in dist/`);
+  return `/assets/lazy/${group}/${file}`;
+}
+
+/** Registers the page's own service worker and waits for it to take control; whether it did.
+ * Run in the page. */
+export async function controlled(): Promise<boolean> {
+  await navigator.serviceWorker.register('./sw.js');
+  await navigator.serviceWorker.ready;
+  for (let i = 0; i < 40 && !navigator.serviceWorker.controller; i++) await new Promise(r => setTimeout(r, 250));
+  return !!navigator.serviceWorker.controller;
 }

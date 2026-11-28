@@ -1,15 +1,15 @@
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
-import { scoreLevel, formatClock, SCORING } from '../../src/scoring.js';
+import { scoreLevel, formatClock, SCORING, type LineKey, type Breakdown as ScoreBreakdown } from '../../src/scoring.js';
 import { makeRng } from '../../src/rng.js';
 
-const ORDER = ['words', 'streak', 'difficulty', 'time', 'reveals', 'complete', 'perfect'];
+const ORDER: LineKey[] = ['words', 'streak', 'difficulty', 'time', 'reveals', 'complete', 'perfect'];
 
 const find = (word: string, at: number) => ({ word, at, revealed: false });
 const reveal = (word: string, at: number) => ({ word, at, revealed: true });
 
-const line = (b: any, key: string) => b.lines.find((l: any) => l.key === key);
-const points = (b: any) => Object.fromEntries(b.lines.map((l: any) => [l.key, l.points]));
+const line = (b: ScoreBreakdown, key: string) => b.lines.find((l) => l.key === key)!;
+const points = (b: ScoreBreakdown) => Object.fromEntries(b.lines.map((l) => [l.key, l.points]));
 
 // Six words; CAT, LION, TIGER chain; HYENA revealed; ZEBRA after a gap; GIRAFFE chains again.
 const EXAMPLE = [
@@ -160,16 +160,16 @@ test('an empty level is one zero line', () => {
 test('bad input degrades instead of throwing', () => {
   const ok = scoreLevel({ events: [find('CAT', 0)], elapsedMs: 0, difficulty: 'normal', wordCount: 1 });
   for (const d of ['bogus', undefined, 'toString', 'constructor']) {
-    assert.equal(scoreLevel({ events: [find('CAT', 0)], elapsedMs: 0, difficulty: (d as any), wordCount: 1 }).total,
+    assert.equal(scoreLevel({ events: [find('CAT', 0)], elapsedMs: 0, difficulty: (d as never), wordCount: 1 }).total,
       ok.total, `difficulty ${d} falls back to normal`);
   }
   for (const t of [-5000, NaN, undefined, '9']) {
-    const b = scoreLevel({ events: [find('CAT', 0)], elapsedMs: (t as any), difficulty: 'normal', wordCount: 1 });
+    const b = scoreLevel({ events: [find('CAT', 0)], elapsedMs: (t as never), difficulty: 'normal', wordCount: 1 });
     assert.equal(b.stats.elapsedMs, 0);
     assert.equal(b.total, ok.total, `elapsed ${t} counts as 0`);
   }
   const odd = scoreLevel({
-    events: ([null, 7, { at: NaN }, { word: 42, at: -1 }, find('CAT', NaN), find('DOG', 5), find('CAT', 6)] as any),
+    events: ([null, 7, { at: NaN }, { word: 42, at: -1 }, find('CAT', NaN), find('DOG', 5), find('CAT', 6)] as never),
     elapsedMs: 0, difficulty: 'easy', wordCount: 5,
   });
   assert.equal(odd.stats.found, 5, 'two wordless finds, then CAT, DOG and CAT again');
@@ -184,7 +184,7 @@ test('bad input degrades instead of throwing', () => {
   const over = scoreLevel({ events: [find('CAT', 0), find('DOG', 1), find('CAT', 2)], elapsedMs: 0, difficulty: 'easy', wordCount: 2 });
   assert.equal(over.complete, false);
   assert.deepEqual(over.lines.map(l => l.key), ['words', 'streak']);
-  assert.equal(scoreLevel({ events: (null as any), elapsedMs: 0, difficulty: 'easy', wordCount: 3 }).total, 0);
+  assert.equal(scoreLevel({ events: (null as never), elapsedMs: 0, difficulty: 'easy', wordCount: 3 }).total, 0);
   for (const n of [0, -1, 2.5, NaN]) {
     const b = scoreLevel({ events: [], elapsedMs: 0, difficulty: 'easy', wordCount: n });
     assert.equal(b.complete, false, `wordCount ${n} never completes`);

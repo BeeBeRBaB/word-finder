@@ -222,7 +222,7 @@ test('a throwing store degrades silently', () => {
     getItem() { throw new Error('SecurityError'); },
     setItem() { throw new Error('QuotaExceeded'); },
   };
-  let p: ReturnType<typeof makeProgress>;
+  let p!: ReturnType<typeof makeProgress>;
   assert.doesNotThrow(() => { p = makeProgress(bad); });
   assert.doesNotThrow(() => p.addSolve());
   assert.doesNotThrow(() => p.noteDraw('a/b', POOL, ['AAA']));

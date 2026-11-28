@@ -17,7 +17,7 @@ for (const [i, bg] of BACKGROUNDS.filter(b => b.file).entries()) {
   tile.append(host, card, label);
   tiles.append(tile);
   try {
-    const mod = await import(`../../../src/backgrounds/${bg.file}.js`);
+    const mod = await import(`../../../src/backgrounds/${bg.file}.ts`);
     label.textContent = `${i + 1}. ${bg.name} (${bg.id})`;
     mod.start(host, { colors, dark, reducedMotion: q.has('rm'), subject: 'nature/trees' });
   } catch (err) {

@@ -1,27 +1,21 @@
-// Mounts the score card in the real win card and screenshots / measures it. Starts its own server
-// and writes PNGs to .shots/scorecard/ (gitignored), or to SHOTS_DIR.
+// Mounts the score card in the real win card and screenshots / measures it. Starts its own Vite dev
+// server (the page imports src/scorecard.ts and src/scoring.ts, which the build bundles away) and
+// writes PNGs to .shots/scorecard/ (gitignored), or to SHOTS_DIR.
 //   node tools/levels-review/scorecard-drive.mjs [--mode=shots|behaviour|wipe|extra] [--themes=default,grove]
 import { chromium } from '@playwright/test';
-import { spawn } from 'node:child_process';
 import { mkdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { dev } from '../sims/site.mjs';
 
-const PORT = Number(process.env.PORT || 5291);   // not 5173: never fight a dev server already up
-const BASE = `http://localhost:${PORT}/?subject=nature/birds`;
+const server = await dev();
+const BASE = `${server.url}/?subject=nature/birds`;
 const OUT = process.env.SHOTS_DIR || fileURLToPath(new URL('../../.shots/scorecard', import.meta.url));
 mkdirSync(OUT, { recursive: true });
-const server = spawn(process.execPath, [fileURLToPath(new URL('../../tests/server.mjs', import.meta.url))], {
-  env: { ...process.env, PORT: String(PORT) }, stdio: 'ignore',
-});
-for (let i = 0; i < 100; i++) {
-  try { await fetch(`http://localhost:${PORT}/index.html`); break; } catch { await new Promise((r) => setTimeout(r, 50)); }
-}
 const W = ['SPARROW','ROBIN','EAGLE','HERON','FINCH','OWL','PELICAN','WREN','CRANE','SWALLOW','MAGPIE','KESTREL'];
 const args = process.argv.slice(2);
 const only = (k) => args.find(a => a.startsWith(`--${k}=`))?.split('=')[1];
 
 const browser = await chromium.launch();
-process.on('exit', () => server.kill());
 
 /** @param {{w:number,h:number,theme:string,look:string,motion?:string}} o */
 async function open(o) {
@@ -47,8 +41,8 @@ async function open(o) {
 /** @param {import('playwright').Page} page @param {'pos'|'neg'} sign @param {object} opts */
 async function mount(page, sign, opts = {}) {
   await page.evaluate(async ({ sign, opts, W }) => {
-    const { playBreakdown } = await import('/src/scorecard.js');
-    const { scoreLevel } = await import('/src/scoring.js');
+    const { playBreakdown } = await import('/src/scorecard.ts');
+    const { scoreLevel } = await import('/src/scoring.ts');
     const bd = sign === 'pos'
       ? scoreLevel({ events: W.map((w, i) => ({ word: w, at: 9000 * (i + 1), revealed: i === 7 })), elapsedMs: 118000, difficulty: 'normal', wordCount: 12 })
       : scoreLevel({ events: W.map((w, i) => ({ word: w, at: 40000 * (i + 1), revealed: i >= 3 })), elapsedMs: 900000, difficulty: 'hard', wordCount: 12 });
@@ -221,4 +215,4 @@ if (mode === 'extra') {
   }
 }
 await browser.close();
-server.kill();
+await server.close();

@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { findWordInGrid, findAndDrag, dragCells, blockServiceWorker, openBoard } from './helpers.js';
+import { findWordInGrid, findAndDrag, dragCells, blockServiceWorker, openBoard, lazyChunk, ENTRY } from './helpers.js';
 import { CATEGORIES } from '../../src/catalog.js';
 import { buildPuzzle } from '../../src/puzzle.js';
 import { makeRng } from '../../src/rng.js';
@@ -37,7 +37,7 @@ test('a failed deal from the win card tells the player, rather than leaving a st
     // inside that range regardless of n, so this always picks the LAST category.
     Math.random = () => 1 - 1 / (2 * n);
   }, CATEGORIES.length);
-  await page.route(`**/src/subjects/${target}.js`, route => route.abort());
+  await page.route(lazyChunk('subjects', target), route => route.abort());
 
   await openBoard(page, '/?seed=1&subject=nature/birds');
   for (const el of await page.locator('.w').all()) {
@@ -136,11 +136,11 @@ test('the visible copy talks about games and subjects, never topics or themes', 
 // The boot gate holds the first paint until the board is laid out, which took CLS from
 // 0.66 to 0.002 — the shell used to paint portrait with a 0-size grid, then JS flipped
 // orientation and sized it, moving #gridbox, #hdr and #side at once. The gate is only
-// safe if it opens even when main.js never arrives, or a degraded page becomes a blank
+// safe if it opens even when main.ts never arrives, or a degraded page becomes a blank
 // one. The inline script's own timeout is what guarantees that, so pin it here.
 test('the boot gate opens even when the module never loads', async ({ page }) => {
   await blockServiceWorker(page);
-  await page.route('**/src/main.js', route => route.abort());
+  await page.route(ENTRY, route => route.abort());
   await page.goto('/?seed=1&subject=nature/birds');
   await expect(page.locator('#app')).toBeHidden();
   await expect(page.locator('#app')).toBeVisible({ timeout: 8000 });
@@ -154,7 +154,7 @@ test('the boot gate opens even when the module never loads', async ({ page }) =>
 // the finally it is supposed to guard.
 test('the boot gate opens when the deal fails, showing the reason', async ({ page }) => {
   await blockServiceWorker(page);
-  await page.route('**/src/subjects/nature.js', route => route.abort());
+  await page.route(lazyChunk('subjects', 'nature'), route => route.abort());
   await page.goto('/?seed=1&subject=nature/birds');
   await expect(page.locator('#app')).toBeVisible({ timeout: 1500 });
   await expect(page.locator('#subject')).toHaveText('Offline');

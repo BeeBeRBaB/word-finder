@@ -2,14 +2,18 @@
 // Retakes the README screenshots in docs/screenshots/ from the live site, each in a fresh
 // context with the service worker blocked, so they show the deployed build and not a cache.
 //
-// Usage: node tools/readme-shots.mjs [base-url]   (default: the GitHub Pages site)
+// Usage: npx tsx tools/readme-shots.mjs [base-url]   (default: the GitHub Pages site)
+//        npx tsx tools/readme-shots.mjs local        this tree's Vite build, served locally
+//        OUT=<dir> writes there instead of docs/screenshots/
 
 import { chromium } from '@playwright/test';
 import { mkdirSync } from 'node:fs';
 import { findRunsInGrid, dragCells } from '../tests/e2e/helpers.js';
+import { serve } from './sims/site.mjs';
 
-const BASE = (process.argv[2] ?? 'https://beeberbab.github.io/word-finder/').replace(/\/?$/, '/');
-const OUT = new URL('../docs/screenshots/', import.meta.url);
+const local = process.argv[2] === 'local' ? await serve() : null;
+const BASE = (local?.url ?? process.argv[2] ?? 'https://beeberbab.github.io/word-finder/').replace(/\/?$/, '/');
+const OUT = process.env.OUT ? new URL(`file://${process.env.OUT.replace(/\/?$/, '/')}`) : new URL('../docs/screenshots/', import.meta.url);
 mkdirSync(OUT, { recursive: true });
 
 /** @typedef {{file:string, w:number, h:number, theme:string, look:string, subject:string,
@@ -34,6 +38,9 @@ for (const s of SHOTS) {
     localStorage.setItem('wordfinder-theme', theme);
     localStorage.setItem('wordfinder-appearance', look);
   }, [s.theme, s.look]);
+  // tsx keeps function names through a `__name` helper, which the helpers' page.evaluate
+  // callbacks take along but the page does not have.
+  await ctx.addInitScript('globalThis.__name = (f) => f;');
   const page = await ctx.newPage();
   await page.goto(`${BASE}?seed=7&subject=${s.subject}`);
   await page.locator('.cell').first().waitFor();
@@ -61,3 +68,4 @@ for (const s of SHOTS) {
   await ctx.close();
 }
 await browser.close();
+local?.close();

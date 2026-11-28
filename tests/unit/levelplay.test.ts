@@ -23,10 +23,10 @@ const loadCategory = async (id: string) => {
 const WORDS = ['ROBIN', 'WREN', 'OWL'];
 
 /** A promise and the functions that settle it. */
-function deferred() {
-  let resolve: (v?: any) => void = (): void => {};
-  let reject: (e: any) => void = (): void => {};
-  const promise = new Promise((res, rej) => { resolve = res; reject = rej; });
+function deferred<T = void>() {
+  let resolve: (v: T) => void = (): void => {};
+  let reject: (e: unknown) => void = (): void => {};
+  const promise = new Promise<T>((res, rej) => { resolve = res; reject = rej; });
   return { promise, resolve, reject };
 }
 
@@ -37,12 +37,12 @@ function fakeCloud() {
   const c = {
     enabled: true,
     docs,
-    /** @type {unknown[]} */ saves: [],
+    saves: [] as unknown[],
     loads: 0,
-    /** @type {null | (() => Promise<void>)} */ loadGate: null,
-    /** @type {null | (() => Promise<void>)} */ saveGate: null,
-    /** @type {CloudError|null} */ loadError: null,
-    /** @type {CloudError|null} */ saveError: null,
+    loadGate: null as null | (() => Promise<unknown>),
+    saveGate: null as null | (() => Promise<unknown>),
+    loadError: null as CloudError|null,
+    saveError: null as CloudError|null,
     session: () => session,
     async signIn(u: string) { session = { uid: `uid-${u}`, username: u }; return session; },
     async signUp(u: string) { session = { uid: `uid-${u}`, username: u }; return session; },
@@ -65,18 +65,22 @@ function fakeCloud() {
   return c;
 }
 
+/** What the tests read back from a saved account document. */
+type CloudDoc = { v: number; level: number; current: { size: number; difficulty: string; elapsedMs: number; events: { word: string }[] } };
+const docOf = (c: ReturnType<typeof fakeCloud>, uid: string) => c.docs.get(uid) as CloudDoc;
+
 function setup(over: object = {}) {
   const cloud = fakeCloud();
   const store = memStore();
   let t = 1000;
-  const clock = { now: () => t, /** @param {number} ms */ tick: (ms) => { t += ms; } };
+  const clock = { now: () => t, tick: (ms: number) => { t += ms; } };
   const play = makeLevelPlay({ cloud, store, clock: clock.now, now: () => 1700000000000, random: () => 0.25, ...over });
   return { cloud, store, clock, play };
 }
 
 const settle = () => new Promise(r => setImmediate(r));
 /** Fails instead of hanging the suite, since node:test has no timeout of its own. */
-const within = <T>(p: Promise<T>, what: string): Promise<T> => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error(`${what} never settled`)), 500))]);
+const within = <T>(p: Promise<T>, what: string): Promise<T> => Promise.race([p, new Promise<never>((_, rej) => setTimeout(() => rej(new Error(`${what} never settled`)), 500))]);
 
 test('signed out, there is nothing to deal, time or bank', async () => {
   const { play } = setup();
@@ -117,7 +121,7 @@ test('a cloud copy from a newer build is kept, not written over', async () => {
   cloud.docs.set('uid-ana', { v: 2, level: 40, points: 9000 });
   await play.signIn('ana', 'secret1');
   assert.equal(cloud.saves.length, 0);
-  assert.equal((cloud.docs.get('uid-ana') as any).v, 2);
+  assert.equal(docOf(cloud, 'uid-ana').v, 2);
   assert.equal(play.status().error, 'server');
 });
 
@@ -128,7 +132,7 @@ test('a device further on than the cloud saves its copy up', async () => {
   cloud.docs.set('uid-ana', { ...newProgress(9), level: 3 });
   await play.signIn('ana', 'secret1');
   assert.equal(play.progress()?.level, 5);
-  assert.equal((cloud.docs.get('uid-ana') as any).level, 5);
+  assert.equal(docOf(cloud, 'uid-ana').level, 5);
 });
 
 test('a second account on this device never inherits the first one\'s progress', async () => {
@@ -138,7 +142,7 @@ test('a second account on this device never inherits the first one\'s progress',
   await play.signUp('bo', 'secret1');
   assert.equal(play.progress()?.level, 1);
   assert.equal(play.progress()?.points, 0);
-  assert.equal((cloud.docs.get('uid-bo') as any).level, 1);
+  assert.equal(docOf(cloud, 'uid-bo').level, 1);
 });
 
 test('boot picks up a session the device already has', async () => {
@@ -257,7 +261,7 @@ test('a banked level is saved to the cloud by finish(), with no save under way t
   assert.equal(play.status().pending, true);
   await done?.saved;
   assert.equal(play.status().pending, false, 'saved has waited for the save');
-  assert.equal((cloud.docs.get('uid-ana') as any).level, 2);
+  assert.equal(docOf(cloud, 'uid-ana').level, 2);
   assert.deepEqual(cloud.docs.get('uid-ana'), play.progress());
 });
 
@@ -275,7 +279,7 @@ test('pause() settles once its save has landed, so the board can hear what the c
   assert.equal(settled, false, 'the save is still on its way');
   gate.resolve();
   await within(paused, 'pause');
-  assert.equal((cloud.docs.get('uid-ana') as any).current.events.length, 1);
+  assert.equal(docOf(cloud, 'uid-ana').current.events.length, 1);
   await within(play.pause(), 'a second pause, with nothing to save');
 });
 
@@ -331,7 +335,7 @@ test('a sync keeps one game of a level: another device\'s on a smaller board win
   assert.equal(play.playing(), null, 'this board is not the level any more');
   assert.equal(play.lost(deal), 'moved');
   assert.deepEqual(play.progress()?.current, phone, 'the phone\'s finds are kept, and not mixed with this board\'s');
-  assert.equal((cloud.docs.get('uid-ana') as any).current.size, 10, 'and the cloud keeps them');
+  assert.equal(docOf(cloud, 'uid-ana').current.size, 10, 'and the cloud keeps them');
   assert.equal(play.note('WREN', false), false);
   assert.deepEqual(await play.deal(IDS, loadCategory, 'easy'), { ...deal, size: 10 }, 'dealt again on the phone\'s board');
   // Brought back on this board, as Undo does, it is not that level: the phone's game stays.
@@ -366,7 +370,7 @@ test('on one board size a device keeps its own game of a level over another diff
   await play.sync();
   assert.equal(play.playing(), deal);
   assert.deepEqual(play.events().map(e => e.word), ['OWL']);
-  assert.equal((cloud.docs.get('uid-ana') as any).current.difficulty, 'hard');
+  assert.equal(docOf(cloud, 'uid-ana').current.difficulty, 'hard');
   // So does one saved by a build that did not keep its board size.
   const old = setup();
   await old.play.signUp('ana', 'secret1');
@@ -384,14 +388,14 @@ test('on one board size a device keeps its own game of a level over another diff
   await phone.pause();
   await phone.sync();
   assert.equal(phone.playing(), d, 'a phone keeps its own game over the larger board\'s');
-  const kept = (cloud.docs.get('uid-ana') as any).current;
-  assert.deepEqual([kept.size, kept.events.map((e: any) => e.word)], [13, ['OWL']], 'opening it there ends nothing');
+  const kept = docOf(cloud, 'uid-ana').current;
+  assert.deepEqual([kept.size, kept.events.map((e) => e.word)], [13, ['OWL']], 'opening it there ends nothing');
   assert.deepEqual(phone.resumable(d.subject, d.seed, 10), { level: 1, subject: d.subject, seed: d.seed, difficulty: 'hard' },
     'its board is still the level after a reload');
   assert.equal(phone.resumable(d.subject, d.seed, 13)?.level, 1);
   phone.note('ROBIN', false);
   await phone.sync();
-  assert.equal((cloud.docs.get('uid-ana') as any).current.size, 10);
+  assert.equal(docOf(cloud, 'uid-ana').current.size, 10);
   await play.sync();
   assert.equal(play.playing(), null, 'and the larger board lets it go');
   assert.equal(play.resumable(d.subject, d.seed, 13), null);
@@ -412,8 +416,8 @@ test('a level saved on a larger board starts over on a smaller one, and its game
   await play.sync();
   assert.equal(play.playing(), deal, 'not let go for the larger board\'s game, which has more finds');
   assert.deepEqual(play.events().map(e => e.word), ['OWL']);
-  const saved = (cloud.docs.get('uid-ana') as any).current;
-  assert.deepEqual([saved.size, saved.events.map((e: any) => e.word)], [10, ['OWL']]);
+  const saved = docOf(cloud, 'uid-ana').current;
+  assert.deepEqual([saved.size, saved.events.map((e) => e.word)], [10, ['OWL']]);
 });
 
 test('a saved level of another subject or difficulty is not resumed into this one', async () => {
@@ -572,7 +576,7 @@ test('without an injected clock or random it uses performance.now and Math.rando
   const cloud = fakeCloud();
   const play = makeLevelPlay({ cloud, store: memStore() });
   await play.signUp('ana', 'secret1');
-  const seed = play.progress()?.seed;
+  const seed = play.progress()?.seed as number;
   assert.ok(Number.isInteger(seed) && seed >= 0 && seed <= 0xffffffff);
   const deal = (await play.deal(IDS, loadCategory, 'normal') as import('../../src/levelplay.js').Deal);
   play.start(deal, WORDS, 10);
@@ -697,7 +701,7 @@ test('a find is pending until it is saved online, so Sign out can warn about it'
   assert.equal(play.status().pending, true);
   await play.sync();
   assert.equal(play.status().pending, false);
-  assert.deepEqual((cloud.docs.get('uid-ana') as any).current.events.map((e: any) => e.word), ['OWL']);
+  assert.deepEqual(docOf(cloud, 'uid-ana').current.events.map((e) => e.word), ['OWL']);
 });
 
 test('a device coming back with an old copy reads the cloud before it saves, and never writes over newer progress', async () => {
@@ -715,7 +719,7 @@ test('a device coming back with an old copy reads the cloud before it saves, and
   clock.tick(100);
   play.pause();   // the old device's next save
   await settle(); await settle();
-  assert.equal((cloud.docs.get('uid-ana') as any).level, 3, 'the cloud kept the newer record');
+  assert.equal(docOf(cloud, 'uid-ana').level, 3, 'the cloud kept the newer record');
   assert.equal(play.progress()?.level, 3);
   assert.equal(play.playing(), null, 'and the stale level was let go');
   assert.equal(play.finish(), null);
@@ -734,7 +738,7 @@ test('another device\'s finds on the level being played join this one\'s, with t
   await play.sync();
   assert.deepEqual(play.events(), [{ word: 'WREN', at: 500, revealed: false }, { word: 'OWL', at: 1000, revealed: true }]);
   assert.equal(play.elapsed(), 9000);
-  assert.deepEqual((cloud.docs.get('uid-ana') as any).current.events.map((e: any) => e.word), ['WREN', 'OWL'],
+  assert.deepEqual(docOf(cloud, 'uid-ana').current.events.map((e) => e.word), ['WREN', 'OWL'],
     'the union is saved back, so neither device loses a find');
   clock.tick(500);
   assert.equal(play.elapsed(), 9500, 'still running from there');
@@ -762,5 +766,5 @@ test('a sync while the clock runs saves only when this device has something new,
   play.pause();   // the page hidden: the stopped clock is news
   await settle(); await settle();
   assert.equal(cloud.saves.length, saved + 1);
-  assert.equal((cloud.docs.get('uid-ana') as any).current.elapsedMs, 4000);
+  assert.equal(docOf(cloud, 'uid-ana').current.elapsedMs, 4000);
 });

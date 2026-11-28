@@ -1,5 +1,6 @@
 // Chi-square spread of levelCategory over 100k seeds (three seed patterns, four cycles) and of
 // levelSubject over one category's subjects. Exits 1 if any statistic passes p = 0.001.
+//   npx tsx tools/levels-review/levels-chi2.mjs
 import * as L from '../../src/levels.js';
 import { CATEGORIES } from '../../src/catalog.js';
 const IDS = CATEGORIES.map(c => c.id);

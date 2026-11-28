@@ -17,19 +17,22 @@ const reply = (status: number, body?: unknown) => ({ status, body });
 const authOk = (n = 1) => reply(200, { localId: 'uid-1', idToken: `id-${n}`, refreshToken: `rt-${n}`, expiresIn: '3600' });
 const tokenOk = (n = 2) => reply(200, { id_token: `id-${n}`, refresh_token: `rt-${n}`, expires_in: '3600', user_id: 'uid-1' });
 const fail = (status: number, message: string) => reply(status, { error: { code: status, message } });
-const docOk = (data) => reply(200, { name: 'x', fields: { data: { stringValue: JSON.stringify(data) } } });
+const docOk = (data: unknown) => reply(200, { name: 'x', fields: { data: { stringValue: JSON.stringify(data) } } });
+
+type Scripted = ReturnType<typeof reply> | 'offline' | Promise<ReturnType<typeof reply>>;
+type Init = { method: string; headers: Record<string,string>; body?: string; cache?: string; };
 
 /** A scripted fetch: each call takes the next reply, 'offline' rejects. Every request is
  * recorded, and one carrying the password anywhere but the body fails the test outright. */
-function fakeFetch(...replies: any[]) {
-  const calls: { url: string; method: string; headers: Record<string,string>; body?: string; }[] = [];
-  const fn = async (url: string, init: any) => {
+function fakeFetch(...replies: Scripted[]) {
+  const calls: ({ url: string; } & Init)[] = [];
+  const fn = async (url: string, init: Init) => {
     assert.ok(!url.includes(PASSWORD) && !url.includes(encodeURIComponent(PASSWORD)), `password in URL ${url}`);
     assert.ok(!JSON.stringify(init.headers).includes(PASSWORD), 'password in headers');
     calls.push({ url, ...init });
     let r = replies.shift();
     if (!r) throw new Error(`unexpected request ${url}`);
-    if (typeof r.then === 'function') r = await r;   // a reply the test releases later
+    if (typeof r !== 'string' && 'then' in r) r = await r;   // a reply the test releases later
     if (r === 'offline') throw new TypeError('Failed to fetch');
     return {
       ok: r.status >= 200 && r.status < 300,
@@ -40,16 +43,17 @@ function fakeFetch(...replies: any[]) {
   return Object.assign(fn, { calls, left: () => replies.length });
 }
 
-function setup(replies: any[], opt: { store?: any; config?: any; } = {}) {
+function setup(replies: Scripted[], opt: { store?: ReturnType<typeof memStore> | null; config?: typeof CONFIG | null; } = {}) {
   const clock = { t: T0 };
   const fetch = fakeFetch(...replies);
-  const store = opt.store === undefined ? memStore() : opt.store;
+  // A test that passes `store: null` never reads the store back, so it is typed as present.
+  const store = (opt.store === undefined ? memStore() : opt.store) as ReturnType<typeof memStore>;
   const cloud = makeCloud({ config: opt.config ?? CONFIG, fetch, store, now: () => clock.t });
   return { cloud, fetch, store, clock };
 }
 
 /** Signed in as alice with id-1/rt-1, expiring an hour after T0; `replies` follow the sign-in. */
-async function signedIn(replies = [], opt = {}) {
+async function signedIn(replies: Scripted[] = [], opt: Parameters<typeof setup>[1] = {}) {
   const env = setup([authOk(), ...replies], opt);
   await env.cloud.signIn('alice', PASSWORD);
   env.fetch.calls.length = 0;
@@ -145,7 +149,7 @@ test('client-side checks refuse before any request', async () => {
   await rejectsWith(cloud.signUp('no', PASSWORD), 'invalid');
   await rejectsWith(cloud.signUp('has space', PASSWORD), 'invalid');
   await rejectsWith(cloud.signUp('alice', '12345'), 'weak');
-  await rejectsWith(cloud.signUp('alice', (null as any)), 'weak');
+  await rejectsWith(cloud.signUp('alice', (null as never)), 'weak');
   await rejectsWith(cloud.signIn('x', PASSWORD), 'invalid');
   await rejectsWith(cloud.signIn('alice', ''), 'credentials');
   assert.equal(fetch.calls.length, 0);
@@ -332,7 +336,7 @@ test('a refresh token Auth no longer honours ends the session', async () => {
 });
 
 test('a refresh that fails any other way keeps the session', async () => {
-  const cases = [
+  const cases: [Scripted, string][] = [
     [fail(400, 'TOO_MANY_ATTEMPTS_TRY_LATER'), 'throttled'],
     [fail(400, 'MISSING_REFRESH_TOKEN'), 'server'],
     ['offline', 'offline'],
@@ -369,8 +373,8 @@ test('sign out forgets the session, and a refresh already in flight does not bri
   assert.equal(fetch.calls.length, 2);
 
   // Refresh fails only after someone else has signed in: their session must survive it.
-  let release: (v: unknown) => void = (): void => {};
-  const late = new Promise(res => { release = res; });
+  let release: (v: ReturnType<typeof reply>) => void = (): void => {};
+  const late = new Promise<ReturnType<typeof reply>>(res => { release = res; });
   const env = await signedIn([late, reply(200, { localId: 'uid-2', idToken: 'j', refreshToken: 's', expiresIn: '3600' })]);
   env.clock.t = T0 + 3_600_000;
   const p = env.cloud.load();
@@ -383,8 +387,8 @@ test('sign out forgets the session, and a refresh already in flight does not bri
 });
 
 test('a refresh in flight for one account is never handed to the next', async () => {
-  const release: ((v: unknown) => void)[] = [];
-  const held = () => new Promise(res => { release.push(res); });
+  const release: ((v: ReturnType<typeof reply>) => void)[] = [];
+  const held = () => new Promise<ReturnType<typeof reply>>(res => { release.push(res); });
   const bob = reply(200, { localId: 'uid-2', idToken: 'j-1', refreshToken: 's-1', expiresIn: '3600' });
   const bobToken = reply(200, { id_token: 'j-2', refresh_token: 's-2', expires_in: '3600', user_id: 'uid-2' });
   const { cloud, fetch, clock } = await signedIn([held(), bob, reply(403, {}), held(), docOk('one'), docOk('two')]);

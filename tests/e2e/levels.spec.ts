@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { findAndDrag, skipAhead } from './helpers.js';
+import { findAndDrag, skipAhead, lazyChunk } from './helpers.js';
 
 import type { Page } from '@playwright/test';
 
@@ -796,7 +796,7 @@ test('a session that lapses while New game deals a level asks to sign in, not ab
   await levelsSide(page);
   let release: () => void = (): void => {};
   const held = new Promise((r) => { release = () => r(undefined); });
-  await page.route(/\/src\/subjects\/space\.js/, async (route) => { await held; await route.continue(); });
+  await page.route(lazyChunk('subjects', 'space'), async (route) => { await held; await route.continue(); });
   await page.click('#picker-start');
   await refuseSession(page);
   await page.evaluate(() => window.dispatchEvent(new Event('online')));   // its sync is refused

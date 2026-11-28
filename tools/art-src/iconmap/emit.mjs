@@ -1,7 +1,7 @@
 // node emit.mjs [--check] — writes the lazy icon modules the subject backgrounds import:
-// src/backgrounds/icons/flat/<category>.js (the Fluent Emoji drawings in their own flat colours,
+// src/backgrounds/icons/flat/<category>.ts (the Fluent Emoji drawings in their own flat colours,
 // from ../icons/fluent-emoji-flat.json: every icon the category maps, so a scene needs its
-// category's file alone) and subject-icons.js (the icon and motion maps, and which way
+// category's file alone) and subject-icons.ts (the icon and motion maps, and which way
 // the side-on icons face, from ../icons/facing.json).
 // --check writes nothing and exits 1 when any of them differs from what it would write.
 import fs from 'node:fs';
@@ -58,8 +58,7 @@ const iconModule = (style, svg, list) => `${head}// Inner markup for a 64x64 vie
 //
 ${licence}
 
-/** @type {Readonly<Record<string, string>>} */
-export const ICONS = Object.freeze({
+export const ICONS: Readonly<Record<string,string>> = Object.freeze({
 ${list.map(id => `  '${id}': '${svg.get(id)}',`).join('\n')}
 });
 `;
@@ -67,40 +66,35 @@ ${list.map(id => `  '${id}': '${svg.get(id)}',`).join('\n')}
 const table = rows => rows.map(([k, v]) => `  '${k}': '${v.join(' ')}',`).join('\n');
 const maps = `${head}// Icon ids per category and per subject, space-separated, hero first.
 
-/** @type {Readonly<Record<string, string>>} */
-export const CATEGORY_ICONS = Object.freeze({
+export const CATEGORY_ICONS: Readonly<Record<string,string>> = Object.freeze({
 ${table(category)}
 });
 
-/** @type {Readonly<Record<string, string>>} */
-export const SUBJECT_ICONS = Object.freeze({
+export const SUBJECT_ICONS: Readonly<Record<string,string>> = Object.freeze({
 ${table(subject)}
 });
 
 // The icons drawn side-on, in both styles alike: -1 faces left, 1 right. Any other faces front or
 // is symmetric.
 
-/** @type {Readonly<Record<string, number>>} */
-export const FACING = Object.freeze({
+export const FACING: Readonly<Record<string,number>> = Object.freeze({
 ${side.map(id => `  '${id}': ${facing.left.includes(id) ? -1 : 1},`).join('\n')}
 });
 
 // Motion ids (subject-motion.js) per category, and per subject where another fits better.
 
-/** @type {Readonly<Record<string, string>>} */
-export const CATEGORY_MOTION = Object.freeze({
+export const CATEGORY_MOTION: Readonly<Record<string,string>> = Object.freeze({
 ${table(sorted(motion.categories))}
 });
 
-/** @type {Readonly<Record<string, string>>} */
-export const SUBJECT_MOTION = Object.freeze({
+export const SUBJECT_MOTION: Readonly<Record<string,string>> = Object.freeze({
 ${table(sorted(motion.subjects))}
 });
 `;
 
 /** @type {[string, string][]} path under src/backgrounds/, text */
-const files = [['subject-icons.js', maps]];
-for (const [style, about] of STYLES) for (const [cat, list] of perCat) files.push([`icons/${style}/${cat}.js`, iconModule(about, flat, list)]);
+const files = [['subject-icons.ts', maps]];
+for (const [style, about] of STYLES) for (const [cat, list] of perCat) files.push([`icons/${style}/${cat}.ts`, iconModule(about, flat, list)]);
 const check = process.argv.includes('--check');
 let stale = 0;
 for (const [name, text] of files) {
@@ -112,7 +106,7 @@ for (const [name, text] of files) {
 // A file left from a category that has gone, from the single-file layout before this one, or from
 // the One colour set that went with the Icons switch.
 const want = new Set(files.map(([n]) => n));
-const strays = ['icons.js', 'icons-flat.js', ...[...STYLES.map(([style]) => style), 'mono'].flatMap((style) =>
+const strays = ['icons.js', 'icons-flat.js', 'icons.ts', 'icons-flat.ts', ...[...STYLES.map(([style]) => style), 'mono'].flatMap((style) =>
   fs.existsSync(`${out}icons/${style}`) ? fs.readdirSync(`${out}icons/${style}`).map(f => `icons/${style}/${f}`) : [])]
   .filter(n => !want.has(n) && fs.existsSync(out + n));
 for (const n of strays) {

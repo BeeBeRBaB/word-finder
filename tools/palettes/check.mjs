@@ -1,9 +1,9 @@
 // AA contrast and distinctness of every theme's colours in both flavours, read from the token
-// blocks in styles.css so what is checked is what ships. Usage: node tools/palettes/check.mjs [css]
+// blocks in src/styles.css so what is checked is what ships. Usage: npx tsx tools/palettes/check.mjs [css]
 import fs from 'node:fs';
 import { THEMES } from '../../src/appearance.js';
 
-const css = fs.readFileSync(process.argv[2] ?? new URL('../../styles.css', import.meta.url), 'utf8').replace(/\/\*[^]*?\*\//g, '');
+const css = fs.readFileSync(process.argv[2] ?? new URL('../../src/styles.css', import.meta.url), 'utf8').replace(/\/\*[^]*?\*\//g, '');
 /** The theme's declared tokens in one flavour; the default theme is the bare blocks. */
 function tokens(theme, mode) {
   const t = theme === THEMES[0] ? ':root' : `:root[data-theme="${theme}"]`;
@@ -40,7 +40,7 @@ for (const t of THEMES) for (const m of ['light', 'dark']) {
     // A surface key is a 10% wash of the text over the surface (--key).
     ['strong on a surface key', parse(p.strong), over(`rgba(${parse(p.text).slice(0, 3).join(',')},.1)`, p.surface), 4.5],
     ...p.pills.map((c, i) => [`foundText on pill${i + 1}`, parse(p.foundText), over(c, p.surface), 4.5]),
-    // Over a background the header is --surface at 88% and the list's count row at 90% (styles.css):
+    // Over a background the header is --surface at 88% and the list's count row at 90% (src/styles.css):
     // what is written on them must pass over the darkest and the lightest background there can be,
     // which bounds every other. The board and the words are clear glass at the look's own share,
     // which tools/sims/backgrounds/glass.mjs measures over every background instead.

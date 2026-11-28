@@ -31,7 +31,7 @@ test('the loader imports each category module exactly once', async () => {
   let calls = 0;
   const { loadSubject: load } = makeSubjectLoader(async (cat) => {
     calls++;
-    return await import(`../../src/subjects/${cat}.js`);
+    return await import(`../../src/subjects/${cat}.ts`);
   });
   await load(SUBJECT);
   await load(SUBJECT);

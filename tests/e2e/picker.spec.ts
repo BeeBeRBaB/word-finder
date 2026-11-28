@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { findWordInGrid, findAndDrag, dragCells, blockServiceWorker, openBoard, skipAhead } from './helpers.js';
+import { findWordInGrid, findAndDrag, dragCells, blockServiceWorker, openBoard, skipAhead, lazyChunk, DEV } from './helpers.js';
 import { CATEGORIES } from '../../src/catalog.js';
 
 test('New game opens the picker, and Cancel leaves the board alone', async ({ page }) => {
@@ -21,7 +21,7 @@ test('Cancel during a slow deal leaves the board alone, and Start cannot deal tw
   await blockServiceWorker(page);
   let release: () => void = (): void => {};
   const held: Promise<void> = new Promise((r) => { release = () => r(); });
-  await page.route('**/src/subjects/food.js', async (route) => { await held; await route.continue(); });
+  await page.route(lazyChunk('subjects', 'food'), async (route) => { await held; await route.continue(); });
 
   await openBoard(page, '/?seed=1&subject=nature/birds');
   const before = (await page.locator('.cell').allTextContents()).join('');
@@ -178,7 +178,7 @@ test('the win card deals a game without opening the picker', async ({ page }) =>
 test('a category that fails to load stays open, reports the failure inline, and disables the option', async ({ page }) => {
   await blockServiceWorker(page);
   await page.goto('/?seed=1&subject=nature/birds');
-  await page.route('**/src/subjects/food.js', route => route.abort());
+  await page.route(lazyChunk('subjects', 'food'), route => route.abort());
 
   await page.locator('#catbtn').click();
   await page.locator('#picker-select').selectOption('food');
@@ -206,7 +206,7 @@ test('a category chosen while a failing deal loads is kept, ready to start', asy
   await openBoard(page, '/?seed=1&subject=nature/birds');
   let fail: () => void = (): void => {};
   const held = new Promise((r) => { fail = () => r(undefined); });
-  await page.route('**/src/subjects/food.js', async (route) => { await held; await route.abort(); });
+  await page.route(lazyChunk('subjects', 'food'), async (route) => { await held; await route.abort(); });
   await page.locator('#catbtn').click();
   await page.locator('#picker-select').selectOption('food');
   await page.locator('#picker-start').click();
@@ -253,8 +253,8 @@ test('pressing New game twice keeps the Undo for the board that had progress', a
 });
 
 test('Escape does not cancel a one-click deal that is still loading', async ({ page }) => {
-  await page.route('**/src/subjects/*.js', async (route) => {
-    if (!route.request().url().endsWith('/nature.js')) await new Promise(r => setTimeout(r, 1200));
+  await page.route(lazyChunk('subjects'), async (route) => {
+    if (!lazyChunk('subjects', 'nature').test(route.request().url())) await new Promise(r => setTimeout(r, 1200));
     await route.continue();
   });
   await openBoard(page, '/?seed=1&subject=nature/birds');
@@ -269,7 +269,7 @@ test('Escape does not cancel a one-click deal that is still loading', async ({ p
 // a second deal that fails must hand it back, not drop it.
 test('a second New game that fails keeps the Undo for the board that had progress', async ({ page }) => {
   await blockServiceWorker(page);
-  await page.route('**/src/subjects/garden.js', (route) => route.abort());
+  await page.route(lazyChunk('subjects', 'garden'), (route) => route.abort());
   await openBoard(page, '/?seed=1&subject=nature/birds');
   const first = (await page.locator('.w').first().textContent() as string).toUpperCase();
   await dragCells(page, await findWordInGrid(page, first));
@@ -286,7 +286,7 @@ test('a second New game that fails keeps the Undo for the board that had progres
 
 test('New game works at once after the pane supersedes a one-click deal still loading', async ({ page }) => {
   await blockServiceWorker(page);
-  await page.route('**/src/subjects/garden.js', () => {});   // never answered
+  await page.route(lazyChunk('subjects', 'garden'), () => {});   // never answered
   await openBoard(page, '/?seed=1&subject=nature/birds');
   await page.evaluate(() => { Math.random = () => 0.99; });   // Garden
   await page.locator('#newbtn').click();
@@ -297,12 +297,12 @@ test('New game works at once after the pane supersedes a one-click deal still lo
   await expect(page.locator('#category')).toHaveText('Food & Drink');
 });
 
-/** The real dialog, rebuilt by a second makePicker with a stand-in Levels side, so picker.js
- * is tested in the page's own markup and CSS. */
+/** The real dialog, rebuilt by a second makePicker with a stand-in Levels side, so picker.ts
+ * is tested in the page's own markup and CSS. Its tests are DEV, for /src/picker.ts. */
 async function levelsPicker(page: import('@playwright/test').Page, o: { enabled?: boolean; mode?: string; ready?: boolean; fail?: boolean; } = {}) {
   await openBoard(page, '/?seed=1&subject=nature/birds');
   await page.evaluate(async ({ enabled = true, mode = 'levels', ready = true, fail = false }) => {
-    const url = '/src/picker.js';
+    const url = '/src/picker.ts';
     const { makePicker } = await import(url);
     const old = (document.getElementById('picker') as HTMLElement);
     const root = (old.cloneNode(true) as HTMLElement);
@@ -331,7 +331,7 @@ async function levelsPicker(page: import('@playwright/test').Page, o: { enabled?
 }
 const picks = (page: import('@playwright/test').Page) => page.evaluate(() => (window as any).log);
 
-test('the Levels side takes the category\'s place, and Start plays the level', async ({ page }) => {
+test('the Levels side takes the category\'s place, and Start plays the level', DEV, async ({ page }) => {
   await levelsPicker(page);
   const mode = page.locator('#picker-mode');
   await expect(mode).toBeVisible();
@@ -345,7 +345,7 @@ test('the Levels side takes the category\'s place, and Start plays the level', a
   expect(await picks(page)).toEqual([['level']]);
 });
 
-test('Random brings the category back, and the side chosen is remembered', async ({ page }) => {
+test('Random brings the category back, and the side chosen is remembered', DEV, async ({ page }) => {
   await levelsPicker(page);
   await page.locator('#picker-mode').getByRole('button', { name: 'Random' }).click();
   await expect(page.locator('#picker-mode').getByRole('button', { name: 'Random' })).toHaveAttribute('aria-pressed', 'true');
@@ -357,7 +357,7 @@ test('Random brings the category back, and the side chosen is remembered', async
   expect(await picks(page)).toEqual([['setMode', 'random'], ['random', 'nature']]);
 });
 
-test('a Levels side that cannot start yet keeps Start off until it is redrawn ready', async ({ page }) => {
+test('a Levels side that cannot start yet keeps Start off until it is redrawn ready', DEV, async ({ page }) => {
   await levelsPicker(page, { ready: false });
   await expect(page.locator('#picker-start')).toHaveText('Play level');
   await expect(page.locator('#picker-start')).toBeDisabled();
@@ -366,7 +366,7 @@ test('a Levels side that cannot start yet keeps Start off until it is redrawn re
   await expect(page.locator('#picker-start')).toHaveText('Play level 12');
 });
 
-test('focus inside the Levels pane survives a redraw: to its new button, else to Start, else to the heading', async ({ page }) => {
+test('focus inside the Levels pane survives a redraw: to its new button, else to Start, else to the heading', DEV, async ({ page }) => {
   await levelsPicker(page, { ready: false });
   const retry = page.locator('#picker-level').getByRole('button', { name: 'Try again' });
   await retry.focus();
@@ -385,7 +385,7 @@ test('focus inside the Levels pane survives a redraw: to its new button, else to
   await expect(page.locator('#picker-title')).toBeFocused();
 });
 
-test('without accounts there is no Levels side, whatever was chosen before', async ({ page }) => {
+test('without accounts there is no Levels side, whatever was chosen before', DEV, async ({ page }) => {
   await levelsPicker(page, { enabled: false, mode: 'levels' });
   await expect(page.locator('#picker-mode')).toBeHidden();
   await expect(page.locator('#picker-level')).toBeHidden();
@@ -393,7 +393,7 @@ test('without accounts there is no Levels side, whatever was chosen before', asy
   await expect(page.locator('#picker-start')).toHaveText('Start');
 });
 
-test('a level that cannot load keeps the dialog open and says so', async ({ page }) => {
+test('a level that cannot load keeps the dialog open and says so', DEV, async ({ page }) => {
   await levelsPicker(page, { fail: true });
   await page.locator('#picker-start').click();
   await expect(page.locator('#picker-error')).toHaveText("This level isn't available offline yet. Try again once you're back online.");
@@ -407,7 +407,7 @@ test('a level that cannot load keeps the dialog open and says so', async ({ page
 
 // A refresh comes after every sync, as when the tab is shown again, so it keeps a message about
 // nothing that changed: offline, the level still cannot load.
-test('a failed level\'s message stays through a refresh that changes nothing, and goes once online or the level changes', async ({ page }) => {
+test('a failed level\'s message stays through a refresh that changes nothing, and goes once online or the level changes', DEV, async ({ page }) => {
   await levelsPicker(page, { fail: true });
   const error = page.locator('#picker-error');
   await page.locator('#picker-start').click();

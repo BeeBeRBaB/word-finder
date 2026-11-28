@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { findAndDrag, blockServiceWorker } from './helpers.js';
+import { findAndDrag, blockServiceWorker, lazyChunk } from './helpers.js';
 import { WORDS as NATURE } from '../../src/subjects/nature.js';
 
 // Word coverage. The two tests that matter most here are the reproduction opt-outs: both
@@ -163,7 +163,7 @@ test('the picker action buttons stay reachable on a short landscape phone', asyn
   // The worker would serve the pool from its own cache where page.route cannot see the
   // request -- see blockServiceWorker's comment in helpers.js.
   await blockServiceWorker(page);
-  await page.route('**/src/subjects/nature.js', route => route.abort());
+  await page.route(lazyChunk('subjects', 'nature'), route => route.abort());
   await page.goto('/?subject=sports/golf');
   await page.waitForSelector('#list .w');
   const first = (await page.locator('#list .w').first().textContent() as string);

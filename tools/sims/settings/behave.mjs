@@ -4,7 +4,7 @@
 //  2. Sticky header after scrolling to the bottom: hit-tests under its edge, title centring,
 //     Back size, hint gap (PNG per shape to OUT, default .shots/sims).
 //  3. Resizing while open moves it card -> page -> card cleanly.
-//   node tools/sims/settings/behave.mjs
+//   node tools/sims/settings/behave.mjs              (ENGINES=chromium; the page is this tree's Vite build)
 import { chromium, webkit } from '@playwright/test';
 import fs from 'node:fs';
 import { serve, REPO } from '../site.mjs';
@@ -12,7 +12,7 @@ const OUT = process.env.OUT || REPO + '.shots/sims/';
 fs.mkdirSync(OUT, { recursive: true });
 const site = await serve();
 const U = site.url + '/?subject=sports/golf';
-for (const en of ['chromium', 'webkit']) {
+for (const en of (process.env.ENGINES || 'chromium,webkit').split(',')) {
   const browser = await (en === 'webkit' ? webkit : chromium).launch();
   const open = async (opts, pre) => {
     const ctx = await browser.newContext({ serviceWorkers: 'block', ...opts });

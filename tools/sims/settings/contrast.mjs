@@ -2,8 +2,8 @@
 // Background), against whatever it sits on composited down to the card, for each theme in each
 // flavour, on a phone (page) and a desktop (card). Text under 4.5:1 (3:1 if large) is listed;
 // disabled controls are exempt, as WCAG has them. Exits 1 if any text fails.
-//   node tools/sims/settings/contrast.mjs
-//   THEMES=plum,grove MODES=light node tools/sims/settings/contrast.mjs
+//   npx tsx tools/sims/settings/contrast.mjs          (the page is this tree's Vite build)
+//   THEMES=plum,grove MODES=light npx tsx tools/sims/settings/contrast.mjs
 import { chromium } from '@playwright/test';
 import { serve } from '../site.mjs';
 import { THEMES as ALL_THEMES, PREFS } from '../../../src/appearance.js';
@@ -30,7 +30,12 @@ for (const [w, h] of [[390, 844], [1440, 900]]) for (const mode of MODES) for (c
     if (row) await page.click(row);
     if (setup) await setup(page);
     out.push(await page.evaluate((name) => {
-      const rgba = s => { const m = s.match(/[\d.]+/g).map(Number); return [m[0], m[1], m[2], m[3] ?? 1]; };
+      // rgb()/rgba(), or color(srgb r g b / a), which a color-mix() computes to.
+      const rgba = s => {
+        const c = s.match(/^color\(srgb ([\d.e-]+) ([\d.e-]+) ([\d.e-]+)(?: \/ ([\d.]+))?\)/);
+        if (c) return [+c[1] * 255, +c[2] * 255, +c[3] * 255, c[4] === undefined ? 1 : +c[4]];
+        const m = s.match(/[\d.]+/g).map(Number); return [m[0], m[1], m[2], m[3] ?? 1];
+      };
       const over = (a, b) => [0, 1, 2].map(i => a[i] * a[3] + b[i] * (1 - a[3])).concat(1);
       const L = c => { const [r, g, b] = c.slice(0, 3).map(v => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
       const cr = (a, b) => { const x = L(a), y = L(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };

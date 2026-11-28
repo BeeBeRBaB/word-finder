@@ -4,6 +4,7 @@ import {
   LEVELS_KEY, HISTORY_MAX, newProgress, normalizeProgress, levelSeed, levelCategory, levelSubject,
   recordLevel, saveCurrent, mergeProgress, makeLevelStore,
 } from '../../src/levels.js';
+import type { LevelResult, LevelCurrent, LevelProgress } from '../../src/levels.js';
 import { CATEGORIES } from '../../src/catalog.js';
 import { WORDS as NATURE } from '../../src/subjects/nature.js';
 import { memStore } from './helpers.js';
@@ -11,14 +12,15 @@ import { memStore } from './helpers.js';
 const IDS = CATEGORIES.map(c => c.id);
 const NATURE_IDS = Object.keys(NATURE);
 
-const result = (level: number, over: object = {}) => ({
+// `over` may carry wrong-typed fields on purpose: the validators are tested against them.
+const result = (level: number, over: Record<string, unknown> = {}) => ({
   level, subject: 'nature/birds', difficulty: 'normal', score: 100, ms: 60000, reveals: 0, at: 1700000000000, ...over,
-});
-const current = (level: number, over: object = {}) => ({
+} as LevelResult);
+const current = (level: number, over: Record<string, unknown> = {}) => ({
   level, subject: 'nature/birds', difficulty: 'hard', elapsedMs: 5000,
   events: [{ word: 'ROBIN', at: 1200, revealed: false }, { word: 'WREN', at: 3400, revealed: true }], ...over,
-});
-const progress = (over: object) => ({ ...newProgress(7), ...over });
+} as LevelCurrent);
+const progress = (over: Partial<LevelProgress>): LevelProgress => ({ ...newProgress(7), ...over });
 
 test('a new account starts at level 1 with nothing banked', () => {
   assert.deepEqual(newProgress(42), { v: 1, seed: 42, level: 1, points: 0, history: [], current: null });
@@ -336,7 +338,7 @@ test('the store round-trips a record and forgets it on clear', () => {
   const p = saveCurrent(recordLevel(progress({ level: 1 }), result(1)), current(2));
   s.save(p);
   assert.deepEqual(makeLevelStore({ store }).load(), p);
-  s.save(({ v: 1, seed: 'bad' } as any));
+  s.save(({ v: 1, seed: 'bad' } as never));
   assert.deepEqual(s.load(), p, 'an invalid record is not written over a good one');
   s.clear();
   assert.equal(store.getItem(LEVELS_KEY), null);

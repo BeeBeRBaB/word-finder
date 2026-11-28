@@ -9,8 +9,8 @@
 // art are now always at 1). Exits 1 if anything fails. Since the header and word list sit on solid
 // plates, only the board's letters see the background; tools/palettes/check.mjs bounds those
 // exactly, in a second, over black and white.
-//   node tools/sims/backgrounds/contrast.mjs
-//   ONLY=snow,galaxy MODES=dark SHAPES=phone LOOKS=sticker/dark node tools/sims/backgrounds/contrast.mjs
+//   npx tsx tools/sims/backgrounds/contrast.mjs        (this tree's Vite build)
+//   ONLY=snow,galaxy MODES=dark SHAPES=phone LOOKS=sticker/dark npx tsx tools/sims/backgrounds/contrast.mjs
 //   NOHALO=1 strips text-shadow, to see what a halo is buying; CSS='...' adds a rule, to try one;
 //   RING=3 widens the ring; DEBUG=<dir> saves the masks and prints each box; SUBJECT=nature/fish deals it.
 import { chromium } from '@playwright/test';
@@ -45,11 +45,10 @@ for (const shape of SHAPES) for (const id of IDS) {
 
 console.log(`${jobs.length} jobs, each through ${LOOKS.length} looks: ${LOOKS.join(' ')}`);
 const site = await serve();
-const proxy = process.env.HTTPS_PROXY;   // the theme fonts come from Google Fonts
-const browser = await chromium.launch(proxy ? { proxy: { server: proxy, bypass: 'localhost,127.0.0.1' } } : {});
+const browser = await chromium.launch();   // the fonts are the build's own (Fontsource)
 let failed = 0;
 
-/** A selection held over four letters of one row with no find in it, drawn as view.js pillDiv
+/** A selection held over four letters of one row with no find in it, drawn as view.ts pillDiv
  * draws a drag's, its letters marked for the measure. Runs in the page. */
 function select() {
   if (document.querySelector('.pill.sel[data-simsel]')) return;
@@ -90,7 +89,9 @@ async function run(job, math) {
   }, JSON.stringify({ bgmode: 'manual', art: bg.id }));
   await page.goto(`${site.url}/?seed=1&subject=${SUBJECT}`);
   await page.waitForSelector('.cell');
-  await page.waitForSelector('#bg > *', { state: 'visible' });
+  // What the background module draws into #bg, marked and awaited when a look change restarts it.
+  const layer = '#bg > *';
+  await page.waitForSelector(layer, { state: 'visible' });
   // Four finds, one in each pill colour, before the list is faked: a find re-renders it.
   const words = (await page.locator('#list .w').allTextContents()).slice(0, 4);
   for (const w of words) await findAndDrag(page, w.trim().toUpperCase());

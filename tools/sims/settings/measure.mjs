@@ -1,7 +1,7 @@
 // Geometry of the Settings card (or the category picker) at many shapes: card box, off-screen
 // edges, its own scroll, column and row layout, controls that overflow the card, clipped
 // segment buttons, wrapped labels, sticky header, and which open animation ran.
-//   node tools/sims/settings/measure.mjs
+//   node tools/sims/settings/measure.mjs           (the page is this tree's Vite build)
 //   ENGINES=chromium,webkit MODES=dark,light SHAPES=390x844,844x390 node tools/sims/settings/measure.mjs
 //   PANE=picker | PAGE=bg (or theme) | THEME=plum | RM=reduce | DATAMOTION=1 | NOFONTS=1 | SHOT=tag (PNGs to OUT, default .shots/sims)
 import { chromium, webkit } from '@playwright/test';
@@ -23,7 +23,7 @@ for (const en of engines) {
     const page = await ctx.newPage();
     await page.addInitScript(([t, m]) => { try { if (t) localStorage.setItem('wordfinder-theme', t); localStorage.setItem('wordfinder-appearance', m); } catch {} }, [process.env.THEME, mode]);
     // Web fonts blocked: the fallback stack is wider, which is where labels wrap first.
-    if (process.env.NOFONTS) await page.route(/fonts\.(googleapis|gstatic)\.com|\.woff2?(\?|$)/, (r) => r.abort());
+    if (process.env.NOFONTS) await page.route(/\.woff2?(\?|$)/, (r) => r.abort());
     await page.goto(`${site.url}/?subject=sports/golf`);
     await page.waitForSelector('.cell');
     if (process.env.DATAMOTION) await page.evaluate(() => { document.documentElement.dataset.motion = 'reduce'; });

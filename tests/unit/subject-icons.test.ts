@@ -27,7 +27,7 @@ const FLAT = flat.all;
 test('every subject and category maps 4-6 distinct drawn icons, and every icon is used', async () => {
   const used = new Set();
   for (const { id: cat } of CATEGORIES) {
-    const { WORDS } = await import(`../../src/subjects/${cat}.js`);
+    const { WORDS } = await import(`../../src/subjects/${cat}.ts`);
     for (const [key, list] of [[cat, CATEGORY_ICONS[cat]], ...Object.keys(WORDS).map(s => [s, SUBJECT_ICONS[s]])]) {
       assert.ok(list, `${key}: no icons`);
       const ids = list.split(' ');
@@ -44,7 +44,7 @@ test('each category\'s file draws every icon its subjects show, and only the fla
   assert.equal(existsSync(new URL('../../src/backgrounds/icons/mono/', import.meta.url)), false);
   assert.deepEqual([...flat.files.keys()].sort(), CATEGORIES.map(c => c.id).sort());
   for (const { id: cat } of CATEGORIES) {
-    const { WORDS } = await import(`../../src/subjects/${cat}.js`);
+    const { WORDS } = await import(`../../src/subjects/${cat}.ts`);
     const want = [...new Set([CATEGORY_ICONS[cat], ...Object.keys(WORDS).map(s => SUBJECT_ICONS[s])].flatMap(l => l.split(' ')))].sort();
     assert.deepEqual(flat.files.get(cat), want, `flat/${cat}`);
   }
@@ -76,7 +76,7 @@ test('every category has a motion, every override names a real subject, and ever
       assert.notEqual(m, CATEGORY_MOTION[key.split('/')[0]], `${key}: repeats its category`);
     }
   }
-  for (const file of Object.values(MOTIONS)) assert.ok(existsSync(new URL(`../../src/backgrounds/${file}.js`, import.meta.url)), file);
+  for (const file of Object.values(MOTIONS)) assert.ok(existsSync(new URL(`../../src/backgrounds/${file}.ts`, import.meta.url)), file);
   assert.equal(motionFor('nature/weather'), SUBJECT_MOTION['nature/weather'] ?? CATEGORY_MOTION.nature);
   assert.equal(motionFor('space/not-a-subject'), CATEGORY_MOTION.space);
   assert.equal(motionFor('nope/nope'), 'drift');
@@ -89,7 +89,7 @@ test('the emitted modules match the icon and map sources', () => {
 
 test('FACING is facing.json for the drawn icons, -1 or 1 each, and facingOf gives the rest 0', () => {
   const src = JSON.parse(readFileSync(new URL('../../tools/art-src/icons/facing.json', import.meta.url), 'utf8'));
-  const want = [...src.left.map(id => [id, -1]), ...src.right.map(id => [id, 1])].sort(([a], [b]) => (a < b ? -1 : 1));
+  const want = [...src.left.map((id: string) => [id, -1]), ...src.right.map((id: string) => [id, 1])].sort(([a], [b]) => (a < b ? -1 : 1));
   assert.deepEqual(Object.entries(FACING), want);
   assert.ok(Object.isFrozen(FACING));
   for (const [id, v] of Object.entries(FACING)) {

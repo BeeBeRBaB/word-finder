@@ -72,8 +72,8 @@ test('an invalid value is ignored, never stored', () => {
   const s = makeSettings({ store });
   s.set('board', 'compact');
   s.set('sound', false);
-  s.set('board', ('huge' as any));
-  s.set('sound', ('yes' as any));
+  s.set('board', ('huge' as never));
+  s.set('sound', ('yes' as never));
   assert.deepEqual([s.get().board, s.get().sound], ['compact', false], 'the choice before it stands');
   assert.deepEqual([makeSettings({ store }).get().board, makeSettings({ store }).get().sound], ['compact', false]);
 });
@@ -123,7 +123,7 @@ test('a still pick falls back to the theme\'s background, and the Still and Anim
   assert.equal(normalizeSettings({ bgmode: 'random', art: 'scene' }).bgmode, 'random');
   const s = makeSettings({ store: memStore() });
   s.set('art', 'bokeh');
-  s.set('art', ('scene' as any));
+  s.set('art', ('scene' as never));
   assert.equal(s.get().art, 'bokeh', 'a still id is no pick');
 });
 

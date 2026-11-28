@@ -1,7 +1,7 @@
-// A live check of the Firebase project with the game's own cloud.js: two throwaway accounts, one
+// A live check of the Firebase project with the game's own src/cloud.ts: two throwaway accounts, one
 // save and load, the privacy and shape rules, then every record and account it made is deleted.
 // It writes to the production project, so run it only with the owner's OK, e.g. after a rules change:
-//   node tools/levels-review/firebase-live.mjs   (behind a proxy: NODE_USE_ENV_PROXY=1)
+//   npx tsx tools/levels-review/firebase-live.mjs   (behind a proxy: NODE_USE_ENV_PROXY=1)
 import { makeCloud, FIREBASE, SESSION_KEY } from '../../src/cloud.js';
 import { randomBytes } from 'node:crypto';
 

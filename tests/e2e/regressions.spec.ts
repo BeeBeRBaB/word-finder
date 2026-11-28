@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { findAndDrag, dragCells, openBoard, skipAhead, blockServiceWorker } from './helpers.js';
+import { findAndDrag, dragCells, openBoard, skipAhead, blockServiceWorker, lazyChunk, DEV, controlled } from './helpers.js';
 import { buildPuzzle, runKey, spanOf } from '../../src/puzzle.js';
 import { makeRng } from '../../src/rng.js';
 import { PRESETS } from '../../src/layout.js';
@@ -72,15 +72,6 @@ test('a diagonal drag selects exactly the cells under the pointer', async ({ pag
   expect(len).toBe(4);   // (0,0)..(3,3) inclusive. Pre-fix this measured 5 or 6.
 });
 
-/** Waits for the page's own service worker to take control; whether it did.
- * Run in the page. */
-async function controlled(): Promise<boolean> {
-  await navigator.serviceWorker.register('./sw.js');
-  await navigator.serviceWorker.ready;
-  for (let i = 0; i < 40 && !navigator.serviceWorker.controller; i++) await new Promise(r => setTimeout(r, 250));
-  return !!navigator.serviceWorker.controller;
-}
-
 // Regression for d468bd7. The service worker used to fall back to index.html for any
 // FAILED request (a rejected fetch(), e.g. offline), so a missing .js asset came back
 // as HTML and produced a baffling "Unexpected token '<'" instead of a clean network
@@ -134,10 +125,10 @@ test('the board and background from a first visit come back offline', async ({ p
   await expect(drawn).not.toHaveCount(0);
   expect(await page.evaluate(controlled)).toBe(true);
   await expect.poll(() => page.evaluate(async () => {
-    const paths = new Set();
-    for (const k of await caches.keys()) for (const r of await (await caches.open(k)).keys()) paths.add(new URL(r.url).pathname);
-    return paths.has('/src/backgrounds/drifting-icons.js') && [...paths].some(p => p.startsWith('/src/backgrounds/icons/flat/'))
-      && [...paths].some(p => p.startsWith('/src/subjects/'));
+    const paths: string[] = [];
+    for (const r of await (await caches.open('wordfinder-lazy')).keys()) paths.push(new URL(r.url).pathname);
+    return paths.some(p => p.startsWith('/assets/lazy/backgrounds/drifting-icons-')) && paths.some(p => p.startsWith('/assets/lazy/icons/'))
+      && paths.some(p => p.startsWith('/assets/lazy/subjects/'));
   })).toBe(true);
   // Offline for the worker as well: context.setOffline stops holding back the worker's own
   // requests once the page reloads, so the board came back without anything having been cached.
@@ -218,7 +209,7 @@ test('a launch that failed offline is tried again online, and gives way to a boa
   await blockServiceWorker(page);
   await openBoard(page, '/?seed=3&subject=nature/birds');
   const letters = await page.locator('#letters').textContent();
-  const pool = /\/src\/subjects\/nature\.js/;
+  const pool = lazyChunk('subjects', 'nature');
   await page.route(pool, (route) => route.abort());
   const offlineLaunch = async () => {
     await page.goto('/');
@@ -252,7 +243,7 @@ test('a save waiting for the network is warned about before a new deal replaces 
   await blockServiceWorker(page);
   await openBoard(page, '/?seed=3&subject=nature/birds');
   await findAndDrag(page, String(await page.locator('.w').first().textContent()).toUpperCase());
-  await page.route(/\/src\/subjects\/nature\.js/, (route) => route.abort());
+  await page.route(lazyChunk('subjects', 'nature'), (route) => route.abort());
   await page.goto('/');
   await expect(page.locator('#subject')).toHaveText('Offline');
   for (const button of ['#catbtn', '#newbtn']) {
@@ -262,109 +253,6 @@ test('a save waiting for the network is warned about before a new deal replaces 
     await page.locator('#picker-cancel').click();
   }
   await expect(page.locator('#subject')).toHaveText('Offline');
-});
-
-// Regression for 121de94 + 60b5099. Code is stale-while-revalidate: a changed asset
-// must reach the user with no CACHE bump. Icons stay cache-first and must not
-// generate revalidation traffic.
-test('code revalidates in the background, icons stay cache-first', async ({ page, baseURL }) => {
-  await page.goto('/');
-  await page.evaluate(async () => {
-    for (const r of await navigator.serviceWorker.getRegistrations()) await r.unregister();
-    for (const k of await caches.keys()) await caches.delete(k);
-  });
-  await fetch(`${baseURL}/__reset`);
-  await page.goto('/');
-  await page.evaluate(async () => {
-    await navigator.serviceWorker.register('./sw.js');
-    await navigator.serviceWorker.ready;
-    for (let i = 0; i < 40 && !navigator.serviceWorker.controller; i++)
-      await new Promise(r => setTimeout(r, 250));
-  });
-
-  const probe = await page.evaluate(async () => {
-    const get = async () => (await (await fetch('./__probe.js')).text()).trim();
-    const first = await get();                                  // miss -> network, cached
-    // The worker answers a miss before its cache.put lands; asking again sooner races it.
-    for (let i = 0; i < 20 && !(await caches.match('./__probe.js')); i++) await new Promise(r => setTimeout(r, 50));
-    const second = await get();                                 // cached, revalidates
-    await new Promise(r => setTimeout(r, 1500));
-    const third = await get();                                  // now the fresh copy
-    return { first, second, third };
-  });
-  expect(probe.second).toBe(probe.first);        // served instantly from cache
-  expect(probe.third).not.toBe(probe.first);     // refreshed with no CACHE bump
-
-  // The icon is precached; repeat requests must never reach the origin again.
-  const before = await (await fetch(`${baseURL}/__stats`)).json();
-  await page.evaluate(() => fetch('./icon-192.png').then(r => r.arrayBuffer()));
-  await page.waitForTimeout(800);
-  const after = await (await fetch(`${baseURL}/__stats`)).json();
-  expect(after['/icon-192.png'] || 0).toBe(before['/icon-192.png'] || 0);
-});
-
-// The other half of sw.test.js's "every precached path exists", which says nothing about
-// the reverse: an asset the app actually loads that ISN'T in ASSETS. Add src/input.js,
-// import it from main.js, forget to add it to sw.js — install still succeeds, every
-// existing ASSETS entry still resolves, and offline silently 404s on the forgotten
-// module with no error anywhere.
-// Collect the same-origin resources the page really loaded and prove each one is
-// covered by the parsed ASSETS list, so a forgotten entry fails loudly by name.
-test('every same-origin asset the app loads is covered by the precache list', async ({ page, baseURL }) => {
-  // networkidle + the full cell count together prove main.js and its entire ES
-  // module import graph (rng/puzzle/layout/view/effects/catalog/subjects) actually
-  // ran, not just that the top-level script tag resolved.
-  await page.goto('/?subject=nature/birds', { waitUntil: 'networkidle' });
-  // 169 on a desktop board, 100 on a phone — see smoke.spec.js for why a perfect
-  // square is asserted rather than a fixed number.
-  const cells = await page.locator('.cell').count();
-  expect([100, 169]).toContain(cells);
-
-  const sw = await (await fetch(`${baseURL}/sw.js`)).text();
-  const assetsMatch = sw.match(/const ASSETS=(\[[^\]]*\])/);
-  if (!assetsMatch) throw new Error('could not find ASSETS list in sw.js');
-  const rawAssets: string[] = JSON.parse(assetsMatch[1].replace(/'/g, '"'));
-
-  // './', './index.html' and the bare directory URL a navigation to '/' actually
-  // requests are all "the document" — collapse all three to one comparable key so
-  // neither side has to special-case which spelling it used.
-  const normalize = (p: string): string => {
-    const bare = p.replace(/^\.?\//, '');
-    return bare === '' ? 'index.html' : bare;
-  };
-  const assetSet = new Set(rawAssets.map(normalize));
-
-  const origin = new URL(page.url()).origin;
-  const loadedUrls: string[] = await page.evaluate(() => [
-    location.href, // the navigation itself; not in `resource` entries
-    ...performance.getEntriesByType('resource').map((e) => e.name),
-  ]);
-
-  // Legitimately not app assets and not expected in ASSETS: the test harness's own
-  // endpoints, and sw.js itself (a service worker doesn't precache itself). favicon.ico
-  // is excluded on principle: index.html links icon-192.png as the icon, so no browser
-  // should ask for it, but that is not this test's to pin.
-  const EXCLUDED = new Set(['__probe.js', '__stats', '__reset', 'sw.js', 'favicon.ico']);
-  // A per-category word pool, e.g. src/subjects/nature.js, is the one thing this app
-  // loads here that must NOT be in ASSETS: precaching it would pull every category's
-  // words into the installed shell, defeating the whole point of fetching only the one
-  // a player actually deals. src/subjects.js (the loader) is a different,
-  // always-precached file and is not matched by this.
-  const LAZY_SUBJECT = /^src\/subjects\/[^/]+\.js$/;
-  // The backgrounds too: a new player's Theme mode loads one at once, and each is cached on first
-  // use rather than precached (sw.js), like a word pool.
-  const LAZY_BACKGROUND = /^src\/backgrounds\/[^/]+\.js$/;
-
-  const missing: string[] = [];
-  for (const url of loadedUrls) {
-    const u = new URL(url);
-    if (u.origin !== origin) continue; // cross-origin, e.g. Google Fonts
-    const rel = normalize(u.pathname);
-    if (EXCLUDED.has(rel) || LAZY_SUBJECT.test(rel) || LAZY_BACKGROUND.test(rel)) continue;
-    if (!assetSet.has(rel)) missing.push(rel);
-  }
-
-  expect(missing, `loaded but missing from sw.js ASSETS: ${missing.join(', ')}`).toEqual([]);
 });
 
 // Regression for the WOOD-in-HARDWOOD class of bug. matchWord used to compare the dragged
@@ -438,7 +326,8 @@ function findGhostRun(puzzle: import('../../src/puzzle.js').Puzzle, size: number
 // At 320px the win card's 260px minimum plus 84px of padding put its right edge 26px off the
 // screen, and the level score card inside it was squeezed to 200px.
 // 320x400 also meets the short-screen block, which sets the card's padding there.
-for (const height of [568, 400]) test(`the win card and the score card in it fit a 320x${height} screen`, async ({ page }) => {
+// DEV: it shows the score card through /src/account.ts.
+for (const height of [568, 400]) test(`the win card and the score card in it fit a 320x${height} screen`, DEV, async ({ page }) => {
   await page.setViewportSize({ width: 320, height });
   await openBoard(page, '/?seed=7&subject=nature/birds');
   const words = await page.locator('.w').allTextContents();
@@ -454,7 +343,7 @@ for (const height of [568, 400]) test(`the win card and the score card in it fit
   await inside();
   // The level's score card, as the app shows it: card[data-level] restyles the whole card.
   await page.evaluate(async () => {
-    const account = '/src/account.js', scoring = '/src/scoring.js';
+    const account = '/src/account.ts', scoring = '/src/scoring.ts';
     const { showLevelWin } = await import(account);
     const { scoreLevel } = await import(scoring);
     const W = ['SPARROW', 'ROBIN', 'EAGLE', 'HERON', 'FINCH', 'OWL', 'PELICAN', 'WREN', 'CRANE', 'SWALLOW', 'MAGPIE', 'KESTREL'];

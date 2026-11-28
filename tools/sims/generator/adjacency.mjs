@@ -1,7 +1,7 @@
 // Independent cross-check of the "parallel words never touch" rule: a plain pairwise test
 // (any cell of one within one step, diagonals included, of any cell of the other), separate
-// from million.mjs's grid scan. Pass another puzzle.js to test a candidate or baseline copy.
-//   node tools/sims/generator/adjacency.mjs [path/to/puzzle.js] [seeds=20]
+// from million.mjs's grid scan. Pass another puzzle.ts to test a candidate or baseline copy.
+//   npx tsx tools/sims/generator/adjacency.mjs [path/to/puzzle.ts] [seeds=20]
 import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';

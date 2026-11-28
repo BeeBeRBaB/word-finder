@@ -77,7 +77,7 @@ test('a throwing store degrades to "not remembered", and a choice still applies 
     setItem() { throw new Error('QuotaExceeded'); },
   };
   const root = fakeRoot();
-  let a: ReturnType<typeof makeAppearance>;
+  let a!: ReturnType<typeof makeAppearance>;
   assert.doesNotThrow(() => { a = makeAppearance({ store: bad, root }); });
   assert.equal(a.get(), 'dark');
   assert.equal(a.getTheme(), 'phosphor');
@@ -105,4 +105,17 @@ test('the inline first-paint resolver knows every theme appearance.js does', () 
   // The default theme rides on the base palette blocks, so the resolver need not name it.
   assert.deepEqual(inline, THEMES.slice(1));
   assert.equal(THEMES[0], 'phosphor', 'the resolver falls back to phosphor by name');
+});
+
+test('without a root it writes to the document element', () => {
+  const root = fakeRoot();
+  const g = globalThis as { document?: unknown };
+  const had = g.document;
+  g.document = { documentElement: root };
+  try {
+    makeAppearance({ store: null }).setLook('plum', 'light');
+  } finally {
+    if (had === undefined) delete g.document; else g.document = had;
+  }
+  assert.equal(root.dataset.appearance, 'light');
 });

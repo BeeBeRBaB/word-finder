@@ -1,29 +1,28 @@
 #!/usr/bin/env node
-// Loads every src/subjects/*.js WORDS pool into an in-memory SQLite database (Node's
+// Loads every src/subjects/*.ts WORDS pool into an in-memory SQLite database (Node's
 // built-in node:sqlite -- no dependency, nothing in package.json) so questions about
 // overlap and length buckets can be answered with SQL instead of one-off scripts.
-// Dev tool only: nothing under src/ imports this, and it ships to GitHub Pages as
-// harmless unreferenced dead weight.
+// Dev tool only: nothing under src/ imports this, so it is not in the Vite build.
 //
 // Usage:
-//   node tools/words-db.mjs                  Print the summary + overlap report.
-//   node tools/words-db.mjs "SELECT ..."     Run one query, print the rows as a table.
+//   npx tsx tools/words-db.mjs                  Print the summary + overlap report.
+//   npx tsx tools/words-db.mjs "SELECT ..."     Run one query, print the rows as a table.
 //
 // Example queries:
 //   -- Words used as filler across many subjects, longest bucket first (the one that
 //   -- is hardest to fill honestly, so most tempting to pad):
-//   node tools/words-db.mjs "SELECT word, len, COUNT(DISTINCT subject) n FROM words WHERE len BETWEEN 9 AND 12 GROUP BY word HAVING n > 8 ORDER BY n DESC"
+//   npx tsx tools/words-db.mjs "SELECT word, len, COUNT(DISTINCT subject) n FROM words WHERE len BETWEEN 9 AND 12 GROUP BY word HAVING n > 8 ORDER BY n DESC"
 //
 //   -- Which subjects share the most words with sports/soccer:
-//   node tools/words-db.mjs "SELECT b.subject, COUNT(*) shared FROM words a JOIN words b ON a.word = b.word AND b.subject != 'sports/soccer' WHERE a.subject = 'sports/soccer' GROUP BY b.subject ORDER BY shared DESC LIMIT 10"
+//   npx tsx tools/words-db.mjs "SELECT b.subject, COUNT(*) shared FROM words a JOIN words b ON a.word = b.word AND b.subject != 'sports/soccer' WHERE a.subject = 'sports/soccer' GROUP BY b.subject ORDER BY shared DESC LIMIT 10"
 //
 //   -- How many distinct categories a word spans -- a low number (1-2) with a high
 //   -- subject count suggests genuinely shared domain vocabulary (FUR, SUN); a high
 //   -- number suggests generic filler (CHAMPIONSHIP, EQUIPMENT):
-//   node tools/words-db.mjs "SELECT word, COUNT(DISTINCT subject) subjects, COUNT(DISTINCT category) categories FROM words GROUP BY word HAVING subjects > 5 ORDER BY subjects DESC"
+//   npx tsx tools/words-db.mjs "SELECT word, COUNT(DISTINCT subject) subjects, COUNT(DISTINCT category) categories FROM words GROUP BY word HAVING subjects > 5 ORDER BY subjects DESC"
 //
 //   -- Per-category totals, to spot a category that is thin overall:
-//   node tools/words-db.mjs "SELECT category, COUNT(DISTINCT subject) subjects, COUNT(*) words FROM words GROUP BY category ORDER BY subjects DESC"
+//   npx tsx tools/words-db.mjs "SELECT category, COUNT(DISTINCT subject) subjects, COUNT(*) words FROM words GROUP BY category ORDER BY subjects DESC"
 
 import { DatabaseSync } from 'node:sqlite';
 import { readdirSync } from 'node:fs';
@@ -33,14 +32,14 @@ const SUBJECTS_DIR = new URL('../src/subjects/', import.meta.url);
 /** One row per word per subject.
  * @typedef {{category:string, subject:string, word:string, len:number}} WordRow */
 
-/** Reads every src/subjects/*.js on disk and flattens their WORDS pools into rows.
+/** Reads every src/subjects/*.ts on disk and flattens their WORDS pools into rows.
  * Categories are written in parallel elsewhere in this repo, so this only sees
- * whatever category files currently exist -- same as tests/unit/content.test.js.
+ * whatever category files currently exist -- same as tests/unit/content.test.ts.
  * @returns {Promise<WordRow[]>} */
 async function loadRows() {
   /** @type {WordRow[]} */
   const rows = [];
-  const files = readdirSync(SUBJECTS_DIR).filter((f) => f.endsWith('.js'));
+  const files = readdirSync(SUBJECTS_DIR).filter((f) => f.endsWith('.ts'));
   for (const file of files) {
     const category = file.slice(0, -3);
     const mod = await import(new URL(file, SUBJECTS_DIR).href);

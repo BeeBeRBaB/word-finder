@@ -1,5 +1,6 @@
 // 200k random and half-valid records through normalize, merge, recordLevel and saveCurrent:
 // nothing may throw, every output must be well-formed, and normalizing twice must be a no-op.
+//   npx tsx tools/levels-review/levels-fuzz.mjs
 import * as L from '../../src/levels.js';
 import { makeRng } from '../../src/rng.js';
 const rng = makeRng(99);

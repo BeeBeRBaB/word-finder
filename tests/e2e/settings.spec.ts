@@ -1,10 +1,10 @@
 import { test, expect } from '@playwright/test';
-import { findAndDrag, skipAhead, openBoard } from './helpers.js';
+import { findAndDrag, skipAhead, openBoard, ENTRY, lazyChunk } from './helpers.js';
 
 import type { Page } from '@playwright/test';
 
-// Theme tests read the resolved tokens, so a cached main.js must not stand in for the
-// one under test. Same reasoning as appearance.spec.js.
+// Theme tests read the resolved tokens, so a precached entry chunk must not stand in for
+// the one under test. Same reasoning as appearance.spec.ts.
 test.use({ serviceWorkers: 'block' });
 
 const bgOf = (page: Page): Promise<string> => page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--bg').trim());
@@ -73,7 +73,7 @@ test('a chosen theme is applied at first paint, before any module runs', async (
   await page.goto('/?seed=1&subject=nature/birds');
   await pickLook(page, 'grove');
   const groveBg = await bgOf(page);
-  await page.route('**/src/main.js', route => route.abort());
+  await page.route(ENTRY, route => route.abort());
   await page.reload();
   await expect(page.locator('.cell')).toHaveCount(0);   // the module really did not run
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'grove');
@@ -82,7 +82,7 @@ test('a chosen theme is applied at first paint, before any module runs', async (
 
 test('an unknown stored theme falls back to the default at first paint', async ({ page }) => {
   await page.addInitScript(() => { window.localStorage.setItem('wordfinder-theme', 'banana'); });
-  await page.route('**/src/main.js', route => route.abort());
+  await page.route(ENTRY, route => route.abort());
   await page.goto('/?seed=1&subject=nature/birds');
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'phosphor');
   expect(await bgOf(page)).toBe('#100a05');
@@ -151,8 +151,8 @@ test('a slow win-card deal the player walked away from never replaces their next
   let release = () => {};
   const held = new Promise((r) => { release = () => r(undefined); });
   const late: Promise<void>[] = [];
-  await page.route('**/src/subjects/*.js', (route) => {
-    if (route.request().url().endsWith('/nature.js')) return route.continue();
+  await page.route(lazyChunk('subjects'), (route) => {
+    if (lazyChunk('subjects', 'nature').test(route.request().url())) return route.continue();
     const done = held.then(() => route.continue());
     late.push(done);
     return done;
@@ -182,7 +182,7 @@ test('New game pressed behind the win card while its deal loads deals once', asy
   const release: Record<string,() => void> = {};
   for (const id of ['garden', 'food']) {
     const held = new Promise((r) => { release[id] = () => r(undefined); });
-    await page.route(`**/src/subjects/${id}.js`, async (route) => { await held; await route.continue(); });
+    await page.route(lazyChunk('subjects', id), async (route) => { await held; await route.continue(); });
   }
   await page.goto('/?seed=1&subject=nature/birds');
   await solve(page);
@@ -199,8 +199,8 @@ test('New game pressed behind the win card while its deal loads deals once', asy
 });
 
 test('a New game that fails behind the win card leaves Play working', async ({ page }) => {
-  await page.route('**/src/subjects/garden.js', () => {});           // the card's deal: never answered
-  await page.route('**/src/subjects/food.js', (route) => route.abort());
+  await page.route(lazyChunk('subjects', 'garden'), () => {});           // the card's deal: never answered
+  await page.route(lazyChunk('subjects', 'food'), (route) => route.abort());
   await page.goto('/?seed=1&subject=nature/birds');
   await solve(page);
   await page.evaluate(() => { Math.random = () => 0.99; });   // Garden
@@ -257,7 +257,7 @@ test('Easy deals shorter words than Hard, in every direction', async ({ page }) 
   const play = async (level: string): Promise<{ len: number; dirs: Set<string>; }> => {
     await pick(page, 'difficulty', level);
     await page.keyboard.press('Escape');
-    let len = 0, n = 0; const dirs = new Set();
+    let len = 0, n = 0; const dirs = new Set<string>();
     for (let i = 0; i < 6; i++) {
       const before = await page.evaluate(() => JSON.parse(localStorage.getItem('wordfinder-save-v1') || '{}').seed);
       await page.locator('#newbtn').click();

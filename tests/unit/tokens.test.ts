@@ -2,7 +2,7 @@ import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
-const css = readFileSync(new URL('../../styles.css', import.meta.url), 'utf8');
+const css = readFileSync(new URL('../../src/styles.css', import.meta.url), 'utf8');
 
 // Palette parity (below) is direction-agnostic — it doesn't care which selector is
 // the attribute-less default, only that both blocks declare the same tokens. Named
@@ -91,15 +91,15 @@ const num = (src: string, re: RegExp, what: string): number => {
 
 test('the numbers shared between a module and the stylesheet agree', () => {
   assert.equal(
-    num(read('../../src/layout.js'), /const GAP = (\d+)/, 'GAP in layout.js'),
+    num(read('../../src/layout.ts'), /const GAP = (\d+)/, 'GAP in layout.js'),
     num(css, /#app\[data-landscape\]\{[^}]*column-gap:(\d+)px/, "#app[data-landscape]'s column-gap"),
     'layout.js reserves a different landscape gap than the stylesheet draws');
   assert.equal(
-    num(read('../../src/view.js'), /SOLVED_BOX = (\d+)/, 'SOLVED_BOX in view.js'),
+    num(read('../../src/view.ts'), /SOLVED_BOX = (\d+)/, 'SOLVED_BOX in view.js'),
     num(css, /#solved\{[^}]*width:(\d+)px/, "#solved's width"),
     'renderSolvedShape lays out against a different box than #solved draws');
   assert.equal(
-    num(read('../../src/main.js'), /const GLOW_MS = (\d+)/, 'GLOW_MS in main.js'),
+    num(read('../../src/main.ts'), /const GLOW_MS = (\d+)/, 'GLOW_MS in main.js'),
     num(css, /\.w\.glow\{[^}]*animation:foundGlow ([\d.]+)s/, "the foundGlow duration") * 1000,
     'main.js strikes a word through at a different moment than the glow ends');
   // A rail at its cap still lets a long name take a second line: the header's wrap breakpoint is
@@ -107,9 +107,9 @@ test('the numbers shared between a module and the stylesheet agree', () => {
   // 600 at the rail's 26px is 284px beside 210px of buttons and the card's padding.
   assert.ok(
     num(css, /@container hdr \(max-width:(\d+)px\)\{\s*#subject\{white-space:normal/, "the header's wrap breakpoint")
-      >= num(read('../../src/layout.js'), /const RAIL_MAX = (\d+)/, 'RAIL_MAX in layout.js'),
+      >= num(read('../../src/layout.ts'), /const RAIL_MAX = (\d+)/, 'RAIL_MAX in layout.js'),
     'a rail at its cap cuts a long subject name rather than wrapping it');
-  const main = read('../../src/main.js');
+  const main = read('../../src/main.ts');
   assert.equal(
     num(main, /const AUTO_NEXT_MS = (\d+)/, 'AUTO_NEXT_MS in main.js'),
     num(css, /#winnext\.run #winbar i\{animation:drain ([\d.]+)s/, 'the drain duration') * 1000,
@@ -117,7 +117,7 @@ test('the numbers shared between a module and the stylesheet agree', () => {
 });
 
 test('main.js places panes at the same breakpoints the stylesheet lays them out at', () => {
-  const main = read('../../src/main.js');
+  const main = read('../../src/main.ts');
   const page = (main.match(/const SETTINGS_PAGE = '([^']+)'/) as RegExpMatchArray);
   assert.ok(page, 'could not find SETTINGS_PAGE in main.js');
   assert.ok(css.includes(`@media ${page[1]}{\n  #settings{`), `no \`@media ${page[1]}\` block styles #settings as a page`);
@@ -148,7 +148,7 @@ test('the category list rows match the catalog', async () => {
 // block's position silently scans an empty (or wrong) string the moment the file
 // order changes again.
 test('no bare colour literal survives outside the palette blocks', () => {
-  const closeOf = (selector) => {
+  const closeOf = (selector: string) => {
     const at = css.indexOf(selector);
     const open = css.indexOf('{', at);
     return css.indexOf('}', open);
@@ -165,7 +165,7 @@ test('no bare colour literal survives outside the palette blocks', () => {
 test('the manifest and the first-paint meta tag use the default look\'s --bg', () => {
   const at = css.indexOf(DEFAULT_DARK), open = css.indexOf('{', at), close = css.indexOf('}', open);
   const bg = /--bg:\s*([^;]+);/.exec(css.slice(open, close))?.[1].trim();
-  const manifest = JSON.parse(readFileSync(new URL('../../manifest.webmanifest', import.meta.url), 'utf8'));
+  const manifest = JSON.parse(readFileSync(new URL('../../public/manifest.webmanifest', import.meta.url), 'utf8'));
   const html = readFileSync(new URL('../../index.html', import.meta.url), 'utf8');
   assert.equal(manifest.theme_color, bg);
   assert.equal(manifest.background_color, bg);

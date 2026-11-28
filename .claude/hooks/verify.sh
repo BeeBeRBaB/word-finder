@@ -3,8 +3,8 @@
 # exit 2, which feeds stderr back to Claude as a blocking error it has to fix —
 # rather than exit 1, which only shows the user a red line Claude never sees.
 #
-# Cost is ~0.7s (unit tests 0.2s incl. coverage, tsc 0.5s), which is why this can afford to run
-# on every edit rather than being something you remember to run at the end.
+# It runs only the unit tests that import the edited file, plus tsc, so it can afford to run on
+# every edit rather than being something you remember to run at the end.
 #
 # The one thing this script must never do is exit 0 without having run its checks.
 # A skip and a pass are indistinguishable to the caller, so anything that stops it
@@ -40,39 +40,32 @@ rel=$(printf '%s' "$payload" | node -e '
 [ -n "$rel" ] || exit 0
 
 # Only the files that ship. Editing a test, a spec, or a doc skips all of this.
-# `*` matches slashes in a case pattern, so src/subjects/<cat>.js lands here too —
-# deliberate: a word pool still has to pass the content contract in the unit suite.
 case "$rel" in
-  src/*.js | sw.js | styles.css | index.html) ;;
+  src/*.ts | src/styles.css | index.html | vite.config.ts | tools/vite/*.ts) ;;
   *) exit 0 ;;
 esac
 
 cd "$root" || fail "verify.sh: could not enter $root"
 
-# The unit suite. Fast, no browser, and it owns the invariants that are easiest to
-# break by hand: light/dark palette parity (tokens.test.js), the service worker's
-# reload-mode install, and the ASSETS precache list in both directions (sw.test.js).
-#
-# That last one used to be re-implemented here, parsing sw.js a second time. It is a
-# test's job: sw.test.js already read the same file and already owned one of the three
-# rules, and as a test it also runs under `npm test` and `/ship` — which is what
-# catches a module deleted with `rm`, something this hook never sees.
-# node/tsc directly, not `npm run`: the npm wrapper costs ~150ms of the ~700ms this
-# takes, on a hook that fires after every edit. The scripts in package.json stay the
-# documented entry points for humans; this is the same two commands without the shell
-# npm spawns to reach them.
-if ! out=$(node tools/coverage.mjs 2>&1); then
-  fail "unit tests failed or coverage fell below 90% (npm run test:unit):
+# The unit tests that import the edited file, directly or not (vitest related). A stylesheet or
+# the page has no importers, so those run the token and markup tests by name.
+case "$rel" in
+  *.ts) targets=("$rel") ;;
+  *) targets=(tests/unit/tokens.test.ts tests/unit/scorecard.test.ts) ;;
+esac
+if ! out=$(./node_modules/.bin/vitest related --run --passWithNoTests "${targets[@]}" 2>&1); then
+  fail "unit tests failed (npm run test:unit):
 
 $out"
 fi
 
-# Types. The project is plain JS checked through JSDoc, so tsc is the only
-# thing standing between a typo and a runtime error in the browser.
-if ! out=$(./node_modules/.bin/tsc --noEmit 2>&1); then
-  fail "typecheck failed (npm run typecheck):
+# Types: the app and the service worker, each its own program.
+for cfg in tsconfig.json tsconfig.sw.json; do
+  if ! out=$(./node_modules/.bin/tsc --noEmit -p "$cfg" 2>&1); then
+    fail "typecheck failed ($cfg, npm run typecheck):
 
 $out"
-fi
+  fi
+done
 
 exit 0

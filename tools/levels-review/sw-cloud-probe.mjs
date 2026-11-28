@@ -1,13 +1,12 @@
-// Does sw.js cache a cross-origin, Bearer-authenticated GET (the shape of cloud.load())?
-// FAIL until the "must fix before accounts ship" sw.js change lands; PASS after it.
-//   node tools/levels-review/sw-cloud-probe.mjs        (APP_PORT / API_PORT move the two servers)
+// Does the service worker (src/sw.ts, as the Vite build ships it) cache a cross-origin,
+// Bearer-authenticated GET (the shape of cloud.load())? It did once, in the hand-written sw.js
+// before accounts shipped; this keeps a new Workbox route from bringing that back. PASS when every
+// such GET reaches the network and nothing lands in a cache. SITE=<built dir> probes another build.
+//   node tools/levels-review/sw-cloud-probe.mjs
 import { createServer } from 'node:http';
-import { spawn } from 'node:child_process';
-import { fileURLToPath } from 'node:url';
 import { chromium } from '@playwright/test';
+import { serve } from '../sims/site.mjs';
 
-const REPO = fileURLToPath(new URL('../../', import.meta.url));
-const APP = Number(process.env.APP_PORT || 5197), API = Number(process.env.API_PORT || 5198);
 let apiHits = 0;
 const api = createServer((req, res) => {
   const cors = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'Authorization, Content-Type', 'Access-Control-Allow-Methods': 'GET, PATCH' };
@@ -15,15 +14,14 @@ const api = createServer((req, res) => {
   apiHits++;
   res.writeHead(200, { ...cors, 'Content-Type': 'application/json' });
   res.end(JSON.stringify({ fields: { data: { stringValue: JSON.stringify({ n: apiHits, auth: req.headers.authorization }) } } }));
-}).listen(API);
-const app = spawn(process.execPath, ['tests/server.mjs'], { cwd: REPO, env: { ...process.env, PORT: String(APP) }, stdio: 'ignore' });
-for (let i = 0; i < 100; i++) {
-  try { await fetch(`http://localhost:${APP}/index.html`); break; } catch { await new Promise((r) => setTimeout(r, 50)); }
-}
+});
+await new Promise((r) => api.listen(0, () => r(undefined)));
+const API = /** @type {import('node:net').AddressInfo} */ (api.address()).port;
+const app = await serve(undefined, { cacheControl: 'max-age=600' });
 const browser = await chromium.launch();
 try {
-  const page = await browser.newPage();
-  await page.goto(`http://localhost:${APP}/?subject=sports/golf`);
+  const page = await (await browser.newContext()).newPage();
+  await page.goto(`${app.url}/?subject=sports/golf`);
   await page.evaluate(() => navigator.serviceWorker.ready);
   await page.reload();
   const controlled = await page.evaluate(() => !!navigator.serviceWorker.controller);
@@ -45,8 +43,8 @@ try {
   const pass = controlled && apiHits === 3 && cached.length === 0;
   console.log(pass ? 'PASS: every authenticated GET reached the network, nothing cached'
     : !controlled ? 'FAIL: the page was never controlled by the service worker, so this proves nothing'
-      : 'FAIL: sw.js answered an authenticated cross-origin GET from its cache');
+      : 'FAIL: the service worker answered an authenticated cross-origin GET from its cache');
   process.exitCode = pass ? 0 : 1;
 } finally {
-  await browser.close(); app.kill(); api.close();
+  await browser.close(); app.close(); api.close();
 }

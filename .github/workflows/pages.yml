@@ -1,4 +1,4 @@
-# Deploys the site to GitHub Pages. Needs Settings > Pages > Source set to "GitHub Actions".
+# Builds the site with Vite and deploys it to GitHub Pages (Settings > Pages > Source: GitHub Actions).
 name: Pages
 
 on:
@@ -21,13 +21,18 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      # The site is still static files: copy what Pages served from the branch, plus a stamp
-      # that shows which commit the live site is.
-      - name: Assemble the site
-        run: |
-          mkdir dist
-          cp -r index.html styles.css sw.js manifest.webmanifest icon-192.png icon-512.png src dist/
-          echo "$GITHUB_SHA" > dist/version.txt
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      # The cheap gates: a type error or a failing unit test never reaches the site. The e2e suite
+      # runs locally before a push (npm test).
+      - run: npm run typecheck
+      - run: npx vitest run
+      - run: npm run build
+      # Which commit the live site is.
+      - run: echo "$GITHUB_SHA" > dist/version.txt
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist

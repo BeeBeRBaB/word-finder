@@ -1,13 +1,13 @@
 #!/usr/bin/env node
 // Behaviour and cost checks for the animated backgrounds in src/backgrounds/, each run
-// full-page in preview.html on its own server. Exits 1 when any module breaks an expectation:
+// full-page in preview.html on a Vite dev server of its own. Exits 1 when any module breaks an expectation:
 // it paints, it pauses while the tab is hidden and resumes after, it re-sizes its canvas and
 // still covers the page after a resize, stop() empties the host, ends drawing and lets go of
 // every resize and visibility listener and ResizeObserver, and reduced motion draws no frames.
 //
 // Usage (from the repo root):
-//   node tools/art-src/prototypes/check.mjs                  every animated registry entry
-//   node tools/art-src/prototypes/check.mjs galaxy          one or more src/backgrounds/ files
+//   npx tsx tools/art-src/prototypes/check.mjs                  every animated registry entry
+//   npx tsx tools/art-src/prototypes/check.mjs galaxy          one or more src/backgrounds/ files
 //   ... --hz=165       fake a 165Hz display (rAF on a timer); then each must draw 30fps (+-1)
 //   ... --big          also per-frame cost and main-thread busy % at 1920x1080 and 3840x2160
 //   ... --shots[=dir]  screenshots dark/light/rm/phone (default dir .shots/backgrounds/)
@@ -17,11 +17,11 @@
 //   ... --q=<query>    add to every preview URL, e.g. --q='subject=animals/dogs&seed=4'
 
 import { chromium, webkit } from '@playwright/test';
-import { createServer } from 'node:http';
-import { readFile, mkdir } from 'node:fs/promises';
-import { extname, join, normalize } from 'node:path';
+import { mkdir } from 'node:fs/promises';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { BACKGROUNDS } from '../../../src/backgrounds.js';
+import { dev } from '../../sims/site.mjs';
 
 const ROOT = fileURLToPath(new URL('../../../', import.meta.url));
 const args = process.argv.slice(2);
@@ -32,20 +32,10 @@ const names = args.filter((a) => !a.startsWith('--'));
 const files = names.length ? names : BACKGROUNDS.map((b) => b.file);
 const shotsDir = flag('shots') ? (value('shots') || join(ROOT, '.shots/backgrounds')) : '';
 
-const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png' };
-const server = createServer(async (req, res) => {
-  const path = normalize(decodeURIComponent(new URL(req.url ?? '/', 'http://x').pathname)).replace(/^(\.\.[/\\])+/, '');
-  try {
-    const body = await readFile(join(ROOT, path));
-    res.writeHead(200, { 'Content-Type': MIME[extname(path)] ?? 'application/octet-stream', 'Cache-Control': 'no-store' });
-    res.end(body);
-  } catch {
-    res.writeHead(404); res.end('404');
-  }
-});
-// Port 0: a fresh origin every run, so no service worker from an app visit can answer.
-await new Promise((r) => server.listen(0, '127.0.0.1', () => r(undefined)));
-const base = `http://127.0.0.1:${/** @type {any} */ (server.address()).port}/tools/art-src/prototypes/`;
+// A Vite dev server over the repo: the pages here import the TypeScript modules in src/ as written.
+// A free port, so a fresh origin every run and no service worker from an app visit can answer.
+const server = await dev();
+const base = `${server.url}/tools/art-src/prototypes/`;
 
 /** Runs in the page before any script: counts rAF frames that drew, times them, fakes visibility,
  * and lists the resize and visibility listeners and ResizeObservers still held. */
@@ -248,5 +238,5 @@ if (flag('serve')) {
   console.log(`gallery: ${base}gallery.html  (?light, ?rm)\npreview: ${base}preview.html?name=${files[0]}  (&light, &rm)\nCtrl-C to stop.`);
 } else {
   process.exitCode = await run();
-  server.close();
+  await server.close();
 }

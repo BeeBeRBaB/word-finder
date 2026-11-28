@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { openBoard, handPickedBackground, findAndDrag, pickBackground } from './helpers.js';
+import { openBoard, handPickedBackground, findAndDrag, pickBackground, lazyChunk, lazyChunkPath } from './helpers.js';
 import { BACKGROUNDS, findBackground, resolveBackground } from '../../src/backgrounds.js';
 import { MOTIONS } from '../../src/backgrounds/subject-motion.js';
 import { GLASS_SHARES } from '../../src/glass-shares.js';
@@ -97,11 +97,11 @@ test('Theme mode shows each theme\'s own background, in either flavour, and foll
   await expect(page.locator('#settings-bg')).toHaveAccessibleName('Background Galaxy Theme');
   await page.locator('#settings-theme').click();
   // Broadsheet's is Halftone.
-  const halftone = page.waitForRequest(/\/src\/backgrounds\/halftone\.js/);
+  const halftone = page.waitForRequest(lazyChunk('backgrounds', 'halftone'));
   await page.locator('.looktile[data-look="broadsheet/light"]').click();
   await halftone;
   await expect(page.locator('#bg canvas')).toHaveCount(1);
-  const loaded = page.waitForRequest(/\/src\/backgrounds\/constellation\.js/);
+  const loaded = page.waitForRequest(lazyChunk('backgrounds', 'constellation'));
   await page.locator('.looktile[data-look="graphite/dark"]').click();
   await loaded;
   await expect(page.locator('#bg canvas')).toHaveCount(1);
@@ -332,12 +332,12 @@ test('the choice is remembered, and a new deal keeps the background running', as
 
 test('a background that could not load draws once the device is back online', async ({ page }) => {
   await page.goto('/?seed=1&subject=space/jupiter');
-  await page.route(/\/src\/backgrounds\/snowfall\.js/, route => route.abort('internetdisconnected'));
-  const failed = page.waitForEvent('requestfailed', r => r.url().includes('snowfall.js'));
+  await page.route(lazyChunk('backgrounds', 'snowfall'), route => route.abort('internetdisconnected'));
+  const failed = page.waitForEvent('requestfailed', r => lazyChunk('backgrounds', 'snowfall').test(r.url()));
   await openPage(page);
   await pickBackground(page, 'snow');
   await failed;
-  await page.unroute(/\/src\/backgrounds\/snowfall\.js/);
+  await page.unroute(lazyChunk('backgrounds', 'snowfall'));
   // Again until the failed load has settled: one asked for while it is still failing fails with it.
   await expect.poll(async () => {
     await page.evaluate(() => dispatchEvent(new Event('online')));
@@ -350,9 +350,9 @@ async function motionFailsOnce(page: Page) {
   await page.addInitScript(() => localStorage.setItem('wordfinder-settings-v1',
     JSON.stringify({ bgmode: 'manual', art: 'motion' })));
   const file = MOTIONS[(motionFor('nature/fish') as keyof typeof MOTIONS)];
-  const url = new RegExp(`/src/backgrounds/${file}\\.js`);
+  const url = lazyChunk('backgrounds', file);
   await page.route(url, route => route.abort('internetdisconnected'));
-  const failed = page.waitForEvent('requestfailed', r => r.url().includes(`/${file}.js`));
+  const failed = page.waitForEvent('requestfailed', r => url.test(r.url()));
   await page.goto('/?seed=1&subject=nature/fish');
   await failed;
   await page.unroute(url);
@@ -439,11 +439,11 @@ test('the subject backgrounds draw their category\'s icons in their own colours,
   });
   await page.setViewportSize({ width: 1280, height: 800 });
   const loaded: string[] = [];
-  page.on('requestfinished', r => { const m = r.url().match(/\/src\/backgrounds\/icons\/([a-z]+)\/([a-z]+)\.js/); if (m) loaded.push(`${m[1]}/${m[2]}`); });
+  page.on('requestfinished', r => { const m = r.url().match(/\/assets\/lazy\/icons\/([a-z]+)-[\w-]{8}\.js/); if (m) loaded.push(m[1]); });
   await page.goto('/?seed=1&subject=animals/dogs');
   await expect.poll(() => painted(page, '#bg > canvas')).toBe(true);
   // Its category's drawings alone.
-  expect(loaded).toEqual(['flat/animals']);
+  expect(loaded).toEqual(['animals']);
   await openPage(page);
   await expect(page.locator('[data-setting="icons"]')).toHaveCount(0);
   await expect(page.getByText('One colour')).toHaveCount(0);
@@ -451,12 +451,12 @@ test('the subject backgrounds draw their category\'s icons in their own colours,
 
 test('icons that failed to load offline draw once the device is back online', async ({ page }) => {
   await handPickedBackground(page, 'drift');
-  await page.route('**/src/backgrounds/icons/**', (route) => route.abort());
+  await page.route(lazyChunk('icons'), (route) => route.abort());
   await page.goto('/?seed=1&subject=animals/dogs');
   await expect(page.locator('#bg > canvas')).toHaveCount(1);
   await page.waitForTimeout(1000);
   expect(await painted(page, '#bg > canvas')).toBe(false);
-  await page.unroute('**/src/backgrounds/icons/**');
+  await page.unroute(lazyChunk('icons'));
   await page.evaluate(() => window.dispatchEvent(new Event('online')));
   await expect.poll(() => painted(page, '#bg > canvas')).toBe(true);
 });
@@ -466,7 +466,7 @@ test('Subject motion runs the motion its subject is mapped to, and a new subject
   await page.setViewportSize({ width: 1280, height: 800 });
   const loaded: string[] = [];
   const motions = new Set((Object.values(MOTIONS) as string[]));
-  page.on('requestfinished', r => { const m = r.url().match(/\/src\/backgrounds\/([a-z-]+)\.js/); if (m && motions.has(m[1])) loaded.push(m[1]); });
+  page.on('requestfinished', r => { const m = r.url().match(/\/assets\/lazy\/backgrounds\/([a-z-]+)-[\w-]{8}\.js/); if (m && motions.has(m[1])) loaded.push(m[1]); });
   const moduleOf = (subject: string) => MOTIONS[(motionFor(subject) as keyof typeof MOTIONS)];
   expect(moduleOf('nature/fish')).not.toBe(moduleOf('space/rockets'));
   await page.goto('/?seed=1&subject=nature/fish');
@@ -617,6 +617,6 @@ test('flutter\'s flocks never leave a phone\'s screen bare for long', async ({ p
       if (hits) since = -1; else if (since < 0) since = t; else worst = Math.max(worst, t - since);
     }
     return worst;
-  }, '/src/backgrounds/icon-flutter.js');
+  }, lazyChunkPath('backgrounds', 'icon-flutter'));
   expect(bare).toBeLessThan(2000);
 });

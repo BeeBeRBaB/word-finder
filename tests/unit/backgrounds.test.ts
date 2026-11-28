@@ -20,7 +20,7 @@ function fakeImports() {
 }
 
 test('every background names a module that exists, and ids are unique', () => {
-  const files = readdirSync(new URL('../../src/backgrounds/', import.meta.url)).map(f => f.replace(/\.js$/, ''));
+  const files = readdirSync(new URL('../../src/backgrounds/', import.meta.url)).map(f => f.replace(/\.ts$/, ''));
   for (const b of BACKGROUNDS) {
     assert.ok(files.includes(b.file), `${b.id}: no src/backgrounds/${b.file}.js`);
     assert.ok(b.glyph.length > 20, `${b.id}: no picker picture`);

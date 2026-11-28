@@ -1,4 +1,4 @@
-// node vendor.mjs <flat-colour-dir> — copies the Fluent Emoji drawings the iconmap uses into
+// node tools/art-src/icons/vendor.mjs <flat-colour-dir> — copies the Fluent Emoji drawings the iconmap uses into
 // fluent-emoji-flat.json. The dir is @iconify-json/fluent-emoji-flat unpacked: `npm pack` it into
 // an empty folder and untar it there. Nothing is installed. Run ../iconmap/emit.mjs afterwards.
 import fs from 'node:fs';
@@ -6,7 +6,7 @@ import path from 'node:path';
 
 const [flat] = process.argv.slice(2);
 if (!flat) {
-  console.error('usage: node vendor.mjs <unpacked fluent-emoji-flat>');
+  console.error('usage: node tools/art-src/icons/vendor.mjs <unpacked fluent-emoji-flat>');
   process.exit(1);
 }
 const dir = new URL('.', import.meta.url).pathname;

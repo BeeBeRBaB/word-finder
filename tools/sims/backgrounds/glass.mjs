@@ -1,19 +1,19 @@
 // How clear the glass can be: for every background x look x shape, the least share of the surface
-// each piece of text needs under it for AA, against the share styles.css gives it. The page is
+// each piece of text needs under it for AA, against the share src/styles.css gives it. The page is
 // shot with its board, header and list at 0% and at 100% surface, each over its own backdrop
 // filter, so any share s composites as s*X100 + (1-s)*X0 (a shot at 50% matches that but for a few
 // antialiased pixels). The ring within 2px of each glyph is what counts: 95% of it must reach 4.5:1,
 // or 3:1 for large text, as tools/sims/backgrounds/contrast.mjs holds it.
 // Board letters are held to --glass-board, the words to --glass-list, the count row to BAND and the
 // header to HDR, each capped by the background's own share when it has one (--clear-board,
-// --clear-list, from src/glass-shares.js). Exits 1 when a share is short; the summary
+// --clear-list, from src/glass-shares.ts). Exits 1 when a share is short; the summary
 // gives each look's needs. Each look takes FRAMES frames GAP ms apart and keeps the worst; the
 // backgrounds that draw the subject's icons (perDeal) run once per subject in SUBJECTS.
-//   node tools/sims/backgrounds/glass.mjs                      every background, phone
+//   npx tsx tools/sims/backgrounds/glass.mjs                   every background, phone (this tree's Vite build)
 //   SHAPES=phone,landscape,desktop ONLY=voronoi,drift LOOKS=plum/dark STYLE=glass
 //   FRAMES=3 GAP=1500 SUBJECTS=animals/frogs,food/sushi
 //   WORKERS=4 WAIT=700 OUT=needs.jsonl                         a JSON line per job, for
-//   tools/sims/backgrounds/glass-shares.mjs to turn into src/glass-shares.js
+//   tools/sims/backgrounds/glass-shares.mjs to turn into src/glass-shares.ts
 import fs from 'node:fs';
 import { chromium } from '@playwright/test';
 import { serve } from '../site.mjs';
@@ -30,7 +30,7 @@ const STYLE = process.env.STYLE || 'beads';
 const SUBJECTS = list('SUBJECTS', [process.env.SUBJECT || 'history/industrial-revolution']);
 const WORKERS = Number(process.env.WORKERS || 4), WAIT = Number(process.env.WAIT || 700);
 const FRAMES = Number(process.env.FRAMES || 1), GAP = Number(process.env.GAP || 1500);
-// The frosted shares in styles.css: the list's count row and the header.
+// The frosted shares in src/styles.css: the list's count row and the header.
 const BAND = 0.9, HDR = 0.88;
 const STEPS = Array.from({ length: 21 }, (_, i) => i / 20);
 const GROUP = { cell: 'board', '.w': 'list', '.w.done': 'list', '#count': 'band', '#reveal': 'band', '#category': 'hdr', '#subject': 'hdr' };
@@ -43,8 +43,7 @@ for (const shape of SHAPES) for (const id of IDS) {
 }
 console.log(`${jobs.length} jobs x ${LOOKS.length} looks x ${FRAMES} frames, style ${STYLE}`);
 const site = await serve();
-const proxy = process.env.HTTPS_PROXY;   // the theme fonts come from Google Fonts
-const browser = await chromium.launch(proxy ? { proxy: { server: proxy, bypass: 'localhost,127.0.0.1' } } : {});
+const browser = await chromium.launch();   // the fonts are the build's own (Fontsource)
 const out = process.env.OUT ? fs.createWriteStream(process.env.OUT, { flags: 'a' }) : null;
 /** look -> group -> [need, where, the share it had there] @type {Record<string, Record<string, [number, string, number]>>} */
 const needs = {};

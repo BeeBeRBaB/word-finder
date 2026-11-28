@@ -56,7 +56,7 @@ export function withHero(ids: string[], hero: number): string[] {
   return [ids[k], ...ids.filter((_, i) => i !== k)];
 }
 
-/** A drawings file, icons/flat/<category>.js, tried again under a new URL after a failure
+/** A drawings file, icons/flat/<category>.ts, tried again under a new URL after a failure
  * (importer.js says why). */
 const importDrawings: (file: string) => Promise<{ ICONS: Readonly<Record<string,string>>; }> = retryingImport((file, query) => importLazy('icons', file, query));
 const drawings: Map<string,Promise<Readonly<Record<string,string>>>> = new Map();
@@ -64,7 +64,7 @@ const drawings: Map<string,Promise<Readonly<Record<string,string>>>> = new Map()
 /** The drawings of every icon a subject's category maps, in their own flat colours: one file,
  * loaded once, and again after a failed load. */
 function drawingsFor(subject: string): Promise<Readonly<Record<string,string>>> {
-  const file = `flat/${iconCategory(subject)}`;
+  const file = iconCategory(subject);
   let p = drawings.get(file);
   if (!p) {
     p = importDrawings(file).then(m => m.ICONS, (e) => { drawings.delete(file); throw e; });

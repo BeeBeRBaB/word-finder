@@ -1,11 +1,11 @@
 // CIE76 distance of colour tokens from --accent and from --bg (each composited over --bg), for every
 // theme in each flavour with the cascade resolved, so a block inherits any token it leaves out.
 // Picked --pill-miss for the score card's negative bar; rerun it when a theme's colours change.
-//   node tools/levels-review/token-distance.mjs [--pill-miss --muted ...]    cells read accent/bg
+//   npx tsx tools/levels-review/token-distance.mjs [--pill-miss --muted ...]    cells read accent/bg
 import { readFileSync } from 'node:fs';
 import { THEMES, PREFS } from '../../src/appearance.js';
 
-const css = readFileSync(new URL('../../styles.css', import.meta.url), 'utf8');
+const css = readFileSync(new URL('../../src/styles.css', import.meta.url), 'utf8');
 const ALT = /^:root((?:\[data-(?:theme|appearance)="[^"]+"\])*)$/;
 const blocks = [];
 for (const m of css.matchAll(/^(:root[^{]*)\{([^}]*)\}/gm)) {

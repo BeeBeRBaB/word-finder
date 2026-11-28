@@ -18,7 +18,7 @@ for (let i = 0; i < 144; i++) {
 
 const colors = dark ? ['#ff8c3a', '#ffc14d', '#78cdc8', '#ff828c', '#c89bff']
   : ['#b84e0d', '#e0a014', '#1e9691', '#e1506e', '#965fdc'];
-const mod = await import(q.get('src') || `../../../src/backgrounds/${name}.js`);
+const mod = await import(q.get('src') || `../../../src/backgrounds/${name}.ts`);
 document.title = BACKGROUNDS.find(b => b.file === name)?.name ?? name;
 const w = /** @type {any} */ (window);
 w.__stop = mod.start(document.getElementById('bg'), {

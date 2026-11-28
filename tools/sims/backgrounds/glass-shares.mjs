@@ -1,12 +1,12 @@
-// Turns glass.mjs runs into src/glass-shares.js: for each background in each flavour, the share of
+// Turns glass.mjs runs into src/glass-shares.ts (typed TypeScript): for each background in each flavour, the share of
 // the surface its board and its words need, at worst over every look, shape, style, frame and
 // subject in the runs, plus MARGIN, in steps of 5. A run at a moment no other had caught found
 // shares 5% short over some backgrounds (a radar's sweep crossing the letters), hence 10. The
-// list's count row is left at its 90%: there a passing shape needed 60% where the runs had seen 0. styles.css takes the lesser of
+// list's count row is left at its 90%: there a passing shape needed 60% where the runs had seen 0. src/styles.css takes the lesser of
 // that and the look's own share, so a background is never short of what the look already proves.
-//   node tools/sims/backgrounds/glass-shares.mjs phone.jsonl landscape.jsonl desktop.jsonl ...
+//   npx tsx tools/sims/backgrounds/glass-shares.mjs phone.jsonl landscape.jsonl desktop.jsonl ...
 // Each background has to appear in some run, in both flavours, or nothing is written. Subject motion
-// has no row: it runs another background, whose glass main.js gives it once that has started.
+// has no row: it runs another background, whose glass main.ts gives it once that has started.
 // The backgrounds that draw the subject's icons (perDeal) need very different glass from one subject
 // to the next (Bloom's count row needed 0% for one and 65% for another), and a run samples a few of
 // the 600, so they share one row: the worst over all of them and every subject, plus MARGIN.
@@ -59,22 +59,20 @@ const out = `// Each background's own glass in each flavour: the share of the su
 // background it runs.
 // Written by tools/sims/backgrounds/glass-shares.mjs from ${rows} runs: re-run it, don't edit by hand.
 
-/** @type {Readonly<Record<string, {dark: readonly number[], light: readonly number[]}>>} */
-export const GLASS_SHARES = Object.freeze({
+export const GLASS_SHARES: Readonly<Record<string,{ dark: readonly number[]; light: readonly number[]; }>> = Object.freeze({
 ${body}
 });
 
 /**
  * The custom properties styles.css reads for a background in a flavour, as [name, value] pairs.
  * The values are empty, which removes them, for a background with no shares of its own.
- * @param {string} id @param {string} pref 'dark' or 'light' @returns {[string, string][]}
- */
-export function glassVars(id, pref) {
+ * @param pref 'dark' or 'light' */
+export function glassVars(id: string, pref: string): [string,string][] {
   const s = GLASS_SHARES[id]?.[pref === 'light' ? 'light' : 'dark'];
   return ['--clear-board', '--clear-list'].map((k, i) => [k, s ? \`\${s[i]}%\` : '']);
 }
 `;
-fs.writeFileSync(new URL('../../../src/glass-shares.js', import.meta.url), out);
+fs.writeFileSync(new URL('../../../src/glass-shares.ts', import.meta.url), out);
 const all = IDS.flatMap((id) => ['dark', 'light'].map(p => row(id, p)));
 const clear = all.filter(s => s[1] <= MARGIN).length;
-console.log(`src/glass-shares.js: ${IDS.length} backgrounds from ${rows} runs; the words sit on ${MARGIN}% or less in ${clear} of ${all.length} background-flavours; the icon backgrounds' row is dark [${row([...ICONS][0], 'dark')}], light [${row([...ICONS][0], 'light')}]`);
+console.log(`src/glass-shares.ts: ${IDS.length} backgrounds from ${rows} runs; the words sit on ${MARGIN}% or less in ${clear} of ${all.length} background-flavours; the icon backgrounds' row is dark [${row([...ICONS][0], 'dark')}], light [${row([...ICONS][0], 'light')}]`);

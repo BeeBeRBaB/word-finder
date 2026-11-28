@@ -22,7 +22,7 @@ const POOL = [
   'ALLIGATOR', 'BUTTERFLY', 'CORMORANT', 'CROCODILE', 'PORCUPINE', 'RATTLESNAKE', 'WOODPECKER', 'HUMMINGBIRD',
 ];
 
-const build = (seed, opts = {}) => buildPuzzle({
+const build = (seed: number, opts: Partial<Parameters<typeof buildPuzzle>[0]> = {}) => buildPuzzle({
   name: 'Test', pool: POOL, rng: makeRng(seed),
   size: 13, count: 12, mix: FULL_MIX, ...opts,
 });
@@ -30,7 +30,7 @@ const build = (seed, opts = {}) => buildPuzzle({
 test('pickWords draws exactly the requested number from each length bucket', () => {
   const words = pickWords(POOL, makeRng(7), { count: 12, mix: FULL_MIX });
   assert.equal(words.length, 12);
-  const inBucket = (b) => words.filter(w => w.length >= b.min && w.length <= b.max).length;
+  const inBucket = (b: { min: number; max: number }) => words.filter(w => w.length >= b.min && w.length <= b.max).length;
   assert.equal(inBucket(FULL_MIX[0]), 3, 'short bucket');
   assert.equal(inBucket(FULL_MIX[1]), 5, 'medium bucket');
   assert.equal(inBucket(FULL_MIX[2]), 4, 'long bucket');
@@ -115,8 +115,8 @@ test('a pool no strict layout can hold is dealt in full by the relaxed one, or t
     dealt++;
     assert.deepEqual(p.words.slice().sort(), tight, `seed ${seed}`);
     for (const pl of p.placements) {
-      const read = [...pl.word].map((_, j) => p.cells[(pl.y0 + pl.dy * j) * 4 + pl.x0 + pl.dx * j]).join('');
-      assert.equal(read, pl.word, `seed ${seed}: ${pl.word} is not where its placement says`);
+      const got = [...pl.word].map((_, j): string => p.cells[(pl.y0 + pl.dy * j) * 4 + pl.x0 + pl.dx * j]).join('');
+      assert.equal(got, pl.word, `seed ${seed}: ${pl.word} is not where its placement says`);
     }
   }
   assert.ok(dealt >= 30, `only ${dealt} of 40 seeds dealt`);
@@ -353,7 +353,7 @@ test('a board mixes all eight directions rather than repeating a few', async () 
   const { PRESETS } = await import('../../src/layout.js');
   const { WORDS } = await import('../../src/subjects/nature.js');
   const { WORDS: SPORT } = await import('../../src/subjects/sports.js');
-  const pools = [...Object.entries(WORDS), ...Object.entries(SPORT)].map(([id, v]) => [id, v.split(',')]);
+  const pools = [...Object.entries(WORDS), ...Object.entries(SPORT)].map(([id, v]): [string, string[]] => [id, v.split(',')]);
   for (const [name, p] of Object.entries(PRESETS)) {
     for (const [id, pool] of pools) for (let seed = 1; seed <= 4; seed++) {
       const pz = buildPuzzle({ name: id, pool, rng: makeRng(seed), size: p.size, count: p.count, mix: p.mix });
@@ -372,9 +372,9 @@ test('a board mixes all eight directions rather than repeating a few', async () 
 // not even diagonally. Checked independently of the halo the generator uses.
 test('no two words on the same line touch, at either preset', async () => {
   const { PRESETS } = await import('../../src/layout.js');
-  const pools = [];
+  const pools: [string, string[]][] = [];
   for (const cat of ['nature', 'sports', 'history', 'food']) {
-    const { WORDS } = await import(`../../src/subjects/${cat}.js`);
+    const { WORDS } = await import(`../../src/subjects/${cat}.ts`) as { WORDS: Record<string, string> };
     for (const [id, v] of Object.entries(WORDS)) pools.push([id, v.split(',')]);
   }
   const path = (p: import('../../src/puzzle.js').Placement): number[][] => Array.from({ length: p.word.length }, (_, j) => [p.x0 + p.dx * j, p.y0 + p.dy * j]);

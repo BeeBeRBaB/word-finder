@@ -6,14 +6,14 @@ import { CATEGORIES } from '../../src/catalog.js';
 const DIR = new URL('../../src/subjects/', import.meta.url);
 
 function onDiskIds(): string[] {
-  return readdirSync(DIR).filter(f => f.endsWith('.js')).map(f => f.slice(0, -3));
+  return readdirSync(DIR).filter(f => f.endsWith('.ts')).map(f => f.slice(0, -3));
 }
 
 /** Load every category module on disk, keyed by category id. */
 async function loadAll(): Promise<Map<string,Record<string,string>>> {
   const out: Map<string,Record<string,string>> = new Map();
   for (const id of onDiskIds()) {
-    const mod = await import(`../../src/subjects/${id}.js`);
+    const mod = await import(`../../src/subjects/${id}.ts`);
     out.set(id, mod.WORDS);
   }
   return out;
@@ -36,7 +36,7 @@ test('every catalog category has a module with a full set of subjects', async ()
   const problems: string[] = [];
   for (const { id } of CATEGORIES) {
     const words = mods.get(id);
-    if (!words) { problems.push(`${id}: listed in CATEGORIES but src/subjects/${id}.js does not exist`); continue; }
+    if (!words) { problems.push(`${id}: listed in CATEGORIES but src/subjects/${id}.ts does not exist`); continue; }
     const n = Object.keys(words).length;
     if (n < MIN_SUBJECTS_PER_CATEGORY) problems.push(`${id}: ${n} subjects, need at least ${MIN_SUBJECTS_PER_CATEGORY}`);
   }
@@ -100,10 +100,10 @@ function subjectsByWord(mods: Map<string,Record<string,string>>, key: (cat: stri
     for (const [subjectId, raw] of Object.entries(words)) {
       const k = key(cat, subjectId);
       if (!out.has(k)) out.set(k, new Map());
-      const group = out.get(k);
+      const group = out.get(k)!;
       for (const word of raw.split(',')) {
         if (!group.has(word)) group.set(word, new Set());
-        group.get(word).add(subjectId);
+        group.get(word)!.add(subjectId);
       }
     }
   }
@@ -168,7 +168,7 @@ test('every subject lays out under the placement rules at both presets', async (
   const { readdirSync } = await import('node:fs');
   const dir = new URL('../../src/subjects/', import.meta.url);
   for (const f of readdirSync(dir)) {
-    const { WORDS } = await import(new URL(f, dir).href);
+    const { WORDS } = await import(new URL(f, dir).href) as { WORDS: Record<string, string> };
     // Every difficulty's word mix, one seed each: Hard (more long words) is where the rules
     // would first give way, and a 7-long-word Hard did, on thousands of boards.
     for (const [id, list] of Object.entries(WORDS)) for (const [name, p] of Object.entries(PRESETS)) for (const [seed, level] of ([[1, 'easy'], [2, 'normal'], [3, 'hard']] as const)) {

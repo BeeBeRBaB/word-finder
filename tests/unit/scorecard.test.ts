@@ -7,25 +7,23 @@ import { playBreakdown, formatPoints } from '../../src/scorecard.js';
 // test drives. Frames run every 16ms; timers fire in order, `late` ms after they are due,
 // as a browser's do.
 
+type Listener = (e: { type: string; target?: FakeEl }) => void;
+
 class FakeEl {
+  ownerDocument: FakeDoc;
+  tagName: string;
+  childNodes: (FakeEl|string)[] = [];
+  parentNode: FakeEl|null = null;
+  hidden = false;
+  id = '';
+  text = '';
+  attrs: Map<string,string> = new Map();
+  style: Record<string,string> = {};
+  classes: Set<string> = new Set();
+  listeners: Map<string, Set<Listener>> = new Map();
   constructor(doc: FakeDoc, tag: string) {
     this.ownerDocument = doc;
     this.tagName = tag.toUpperCase();
-    /** @type {(FakeEl|string)[]} */
-    this.childNodes = [];
-    /** @type {FakeEl|null} */
-    this.parentNode = null;
-    this.hidden = false;
-    this.id = '';
-    this.text = '';
-    /** @type {Map<string,string>} */
-    this.attrs = new Map();
-    /** @type {Record<string,string>} */
-    this.style = {};
-    /** @type {Set<string>} */
-    this.classes = new Set();
-    /** @type {Map<string, Set<Function>>} */
-    this.listeners = new Map();
   }
   get className() { return [...this.classes].join(' '); }
   set className(v) { this.classes = new Set(String(v).split(/\s+/).filter(Boolean)); }
@@ -56,11 +54,11 @@ class FakeEl {
   replaceChildren(...nodes: (FakeEl|string)[]) { this.clear(); this.append(...nodes); }
   setAttribute(k: string, v: string) { this.attrs.set(k, String(v)); }
   getAttribute(k: string) { return this.attrs.get(k) ?? null; }
-  addEventListener(type: string, fn: Function) {
+  addEventListener(type: string, fn: Listener) {
     if (!this.listeners.has(type)) this.listeners.set(type, new Set());
     (this.listeners.get(type) as Set<Function>).add(fn);
   }
-  removeEventListener(type: string, fn: Function) { this.listeners.get(type)?.delete(fn); }
+  removeEventListener(type: string, fn: Listener) { this.listeners.get(type)?.delete(fn); }
   /** A raw click, bubbling — what el.click() does whether or not the element is visible. */
   click() {
     let n: FakeEl|null = this;
@@ -98,15 +96,15 @@ class FakeEl {
 }
 
 class FakeDoc {
+  defaultView: object;
+  hidden = false;
+  body: FakeEl;
+  focused: FakeEl|null = null;
+  noActive = false;
+  listeners: Map<string, Set<Listener>> = new Map();
   constructor(win: object) {
     this.defaultView = win;
-    this.hidden = false;
     this.body = new FakeEl(this, 'body');
-    /** @type {FakeEl|null} */
-    this.focused = null;
-    this.noActive = false;
-    /** @type {Map<string, Set<Function>>} */
-    this.listeners = new Map();
   }
   createElement(tag: string) { return new FakeEl(this, tag); }
   // Like a browser: focus on something no longer rendered falls back to <body>.
@@ -114,11 +112,11 @@ class FakeDoc {
     if (this.noActive) return null;
     return this.focused && this.focused.rendered ? this.focused : this.body;
   }
-  addEventListener(type: string, fn: Function) {
+  addEventListener(type: string, fn: Listener) {
     if (!this.listeners.has(type)) this.listeners.set(type, new Set());
     (this.listeners.get(type) as Set<Function>).add(fn);
   }
-  removeEventListener(type: string, fn: Function) { this.listeners.get(type)?.delete(fn); }
+  removeEventListener(type: string, fn: Listener) { this.listeners.get(type)?.delete(fn); }
   setHidden(hidden: boolean) {
     this.hidden = hidden;
     for (const fn of this.listeners.get('visibilitychange') ?? []) fn({ type: 'visibilitychange' });
@@ -178,10 +176,14 @@ const NEGATIVE = { ...BREAKDOWN, lines: [{ key: 'reveals', label: 'Reveals', det
 // The reveal's pacing, from the module's own numbers: 150ms in, a 300ms count, 120ms gap.
 const STEP = 570, REVEAL = (BREAKDOWN.lines.length) * STEP + 450;
 
+type PlayArgs = Parameters<typeof playBreakdown>;
+// The fake stands in for the DOM nodes the module takes; only the members it touches exist.
+const asDom = <T>(x: unknown) => x as T;
+
 function play(env: ReturnType<typeof makeEnv>, breakdown: object = BREAKDOWN, opts: object = {}) {
   const calls = { next: 0 };
-  const pb = playBreakdown((env.host as any), (breakdown as any), {
-    onNext: () => { calls.next++; }, scope: (env.card as any), ...opts,
+  const pb = playBreakdown(asDom<PlayArgs[0]>(env.host), asDom<PlayArgs[1]>(breakdown), {
+    onNext: () => { calls.next++; }, scope: asDom<NonNullable<PlayArgs[2]>['scope']>(env.card), ...opts,
   });
   return { pb, calls };
 }
@@ -454,7 +456,7 @@ test('the bar and the colour follow the sign of the total', () => {
   const env = makeEnv();
   play(env, NEGATIVE);
   assert.ok(env.host.one('sc').classes.has('sc-neg'));
-  const css = readFileSync(new URL('../../styles.css', import.meta.url), 'utf8');
+  const css = readFileSync(new URL('../../src/styles.css', import.meta.url), 'utf8');
   assert.match(css, /\.sc-bar i\{[^}]*transform-origin:left center/);
   assert.match(css, /\.sc-neg \.sc-bar i\{[^}]*transform-origin:right center/);
   const pos = /\.sc-bar i\{[^}]*background:(var\(--[\w-]+\))/.exec(css);
@@ -516,7 +518,7 @@ test('reduced motion renders the finished card at once, without the bar', () => 
   assert.equal(calls.next, 0);
   env.advance(20);
   assert.equal(calls.next, 1);
-  const css = readFileSync(new URL('../../styles.css', import.meta.url), 'utf8');
+  const css = readFileSync(new URL('../../src/styles.css', import.meta.url), 'utf8');
   assert.match(css, /:root\[data-motion="reduce"\] \.sc-bar[^{]*\{display:none\}/);
   assert.match(css, /:root\[data-motion="reduce"\] \.sc-row\.sc-in\{animation:none\}/);
   assert.match(css, /\.sc-still \.sc-bar\{display:none\}/);
@@ -644,10 +646,10 @@ test('with no lines, the total is the first and only row to wipe in', () => {
 });
 
 test('the stylesheet agrees with the module and stays inside its own classes', () => {
-  const css = readFileSync(new URL('../../styles.css', import.meta.url), 'utf8');
+  const css = readFileSync(new URL('../../src/styles.css', import.meta.url), 'utf8');
   const m = /\.sc-row\.sc-in\{[^}]*animation:sc-wipe ([\d.]+)s/.exec(css);
   assert.ok(m, 'no sc-wipe animation on .sc-row.sc-in');
-  const src = readFileSync(new URL('../../src/scorecard.js', import.meta.url), 'utf8');
+  const src = readFileSync(new URL('../../src/scorecard.ts', import.meta.url), 'utf8');
   const t = /const COUNT_DELAY_MS = (\d+), COUNT_MS = (\d+)/.exec(src);
   assert.ok(t, 'no COUNT_DELAY_MS / COUNT_MS in scorecard.js');
   const wipe = Number(m[1]) * 1000, delay = Number(t[1]), count = Number(t[2]);

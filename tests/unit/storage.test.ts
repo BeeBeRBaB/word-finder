@@ -36,13 +36,13 @@ test('default store resolution survives a throwing localStorage getter (Safari p
   const orig = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
   Object.defineProperty(globalThis, 'localStorage', { configurable: true, get() { throw new Error('SecurityError'); } });
   try {
-    let s;
+    let s!: ReturnType<typeof makeStorage>;
     assert.doesNotThrow(() => { s = makeStorage(); });
     assert.doesNotThrow(() => s.save({ seed: 1, subjectId: 'nature/birds', size: 10, count: 0, found: [] }));
     assert.equal(s.load(), null);
   } finally {
     if (orig) Object.defineProperty(globalThis, 'localStorage', orig);
-    else delete globalThis.localStorage;
+    else delete (globalThis as { localStorage?: unknown }).localStorage;
   }
 });
 
@@ -148,7 +148,9 @@ test('a board that does not hold together is dropped, and the rest of the save k
   const good = saveOf(deal(5));
   const p0 = good.placements[0];
   const wrongLetter = good.cells[p0.y0 * size + p0.x0] === 'Z' ? 'Y' : 'Z';
-  const breaks: [string,(s: any) => void][] = [
+  // Deliberately corrupted saves: the shape is whatever each case breaks, so it is loose here.
+  type Loose = Record<string, any>;
+  const breaks: [string,(s: Loose) => void][] = [
     ['cells short', (s) => { s.cells = s.cells.slice(1); }],
     ['cells not A-Z', (s) => { s.cells = s.cells.toLowerCase(); }],
     ['cells not a string', (s) => { s.cells = [...s.cells]; }],
@@ -162,7 +164,7 @@ test('a board that does not hold together is dropped, and the rest of the save k
     }],
   ];
   for (const [what, breakIt] of breaks) {
-    const s = structuredClone(good);
+    const s: Loose = structuredClone(good);
     s.found = [{ word: 'OWL', x0: 1, y0: 2, x1: 3, y1: 2 }];
     breakIt(s);
     const store = memStore();

@@ -1,14 +1,16 @@
 // Fuzzes the inline appearance resolver in index.html, in Chromium and WebKit:
-//  1. With main.js blocked, odd and hostile stored themes and flavours resolve exactly as
+//  1. With main.ts blocked, odd and hostile stored themes and flavours resolve exactly as
 //     normalizeTheme and normalizePref do, each without disturbing the other.
 //  2. Throwing localStorage still yields the defaults.
 //  3. theme-color meta tracks --bg at boot and after a flavour and a theme change on the Theme page.
-//   node tools/sims/appearance/resolver.mjs           Exits 1 on any problem.
-//   ENGINES=chromium node tools/sims/appearance/resolver.mjs   where WebKit is not installed.
+// Runs on a Vite dev server: the page imports src/appearance.ts itself, which the build bundles away.
+//   npx tsx tools/sims/appearance/resolver.mjs           Exits 1 on any problem.
+//   ENGINES=chromium npx tsx tools/sims/appearance/resolver.mjs   where WebKit is not installed.
 import { chromium, webkit } from '@playwright/test';
 import { THEMES } from '../../../src/appearance.js';
-import { serve } from '../site.mjs';
-const site = await serve();
+import { dev } from '../site.mjs';
+const site = await dev();
+const MAIN = /\/src\/main\.ts(\?|$)/;
 const URL_ = site.url + '/?seed=3&subject=sports/golf';
 let failed = 0;
 const hostile = [null, '', 'neon', 'system', 'classic', 'undefined', 'null', 'toString', 'constructor', '__proto__', '"><img src=x onerror=alert(1)>'];
@@ -20,16 +22,16 @@ const FUZZ = {
 for (const bt of [chromium, webkit].filter(e => (process.env.ENGINES || 'chromium,webkit').split(',').includes(e.name()))) {
   const b = await bt.launch();
   const bad = [];
-  // 1. inline resolver only (main.js aborted)
+  // 1. inline resolver only (main.ts aborted)
   for (const [key, { fixed, inputs }] of Object.entries(FUZZ)) for (const v of inputs) {
     const ctx = await b.newContext({ serviceWorkers: 'block', viewport: { width: 1440, height: 900 } });
     const page = await ctx.newPage();
     const errs = []; page.on('pageerror', e => errs.push(String(e)));
     await page.addInitScript(([key, v, fixed]) => { if (v !== null) localStorage.setItem(key, v); localStorage.setItem(...fixed); }, [key, v, fixed]);
-    await page.route('**/src/main.js', r => r.abort());
+    await page.route(MAIN, r => r.abort());
     await page.goto(URL_);
     const r = await page.evaluate(async () => {
-      const { normalizeTheme, normalizePref } = await import('/src/appearance.js');
+      const { normalizeTheme, normalizePref } = await import('/src/appearance.ts');
       const { theme, appearance } = document.documentElement.dataset;
       const want = { theme: normalizeTheme(localStorage.getItem('wordfinder-theme')), appearance: normalizePref(localStorage.getItem('wordfinder-appearance')) };
       return { got: { theme, appearance }, want };
@@ -43,7 +45,7 @@ for (const bt of [chromium, webkit].filter(e => (process.env.ENGINES || 'chromiu
     const ctx = await b.newContext({ serviceWorkers: 'block' });
     const page = await ctx.newPage();
     await page.addInitScript(() => { Storage.prototype.getItem = function () { throw new Error('blocked'); }; });
-    await page.route('**/src/main.js', r => r.abort());
+    await page.route(MAIN, r => r.abort());
     await page.goto(URL_);
     const r = await page.evaluate(() => ({ ...document.documentElement.dataset }));
     if (r.theme !== THEMES[0] || r.appearance !== 'dark') bad.push(`throwing storage: ${JSON.stringify(r)}`);
@@ -76,5 +78,5 @@ for (const bt of [chromium, webkit].filter(e => (process.env.ENGINES || 'chromiu
   failed += bad.length;
   await b.close();
 }
-site.close();
+await site.close();
 if (failed) process.exitCode = 1;

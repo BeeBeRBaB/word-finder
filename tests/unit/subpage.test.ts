@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { makeSubpage } from '../../src/subpage.js';
 
 /** A stand-in element: just the attributes, focus and click listeners subpage.js uses. */
-function el(name) {
+function el(name: string) {
   const attrs: Record<string,string> = {};
   const clicks: (() => void)[] = [];
   const e = {

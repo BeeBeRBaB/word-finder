@@ -1,13 +1,12 @@
 import { test, expect } from '@playwright/test';
-import { findWordInGrid, dragCells } from './helpers.js';
+import { findWordInGrid, dragCells, ENTRY } from './helpers.js';
 
 import type { Page } from '@playwright/test';
 
-// No service worker for this file. `sw.js` serves code stale-while-revalidate, so a
-// cached `main.js` is handed back from `caches.match()` without ever touching the
-// network — which silently defeats the `page.route(...).abort()` in the module-blocked
-// test below, and would let it pass while proving nothing. The appearance tests are
-// about the inline resolver and the colours, never about caching; `regressions.spec.js`
+// No service worker for this file. It answers the entry chunk from its precache without
+// touching the network, which would silently defeat the `page.route(ENTRY).abort()` in the
+// module-blocked tests below, and let them pass while proving nothing. The appearance tests are
+// about the inline resolver and the colours, never about caching; `regressions.spec.ts`
 // owns the service worker's behaviour and keeps its own workers.
 test.use({ serviceWorkers: 'block' });
 
@@ -57,30 +56,33 @@ test('a found word paints its colour from the stylesheet, in every style', async
 });
 
 // A Global Constraint of this work is that dark is unchanged value for value. These
-// are the literals styles.css shipped with, read back through the token layer.
-// Custom properties are not colour-normalised by getComputedStyle, so what comes
-// back is the authored text — which is exactly what needs pinning here.
+// are the literals styles.css shipped with, read back through the token layer. The build's
+// minifier respells colours (rgba(255,255,255,.25) as #ffffff40), so both sides are compared
+// as the colour a `color` property computes them to.
 test('the dark palette still resolves to the colours the game shipped with', async ({ page }) => {
   await page.goto('/?seed=1&subject=nature/birds');
   await page.evaluate(() => { document.documentElement.dataset.appearance = 'dark'; });
-  const seen = await page.evaluate(() => {
-    const cs = getComputedStyle(document.documentElement);
-    const pick = (n: string) => cs.getPropertyValue(n).trim();
-    return {
-      bg: pick('--bg'), surface: pick('--surface'), border: pick('--border'),
-      text: pick('--text'), textStrong: pick('--text-strong'), muted: pick('--muted'),
-      label: pick('--label'), hint: pick('--hint'),
-      accent: pick('--accent'), accentText: pick('--accent-text'), accentInk: pick('--accent-ink'),
-      pill1: pick('--pill-1'), pillEdge: pick('--pill-edge'),
-    };
-  });
-  expect(seen).toEqual({
+  const want = {
     bg: '#100a05', surface: '#241a15', border: '#3d2b21',
     text: '#f0e0d2', textStrong: '#fdf4ea', muted: '#bfa694',
     label: '#e0913f', hint: '#a89283',
     accent: '#ff8c3a', accentText: '#ffa869', accentInk: '#2b1508',
     pill1: '#ffb74d', pillEdge: 'rgba(255,255,255,.25)',
-  });
+  };
+  const { seen, shipped } = await page.evaluate((want) => {
+    const cs = getComputedStyle(document.documentElement);
+    const probe = document.body.appendChild(document.createElement('i'));
+    const colour = (c: string) => { probe.style.color = c; return getComputedStyle(probe).color; };
+    const name = (k: string) => '--' + k.replace(/[A-Z]/g, (c) => '-' + c.toLowerCase()).replace(/(\d)/, '-$1');
+    const keys = Object.keys(want) as (keyof typeof want)[];
+    const out = {
+      seen: Object.fromEntries(keys.map((k) => [k, colour(cs.getPropertyValue(name(k)).trim())])),
+      shipped: Object.fromEntries(keys.map((k) => [k, colour(want[k])])),
+    };
+    probe.remove();
+    return out;
+  }, want);
+  expect(seen).toEqual(shipped);
 });
 
 // The inline <head> script (see its comment in index.html) sets data-appearance on every
@@ -88,13 +90,13 @@ test('the dark palette still resolves to the colours the game shipped with', asy
 // genuinely cannot run still gets the dark palette this game has always shipped with,
 // never an unstyled/white page. The localStorage read has its own inner try, so a
 // throwing getItem no longer counts as "the resolver cannot run" -- it falls through to
-// the default and DOES set data-appearance. The test blocks src/main.js from loading, to
+// the default and DOES set data-appearance. The test blocks the entry chunk (main.ts) from loading, to
 // rule out the module papering over the inline script.
 test('a throwing localStorage.getItem resolves dark, it does not abort the resolver', async ({ page }) => {
   await page.addInitScript(() => {
     window.localStorage.getItem = () => { throw new Error('blocked'); };
   });
-  await page.route('**/src/main.js', route => route.abort());
+  await page.route(ENTRY, route => route.abort());
   await page.goto('/?seed=1&subject=nature/birds');
   expect(await page.evaluate(() => document.documentElement.getAttribute('data-appearance'))).toBe('dark');
   const seen = await page.evaluate(() => {
@@ -143,7 +145,7 @@ test('an invalid stored preference resolves through the allowlist, never verbati
 
   // Isolate what the pre-paint inline script alone produces, with the deferred
   // module blocked so nothing else can set the attribute.
-  await page.route('**/src/main.js', route => route.abort());
+  await page.route(ENTRY, route => route.abort());
   await page.goto('/?seed=1&subject=nature/birds');
   const painted = await modeOf(page);
   expect(painted).toBe('dark');                       // never 'banana' verbatim
@@ -151,7 +153,7 @@ test('an invalid stored preference resolves through the allowlist, never verbati
 
   // Now let the module run for real and hydrate. It must agree with what was
   // already painted — disagreement here is exactly the load-time flip.
-  await page.unroute('**/src/main.js');
+  await page.unroute(ENTRY);
   await page.reload();
   await expect.poll(() => modeOf(page)).toBe(painted);
   expect(await bgOf(page)).toBe(paintedBg);
@@ -161,7 +163,7 @@ test('an invalid stored preference resolves through the allowlist, never verbati
 // inline resolver used to sit entirely inside one try, so a throwing
 // localStorage.getItem (iOS Safari's "Block All Cookies", Chrome with site data
 // blocked -- storage.test.js's "Safari private mode" case) aborted the whole thing
-// before data-appearance was ever set. Unlike the tests above, this leaves src/main.js
+// before data-appearance was ever set. Unlike the tests above, this leaves main.ts
 // unblocked: a `readystatechange` listener installed before the document is parsed
 // captures data-appearance the instant `document.readyState` becomes 'interactive',
 // which per the HTML spec happens after parsing (so after the inline <head> script has
@@ -181,7 +183,7 @@ test('a throwing localStorage resolves dark, and does not flip on hydration', as
     });
   });
   await page.goto('/?seed=1&subject=nature/birds');
-  await expect(page.locator('.cell').first()).toBeVisible(); // src/main.js really did hydrate
+  await expect(page.locator('.cell').first()).toBeVisible(); // main.ts really did hydrate
 
   const prePaint = await page.evaluate(() => (window as any).__prePaint);
   const hydrated = await modeOf(page);
@@ -208,7 +210,7 @@ test('the Light and Dark tiles flip the flavour, repainting each step', async ({
 
 // The three first-paint cases. A stored value in each direction, and a first-ever visit,
 // must all be correct in the markup the browser first paints — not after hydration.
-// src/main.js is blocked so only the inline resolver can have done it.
+// main.ts is blocked so only the inline resolver can have done it.
 for (const [name, stored, expected] of ([
   ['a stored dark preference', 'dark', 'dark'],
   ['a stored light preference', 'light', 'light'],
@@ -221,7 +223,7 @@ for (const [name, stored, expected] of ([
         else window.localStorage.setItem('wordfinder-appearance', v);
       } catch (e) { /* ignore */ }
     }, stored);
-    await page.route('**/src/main.js', route => route.abort());
+    await page.route(ENTRY, route => route.abort());
     await page.goto('/?seed=1&subject=nature/birds');
     await expect(page.locator('.cell')).toHaveCount(0);   // the module really did not run
     expect(await modeOf(page)).toBe(expected);
@@ -236,7 +238,7 @@ test('a stored preference applies with the module blocked entirely', async ({ pa
   await switchMode(page, 'light');                           // stores 'light'
   expect(await modeOf(page)).toBe('light');
 
-  await page.route('**/src/main.js', route => route.abort());
+  await page.route(ENTRY, route => route.abort());
   await page.reload();
   await expect(page.locator('.cell')).toHaveCount(0);         // the module really did not run
   expect(await modeOf(page)).toBe('light');
@@ -257,7 +259,7 @@ test('a stored "system" preference migrates to dark at first paint', async ({ pa
   await page.addInitScript(() => {
     window.localStorage.setItem('wordfinder-appearance', 'system');
   });
-  await page.route('**/src/main.js', route => route.abort());
+  await page.route(ENTRY, route => route.abort());
   await page.goto('/?seed=1&subject=nature/birds');
   await expect(page.locator('.cell')).toHaveCount(0);
   expect(await modeOf(page)).toBe('dark');
@@ -278,7 +280,7 @@ test('a look recolours the page, is remembered, and is applied at first paint', 
   expect(await bg()).toBe('#bfe3bd');
   expect(await page.locator('meta[name="theme-color"]').getAttribute('content')).toBe('#bfe3bd');
   expect(phosphor).not.toBe('#bfe3bd');
-  await page.route('**/src/main.js', route => route.abort());
+  await page.route(ENTRY, route => route.abort());
   await page.reload();
   await expect(page.locator('.cell')).toHaveCount(0);   // only the inline resolver ran
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'grove');

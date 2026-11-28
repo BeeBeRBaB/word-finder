@@ -1,10 +1,11 @@
 import { test, expect } from '@playwright/test';
-import { openBoard } from './helpers.js';
+import { openBoard, DEV } from './helpers.js';
 
 import type { Page } from '@playwright/test';
 
-// account.js on its own: each test mounts it in a host inside the open Settings card, in place of
-// the game's own Account section, against a stand-in for levelplay.js that records what it was asked.
+// account.ts on its own: each test mounts it in a host inside the open Settings card, in place of
+// the game's own Account section, against a stand-in for levelplay.ts that records what it was asked.
+// Every test is DEV: it imports /src/account.ts into the page, which only the dev server serves.
 test.use({ serviceWorkers: 'block' });
 
 /** @param what 'account' or 'signin' */
@@ -12,7 +13,7 @@ async function mount(page: Page, status: object, what: string) {
   await page.goto('/?seed=1&subject=nature/birds');
   await page.click('#appearance');
   await page.evaluate(async ({ status, what }) => {
-    const url = '/src/account.js';
+    const url = '/src/account.ts';
     const m = await import(url);
     const w = (window as any);
     w.calls = [];
@@ -49,7 +50,7 @@ const calls = (page: Page) => page.evaluate(() => (window as any).calls);
 const OUT = { signedIn: false, username: null, level: 0, points: 0, pending: false, error: null };
 const IN = { signedIn: true, username: 'ana_reads', level: 12, points: 4210, pending: false, error: null };
 
-test('signed out, the Account section offers Sign in', async ({ page }) => {
+test('signed out, the Account section offers Sign in', DEV, async ({ page }) => {
   await mount(page, OUT, 'account');
   const host = page.locator('#acct-host');
   await expect(host.getByRole('heading', { name: 'Account' })).toBeVisible();
@@ -58,7 +59,7 @@ test('signed out, the Account section offers Sign in', async ({ page }) => {
   expect(await calls(page)).toEqual([['onSignIn']]);
 });
 
-test('signed in, it names the account and where it stands, and signs out', async ({ page }) => {
+test('signed in, it names the account and where it stands, and signs out', DEV, async ({ page }) => {
   await mount(page, IN, 'account');
   const host = page.locator('#acct-host');
   await expect(host).toContainText('ana_reads');
@@ -67,7 +68,7 @@ test('signed in, it names the account and where it stands, and signs out', async
   expect(await calls(page)).toEqual([['signOut'], ['onSignOut']]);
 });
 
-test('a 20-character username is cut short rather than running under Sign out', async ({ page }) => {
+test('a 20-character username is cut short rather than running under Sign out', DEV, async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 568 });
   await mount(page, { ...IN, username: 'mmmmmmmmmmmmmmmmmmmm', pending: true }, 'account');
   await page.locator('#acct-host').getByRole('button', { name: 'Sign out' }).click();   // the wider "Sign out anyway"
@@ -83,7 +84,7 @@ test('a 20-character username is cut short rather than running under Sign out', 
   expect(m.btnRight).toBeLessThanOrEqual(320);
 });
 
-test('signing out with progress not saved online asks once more', async ({ page }) => {
+test('signing out with progress not saved online asks once more', DEV, async ({ page }) => {
   await mount(page, { ...IN, pending: true, error: 'offline' }, 'account');
   const host = page.locator('#acct-host');
   await expect(host).toContainText('Level 12 · 4,210 points · offline, saved here');
@@ -98,7 +99,7 @@ test('signing out with progress not saved online asks once more', async ({ page 
   expect(await calls(page)).toEqual([['signOut'], ['onSignOut']]);
 });
 
-test('once the progress is saved, a redraw drops the warning and Sign out signs out', async ({ page }) => {
+test('once the progress is saved, a redraw drops the warning and Sign out signs out', DEV, async ({ page }) => {
   await mount(page, { ...IN, pending: true, error: 'offline' }, 'account');
   const host = page.locator('#acct-host');
   await host.getByRole('button', { name: 'Sign out' }).click();
@@ -108,7 +109,7 @@ test('once the progress is saved, a redraw drops the warning and Sign out signs 
   expect(await calls(page)).toEqual([['signOut'], ['onSignOut']]);
 });
 
-test('the form signs in with what was typed, and Enter submits it', async ({ page }) => {
+test('the form signs in with what was typed, and Enter submits it', DEV, async ({ page }) => {
   await mount(page, OUT, 'signin');
   await page.getByLabel('Username').fill('Ana_Reads');
   await page.getByLabel('Password').fill('hunter22');
@@ -118,7 +119,7 @@ test('the form signs in with what was typed, and Enter submits it', async ({ pag
   await expect(page.getByLabel('Password')).toHaveAttribute('autocomplete', 'current-password');
 });
 
-test('a refused attempt shows why, keeps the username, and focuses the field to fix', async ({ page }) => {
+test('a refused attempt shows why, keeps the username, and focuses the field to fix', DEV, async ({ page }) => {
   await mount(page, OUT, 'signin');
   await page.evaluate(() => { (window as any).next = { code: 'credentials', message: 'Wrong username or password.' }; });
   await page.getByLabel('Username').fill('ana');
@@ -133,7 +134,7 @@ test('a refused attempt shows why, keeps the username, and focuses the field to 
   await expect(page.getByLabel('Username')).toBeFocused();
 });
 
-test('Create an account switches the same form to sign-up', async ({ page }) => {
+test('Create an account switches the same form to sign-up', DEV, async ({ page }) => {
   await mount(page, OUT, 'signin');
   await page.getByRole('button', { name: 'Create an account' }).click();
   await expect(page.getByLabel('Password')).toHaveAttribute('autocomplete', 'new-password');
@@ -150,7 +151,7 @@ test('Create an account switches the same form to sign-up', async ({ page }) => 
   expect((await calls(page)).map((c: string[]) => c[0])).toEqual(['signUp']);
 });
 
-test('while an attempt is in flight the form is busy, and a second submit sends nothing', async ({ page }) => {
+test('while an attempt is in flight the form is busy, and a second submit sends nothing', DEV, async ({ page }) => {
   await mount(page, OUT, 'signin');
   await page.evaluate(() => { const w = (window as any); w.gate = new Promise(r => { w.release = r; }); });
   await page.getByLabel('Username').fill('ana');
@@ -167,7 +168,7 @@ test('while an attempt is in flight the form is busy, and a second submit sends 
   await expect(page.locator('.acct-submit')).toHaveText('Sign in');
 });
 
-test('every control is a 44px touch target, and the fields are 16px so iOS does not zoom', async ({ page }) => {
+test('every control is a 44px touch target, and the fields are 16px so iOS does not zoom', DEV, async ({ page }) => {
   await mount(page, OUT, 'signin');
   const sizes = await page.evaluate(() => [...document.querySelectorAll('#acct-host input, #acct-host button')].map(el => {
     const r = el.getBoundingClientRect();
@@ -190,7 +191,7 @@ async function mountChoice(page: Page, status: { signedIn: boolean; }, progress:
   await page.goto('/?seed=1&subject=nature/birds');
   await page.click('#catbtn');
   await page.evaluate(async ({ status, progress }) => {
-    const url = '/src/account.js';
+    const url = '/src/account.ts';
     const m = await import(url);
     const w = (window as any);
     w.calls = [];
@@ -206,7 +207,7 @@ async function mountChoice(page: Page, status: { signedIn: boolean; }, progress:
 const result = (page: Page) => page.evaluate(() => (window as any).result);
 const PROGRESS = { seed: 7, level: 12, points: 4210, history: [], current: null };
 
-test('New game shows the level to play next, at the difficulty setting', async ({ page }) => {
+test('New game shows the level to play next, at the difficulty setting', DEV, async ({ page }) => {
   await mountChoice(page, IN, PROGRESS);
   const host = page.locator('#lv-host');
   await expect(host.locator('.acct-lvl')).toHaveText('Level 12');
@@ -215,14 +216,14 @@ test('New game shows the level to play next, at the difficulty setting', async (
   await expect(host.getByRole('button')).toHaveCount(0);
 });
 
-test('a level already started keeps its own difficulty, and one point is singular', async ({ page }) => {
+test('a level already started keeps its own difficulty, and one point is singular', DEV, async ({ page }) => {
   const current = { level: 3, subject: 'nature/birds', difficulty: 'hard', events: [], elapsedMs: 0 };
   await mountChoice(page, IN, { ...PROGRESS, level: 3, points: 1, current });
   await expect(page.locator('#lv-host .acct-lvl-line')).toHaveText('1 point · Hard');
   expect(await result(page)).toEqual({ ready: true, start: 'Play level 3' });
 });
 
-test('signed out, the Levels side offers Sign in and cannot start', async ({ page }) => {
+test('signed out, the Levels side offers Sign in and cannot start', DEV, async ({ page }) => {
   await mountChoice(page, OUT, PROGRESS);
   const host = page.locator('#lv-host');
   await expect(host).toContainText('Numbered puzzles that keep your points on any device.');
@@ -232,7 +233,7 @@ test('signed out, the Levels side offers Sign in and cannot start', async ({ pag
   expect(await calls(page)).toEqual([['onSignIn']]);
 });
 
-test('signed in with no progress to deal from, it says so and offers to try again', async ({ page }) => {
+test('signed in with no progress to deal from, it says so and offers to try again', DEV, async ({ page }) => {
   await mountChoice(page, IN, null);
   const host = page.locator('#lv-host');
   // An alert, so the line is read out again each time a Try again fails and draws it anew.
@@ -244,10 +245,10 @@ test('signed in with no progress to deal from, it says so and offers to try agai
   expect(b && b.height).toBeGreaterThanOrEqual(44);
 });
 
-test('the score card footnote is the account\'s new total', async ({ page }) => {
+test('the score card footnote is the account\'s new total', DEV, async ({ page }) => {
   await openBoard(page, '/?seed=1&subject=nature/birds');
   const lines = await page.evaluate(async () => {
-    const url = '/src/account.js';
+    const url = '/src/account.ts';
     const m = await import(url);
     const card = (document.getElementById('wincard') as HTMLElement);
     return [5644, 1].map((points) => {
@@ -264,7 +265,7 @@ async function levelWin(page: Page, opts: object = {}) {
   // The board first: its deal clears the win card, so one landing late would take this one.
   await openBoard(page, '/?seed=1&subject=nature/birds');
   await page.evaluate(async (opts) => {
-    const url = '/src/account.js', scoring = '/src/scoring.js';
+    const url = '/src/account.ts', scoring = '/src/scoring.ts';
     const m = await import(url);
     const { scoreLevel } = await import(scoring);
     const W = ['ROBIN', 'WREN', 'OWL', 'HERON', 'FINCH', 'CRANE', 'EAGLE', 'SWIFT'];
@@ -280,7 +281,7 @@ async function levelWin(page: Page, opts: object = {}) {
   }, opts);
 }
 
-test('a level\'s win card names the level and plays its score, with the new total under it', async ({ page }) => {
+test('a level\'s win card names the level and plays its score, with the new total under it', DEV, async ({ page }) => {
   await levelWin(page, { reduceMotion: true, focus: true });
   const card = page.locator('#wincard');
   await expect(card.locator('h2')).toHaveText('Level 12 complete');
@@ -294,7 +295,7 @@ test('a level\'s win card names the level and plays its score, with the new tota
 });
 
 // A phone in split screen: one row cut the countdown to "Nex…", so Next level goes under it.
-for (const [w, h] of [[412, 360], [463, 400]]) test(`at ${w}x${h} the score card's countdown is whole and nothing scrolls`, async ({ page }) => {
+for (const [w, h] of [[412, 360], [463, 400]]) test(`at ${w}x${h} the score card's countdown is whole and nothing scrolls`, DEV, async ({ page }) => {
   await page.setViewportSize({ width: w, height: h });
   await levelWin(page, { focus: true });
   await page.evaluate(() => (window as any).pb.skip());
@@ -311,12 +312,12 @@ for (const [w, h] of [[412, 360], [463, 400]]) test(`at ${w}x${h} the score card
   expect(m.goBottom).toBeLessThanOrEqual(h);
 });
 
-test('while the score plays, focus waits on Skip', async ({ page }) => {
+test('while the score plays, focus waits on Skip', DEV, async ({ page }) => {
   await levelWin(page, { focus: true });
   await expect(page.locator('#wincard .sc-skip')).toBeFocused();
 });
 
-test('clearing it puts the plain card back, and twice is harmless', async ({ page }) => {
+test('clearing it puts the plain card back, and twice is harmless', DEV, async ({ page }) => {
   await levelWin(page, { countdownMs: 0, reduceMotion: true });
   await page.evaluate(() => { const w = (window as any); w.m.clearLevelWin(w.card, w.title); });
   const card = page.locator('#wincard');
@@ -327,7 +328,7 @@ test('clearing it puts the plain card back, and twice is harmless', async ({ pag
   await expect(card.locator('h2')).toHaveText('Puzzle solved!');
 });
 
-test('showing a second level replaces the first score card rather than stacking it', async ({ page }) => {
+test('showing a second level replaces the first score card rather than stacking it', DEV, async ({ page }) => {
   await levelWin(page, { countdownMs: 0, reduceMotion: true });
   await page.evaluate(() => {
     const w = (window as any);

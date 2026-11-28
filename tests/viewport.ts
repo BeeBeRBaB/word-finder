@@ -1,5 +1,5 @@
 // The shapes this app is judged against, and the one measurement that decides whether
-// it fits at them. Shared by playwright.config.js, layout.spec.js and npm run shots —
+// it fits at them. Shared by playwright.config.ts, layout.spec.ts and npm run shots —
 // separate copies had already drifted, letting cells sit off the unscrollable left edge
 // while the suite stayed green.
 //

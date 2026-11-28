@@ -2,7 +2,7 @@ import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import { computeLayout, fillsScreen, pickPreset, reservePortrait, PRESETS, MIXES, mixFor } from '../../src/layout.js';
 
-const at = (vw, vh, count = 12) => computeLayout({ vw, vh, size: 13, pad: 10, count });
+const at = (vw: number, vh: number, count = 12) => computeLayout({ vw, vh, size: 13, pad: 10, count });
 
 // Space available inside #app (the caller subtracts #app padding + safe-area insets).
 // These are the in-scope device viewports minus a nominal 20px app padding.
@@ -217,7 +217,7 @@ test('the board shapes and difficulty mixes are pinned', () => {
 });
 
 test('difficulty picks the word mix: Normal is the preset, Easy leans short, Hard leans long', () => {
-  const avg = (mix: import('../../src/layout.js').Bucket[]) => mix.reduce((s, b) => s + b.take * (b.min + b.max) / 2, 0) / mix.reduce((s, b) => s + b.take, 0);
+  const avg = (mix: import('../../src/puzzle.js').Bucket[]) => mix.reduce((s, b) => s + b.take * (b.min + b.max) / 2, 0) / mix.reduce((s, b) => s + b.take, 0);
   for (const [name, p] of Object.entries(PRESETS)) {
     assert.equal(mixFor(p, 'normal'), p.mix);
     for (const level of (['easy', 'hard'] as const)) {

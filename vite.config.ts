@@ -1,6 +1,6 @@
 import { defineConfig } from 'vitest/config';
 import { VitePWA } from 'vite-plugin-pwa';
-import { lazyChunks } from './tools/vite/lazy-chunks';
+import { lazyChunks } from './tools/vite/lazy-chunks.ts';
 
 export default defineConfig({
   // Relative, so one build serves from /word-finder/ on Pages and from / in tests and preview.
@@ -40,8 +40,13 @@ export default defineConfig({
       provider: 'v8',
       include: ['src/**/*.ts'],
       // Data (word pools, icon drawings), canvas animations that need a browser, the worker, and
-      // the DOM-bound modules the e2e suite covers.
-      exclude: ['src/subjects/**', 'src/backgrounds/**', 'src/sw.ts', 'src/vite-env.d.ts'],
+      // the DOM-bound modules the e2e suite covers. The old Node gate graded only the files the
+      // unit tests loaded; those that none loads are listed here, so a new one is graded at 0%.
+      // lazy.ts is a bridge to a Vite virtual module and cannot load under Node.
+      exclude: [
+        'src/subjects/**', 'src/backgrounds/**', 'src/sw.ts', 'src/vite-env.d.ts',
+        'src/account.ts', 'src/effects.ts', 'src/main.ts', 'src/picker.ts', 'src/view.ts', 'src/lazy.ts',
+      ],
       // Per file, not in total: one new file at 0% barely moves a total over well-covered ones.
       thresholds: { perFile: true, lines: 90, branches: 90, functions: 90 },
     },

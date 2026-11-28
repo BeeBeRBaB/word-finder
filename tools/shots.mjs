@@ -1,6 +1,7 @@
 #!/usr/bin/env node
-// Renders the app at every shape in tests/viewport.js, one PNG each, so "how does this
-// look in landscape?" is one command. Starts and stops its own server. Dev tool only:
+// Renders the app at every shape in tests/viewport.ts, one PNG each, so "how does this
+// look in landscape?" is one command. Builds this tree with Vite into a temp dir and serves
+// that (tools/sims/site.mjs), so it shows what visitors get and leaves dist/ alone. Dev tool only:
 // nothing under src/ imports it and it adds no dependency.
 //
 // Usage:
@@ -9,19 +10,18 @@
 //   npm run shots -- --subject=sports/golf
 //   npm run shots -- --dark            Render the dark flavour instead of light.
 //   npm run shots -- --measure         Also print grid/list geometry per shape.
-//   npm run shots -- --style=glass     Draw the board in that style (settings.js STYLES).
+//   npm run shots -- --style=glass     Draw the board in that style (settings.ts STYLES).
 //
 // The default subject is pinned so runs are comparable: the same board every time,
 // and a deliberately LONG name, because a short one hides header-wrapping bugs (the
 // suite pins nature/birds and missed exactly that).
 
 import { chromium } from '@playwright/test';
-import { spawn } from 'node:child_process';
 import { mkdirSync, rmSync } from 'node:fs';
 import { DEVICES, measure } from '../tests/viewport.js';
+import { serve } from './sims/site.mjs';
 
 const OUT = new URL('../.shots/', import.meta.url);
-const PORT = 5273;                       // not 5173: never fight a dev server already up
 const DEFAULT_SUBJECT = 'history/industrial-revolution';
 
 const args = process.argv.slice(2);
@@ -40,16 +40,9 @@ if (!shapes.length) {
   process.exit(1);
 }
 
-const server = spawn(process.execPath, [new URL('../tests/server.mjs', import.meta.url).pathname], {
-  env: { ...process.env, PORT: String(PORT) },
-  stdio: 'ignore',
-});
-// Poll rather than sleep a fixed time: the server is ready when it answers, and on a
-// cold start that is sooner than any sleep long enough to be safe.
-const base = `http://localhost:${PORT}`;
-for (let i = 0; i < 100; i++) {
-  try { await fetch(`${base}/index.html`); break; } catch { await new Promise((r) => setTimeout(r, 50)); }
-}
+// A free port, so a fresh origin: no service worker from another run can answer.
+const server = await serve();
+const base = server.url;
 
 // Only wipe when rendering everything. A filtered run used to delete the other shots
 // too, so `npm run shots -- landscape` cost a full re-run to get them back — exactly
@@ -62,6 +55,9 @@ const browser = await chromium.launch();
 
 for (const d of shapes) {
   const ctx = await browser.newContext({ viewport: { width: d.w, height: d.h } });
+  // tsx compiles tests/viewport.ts keeping function names through a `__name` helper, which a
+  // function sent to page.evaluate takes along but the page does not have.
+  await ctx.addInitScript('globalThis.__name = (f) => f;');
   const page = await ctx.newPage();
   // Set the stored flavour before any script runs — index.html's inline resolver reads it
   // before first paint. Light is set too, as an unset one resolves to dark.
@@ -84,5 +80,5 @@ for (const d of shapes) {
 }
 
 await browser.close();
-server.kill();
+server.close();
 console.log(`\n${shapes.length} shot(s) -> ${OUT.pathname}`);

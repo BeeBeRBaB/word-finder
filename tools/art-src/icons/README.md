@@ -28,8 +28,9 @@ here. Run from the repo root.
    ```
 
 3. If the icon is side-on, add it to `facing.json` after checking which way it faces.
-4. `node tools/art-src/iconmap/emit.mjs` rewrites `src/backgrounds/subject-icons.js` and the
-   drawing files under `src/backgrounds/icons/`. The unit suite fails until it has run.
+4. `node tools/art-src/iconmap/emit.mjs` rewrites `src/backgrounds/subject-icons.ts` and the
+   drawing files under `src/backgrounds/icons/`. The unit suite fails until it has run
+   (`--check` says whether they are current).
 
-Changing which files hold which icons, or the exports, needs a `CACHE` bump in `sw.js`, as for any
-change to an export under `src/backgrounds/`.
+No cache bump is needed: the drawing files are lazy chunks with hashed names, and the build's
+Workbox precache tracks everything else by content.

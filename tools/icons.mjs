@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Renders icon-192.png and icon-512.png from one SVG so the app icon can follow the
+// Renders public/icon-192.png and public/icon-512.png from one SVG so the app icon can follow the
 // palette instead of drifting from it — the previous pair were un-regenerable binaries
 // still wearing the pre-amber teal. Dev tool only: nothing under src/ imports it, and it
 // adds no dependency (Playwright is already here for the e2e suite).
@@ -7,7 +7,7 @@
 //   npm run icons            Write both PNGs.
 //   npm run icons -- --check Fail if the committed PNGs differ from a fresh render.
 //
-// Colours are read from styles.css at run time, so a palette edit repaints the icon and
+// Colours are read from src/styles.css at run time, so a palette edit repaints the icon and
 // `--check` is what notices if one happens without a re-render.
 
 import { chromium } from '@playwright/test';
@@ -15,7 +15,9 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 
 const ROOT = new URL('../', import.meta.url);
-const css = readFileSync(new URL('styles.css', ROOT), 'utf8');
+const css = readFileSync(new URL('src/styles.css', ROOT), 'utf8');
+// The face the app ships (Fontsource), inlined so the render needs no network.
+const FONT = readFileSync(new URL('node_modules/@fontsource/atkinson-hyperlegible/files/atkinson-hyperlegible-latin-700-normal.woff2', ROOT)).toString('base64');
 
 /** Pull a token out of the dark palette, which is what the icon is drawn against.
  * @param {string} name @returns {string} */
@@ -78,8 +80,8 @@ const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${S}" height="${S}" 
 
 const page = await (await chromium.launch()).newPage({ viewport: { width: S, height: S } });
 await page.setContent(`<!doctype html><meta charset="utf-8">
-<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@700&display=block" rel="stylesheet">
-<style>html,body{margin:0;background:${BG}}svg{display:block}</style>${svg}`, { waitUntil: 'networkidle' });
+<style>@font-face{font-family:'Atkinson Hyperlegible';font-weight:700;font-display:block;src:url(data:font/woff2;base64,${FONT}) format('woff2')}
+html,body{margin:0;background:${BG}}svg{display:block}</style>${svg}`, { waitUntil: 'networkidle' });
 // The face has to be resident before the shot, or the letters bake in a fallback and the
 // icon quietly stops matching the grid it depicts.
 await page.evaluate(() => document.fonts.load('700 74px "Atkinson Hyperlegible"').then(() => document.fonts.ready));
@@ -93,7 +95,7 @@ for (const size of [192, 512]) {
     if (el) { el.setAttribute('width', String(s)); el.setAttribute('height', String(s)); }
   }, size);
   const shot = await page.screenshot({ omitBackground: false });
-  const file = new URL(`icon-${size}.png`, ROOT);
+  const file = new URL(`public/icon-${size}.png`, ROOT);
   const sum = (/** @type {Buffer} */ b) => createHash('sha256').update(b).digest('hex').slice(0, 12);
   const before = readFileSync(file);
   if (check) {
