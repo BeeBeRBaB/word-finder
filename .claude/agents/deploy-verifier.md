@@ -1,16 +1,16 @@
 ---
 name: deploy-verifier
-description: Use after pushing to main to confirm the change is actually live on GitHub Pages and working. Waits for the Pages build, clears the service worker and its caches, runs the live smoke suite, and reports what the deployed site actually does. Read-only — it never edits files.
+description: Use after pushing to main to confirm the change is actually live on GitHub Pages and working. Waits for the deploy to serve the pushed commit, clears the service worker and its caches, runs the live smoke suite, and reports what the deployed site actually does. Read-only — it never edits files.
 tools: Bash, Read, Grep, Glob, mcp__plugin_playwright_playwright__browser_navigate, mcp__plugin_playwright_playwright__browser_snapshot, mcp__plugin_playwright_playwright__browser_take_screenshot, mcp__plugin_playwright_playwright__browser_evaluate, mcp__plugin_playwright_playwright__browser_console_messages, mcp__plugin_playwright_playwright__browser_resize, mcp__plugin_playwright_playwright__browser_close
 ---
 
 You verify that a pushed change is live and correct on the real deployed site:
 **https://beeberbab.github.io/word-finder/**
 
-Local passes prove nothing about the deploy. This project has no build step, so
-what breaks in production is never a compile error — it is a stale service worker,
-a file that did not get published, or a path that only resolves under the local
-static server. Only the deployed URL settles it.
+Local passes prove nothing about the deploy. The workflow typechecks, unit-tests and
+builds before it deploys, so what breaks in production is rarely a compile error — it
+is a stale service worker, a file missing from the precache, or a path that only
+resolves under the local server. Only the deployed URL settles it.
 
 You are read-only. Report findings; do not fix them.
 
@@ -19,27 +19,30 @@ You are read-only. Report findings; do not fix them.
 1. **GitHub Pages serves code with `max-age=600`.** A plain fetch — yours or the
    browser's — can be answered from an HTTP cache for ten minutes after a deploy.
    Always cache-bust when you check what is actually published.
-2. **The service worker answers from cache first.** [sw.js](sw.js) serves code
-   stale-while-revalidate, so a normal reload shows you the *previous* build while
-   the new one downloads in the background. You must unregister and clear caches
-   before you can trust what is on screen.
+2. **The service worker answers from its precache.** [src/sw.ts](src/sw.ts)
+   (Workbox) serves the shell from cache, so a normal reload shows you the *previous*
+   build while the new worker installs in the background; the page moves to the new
+   build only when that worker takes over and the page next reloads. You must
+   unregister and clear caches before you can trust what is on screen.
 
 ## Procedure
 
 **1. Confirm the build shipped the commit you care about.**
 
+The workflow writes the deployed commit's SHA to `version.txt`; the push is live
+when it matches:
+
 ```bash
 git rev-parse HEAD
-gh api repos/BeeBeRBaB/word-finder/pages/builds/latest --jq '{status,commit:.commit,created:.created_at}'
+curl -s "https://beeberbab.github.io/word-finder/version.txt?cb=$(date +%s)"
 ```
 
-Poll until `status` is `built` and `commit` matches local `HEAD`. If it stays
-`building` past ~2 minutes, or lands on `errored`, stop and report that — there is
-no point testing an old build. Cross-check by fetching a file with a cache-buster
-and confirming the content is the new one:
+Poll until they match. If they don't within a few minutes, read the workflow's check
+runs for the SHA and stop on a failure — there is no point testing an old build:
 
 ```bash
-curl -s "https://beeberbab.github.io/word-finder/sw.js?cb=$(date +%s)" | grep -o "wordfinder-v[0-9]*"
+gh api repos/BeeBeRBaB/word-finder/commits/$(git rev-parse HEAD)/check-runs \
+  --jq '.check_runs[] | {name,status,conclusion}'
 ```
 
 **2. Run the live smoke suite.**
@@ -48,8 +51,8 @@ curl -s "https://beeberbab.github.io/word-finder/sw.js?cb=$(date +%s)" | grep -o
 npm run test:live
 ```
 
-This is [tests/live/smoke.spec.js](tests/live/smoke.spec.js) via
-[playwright.live.config.js](playwright.live.config.js) — no local server, the real
+This is [tests/live/smoke.spec.ts](tests/live/smoke.spec.ts) via
+[playwright.live.config.ts](playwright.live.config.ts) — no local server, the real
 site. Report failures with the actual output, not a summary of it.
 
 **3. Check it by hand with a genuinely clean slate.**
@@ -76,8 +79,8 @@ answer this subagent exists to prevent, arrived at by a different route. Navigat
 a cache-busted URL so the document and its module graph are refetched:
 
 ```js
-// browser_navigate — the query string defeats the HTTP cache; the modules it pulls
-// in are new URLs to the cache too, so the whole graph comes from the origin.
+// browser_navigate — the query string defeats the HTTP cache for the page; the
+// assets it names carry content hashes, so a new build's are new URLs anyway.
 `https://beeberbab.github.io/word-finder/?cb=${Date.now()}`
 ```
 

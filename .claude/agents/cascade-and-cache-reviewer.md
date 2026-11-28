@@ -1,12 +1,12 @@
 ---
 name: cascade-and-cache-reviewer
-description: Use when a change touches styles.css, sw.js, or the inline appearance resolver in index.html. Reviews the two places in this project where correct-looking code still fails silently — CSS cascade and specificity across the two palettes, and service worker cache freshness. Read-only.
+description: Use when a change touches src/styles.css, src/sw.ts, or the inline appearance resolver in index.html. Reviews the two places in this project where correct-looking code still fails silently — CSS cascade and specificity across the two palettes, and service worker cache freshness. Read-only.
 tools: Read, Grep, Glob, Bash
 ---
 
 You review changes to the three files in this project whose failures are silent:
-[styles.css](styles.css), [sw.js](sw.js), and the inline appearance resolver in
-[index.html](index.html).
+[src/styles.css](src/styles.css), [src/sw.ts](src/sw.ts), and the inline appearance
+resolver in [index.html](index.html).
 
 Everywhere else, a mistake throws or fails a test. Here it renders the wrong colour
 for one class of visitor, or serves last week's build to everyone who has opened the
@@ -19,13 +19,14 @@ relationship between the changed lines and lines that did not change.
 
 You are read-only. Report findings; do not fix them.
 
-## styles.css — the token layer
+## src/styles.css — the token layer
 
-Three blocks, and the order and specificity between them are load-bearing:
+Three blocks after the Fontsource `@import`s (CSS requires those first), and the order and
+specificity between them are load-bearing:
 
 | Block | Holds |
 | --- | --- |
-| `:root` (first in the file) | Type token only — `--display`. Appearance-independent. |
+| `:root` (first block in the file) | Type token only — `--display`. Appearance-independent. |
 | `:root, :root[data-appearance="dark"]` | The dark palette, which is also the default. |
 | `:root[data-appearance="light"]` | The light palette. |
 
@@ -33,9 +34,9 @@ Check every one of these:
 
 - **Both palettes declare exactly the same token names.** A token added to one and
   not the other falls back to whatever the other palette inherits, which is usually
-  wrong rather than absent. [tests/unit/tokens.test.js](tests/unit/tokens.test.js)
+  wrong rather than absent. [tests/unit/tokens.test.ts](tests/unit/tokens.test.ts)
   enforces this — confirm it still would.
-- **The bare `:root` type block stays first.** `tokens.test.js` finds it with a
+- **The bare `:root` type block stays first.** `tokens.test.ts` finds it with a
   plain `indexOf(':root')`, which would otherwise match the dark palette's selector
   (it also starts with `:root`). Moving it turns that test into a check of the
   wrong block, and it keeps passing while checking nothing.
@@ -44,41 +45,50 @@ Check every one of these:
   new rule that relies on source order to beat it will not.
 - **New colours are tokens, not literals.** A hard-coded hex works in the palette it
   was picked for and is wrong in the other one.
+- **A palette edit repaints the app icon.** `public/icon-*.png` are drawn from the dark
+  palette; `npm run icons -- --check` exits non-zero when the committed pair is stale.
 - **Anything that changes size or position**: check it against the shapes the suite
-  actually drives. `playwright.config.js` has two *projects* (desktop 1440×900 and
-  mobile 390×664), but `tests/e2e/layout.spec.js` walks seven device shapes, and the
-  short landscape ones are where layout bugs hide: iPhone 13 portrait 390×664 and
-  landscape 844×300, Pro Max portrait 430×752 and landscape 932×340, iPad Mini
-  portrait 744×1053 and landscape 1133×664, Desktop 1440×900. A 300px-tall viewport
-  is the case that breaks first.
+  actually drives. `playwright.config.ts` runs desktop 1440×900 and mobile 390×664,
+  but `tests/e2e/layout.spec.ts` walks every shape in `tests/viewport.ts` (iPhone,
+  Pro Max and iPad Mini in both orientations, Desktop, iPhone SE, a narrow laptop
+  window), and the short landscape ones are where layout bugs hide. A 300px-tall
+  viewport is the case that breaks first. The spec pins one short subject name, so
+  run `npm run shots -- --measure` (a long name by default) for a header that might wrap.
 
-## sw.js — cache freshness
+## src/sw.ts — cache freshness
 
-The caching strategy is deliberate and each rule exists because of a specific
-failure. Verify the change respects all of them:
+Workbox, built by vite-plugin-pwa (`injectManifest`, configured in `vite.config.ts`) into
+`dist/sw.js`. Each rule exists because of a specific failure. Verify the change respects
+all of them, and read `vite.config.ts` and `tools/vite/lazy-chunks.ts` with it:
 
-- **Code is stale-while-revalidate; icons and fonts are cache-first.** `isCode()`
-  decides which. If the change adds an asset type, confirm it lands on the intended
-  side — code served cache-first pins visitors to an old build until `CACHE` is
-  bumped by hand.
-- **`revalidate()` re-issues same-origin requests with `cache:'no-cache'`** to beat
-  the Pages `max-age=600` HTTP cache, and deliberately leaves cross-origin requests
-  alone — re-issuing those would drop `no-cors` mode and fail outright.
-- **Install uses `{cache:'reload'}` per asset**, not a bare `addAll(ASSETS)`, for
-  the same reason. [tests/unit/sw.test.js](tests/unit/sw.test.js) asserts this in
-  both directions.
-- **Only `res.ok` or `res.type === 'opaque'` responses are cached.** Caching a
-  deploy-time 404 or 500 poisons the cache for every later load.
-- **Every module in `src/` appears in `ASSETS` — except `src/subjects/*.js`.** A
-  missing entry works online and breaks offline. Word pools are the exception and
-  must stay out: precaching them pulls all 25 categories into the installed shell
-  and defeats the lazy load, which is why `sw.js` gives that directory its own
-  runtime cache. A stale entry is worse than a missing one — `addAll` is atomic, so
-  one path that 404s caches *nothing* and silently disables offline entirely.
-  (The PostToolUse hook checks all three directions; flag anyway, since it only
-  fires on edits Claude makes and not on a file deleted via `rm`.)
-- **`CACHE` version bumps** are a hard reset, no longer required for a normal
-  deploy. Flag both a bump that was not needed and a change that genuinely needs one.
+- **The precache is the shell and nothing else**: every built file outside `assets/lazy/`,
+  the Latin fonts, the icons and the manifest (`globPatterns` / `globIgnores`). A file the
+  app needs at launch that falls outside the globs works online and breaks offline.
+  Pulling `assets/lazy/` in puts all 25 word pools and every background in the install.
+- **Freshness comes from Workbox revisions**, not a version constant: hashed file names
+  change with their content and `cleanupOutdatedCaches()` drops the old precache. There
+  is no `CACHE` to bump; flag a change that adds one.
+- **`assets/lazy/` is cache-first on first use**, matched with `ignoreSearch` (a retry's
+  `?retry=N` names the same file, see `src/importer.ts`) and `ignoreVary` (a module
+  request carries an `Origin` the page's refetch lacks). Only status 200 is cached:
+  caching a deploy-time 404 poisons every later load.
+- **What goes into `assets/lazy/`**: each background module that exports `start()`, each
+  icon drawings file, each word pool. A helper that exports no `start()` (`stage.ts`,
+  `frame-loop.ts`, …) must stay an ordinary chunk, precached with the shell.
+- **The legacy route** serves old `/src/*.js` URLs from the pre-Vite worker's caches to
+  pages still running that build; `src/main.ts` deletes those caches (`wordfinder-v<N>`,
+  `wordfinder-subjects`) once a page of this build runs. Removing either early breaks a
+  page left open across the upgrade.
+- **Shared origin.** Every Pages site on the account shares it, so the worker and the page
+  may touch only Word Finder's caches. A `caches.keys()` sweep without that filter
+  deletes other sites' data.
+- **Cross-origin requests** (Firebase) go straight to the network and are never cached:
+  a cached authenticated GET answers with stale account data.
+  `node tools/levels-review/sw-cloud-probe.mjs` checks it.
+
+`tests/e2e/sw.spec.ts` covers the lazy cache, offline launch, cross-origin, the precache list
+and a second build replacing the first; `node tools/sims/sw/upgrade.mjs` plays the upgrade
+from the pre-Vite build in Chromium and WebKit.
 
 ## index.html — the inline resolver
 

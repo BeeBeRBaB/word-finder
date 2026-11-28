@@ -1,9 +1,6 @@
 // Shared by the subject backgrounds, and not a background itself: which icons a subject
 // shows, which way they face, and their sprites.
 
-// Nothing here is precached, so changing an export, or which icons a category maps, needs a CACHE
-// bump in sw.js: else an importer cached last week can meet this file's new copy.
-
 import { fnv1a } from '../rng.js';
 import { retryingImport } from '../importer.js';
 import { importLazy } from '../lazy.js';

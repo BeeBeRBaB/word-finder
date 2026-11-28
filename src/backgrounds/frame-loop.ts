@@ -2,9 +2,6 @@
 // the host's size, and the 30fps frame loop, paused while the page is hidden, with a re-measure
 // whenever the host's box changes.
 
-// Nothing here is precached, so changing an export needs a CACHE bump in sw.js: else an
-// importer cached last week can meet this file's new copy.
-
 const STEP = 1000 / 30;
 
 /**

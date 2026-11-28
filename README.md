@@ -61,9 +61,9 @@ device.
 
 ## Under the hood
 
-Word Finder is plain HTML, CSS and JavaScript served straight from this repository by
-GitHub Pages: no build step, no frameworks and no server. A service worker keeps it
-working offline.
+Word Finder is TypeScript built by Vite into a static site, deployed to GitHub Pages by a
+GitHub Actions workflow on every push to `main`: no frameworks and no server. A Workbox
+service worker keeps it working offline, and the fonts are self-hosted.
 
 - [docs/development.md](docs/development.md) has the file-by-file map, the tests, how to
   add a subject, and how to set up accounts.
@@ -73,6 +73,7 @@ The subject icons are Microsoft's [Fluent Emoji](https://github.com/microsoft/fl
 used under the MIT licence.
 
 ```bash
-npm ci && npx playwright install chromium
-npm test        # unit and end-to-end tests against a local server
+npm ci && npx playwright install chromium webkit
+npm run dev     # the source with hot reload
+npm test        # unit tests, then end-to-end tests against a local build
 ```

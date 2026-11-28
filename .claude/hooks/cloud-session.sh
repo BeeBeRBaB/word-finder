@@ -13,14 +13,14 @@ if [ ! -d "$root/node_modules" ]; then
 fi
 
 # Chromium reads its own NSS store, not the system one, and the proxy's CA is written at session start.
-# Untrusted, npm run test:live fails with ERR_CERT_AUTHORITY_INVALID and e2e pages lose Google Fonts.
+# Untrusted, npm run test:live fails with ERR_CERT_AUTHORITY_INVALID.
 ca="$HOME/.ccr/agent-proxy-ca.crt"
 [ -f "$ca" ] || exit 0
 if ! command -v certutil >/dev/null && [ "$(id -u)" -eq 0 ]; then
   timeout 60 sh -c 'apt-get install -y -qq libnss3-tools || { apt-get update -qq && apt-get install -y -qq libnss3-tools; }' >/dev/null 2>&1
 fi
 if ! command -v certutil >/dev/null; then
-  echo "cloud-session: certutil (libnss3-tools) is missing, so Chromium does not trust the proxy: npm run test:live fails with ERR_CERT_AUTHORITY_INVALID and e2e pages render without Google Fonts."
+  echo "cloud-session: certutil (libnss3-tools) is missing, so Chromium does not trust the proxy: npm run test:live fails with ERR_CERT_AUTHORITY_INVALID."
   exit 0
 fi
 db="$HOME/.local/share/pki/nssdb"

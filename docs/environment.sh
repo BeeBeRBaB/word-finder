@@ -25,15 +25,15 @@ run() {
   exit "$rc"
 }
 SUDO=; [ "$(id -u)" -eq 0 ] || SUDO=sudo
-# tools/coverage.mjs passes --test-coverage-exclude, added in Node 22.5.0. The image ships Node 22.
-if ! node -e 'const [a,b]=process.versions.node.split(".").map(Number);process.exit(a>22||(a===22&&b>=5)?0:1)' 2>/dev/null; then
+# Vite 8 needs Node 20.19+ or 22.12+ (its engines field); this keeps to 22.12+. The image ships Node 22.
+if ! node -e 'const [a,b]=process.versions.node.split(".").map(Number);process.exit(a>22||(a===22&&b>=12)?0:1)' 2>/dev/null; then
   run $SUDO apt-get update
   run $SUDO apt-get install -y curl ca-certificates
   run curl -fsSL https://deb.nodesource.com/setup_22.x -o /tmp/nodesource_setup_22.sh
   run $SUDO bash /tmp/nodesource_setup_22.sh
   run $SUDO apt-get install -y nodejs
 fi
-# Chromium and WebKit (playwright.config.js has a Desktop Safari project), pinned to
+# Chromium and WebKit (playwright.config.ts has a Desktop Safari project), pinned to
 # package-lock's Playwright: bump this with it, or the test run downloads its own builds.
 # The pin also means it needs no checkout.
 # The cloud image sets PLAYWRIGHT_BROWSERS_PATH=/opt/pw-browsers, where threads look; the

@@ -74,3 +74,7 @@ What was not measured, and why:
   around it.
 - Synthetic `PointerEvent`s dispatched from page JavaScript can't stand in for a drag in
   this app. `pointerdown` calls `setPointerCapture`, which needs a real pointer.
+- Since the move to Vite (2026-11-28) the repo root is not a servable site. A script that
+  drives the app serves this tree's build with `build()` and `serve()` from
+  `tools/sims/site.mjs`, or the source with `dev()` when its page imports a module from
+  `src/`; `npm run preview` serves an existing `dist/`.

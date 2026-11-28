@@ -5,7 +5,7 @@
 // new length; broad ribbons, turned by a slow diagonal wave that crosses the grid; or the
 // regions between the arcs filled in two tones, each tile flipping over like a card.
 
-import { stage, TAU, clamp } from './stage.js';
+import { stage, clamp } from './stage.js';
 
 /** o is 0 (arcs round top-left and
  * bottom-right corners) or 1 (top-right and bottom-left); a turn runs from `at` with o === from */

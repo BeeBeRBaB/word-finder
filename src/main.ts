@@ -479,8 +479,8 @@ async function fetchCategory(id: string): Promise<import('./subjects.js').Catego
     const cat = await loadCategory(id);
     unavailableCategories.delete(id);
     // A category's size is only knowable once its module is imported, and importing all 25
-    // to label a dropdown would defeat the lazy load sw.js routes a whole separate cache to
-    // protect. Learning it on load is enough, and it persists: a category can only be
+    // to label a dropdown would defeat loading word pools only when played (they are lazy
+    // chunks, cached on first use). Learning it on load is enough, and it persists: a category can only be
     // completed by playing it, and playing it loads it.
     progress.noteSize(cat.id, cat.subjectIds.length);
     return cat;
