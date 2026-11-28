@@ -1,0 +1,173 @@
+import type { Page } from '@playwright/test';
+import type { Selection } from '../../src/puzzle.js';
+
+/** Waits for the board: the deal lands after `load`, so a navigation alone does not mean one. */
+const dealt = (page: Page): Promise<void> => page.locator('.cell').first().waitFor();
+
+/** Grid origin, cell size and board size, read from the live DOM. The board is 13x13
+ * or 10x10 depending on the device, so nothing here may assume a size — `.cell` count
+ * is the source of truth, and it is a perfect square by construction. */
+async function gridGeometry(page: Page): Promise<{ left: number; top: number; cell: number; pad: number; n: number; }> {
+  await dealt(page);
+  return page.evaluate(() => {
+    const gb = document.getElementById('gridbox');
+    if (!gb) throw new Error('missing #gridbox');
+    const n = Math.round(Math.sqrt(document.querySelectorAll('.cell').length));
+    if (!n) throw new Error('grid has not rendered yet');
+    // Inside the board's border, where the cells are placed from.
+    const r = gb.getBoundingClientRect();
+    return { left: r.left + gb.clientLeft, top: r.top + gb.clientTop, cell: (gb.clientWidth - 20) / n, pad: 10, n };
+  });
+}
+
+/**
+ * Every run in the rendered grid that reads `word`, by brute force over all 8 directions.
+ * Pass a word to search for that one, or omit to scan every word in the list.
+ *
+ * More than one run can read the same word: its letters also appear inside longer words
+ * (WOOD inside HARDWOOD) and, for short words, by chance in the filler. Only one of them
+ * is the word's actual placement, and the DOM does not say which — so callers try them in
+ * turn. Before matchWord keyed on the cell run, dragging ANY of these "found" the word,
+ * which is the bug `findAndDrag` now guards. */
+export async function findRunsInGrid(page: Page, word?: string): Promise<{ word: string; x0: number; y0: number; x1: number; y1: number; }[]> {
+  await dealt(page);
+  const runs = await page.evaluate((target) => {
+    const letters = [...document.querySelectorAll('.cell')].map(e => e.textContent);
+    const N = Math.round(Math.sqrt(letters.length));
+    const words = target
+      ? [target]
+      // Every `.w` chip's textContent is set from a word string in view.js, so it is
+      // never actually null; the cast avoids widening this to a defensive `?? ''`
+      // that would silently hide a real regression instead of throwing on one.
+      : [...document.querySelectorAll('.w')].map(e => (e.textContent as string).toUpperCase());
+    const DIRS = [[1,0],[-1,0],[0,1],[0,-1],[1,1],[-1,-1],[1,-1],[-1,1]];
+    const out: { word: string; x0: number; y0: number; x1: number; y1: number; }[] = [];
+    for (const w of words) {
+      for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+        for (const [dx, dy] of DIRS) {
+          const ex = x + dx * (w.length - 1), ey = y + dy * (w.length - 1);
+          if (ex < 0 || ex >= N || ey < 0 || ey >= N) continue;
+          let ok = true;
+          for (let i = 0; i < w.length; i++) {
+            if (letters[(y + dy * i) * N + (x + dx * i)] !== w[i]) { ok = false; break; }
+          }
+          if (ok) out.push({ word: w, x0: x, y0: y, x1: ex, y1: ey });
+        }
+      }
+    }
+    return out;
+  }, word);
+  if (!runs.length) throw new Error(`could not locate ${word || 'any word'} in the grid`);
+  return runs;
+}
+
+/**
+ * The first run that reads the word. Only safe where the caller does not need the word to
+ * actually register — asserting a miss, or reading geometry. To find a word for real,
+ * use `findAndDrag`, which tries runs until one is accepted. */
+export async function findWordInGrid(page: Page, word?: string): Promise<{ word: string; x0: number; y0: number; x1: number; y1: number; }> {
+  return (await findRunsInGrid(page, word))[0];
+}
+
+/** Drag runs until the word actually crosses out, and return the run that worked.
+ *
+ * A word can read at several runs but is placed at exactly one, so a single drag at the
+ * first match is a coin flip on any board where the word's letters recur.
+ * @param drag how to drag a run */
+export async function findAndDrag(page: Page, word: string, drag: typeof dragCells = dragCells): Promise<{ word: string; x0: number; y0: number; x1: number; y1: number; }> {
+  const runs = await findRunsInGrid(page, word);
+  for (const run of runs) {
+    await drag(page, run);
+    const done = await page.locator('.w.done, .w.glow').allTextContents();
+    if (done.some(t => t.trim().toUpperCase() === word.toUpperCase())) return run;
+  }
+  throw new Error(`no run for ${word} registered as found — ${runs.length} tried`);
+}
+
+/** Same brute-force search, but only accepts a diagonally placed word. */
+export async function findDiagonalWord(page: Page): Promise<{ word: string; x0: number; y0: number; x1: number; y1: number; }> {
+  await dealt(page);
+  const all = await page.locator('.w').allTextContents();
+  for (const w of all) {
+    // Every run, not just the first: the first match can be a straight ghost of a word
+    // that is actually placed diagonally, which would skip a perfectly good candidate.
+    for (const hit of await findRunsInGrid(page, w.toUpperCase())) {
+      if (hit.x0 !== hit.x1 && hit.y0 !== hit.y1) return hit;
+    }
+  }
+  throw new Error('no diagonally placed word in this puzzle');
+}
+
+/** The page coordinates of a cell's centre. */
+export async function cellCentre(page: Page, x: number, y: number): Promise<{ x: number; y: number; }> {
+  const g = await gridGeometry(page);
+  return { x: g.left + g.pad + (x + 0.5) * g.cell, y: g.top + g.pad + (y + 0.5) * g.cell };
+}
+
+/** Drag across a selection using real pointer events, with intermediate steps. */
+export async function dragCells(page: Page, sel: Selection): Promise<void> {
+  const a = await cellCentre(page, sel.x0, sel.y0), b = await cellCentre(page, sel.x1, sel.y1);
+  await page.mouse.move(a.x, a.y);
+  await page.mouse.down();
+  await page.mouse.move(b.x, b.y, { steps: 12 });
+  await page.mouse.up();
+}
+
+/** dragCells with a finger: touch input through Chromium's DevTools protocol, which the page
+ * receives as touch pointers. page.mouse stays a mouse, hasTouch or not. */
+export async function touchDrag(page: Page, sel: Selection): Promise<void> {
+  const a = await cellCentre(page, sel.x0, sel.y0), b = await cellCentre(page, sel.x1, sel.y1);
+  const cdp = await page.context().newCDPSession(page);
+  const at = (f: number): { x: number; y: number; }[] => [{ x: a.x + (b.x - a.x) * f, y: a.y + (b.y - a.y) * f }];
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: at(0) });
+  for (let i = 1; i <= 12; i++) await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: at(i / 12) });
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  await cdp.detach();
+}
+
+/** Open a page and wait for its board. The deal lands after `load`, from a lazily imported
+ * word pool, so a read straight after goto() can find no cells at all — and two empty
+ * boards compare equal. */
+export async function openBoard(page: Page, url: string): Promise<void> {
+  await page.goto(url);
+  await dealt(page);
+}
+
+/** Move the page's clock `ms` ahead at once, firing every timer due in that time, then give
+ * whatever they started (a deal's module load, a repaint) real time to land. For checks that
+ * nothing happens before a deadline. Needs page.clock.install() before the page loads;
+ * until this is called, time runs as normal. */
+export async function skipAhead(page: Page, ms: number): Promise<void> {
+  await page.clock.fastForward(ms);
+  await page.waitForTimeout(500);
+}
+
+/** Remove service-worker registration before any page script runs.
+ *
+ * Needed by any test that intercepts a lazily imported word pool with `page.route`.
+ * Once the worker calls `clients.claim()` it controls the page, and a dynamic
+ * `import()` is then fetched from inside the worker's context where `page.route`
+ * cannot see it — the request simply never reaches the handler and the test's
+ * interception silently does nothing. */
+export async function blockServiceWorker(page: Page): Promise<void> {
+  await page.addInitScript(() => { delete Object.getPrototypeOf(navigator).serviceWorker; });
+}
+
+/** Start with `id` picked by hand under Manual. A change the test makes is kept. */
+export async function handPickedBackground(page: Page, id: string): Promise<void> {
+  await page.addInitScript((id) => {
+    if (!localStorage.getItem('wordfinder-settings-v1')) {
+      localStorage.setItem('wordfinder-settings-v1', JSON.stringify({ bgmode: 'manual', art: id }));
+    }
+  }, id);
+}
+
+/** Pick a background as a player does on the Background page: Manual, the dropdown, then its
+ * option. */
+export async function pickBackground(page: Page, id: string) {
+  const mode = page.locator('#settings-bgmode');
+  if (await mode.inputValue() !== 'manual') await mode.selectOption('manual');
+  const drop = page.locator('#bgdrop');
+  if (await drop.getAttribute('aria-expanded') !== 'true') await drop.click();
+  await page.locator(`#bgmenu .bgtile[data-bg="${id}"]`).click();
+}

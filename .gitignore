@@ -16,3 +16,5 @@ playwright-report/
 !/package-lock.json
 !/package.json
 !/tsconfig.json
+dist/
+coverage/

@@ -3,32 +3,27 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<!-- Resolves the look before first paint; module scripts are deferred, so main.js would land
+<!-- Resolves the look before first paint; module scripts are deferred, so main.ts would land
      after a flash. Must stay equivalent to normalizePref() and normalizeTheme() in
      src/appearance.js: anything but exactly 'light' is dark, and anything but a listed theme is
      the default. The storage read has its own inner try, so a throwing getItem (iOS "Block All
      Cookies") falls through to the defaults rather than aborting. Covered by appearance.spec.js. -->
 <script>try{var p=null,t=null;try{p=localStorage.getItem('wordfinder-appearance');t=localStorage.getItem('wordfinder-theme')}catch(e){}if(p!=='light')p='dark';if(['graphite','broadsheet','drafting','sticker','plum','grove'].indexOf(t)<0)t='phosphor';document.documentElement.dataset.appearance=p;document.documentElement.dataset.theme=t}catch(e){}</script>
-<!-- Hold the first paint until main.js has laid the board out. The shell paints
+<!-- Hold the first paint until main.ts has laid the board out. The shell paints
      portrait with an unsized grid, and JS then flips orientation and sizes it, which
      measured CLS 0.66 — one shift moving #gridbox, #hdr and #side at once. Its own
      try, so an appearance failure above cannot strand the page, and its own timeout,
-     so a main.js that never arrives degrades to the old shell rather than a blank. -->
+     so a main.ts that never arrives degrades to the old shell rather than a blank. -->
 <script>try{var d=document.documentElement;d.dataset.booting='1';setTimeout(function(){d.removeAttribute('data-booting')},3000)}catch(e){}</script>
 <title>Word Finder</title>
-<link rel="manifest" href="manifest.webmanifest">
+<link rel="manifest" href="/manifest.webmanifest">
 <meta name="theme-color" content="#100a05">
-<link rel="icon" href="icon-192.png">
-<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="icon" href="/icon-192.png">
+<link rel="apple-touch-icon" href="/icon-192.png">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<!-- Two faces, one request. Atkinson Hyperlegible reads the grid and the list —
-     disambiguating I/l/1 and O/0 is exactly the job. Cross-origin, so sw.js cannot
-     precache them; `display=swap` keeps first paint on the fallback rather than blank. -->
-<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css">
+<link rel="stylesheet" href="/src/styles.css">
 </head>
 <body>
 <!-- The background host, behind the whole page. -->
@@ -75,7 +70,7 @@
 <div id="toast" hidden><span id="toast-msg"></span><button id="toast-undo" type="button">Undo</button></div>
 <span id="toast-live" class="sr" role="status"></span>
 <!-- Settings: a card under the header buttons on a wide screen, a full-screen page with Back
-     on a phone. Everything under data-setting is a settings.js field; main.js reads and writes
+     on a phone. Everything under data-setting is a settings.ts field; main.ts reads and writes
      them generically. -->
 <div id="settings"><div id="settingscard" role="dialog" aria-modal="true" aria-labelledby="settings-title">
   <div class="panehead">
@@ -152,6 +147,6 @@
   <div id="picker-actions"><button id="picker-cancel" type="button">Cancel</button>
   <button id="picker-start" type="button">Start</button></div>
 </div></div>
-<script type="module" src="src/main.js"></script>
+<script type="module" src="/src/main.ts"></script>
 </body>
 </html>

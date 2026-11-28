@@ -3,17 +3,35 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.sw.json && tsc --noEmit -p tsconfig.node.json",
     "test": "npm run test:unit && npm run test:e2e",
-    "test:unit": "node tools/coverage.mjs",
+    "test:unit": "vitest run --coverage",
     "test:e2e": "playwright test",
-    "test:live": "LIVE=1 playwright test --config playwright.live.config.js",
-    "typecheck": "tsc --noEmit",
-    "words": "node tools/words-db.mjs",
-    "shots": "node tools/shots.mjs",
-    "icons": "node tools/icons.mjs"
+    "test:live": "LIVE=1 playwright test --config playwright.live.config.ts",
+    "words": "tsx tools/words-db.mjs",
+    "shots": "tsx tools/shots.mjs",
+    "icons": "tsx tools/icons.mjs"
   },
   "devDependencies": {
+    "@fontsource/atkinson-hyperlegible": "^5.3.0",
+    "@fontsource/space-grotesk": "^5.3.0",
     "@playwright/test": "^1.49.0",
-    "typescript": "^5.7.0"
+    "@types/node": "^22.20.7",
+    "@vitest/coverage-v8": "^5.1.2",
+    "tsx": "^4.23.15",
+    "typescript": "^5.9.3",
+    "vite": "^8.4.0",
+    "vite-plugin-pwa": "^2.0.0",
+    "vitest": "^5.1.2",
+    "workbox-cacheable-response": "^7.4.1",
+    "workbox-core": "^7.4.1",
+    "workbox-expiration": "^7.4.1",
+    "workbox-precaching": "^7.4.1",
+    "workbox-routing": "^7.4.1",
+    "workbox-strategies": "^7.4.1",
+    "workbox-window": "^7.4.1"
   }
 }
