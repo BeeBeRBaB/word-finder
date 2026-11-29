@@ -18,7 +18,8 @@ async function gridGeometry(page: Page): Promise<{ left: number; top: number; ce
     if (!n) throw new Error('grid has not rendered yet');
     // Inside the board's border, where the cells are placed from.
     const r = gb.getBoundingClientRect();
-    return { left: r.left + gb.clientLeft, top: r.top + gb.clientTop, cell: (gb.clientWidth - 20) / n, pad: 10, n };
+    const pad = parseFloat(getComputedStyle(gb).getPropertyValue('--pad'));
+    return { left: r.left + gb.clientLeft, top: r.top + gb.clientTop, cell: (gb.clientWidth - 2 * pad) / n, pad, n };
   });
 }
 

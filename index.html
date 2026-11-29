@@ -32,14 +32,15 @@
 <div id="app">
   <!-- The title card: the subject's icon as a badge (main.ts fills it once its drawings file has
        loaded; offline it stays empty and collapses), the category (and on a level a "Level N" tag after
-       it), the name, and how many of the words are found ("3 of 12"; a screen reader hears "found" after it). -->
+       it), the name, and at the card's end how many of the words are found, a bubble reading "3/12"
+       (a screen reader hears "3 of 12 found" instead). -->
   <div id="hdr">
     <!-- The category is its own element, a word above the name: #subject's textContent has to
          stay the bare name (gameplay.spec.ts compares it across two loads of one seed). -->
     <div id="titles"><span id="badge" aria-hidden="true"></span>
       <div id="titletext"><div id="kickerline"><span id="category"></span><span id="leveltag" hidden></span></div>
-        <div id="subjectline"><span id="subject">Loading…</span></div>
-        <div id="count"></div></div></div>
+        <div id="subjectline"><span id="subject">Loading…</span></div></div>
+      <div id="count"></div></div>
   </div>
   <!-- The board's grid area, a size container: the board is the largest square it holds. -->
   <div id="stage"><div id="gridbox"><div id="pills"></div><div id="letters"></div><div id="fx"></div></div></div>

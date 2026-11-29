@@ -53,8 +53,9 @@ test('a diagonal drag selects exactly the cells under the pointer', async ({ pag
     if (!gb) throw new Error('missing #gridbox');
     const r = gb.getBoundingClientRect();
     const n = Math.round(Math.sqrt(document.querySelectorAll('.cell').length));
-    const cell = (gb.offsetWidth - 20) / n;
-    const pt = (x: number, y: number): { x: number; y: number; } => ({ x: r.left + 10 + (x + 0.5) * cell, y: r.top + 10 + (y + 0.5) * cell });
+    const pad = parseFloat(getComputedStyle(gb).getPropertyValue('--pad'));
+    const cell = (gb.offsetWidth - 2 * pad) / n;
+    const pt = (x: number, y: number): { x: number; y: number; } => ({ x: r.left + pad + (x + 0.5) * cell, y: r.top + pad + (y + 0.5) * cell });
     const a = pt(0, 0), b = pt(3, 3);
     const ev = (t: string, p: { x: number; y: number; }): boolean => gb.dispatchEvent(new PointerEvent(t, {
       clientX: p.x, clientY: p.y, bubbles: true, pointerId: 1, isPrimary: true,

@@ -77,3 +77,24 @@ export function makeStorage(store?: Pick<Storage,'getItem'|'setItem'>|null) {
     },
   };
 }
+
+const BADGES_KEY = 'wordfinder-badges-v1';
+/** The title card's badge markup for the subjects shown last, most recent first, at most `max`, so
+ * a board the app opens on or returns to shows its icon with the card instead of after its
+ * category's drawings file (a lazy chunk of 50-200KB) has loaded and run. A median icon is about
+ * 1.2KB. Anything unreadable reads as nothing remembered. */
+export function makeBadgeMemory(store?: Pick<Storage,'getItem'|'setItem'>|null, max: number = 32) {
+  const kv = safeStore(store);
+  const read = (): [string,string][] => {
+    try {
+      const v: unknown = JSON.parse(kv.get(BADGES_KEY) ?? '[]');
+      return Array.isArray(v) ? v.filter((e): e is [string,string] => Array.isArray(e) && typeof e[0] === 'string' && typeof e[1] === 'string') : [];
+    } catch { return []; }
+  };
+  return {
+    get(subject: string): string|null { return read().find(([s]) => s === subject)?.[1] ?? null; },
+    put(subject: string, markup: string): void {
+      kv.set(BADGES_KEY, JSON.stringify([[subject, markup], ...read().filter(([s]) => s !== subject)].slice(0, max)));
+    },
+  };
+}

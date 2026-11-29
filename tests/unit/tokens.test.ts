@@ -93,11 +93,12 @@ const num = (src: string, re: RegExp, what: string): number => {
 };
 
 test('the numbers shared between a module and the stylesheet agree', () => {
-  // Hit-testing reads a cell as (clientWidth - 2 * PAD) / n, the board's own rule for it.
-  assert.equal(
-    num(read('../../src/main.ts'), /const PAD = (\d+)/, 'PAD in main.js'),
-    num(css, /#gridbox\{[^}]*--pad:(\d+)px/, "#gridbox's --pad"),
-    'main.js hit-tests cells at a different inset than the stylesheet places them');
+  // Hit-testing reads a cell as (clientWidth - 2 * --pad) / n, the board's own rule for it. The
+  // inset changes with the shape, so main.ts reads it off the board, in px for parseFloat.
+  assert.match(read('../../src/main.ts'), /getPropertyValue\('--pad'\)/,
+    "main.js no longer reads the board's --pad, so it can hit-test at a different inset than the stylesheet places cells");
+  for (const m of css.matchAll(/#gridbox\{[^}]*?--pad:([^;}]+)/g))
+    assert.match(m[1], /^\d+px$/, `#gridbox's --pad is ${m[1]}, which main.ts's parseFloat would misread`);
   assert.equal(
     num(read('../../src/main.ts'), /const GLOW_MS = (\d+)/, 'GLOW_MS in main.js'),
     num(css, /\.w\.glow\{[^}]*animation:foundGlow ([\d.]+)s/, "the foundGlow duration") * 1000,

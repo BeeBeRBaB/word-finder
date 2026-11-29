@@ -72,15 +72,17 @@ export function renderSolvedShape(els: Els, state: GameState, size: number): voi
 }
 
 /**
- * The word list, and the title card's progress as "3 of 12" (with "found" for a screen reader only).
+ * The word list, and the title card's progress as a "3/12" bubble ("3 of 12 found" to a screen reader).
  * This module keeps no state of its own. `justFound` renders
  * `glow` instead of `done` so it animates before being struck through. */
 export function renderList(els: Els, puzzle: Puzzle, state: GameState, justFound?: string|null): void {
   els.list.innerHTML = '';
-  const sr = document.createElement('span');
+  const shown = document.createElement('span'), sr = document.createElement('span');
+  shown.setAttribute('aria-hidden', 'true');
+  shown.textContent = state.foundOrder.length + '/' + puzzle.words.length;
   sr.className = 'sr';
-  sr.textContent = ' found';
-  els.count.replaceChildren(state.foundOrder.length + ' of ' + puzzle.words.length, sr);
+  sr.textContent = state.foundOrder.length + ' of ' + puzzle.words.length + ' found';
+  els.count.replaceChildren(shown, sr);
   puzzle.words.forEach((w) => {
     const s = document.createElement('span');
     s.className = 'w';
