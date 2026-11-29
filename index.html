@@ -32,21 +32,19 @@
 <div id="app">
   <!-- The title card: the subject's icon as a badge (main.ts fills it once its drawings file has
        loaded; offline it stays empty and collapses), the category (and on a level a "Level N" tag after
-       it), the name, and a pip per word that takes its found word's colour. -->
+       it), the name, and how many of the words are found ("3 of 12"; a screen reader hears "found" after it). -->
   <div id="hdr">
     <!-- The category is its own element, a word above the name: #subject's textContent has to
          stay the bare name (gameplay.spec.ts compares it across two loads of one seed). -->
     <div id="titles"><span id="badge" aria-hidden="true"></span>
       <div id="titletext"><div id="kickerline"><span id="category"></span><span id="leveltag" hidden></span></div>
         <div id="subjectline"><span id="subject">Loading…</span></div>
-        <div id="pips" aria-hidden="true"></div></div></div>
+        <div id="count"></div></div></div>
   </div>
   <!-- The board's grid area, a size container: the board is the largest square it holds. -->
   <div id="stage"><div id="gridbox"><div id="pills"></div><div id="letters"></div><div id="fx"></div></div></div>
-  <!-- The words on one band of glass. The count is read by a screen reader before them; the pips
-       show it. -->
+  <!-- The words on one band of glass. The title card's count comes before them. -->
   <div id="side">
-    <span id="count" class="sr"></span>
     <div id="list"></div>
   </div>
   <!-- The dock: every control, each a glyph over a short label. New game deals a random game at
@@ -108,11 +106,13 @@
       <div class="seg" role="group" aria-labelledby="lbl-letters" data-setting="letters"><button type="button" data-value="normal" aria-pressed="false">Normal</button><button type="button" data-value="large" aria-pressed="false">Large</button></div></div>
   </section>
   <section id="settings-game" class="panegroup" aria-labelledby="sec-game"><h3 class="panesection" id="sec-game">Game</h3>
-    <div class="row"><span class="panelabel" id="lbl-board">Board</span>
-      <div class="seg" role="group" aria-labelledby="lbl-board" data-setting="board"><button type="button" data-value="auto" aria-pressed="false">Auto</button><button type="button" data-value="compact" aria-pressed="false">Compact</button><button type="button" data-value="full" aria-pressed="false">Large</button></div></div>
+    <!-- Hidden on a phone, where one board fits (main.ts). -->
+    <div class="row boardopt"><span class="panelabel" id="lbl-board">Board</span>
+      <div class="seg" role="group" aria-labelledby="lbl-board" aria-describedby="note-board" data-setting="board"><button type="button" data-value="auto" aria-pressed="false">Auto</button><button type="button" data-value="compact" aria-pressed="false">Compact</button><button type="button" data-value="full" aria-pressed="false">Large</button></div></div>
+    <p class="panenote boardopt" id="note-board">Deals this subject again now. A level keeps its own board.</p>
     <div class="row"><span class="panelabel" id="lbl-difficulty">Difficulty</span>
       <div class="seg" role="group" aria-labelledby="lbl-difficulty" data-setting="difficulty"><button type="button" data-value="easy" aria-pressed="false">Easy</button><button type="button" data-value="normal" aria-pressed="false">Normal</button><button type="button" data-value="hard" aria-pressed="false">Hard</button></div></div>
-    <p class="panenote">Easy uses shorter words, Hard longer ones. Both apply from the next game.</p>
+    <p class="panenote">Easy uses shorter words, Hard longer ones, from the next game.</p>
     <label class="check" id="settings-auto"><input type="checkbox" id="settings-auto-box" data-setting="autoNext"><span>Start the next puzzle automatically</span></label>
     <label class="check"><input type="checkbox" id="settings-least-box"><span>Favour subjects I've seen least</span></label>
     <label class="check"><input type="checkbox" id="settings-reveal-box" data-setting="reveal"><span>Show the Hint button</span></label>

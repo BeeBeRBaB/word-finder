@@ -34,7 +34,7 @@ have no DOM access at all, which is what makes them cheap to unit-test:
 | `src/levels.ts` | Level mode: level n's category, subject and puzzle seed from the account seed alone, so every device deals the same level; the progress record, its merge rule, and its local cache. | pure |
 | `src/scoring.ts` | Scores one level from its find/reveal events: words, streak, difficulty, speed against par, reveal costs and completion bonuses, as itemised lines that sum to the total. `formatClock` for times. | pure |
 | `src/cloud.ts` | Accounts: username sign-up and sign-in, and one cloud copy of progress, over the Firebase Auth and Firestore REST APIs through an injected `fetch`. Hidden while `FIREBASE` is empty — see [Accounts (Firebase)](#accounts-firebase). | pure |
-| `src/view.ts` | Renders cells, selection pills, the word list and the title card's progress pips. | DOM |
+| `src/view.ts` | Renders cells, selection pills, the word list and the title card's progress count. | DOM |
 | `src/effects.ts` | Confetti and the WebAudio chime. | DOM |
 | `src/picker.ts` | The New game dialog, on one of two sides: the category list (the dock's Category key) or Levels (the Levels key: the account and its level, drawn by `account.ts`). Reports a category id or that the level was asked for; owns no game state. | DOM |
 | `src/subpage.ts` | A page inside the Settings card, opened from a row on the main page (Theme, Background) or from outside Settings (Sign in, from Levels, whose Back goes back there): it takes the card's place until Back. Owns no setting. | DOM |
@@ -110,7 +110,8 @@ corrupt counter must not cost 600 bags. Worst case is 28.7 KB.
 Two presets, chosen from `screen` rather than the viewport so a device always plays one
 board: **13×13 with 12 words**, or **10×10 with 8 words** when the screen's smaller edge
 is under 480px. Resizing a window or rotating a phone never changes it. A saved board is
-always restored at the size it was saved at.
+always restored at the size it was saved at. Settings > Board overrides the preset where the
+screen fits both (never Large on a phone) and redeals the board on screen at once.
 
 ### Adding a subject
 
