@@ -30,7 +30,7 @@ function lookStyle(bg: Background): string {
 }
 
 const optionMarkup = (bg: Background): string => `<label class="tile bgtile" data-bg="${bg.id}">`
-  + `<input type="radio" name="bg" value="${bg.id}">${glyphMarkup(bg)}<span class="bgname">${bg.name}</span></label>`;
+  + `<input type="radio" name="bg" value="${bg.id}"><span class="tilepic">${glyphMarkup(bg)}</span><span class="bgname tilename">${bg.name}</span></label>`;
 
 /** The menu's sections after the icon motions, each naming its scenes by id. A scene
  * listed in none goes under More, so a new registry entry still shows with no change here. */

@@ -19,6 +19,7 @@ import { manualMarkup, dropMarkup, modeNote, summaryMarkup } from './bgpicker.js
 import { makeSubpage } from './subpage.js';
 import { makePane } from './pane.js';
 import { tilesMarkup as lookTilesMarkup, summaryMarkup as lookSummaryMarkup, readLooks } from './lookpicker.js';
+import { tilesMarkup as styleTilesMarkup, summaryMarkup as styleSummaryMarkup } from './stylepicker.js';
 import { makeCloud } from './cloud.js';
 import { importLazy } from './lazy.js';
 import { retryingImport } from './importer.js';
@@ -1025,6 +1026,19 @@ const bgPage = makeSubpage({
   // The title, not the mode: focusing a select from a tap opens it at once on an iPhone.
   onOpen: () => closeBgMenu(false), focus: () => must('bg-title'),
 });
+// The Style page: a card per style, each a word found in that style by the board's own rules.
+const styleTiles = must('style-tiles'), styleNow = must('settings-style-now');
+styleTiles.innerHTML = styleTilesMarkup();
+/** The Style row's summary and the checked card. */
+function syncStyle(): void {
+  const s = cfg.get().style;
+  styleNow.innerHTML = styleSummaryMarkup(s, document.documentElement.dataset.style ?? STYLES[0]);
+  const on = styleTiles.querySelector(`input[value="${s}"]`);
+  if (on instanceof HTMLInputElement) on.checked = true;
+}
+const stylePage = makeSubpage({
+  card: must('settingscard'), page: must('settings-stylepage'), row: must('settings-style'), back: must('style-back'), name: 'style',
+});
 const lookPage = makeSubpage({
   card: must('settingscard'), page: must('settings-themepage'), row: must('settings-theme'), back: must('theme-back'), name: 'theme',
   // The checked swatch, never the Dark mode switch above it.
@@ -1121,6 +1135,7 @@ function openSettings(from: HTMLElement = els.appearance): void {
   picker.close();
   bgPage.close(false);
   lookPage.close(false);
+  stylePage.close(false);
   signInPage.close(false);
   signInFromLevels = false;
   syncSettings();
@@ -1131,6 +1146,7 @@ function closeSettings(): void {
   if (!settingsPane.isOpen()) return;
   bgPage.close(false);
   lookPage.close(false);
+  stylePage.close(false);
   signInPage.close(false);
   // A sign-in still in flight lands quietly, not by reopening Levels.
   signInFromLevels = false;
@@ -1190,6 +1206,7 @@ function redealAtSize(): void {
 function applyStyle(): void {
   const s = cfg.get().style;
   document.documentElement.dataset.style = s === 'random' ? boardStyle || STYLES[0] : s;
+  syncStyle();
 }
 function changeSetting(key: string, value: unknown): void {
   cfg.set((key as any), (value as any));
@@ -1208,6 +1225,7 @@ settings.addEventListener('change', (e) => {
   if (el instanceof HTMLInputElement && el.name === 'look') { const [t, p] = el.value.split('/'); appearance.setLook(t, p); return; }
   if (el instanceof HTMLInputElement && el.classList.contains('darkswitch')) { appearance.setDark(el.checked); return; }
   if (el instanceof HTMLInputElement && el.name === 'bg') { pickBg(el.value); return; }
+  if (el instanceof HTMLInputElement && el.name === 'style') { changeSetting('style', el.value); return; }
   if (!(el instanceof HTMLInputElement || el instanceof HTMLSelectElement) || !el.dataset.setting) return;
   const value = el instanceof HTMLSelectElement ? el.value
     : el.dataset.on ? (el.checked ? el.dataset.on : el.dataset.off) : el.checked;
@@ -1221,6 +1239,7 @@ applySetting('motion');
 must('settings-close').addEventListener('click', closeSettings);
 must('bg-close').addEventListener('click', closeSettings);
 must('theme-close').addEventListener('click', closeSettings);
+must('style-close').addEventListener('click', closeSettings);
 must('signin-close').addEventListener('click', closeSettings);
 must('settings-back').addEventListener('click', closeSettings);
 settings.addEventListener('click', (e) => { if (e.target === settings) closeSettings(); });

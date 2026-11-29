@@ -33,7 +33,7 @@ export const CHOICES = Object.freeze({
 });
 const FLAGS = ['sound', 'vibrate', 'reveal', 'autoNext'];
 
-/** The styles a board can be drawn in: #app's data-style in styles.css. */
+/** The styles a board can be drawn in: the root's data-style in styles.css, and a Style card's. */
 export const STYLES: readonly string[] = Object.freeze(CHOICES.style.filter(s => s !== 'random'));
 
 /** Styles there were once, each drawn as Beads now: Tiles, the line styles the owner found alike or

@@ -15,7 +15,7 @@ test('one row, a dropdown and its menu of every background, by section', () => {
   assert.deepEqual(values(html, 'bg'), movingSections(BACKGROUNDS).flatMap(([, bgs]) => bgs.map(b => b.id)));
   assert.equal(values(html, 'bg').length, BACKGROUNDS.length);
   assert.equal((html.match(/<label class="tile bgtile"/g) ?? []).length, BACKGROUNDS.length);
-  for (const b of BACKGROUNDS) assert.ok(html.includes(`<span class="bgname">${b.name}</span>`), `${b.id}: no name`);
+  for (const b of BACKGROUNDS) assert.ok(html.includes(`<span class="bgname tilename">${b.name}</span>`), `${b.id}: no name`);
 });
 
 test('the menu is cut into sections, icon motions first, every background in exactly one', () => {
@@ -43,7 +43,7 @@ test('a new registry entry gets an option with no other change', () => {
   const html = manualMarkup([...BACKGROUNDS, entry]);
   assert.equal(values(html, 'bg').at(-1), 'test-run');
   assert.ok(html.includes('<h3 class="bggroup">More</h3><label class="tile bgtile" data-bg="test-run">'), 'an unlisted scene goes under More');
-  assert.ok(html.includes('<span class="bgname">Test run</span>') && html.includes(entry.glyph));
+  assert.ok(html.includes('<span class="bgname tilename">Test run</span>') && html.includes(entry.glyph));
 });
 
 test('a dropdown shows its pick\'s picture and name', () => {

@@ -910,54 +910,57 @@ body{position:fixed;inset:0;width:100%;height:100%;container:page/size}
    its tube clear of the glyphs. --ink is the pill colour pulled toward the strongest text: a deeper
    shade in Light, a paler one in Dark, only ever drawn where no letter is. `white` and `black` below
    are only the ends a pill colour is paled or deepened toward, never a colour of their own; a mask
-   reads only its alpha, so it takes --bead (or currentColor, on a word's mark). */
+   reads only its alpha, so it takes --bead (or currentColor, on a word's mark).
+   Each rule is scoped to the root's data-style for the board and to a .stylemini's own for a card on
+   the Style page (stylepicker.ts): a pill takes the root's style unless its parent is a .stylemini, so
+   the board's style never leaks onto a card. Check a scope change in a browser (settings.spec.ts). */
 .pill:is(.p1,.p2,.p3,.p4){box-sizing:border-box;--ink:color-mix(in srgb,var(--bead,var(--pill-1)) 68%,var(--text-strong))}
-:root[data-style="neon"] .cell.found{color:var(--text-strong)}
+:root[data-style="neon"] .cell.found,.stylemini[data-style="neon"] > b{color:var(--text-strong)}
 /* The per-letter shapes. Hexes, Diamonds and Stars are a full cell tall, so on a straight word they
    meet their neighbours edge to edge and tip to tip; Blocks leave a small gap. */
-:root[data-style="blocks"]{--shape:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect x='5' y='5' width='90' height='90' rx='13'/%3E%3C/svg%3E")}
-:root[data-style="hexes"]{--shape:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cpath d='M50 1 98 26v48L50 99 2 74V26z'/%3E%3C/svg%3E")}
-:root[data-style="diamonds"]{--shape:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cpath d='M50 0 100 50 50 100 0 50z'/%3E%3C/svg%3E")}
-:root[data-style="stars"]{--shape:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cpath d='M50 11 64.7 33.8 90.9 40.7 73.8 61.7 75.3 88.8 50 79 24.7 88.8 26.2 61.7 9.1 40.7 35.3 33.8z' stroke='black' stroke-width='12' stroke-linejoin='round'/%3E%3C/svg%3E")}
-:root:is([data-style="blocks"],[data-style="hexes"],[data-style="diamonds"],[data-style="stars"]) .pill:is(.p1,.p2,.p3,.p4){--thick:1;background:var(--bead);
+:is(:root,.stylemini)[data-style="blocks"]{--shape:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect x='5' y='5' width='90' height='90' rx='13'/%3E%3C/svg%3E")}
+:is(:root,.stylemini)[data-style="hexes"]{--shape:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cpath d='M50 1 98 26v48L50 99 2 74V26z'/%3E%3C/svg%3E")}
+:is(:root,.stylemini)[data-style="diamonds"]{--shape:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cpath d='M50 0 100 50 50 100 0 50z'/%3E%3C/svg%3E")}
+:is(:root,.stylemini)[data-style="stars"]{--shape:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cpath d='M50 11 64.7 33.8 90.9 40.7 73.8 61.7 75.3 88.8 50 79 24.7 88.8 26.2 61.7 9.1 40.7 35.3 33.8z' stroke='black' stroke-width='12' stroke-linejoin='round'/%3E%3C/svg%3E")}
+:is(:root:is([data-style="blocks"],[data-style="hexes"],[data-style="diamonds"],[data-style="stars"]) :not(.stylemini),.stylemini:is([data-style="blocks"],[data-style="hexes"],[data-style="diamonds"],[data-style="stars"])) > .pill:is(.p1,.p2,.p3,.p4){--thick:1;background:var(--bead);
   -webkit-mask:var(--shape) calc(var(--h) / 2 - var(--step) / 2) 0/var(--step) 100% repeat-x;
   mask:var(--shape) calc(var(--h) / 2 - var(--step) / 2) 0/var(--step) 100% repeat-x}
-:root[data-style="blocks"] .pill:is(.p1,.p2,.p3,.p4){--thick:.92}
+:is(:root[data-style="blocks"] :not(.stylemini),.stylemini[data-style="blocks"]) > .pill:is(.p1,.p2,.p3,.p4){--thick:.92}
 :root[data-style="blocks"] .w::before{border-radius:2px}
 :root[data-style="hexes"] .w::before{border-radius:0;width:11px;height:12px;top:calc(50% - 6px);clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%)}
 :root[data-style="diamonds"] .w::before{border-radius:0;width:12px;height:12px;top:calc(50% - 6px);clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%)}
 :root[data-style="stars"] .w::before{border-radius:0;width:13px;height:13px;top:calc(50% - 6.5px);
   clip-path:polygon(50% 5%,66% 33%,98% 40%,76% 63%,79% 95%,50% 82%,21% 95%,24% 63%,2% 40%,34% 33%)}
 /* Glass: a solid capsule, round-ended in every theme; its words' marks rings until found. */
-:root[data-style="glass"] .pill:is(.p1,.p2,.p3,.p4){border-radius:999px;background:var(--bead,var(--pill-1))}
+:is(:root[data-style="glass"] :not(.stylemini),.stylemini[data-style="glass"]) > .pill:is(.p1,.p2,.p3,.p4){border-radius:999px;background:var(--bead,var(--pill-1))}
 :root[data-style="glass"] .w::before{border-radius:999px;width:15px;height:9px;top:calc(50% - 4.5px)}
 :root:is([data-style="glass"],[data-style="neon"]) .w:not(.done,.glow)::before{background:none;box-shadow:inset 0 0 0 1.5px var(--edge)}
 /* Arrow: a bar cut as a chevron, notched in at the first letter and pointed past the last, so it
    reads in the direction the word runs. */
-:root[data-style="arrow"] .pill:is(.p1,.p2,.p3,.p4){--thick:.8;border-radius:0;background:var(--bead);
+:is(:root[data-style="arrow"] :not(.stylemini),.stylemini[data-style="arrow"]) > .pill:is(.p1,.p2,.p3,.p4){--thick:.8;border-radius:0;background:var(--bead);
   width:calc(var(--len,0) * var(--cell) + var(--h) * 1.3);
   clip-path:polygon(0 0,calc(100% - var(--h) * .5) 0,100% 50%,calc(100% - var(--h) * .5) 100%,0 100%,calc(var(--h) * .22) 50%)}
 :root[data-style="arrow"] .w::before{border-radius:0;width:15px;height:10px;top:calc(50% - 5px);clip-path:polygon(0 0,62% 0,100% 50%,62% 100%,0 100%,22% 50%)}
 /* Ribbon: a square-cut band with a forked tail folded out behind each end, in a deeper shade. The
    tails reach a fifth of a cell past the word, short of the next letter. */
-:root[data-style="ribbon"] .pill:is(.p1,.p2,.p3,.p4){--thick:.7;border-radius:0;background:var(--bead)}
-:root[data-style="ribbon"] .pill:is(.p1,.p2,.p3,.p4)::before,:root[data-style="ribbon"] .pill:is(.p1,.p2,.p3,.p4)::after{content:'';position:absolute;top:14%;bottom:14%;
+:is(:root[data-style="ribbon"] :not(.stylemini),.stylemini[data-style="ribbon"]) > .pill:is(.p1,.p2,.p3,.p4){--thick:.7;border-radius:0;background:var(--bead)}
+:is(:root[data-style="ribbon"] :not(.stylemini),.stylemini[data-style="ribbon"]) > .pill:is(.p1,.p2,.p3,.p4)::before,:is(:root[data-style="ribbon"] :not(.stylemini),.stylemini[data-style="ribbon"]) > .pill:is(.p1,.p2,.p3,.p4)::after{content:'';position:absolute;top:14%;bottom:14%;
   width:calc(var(--h) * .36);background:var(--ink)}
-:root[data-style="ribbon"] .pill:is(.p1,.p2,.p3,.p4)::before{right:100%;clip-path:polygon(0 0,100% 0,100% 100%,0 100%,45% 50%)}
-:root[data-style="ribbon"] .pill:is(.p1,.p2,.p3,.p4)::after{left:100%;clip-path:polygon(0 0,100% 0,55% 50%,100% 100%,0 100%)}
+:is(:root[data-style="ribbon"] :not(.stylemini),.stylemini[data-style="ribbon"]) > .pill:is(.p1,.p2,.p3,.p4)::before{right:100%;clip-path:polygon(0 0,100% 0,100% 100%,0 100%,45% 50%)}
+:is(:root[data-style="ribbon"] :not(.stylemini),.stylemini[data-style="ribbon"]) > .pill:is(.p1,.p2,.p3,.p4)::after{left:100%;clip-path:polygon(0 0,100% 0,55% 50%,100% 100%,0 100%)}
 :root[data-style="ribbon"] .w::before{border-radius:0;width:13px;clip-path:polygon(0 0,100% 0,72% 50%,100% 100%,0 100%,28% 50%)}
 /* Wave: a band whose top and bottom edges undulate together, one swell per letter, each letter where
    the band is centred on it. The band is deep and the swell shallow enough that a wide letter's
    corners stay on it at the steepest point. The tile stretches to the letter pitch. */
-:root[data-style="wave"]{--shape:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none'%3E%3Cpath d='M0 13C17 -3 33 -3 50 13S83 29 100 13V87C83 103 67 103 50 87S17 71 0 87z'/%3E%3C/svg%3E")}
-:root[data-style="wave"] .pill:is(.p1,.p2,.p3,.p4){--thick:.96;border-radius:0;background:var(--bead);
+:is(:root,.stylemini)[data-style="wave"]{--shape:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none'%3E%3Cpath d='M0 13C17 -3 33 -3 50 13S83 29 100 13V87C83 103 67 103 50 87S17 71 0 87z'/%3E%3C/svg%3E")}
+:is(:root[data-style="wave"] :not(.stylemini),.stylemini[data-style="wave"]) > .pill:is(.p1,.p2,.p3,.p4){--thick:.96;border-radius:0;background:var(--bead);
   -webkit-mask:var(--shape) calc(var(--h) / 2 - var(--step) / 2) 0/var(--step) 100% repeat-x;
   mask:var(--shape) calc(var(--h) / 2 - var(--step) / 2) 0/var(--step) 100% repeat-x}
 :root[data-style="wave"] .w::before{border-radius:0;width:16px;height:10px;top:calc(50% - 5px);
   -webkit-mask:var(--shape) 0 0/8px 100% repeat-x;mask:var(--shape) 0 0/8px 100% repeat-x}
 /* Cloud: a puffed outline of overlapping circles, a row of bumps along each side, the bottom row
    half a bump along from the top, on a full-height round end at each side. */
-:root[data-style="cloud"] .pill:is(.p1,.p2,.p3,.p4){--thick:1;--puff:calc(var(--h) * .58);border-radius:0;background:var(--bead);
+:is(:root[data-style="cloud"] :not(.stylemini),.stylemini[data-style="cloud"]) > .pill:is(.p1,.p2,.p3,.p4){--thick:1;--puff:calc(var(--h) * .58);border-radius:0;background:var(--bead);
   --cloud:radial-gradient(circle calc(var(--h) * .34),var(--bead) calc(100% - 1px),transparent) calc(var(--h) * .2) 0/var(--puff) 68% repeat-x,
     radial-gradient(circle calc(var(--h) * .34),var(--bead) calc(100% - 1px),transparent) calc(var(--h) * .2 + var(--puff) / 2) 100%/var(--puff) 68% repeat-x,
     radial-gradient(circle closest-side,var(--bead) calc(100% - 1px),transparent) 0 50%/calc(var(--h) * .8) 80% no-repeat,
@@ -973,12 +976,12 @@ body{position:fixed;inset:0;width:100%;height:100%;container:page/size}
    bristle streaks that fade a third of a cell past the word, short of the next letter. The pill
    itself is that much longer, so its edge mask reaches the streaks. The letters sit on the solid
    paint between the notches. */
-:root[data-style="brush"]{--shape:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 100' preserveAspectRatio='none'%3E%3Cpath fill-rule='evenodd' d='M0 8 22 3 40 10 58 4 70 16 76 6 104 2 128 12 150 5 164 14 172 3 200 8V92L178 97 160 88 140 98 118 90 96 99 84 86 78 95 52 90 30 98 12 89 0 92zM6 17 60 13 58 18zM90 15 150 19 92 21zM120 83 190 80 188 85zM20 82 70 84 22 86zM154 24 196 19 196 22z'/%3E%3C/svg%3E")}
-:root[data-style="brush"] .pill:is(.p1,.p2,.p3,.p4){--thick:.86;border-radius:0;background:none;
+:is(:root,.stylemini)[data-style="brush"]{--shape:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 100' preserveAspectRatio='none'%3E%3Cpath fill-rule='evenodd' d='M0 8 22 3 40 10 58 4 70 16 76 6 104 2 128 12 150 5 164 14 172 3 200 8V92L178 97 160 88 140 98 118 90 96 99 84 86 78 95 52 90 30 98 12 89 0 92zM6 17 60 13 58 18zM90 15 150 19 92 21zM120 83 190 80 188 85zM20 82 70 84 22 86zM154 24 196 19 196 22z'/%3E%3C/svg%3E")}
+:is(:root[data-style="brush"] :not(.stylemini),.stylemini[data-style="brush"]) > .pill:is(.p1,.p2,.p3,.p4){--thick:.86;border-radius:0;background:none;
   width:calc(var(--len,0) * var(--cell) + var(--h) * 1.84);left:calc(var(--pad) + (var(--x0,0) + .5) * var(--cell) - var(--h) * .92);
   transform-origin:calc(var(--h) * .92) center;
   -webkit-mask:var(--shape) 0 0/calc(var(--h) * 4) 100% repeat-x;mask:var(--shape) 0 0/calc(var(--h) * 4) 100% repeat-x}
-:root[data-style="brush"] .pill:is(.p1,.p2,.p3,.p4)::before{content:'';position:absolute;inset:0;
+:is(:root[data-style="brush"] :not(.stylemini),.stylemini[data-style="brush"]) > .pill:is(.p1,.p2,.p3,.p4)::before{content:'';position:absolute;inset:0;
   background:linear-gradient(var(--bead),var(--bead)) center/calc(100% - var(--h) * .84) 100% no-repeat,
     repeating-linear-gradient(var(--bead) 0 calc(var(--h) * .11),transparent 0 calc(var(--h) * .16)),
     repeating-linear-gradient(transparent 0 calc(var(--h) * .05),var(--bead) 0 calc(var(--h) * .13),transparent 0 calc(var(--h) * .23));
@@ -990,11 +993,11 @@ body{position:fixed;inset:0;width:100%;height:100%;container:page/size}
 /* Neon: a lit tube round the word, always round as bent glass is: a thick pale core on a dark
    ground, a deep one on a light ground, each in a wide glow of the word's colour. The tube stays
    clear of the glyphs (tools/palettes/check.mjs checks it against the ground). */
-:root[data-style="neon"] .pill:is(.p1,.p2,.p3,.p4){--thick:.88;--tube:color-mix(in srgb,var(--bead) 62%,white);background:none;border-radius:999px;
+:is(:root[data-style="neon"] :not(.stylemini),.stylemini[data-style="neon"]) > .pill:is(.p1,.p2,.p3,.p4){--thick:.88;--tube:color-mix(in srgb,var(--bead) 62%,white);background:none;border-radius:999px;
   border:max(3px,calc(var(--cell) * .12)) solid var(--tube);
   box-shadow:0 0 calc(var(--cell) * .08) calc(var(--cell) * .02) var(--bead),0 0 calc(var(--cell) * .42) calc(var(--cell) * .04) color-mix(in srgb,var(--bead) 70%,transparent),
     inset 0 0 calc(var(--cell) * .1) var(--bead)}
-:root[data-appearance="light"][data-style="neon"] .pill:is(.p1,.p2,.p3,.p4){--tube:color-mix(in oklch,var(--bead) 52%,black);
+:root[data-appearance="light"] :is(:root[data-style="neon"] :not(.stylemini),.stylemini[data-style="neon"]) > .pill:is(.p1,.p2,.p3,.p4){--tube:color-mix(in oklch,var(--bead) 52%,black);
   box-shadow:0 0 calc(var(--cell) * .32) calc(var(--cell) * .1) var(--bead),
     inset 0 0 calc(var(--cell) * .08) color-mix(in srgb,var(--bead) 80%,transparent)}
 :root[data-style="neon"] .w::before{border-radius:999px;width:15px;height:9px;top:calc(50% - 4.5px)}
@@ -1117,32 +1120,46 @@ body{position:fixed;inset:0;width:100%;height:100%;container:page/size}
 .subpage .paneback{display:flex}
 /* The Background page's label column fits a radio and ANIMATED. */
 #settings-bgpage .row{grid-template-columns:112px minmax(0,1fr)}
-/* Tiles on the Theme and Background pages. The radio stays in the tab order and the tile
-   draws its focus and check. */
-.tile{position:relative;display:flex;flex-direction:column;gap:4px;min-width:0;padding:7px 8px 8px;
-  border:1.5px solid var(--edge);border-radius:14px;cursor:pointer}
-.tile:hover{border-color:var(--muted)}
+/* The cards on the Theme, Background and Style pages, one size on all three: two to a row, a picture
+   3:2 with the theme swatch's corners and shadow, the name centred under it on one line. A tile is a
+   radio (the label round it); the radio stays in the tab order, and the picture draws its check, a
+   ring and a tick on a disc in the page's accent, and its focus, as a theme's half does. */
+#theme-tiles,.bgmenu,#style-tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px 12px}
+.halves,.tilepic{aspect-ratio:3/2;border-radius:14px;overflow:hidden;
+  box-shadow:0 0 0 1px var(--hairline),0 4px 14px color-mix(in srgb,var(--scrim) 30%,transparent)}
+.swatchname,.tile .tilename{font-family:var(--display);font-weight:700;font-size:14px;line-height:1.2;color:var(--text-strong);text-align:center;
+  min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tile{position:relative;display:flex;flex-direction:column;gap:7px;min-width:0;cursor:pointer}
 .tile input{position:absolute;width:1px;height:1px;margin:0;opacity:0;pointer-events:none}
-.tile:has(input:checked){border-color:var(--accent);background:var(--accent-wash)}
-/* The check: a disc in the accent with a tick in its ink, drawn rather than an image so it
-   takes the theme's colours. */
-.tile:has(input:checked)::after{content:'';position:absolute;top:12px;right:13px;width:20px;height:20px;border-radius:50%;background:var(--accent)}
-.tile:has(input:checked)::before{content:'';position:absolute;z-index:1;top:16px;right:20px;width:5px;height:9px;
-  border:solid var(--accent-ink);border-width:0 2.2px 2.2px 0;transform:rotate(45deg)}
-.tile:has(input:focus-visible){outline:2px solid var(--accent);outline-offset:2px}
-.bgtile .bgglyph{display:block;width:100%;height:auto;aspect-ratio:3/2;box-sizing:border-box;margin-bottom:2px;padding:6px;border-radius:9px;background:var(--gb,var(--bg))}
-.bgtile .bgname{font-weight:700;font-size:14.5px;line-height:1.2;color:var(--text-strong);white-space:normal}
+.tilepic{position:relative;display:block}
+.tilepic::after{content:'';position:absolute;inset:0;border-radius:inherit;pointer-events:none}
+.tile:has(input:checked) .tilepic::after{box-shadow:inset 0 0 0 3px var(--accent)}
+.tile:has(input:checked)::after{content:'';position:absolute;z-index:1;top:5px;right:5px;width:18px;height:18px;border-radius:50%;background:var(--accent)}
+.tile:has(input:checked)::before{content:'';position:absolute;z-index:2;top:8.5px;right:11.5px;width:4.5px;height:8px;
+  border:solid var(--accent-ink);border-width:0 2px 2px 0;transform:rotate(45deg)}
+.tile:has(input:focus-visible) .tilepic::after{outline:2px solid var(--accent);outline-offset:-7px}
+@media (hover:hover){.tile:hover input:not(:checked) ~ .tilepic::after{box-shadow:inset 0 0 0 2px var(--edge)}}
+.bgtile .bgglyph{display:block;width:100%;height:100%;box-sizing:border-box;padding:8px;background:var(--gb,var(--bg))}
+/* A style's card: the word on a strip of board in the theme's ground. .stylemini is the scope the
+   style rules above match on (its data-style), and lays the word out as the board does: --cell a
+   letter, --pad from its edge to the first cell, so .pill places itself unchanged. */
+.stylepic{display:grid;place-items:center;container-type:inline-size;background:var(--bg)}
+.stylestrip{display:flex;--cell:calc(100cqw * .185);padding:calc(var(--cell) * .4);
+  background-color:var(--surface);border:var(--card-edge);border-radius:calc(var(--float-r) * .45) calc(var(--float-r2) * .45);box-shadow:var(--card-shadow)}
+.stylemini{position:relative;display:grid;grid-template-columns:repeat(var(--n),var(--cell));--pad:0px}
+.stylemini > b{position:relative;display:block;height:var(--cell);line-height:var(--cell);text-align:center;
+  font-size:calc(var(--cell) * .46);font-weight:700;color:var(--found-text)}
+/* The Style row's small copy: the shape alone, at the Background row's picture's size. */
+.stylechip{display:grid;place-items:center;flex:none;width:42px;height:28px;border-radius:6px;overflow:hidden;background:var(--bg);box-shadow:0 0 0 1px var(--hairline)}
+.stylechip .stylestrip{--cell:8.5px;padding:0;background:none;border:0;box-shadow:none}
+.stylechip .stylemini > b{visibility:hidden}
 /* The Background page under Manual: the dropdown's row, and its menu under it while open. */
 #bg-manual{display:flex;flex-direction:column;gap:8px}
 #bg-manual[hidden]{display:none}
 .bgdrop[aria-expanded="true"]{border-color:var(--accent)}
 .bgdrop[aria-expanded="true"] .navchev{transform:rotate(180deg)}
-.bgmenu{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:8px;padding:8px;
-  border:2px solid var(--accent);border-radius:14px}
+.bgmenu{padding-top:4px}
 .bgmenu[hidden]{display:none}
-/* Sized so Constellation fits a phone's tile whole. */
-.bgmenu .bgtile{padding:7px 6px 8px}
-.bgmenu .bgtile .bgname{font-size:13.5px}
 /* The menu's section headings, each across the whole row above its tiles. */
 .bggroup{grid-column:1/-1;margin:10px 2px -2px;font-family:var(--display);font-size:15px;font-weight:700;color:var(--text-strong)}
 .bggroup:first-child{margin-top:2px}
@@ -1165,13 +1182,11 @@ body{position:fixed;inset:0;width:100%;height:100%;container:page/size}
    the game's own tokens, scaled down (the page's look stands in until they are set). --ring and
    --ring-ink are the page's accent and its ink, taken on .swatch before a half's tokens replace them.
    The radio stays in the tab order, just before its miniature, which draws its check and focus. */
-#theme-tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px 12px}
 .swatch{display:flex;flex-direction:column;gap:7px;min-width:0;--ring:var(--accent);--ring-ink:var(--accent-ink)}
-.halves{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);border-radius:14px;overflow:hidden;
-  box-shadow:0 0 0 1px var(--hairline),0 4px 14px color-mix(in srgb,var(--scrim) 30%,transparent)}
+.halves{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
 .half{position:relative;display:block;min-width:0;cursor:pointer}
 .half input{position:absolute;width:1px;height:1px;margin:0;opacity:0;pointer-events:none}
-.mini{position:relative;display:flex;flex-direction:column;gap:7px;box-sizing:border-box;height:100%;padding:11px 11px 10px;overflow:hidden;background:var(--bg)}
+.mini{position:relative;display:flex;flex-direction:column;justify-content:center;gap:7px;box-sizing:border-box;height:100%;padding:11px 11px 10px;overflow:hidden;background:var(--bg)}
 /* The board: four cells a side 5px inside, with the corners (a little under half the game's), edge,
    frame, shadow and texture the game's board has. */
 .miniboard{position:relative;display:grid;grid-template:repeat(4,minmax(0,1fr))/repeat(4,minmax(0,1fr));aspect-ratio:1;box-sizing:border-box;padding:5px;
@@ -1204,7 +1219,6 @@ body{position:fixed;inset:0;width:100%;height:100%;container:page/size}
 .half input:focus-visible + .mini{outline:2px solid var(--ring);outline-offset:-7px}
 /* Hover only where there is a pointer to hover: a tap would leave the ring on a neighbour. */
 @media (hover:hover){.half:hover input:not(:checked) + .mini{box-shadow:inset 0 0 0 2px var(--edge)}}
-.swatchname{font-family:var(--display);font-weight:700;font-size:14px;line-height:1.2;color:var(--text-strong);text-align:center}
 /* The Theme row's small copy: both halves, the board alone. */
 .lookchip{display:grid;grid-template-columns:1fr 1fr;flex:none;width:52px;height:32px;border-radius:8px;overflow:hidden;box-shadow:0 0 0 1px var(--hairline)}
 .lookchip .mini{padding:6px 5px;justify-content:center}
@@ -1251,7 +1265,7 @@ label[for="picker-select"]{display:block;font-family:var(--display);font-weight:
 .selfield{position:relative}
 #picker-field::after,.selfield::after{content:'';position:absolute;right:18px;top:50%;width:9px;height:9px;margin-top:-7px;
   border-right:2px solid var(--muted);border-bottom:2px solid var(--muted);transform:rotate(45deg);pointer-events:none}
-#picker-select,#settings-bgmode,#settings-style{appearance:none;-webkit-appearance:none;width:100%;box-sizing:border-box;display:block;
+#picker-select,#settings-bgmode{appearance:none;-webkit-appearance:none;width:100%;box-sizing:border-box;display:block;
   background:var(--bg);color:var(--text);border:1.5px solid var(--edge);border-radius:12px;
   padding:11px 40px 11px 14px;font-family:inherit;font-size:15px;min-height:44px;cursor:pointer}
 #picker-error{margin:-12px 0 16px;text-align:left}
@@ -1279,10 +1293,10 @@ label[for="picker-select"]{display:block;font-family:var(--display);font-weight:
    everything else. */
 @media (pointer:fine){
   @supports (appearance:base-select){
-    :is(#picker-select,#settings-bgmode,#settings-style),:is(#picker-select,#settings-bgmode,#settings-style)::picker(select){appearance:base-select}
+    :is(#picker-select,#settings-bgmode),:is(#picker-select,#settings-bgmode)::picker(select){appearance:base-select}
     /* The wrapper already draws a chevron. */
-    :is(#picker-select,#settings-bgmode,#settings-style)::picker-icon{display:none}
-    :is(#picker-select,#settings-bgmode,#settings-style)::picker(select){margin-top:6px;padding:6px;
+    :is(#picker-select,#settings-bgmode)::picker-icon{display:none}
+    :is(#picker-select,#settings-bgmode)::picker(select){margin-top:6px;padding:6px;
       background:var(--bg);color:var(--text);border:1.5px solid var(--accent);border-radius:12px;
       box-shadow:var(--card-shadow);overflow-y:auto;scrollbar-width:thin;scrollbar-color:var(--muted) transparent}
     /* No author max-height: the UA's own stretch sizing keeps the list below its control
@@ -1301,14 +1315,14 @@ label[for="picker-select"]{display:block;font-family:var(--display);font-weight:
       grid-template-columns:repeat(2,minmax(0,1fr));column-gap:4px;align-content:start}
     /* #picker in front: the shared option rule below has equal specificity and comes later. */
     #picker #picker-select option{min-height:28px;block-size:28px;padding:0 10px;line-height:28px}
-    :is(#picker-select,#settings-bgmode,#settings-style) option::checkmark{display:none}
-    :is(#picker-select,#settings-bgmode,#settings-style) option{box-sizing:border-box;min-height:40px;padding:8px 12px;border-radius:8px;
+    :is(#picker-select,#settings-bgmode) option::checkmark{display:none}
+    :is(#picker-select,#settings-bgmode) option{box-sizing:border-box;min-height:40px;padding:8px 12px;border-radius:8px;
       font-size:15px;color:var(--text);background:transparent;cursor:pointer}
-    :is(#picker-select,#settings-bgmode,#settings-style) option:hover,:is(#picker-select,#settings-bgmode,#settings-style) option:focus-visible{background:var(--accent-wash);outline:none}
-    :is(#picker-select,#settings-bgmode,#settings-style) option:checked{color:var(--accent-text);font-weight:700}
+    :is(#picker-select,#settings-bgmode) option:hover,:is(#picker-select,#settings-bgmode) option:focus-visible{background:var(--accent-wash);outline:none}
+    :is(#picker-select,#settings-bgmode) option:checked{color:var(--accent-text);font-weight:700}
     /* Accent text on the wash is 4.33:1 in Phosphor light; the strongest text colour is not. */
-    :is(#picker-select,#settings-bgmode,#settings-style) option:checked:is(:hover,:focus-visible){color:var(--text-strong)}
-    :is(#picker-select,#settings-bgmode,#settings-style) option:disabled{color:var(--muted);cursor:default;background:transparent}
+    :is(#picker-select,#settings-bgmode) option:checked:is(:hover,:focus-visible){color:var(--text-strong)}
+    :is(#picker-select,#settings-bgmode) option:disabled{color:var(--muted);cursor:default;background:transparent}
   }
 }
 /* After both cards' own rules on purpose: their `padding` shorthands would otherwise reset

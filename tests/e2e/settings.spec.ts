@@ -365,3 +365,43 @@ test('Settings says how to install only in Safari on iPhone and iPad, and only b
   }
 });
 
+
+// The Style page is a card per style, each drawn by the board's own .pill rules scoped to the card:
+// whatever the board's style, each card shows its own, and none leaks the board's.
+test('Style is a page of cards drawn by the board\'s own rules, picked as a radio group, Random too', async ({ page }) => {
+  await page.goto('/?seed=1&subject=nature/birds');
+  await page.locator('.cell').first().waitFor();
+  await page.locator('#appearance').click();
+  await page.getByRole('button', { name: 'Style Beads' }).click();
+  const group = page.getByRole('radiogroup', { name: 'Style' });
+  await expect(group.getByRole('radio')).toHaveCount(13);
+  await expect(group.getByRole('radio', { name: 'Beads' })).toBeChecked();
+  await expect(group.getByRole('radio', { name: 'Beads' })).toBeFocused();
+  // Each card's pill takes its own style, under a board drawn in Neon.
+  await page.evaluate(() => { document.documentElement.dataset.style = 'neon'; });
+  const looks = await page.locator('#style-tiles .tile:not([data-pick="random"]) .pill').evaluateAll(ps => ps.map(p => {
+    const c = getComputedStyle(p);
+    return [c.borderTopWidth, c.borderTopLeftRadius, c.backgroundImage, c.clipPath, c.maskImage || c.webkitMaskImage, c.width].join('|');
+  }));
+  expect(new Set(looks).size, 'every card draws its own way').toBe(12);
+  const glass = page.locator('#style-tiles [data-pick="glass"] .pill');
+  expect(await glass.evaluate(p => getComputedStyle(p).borderTopStyle), 'the board\'s Neon tube does not leak onto a card').toBe('none');
+  // Every card shares one size, the Theme page's, and is a 44px target.
+  const boxes = await page.locator('#style-tiles .tile').evaluateAll(ts => ts.map(t => { const b = t.getBoundingClientRect(); return `${b.width}x${b.height}`; }));
+  expect(new Set(boxes).size).toBe(1);
+  expect(parseFloat(boxes[0].split('x')[1])).toBeGreaterThanOrEqual(44);
+  // A pick takes effect at once and is remembered; the arrows pick as they go.
+  await group.getByRole('radio', { name: 'Glass' }).check({ force: true });
+  await expect(page.locator('html')).toHaveAttribute('data-style', 'glass');
+  await page.keyboard.press('ArrowRight');
+  await expect(page.locator('html')).toHaveAttribute('data-style', 'arrow');
+  await group.getByRole('radio', { name: 'Random' }).check({ force: true });
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('wordfinder-settings-v1') ?? '{}').style)).toBe('random');
+  await page.locator('#style-back').click();
+  await expect(page.locator('#settings-style-now .bgtag')).toHaveText('Random');
+  await expect(page.locator('#settings-style')).toBeFocused();
+  // The Theme page's swatches are the same size as the Style page's cards.
+  await page.locator('#settings-theme').click();
+  const swatch = await page.locator('#theme-tiles .swatch').first().evaluate(t => { const b = t.getBoundingClientRect(); return `${b.width}x${b.height}`; });
+  expect(swatch).toBe(boxes[0]);
+});
