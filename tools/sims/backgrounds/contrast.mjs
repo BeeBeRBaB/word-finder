@@ -49,20 +49,20 @@ const browser = await chromium.launch();   // the fonts are the build's own (Fon
 let failed = 0;
 
 /** A selection held over four letters of one row with no find in it, drawn as view.ts pillDiv
- * draws a drag's, its letters marked for the measure. Runs in the page. */
+ * draws a drag's (its run in cells; styles.css sizes it), its letters marked for the measure.
+ * Runs in the page. */
 function select() {
   if (document.querySelector('.pill.sel[data-simsel]')) return;
   const cells = /** @type {HTMLElement[]} */ ([...document.querySelectorAll('#letters .cell')]);
-  const n = Math.round(Math.sqrt(cells.length)), cell = parseFloat(cells[0].style.width), pad = parseFloat(cells[0].style.left);
+  const n = Math.round(Math.sqrt(cells.length));
   const free = (y, x) => [0, 1, 2, 3].every(d => !cells[y * n + x + d].classList.contains('found'));
   for (const y of [...Array(n).keys()].sort((a, b) => Math.abs(a - n / 2) - Math.abs(b - n / 2))) {
     for (let x = 0; x + 3 < n; x++) {
       if (!free(y, x)) continue;
-      const h = Math.round(cell * 0.82), d = document.createElement('div');
+      const d = document.createElement('div');
       d.className = 'pill sel';
       d.setAttribute('data-simsel', '');
-      Object.assign(d.style, { left: `${Math.round(pad + (x + 0.5) * cell - h / 2)}px`, top: `${Math.round(pad + (y + 0.5) * cell - h / 2)}px`,
-        width: `${Math.round(3 * cell + h)}px`, height: `${h}px` });
+      for (const [k, v] of [['--x0', x], ['--y0', y], ['--len', 3], ['--steps', 3], ['--a', 0]]) d.style.setProperty(k, String(v));
       document.getElementById('pills')?.appendChild(d);
       for (let k = 0; k < 4; k++) cells[y * n + x + k].setAttribute('data-simsel', '');
       return;
