@@ -53,16 +53,14 @@ export function renderPills(els: Els, state: GameState): void {
   state.foundOrder.forEach((w, i) => els.pills.appendChild(pillDiv(state.found[w].sel, PILL_CLASS[i % 4])));
 }
 
-/** Colour the letters of a found word, tagged with its pill's colour for the Tiles style, where a
- * later word's colour wins a shared letter as its beads do. Reapplied from `state` because renderGrid
- * rebuilds cells wholesale. Kept out of renderPills, which runs on every pointermove. */
+/** Mark the letters of found words, which take the found text colour where the style puts them on
+ * colour. Reapplied from `state` because renderGrid rebuilds cells wholesale. Kept out of
+ * renderPills, which runs on every pointermove. */
 export function renderFoundCells(els: Els, state: GameState, size: number): void {
   const cells = els.letters.children;
   for (let i = 0; i < cells.length; i++) cells[i].className = 'cell';
-  state.foundOrder.forEach((w, k) => {
-    for (const i of lineIndices(size, state.found[w].sel))
-      if (cells[i]) cells[i].className = 'cell found ' + PILL_CLASS[k % 4];
-  });
+  for (const w of state.foundOrder)
+    for (const i of lineIndices(size, state.found[w].sel)) if (cells[i]) cells[i].className = 'cell found';
 }
 
 /** The finished puzzle as bare strokes, no letters. Seeded puzzles make this a stable

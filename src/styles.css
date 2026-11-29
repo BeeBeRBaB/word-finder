@@ -23,7 +23,7 @@
    parity test covers them (the Theme page's miniatures are drawn by the same tokens):
      --line, --line-2, --tint   the theme's own inks for edges, frames and shadows, and its texture
      --float-r, --float-r2       the floating pieces' corners, the second for the top right and
-                                bottom left (Grove's leaf); --radius-board: the Tiles style's tiles
+                                bottom left (Grove's leaf)
      --radius-ctl, --radius-pill  the controls' corners; a found word's bar and every word's mark
      --card-edge                every piece's edge: none, a hairline, dashed, or an ink outline
      --card-shadow              soft, a hard offset, stacked paper, a glow, or a heavy rule above
@@ -45,7 +45,7 @@
   --pill-edge:rgba(255,255,255,.22);
   --confetti-1:#ff8c3a; --confetti-2:#ffb74d; --confetti-3:#78cdc8; --confetti-4:#ff828c; --confetti-5:#e8c77a; --confetti-6:#fdf4ea;
   --line:rgba(255,140,58,.34); --line-2:rgba(255,140,58,.16); --tint:rgba(255,170,90,.05);
-  --float-r:18px; --float-r2:18px; --radius-board:18px; --radius-ctl:12px; --radius-pill:999px; --card-edge:1px solid var(--line);
+  --float-r:18px; --float-r2:18px; --radius-ctl:12px; --radius-pill:999px; --card-edge:1px solid var(--line);
   --board-outline:2px solid var(--line-2); --board-outline-offset:5px; --board-texture:repeating-linear-gradient(var(--tint) 0 1px,transparent 1px 3px); --tex:1; --board-margin:none;
   --band-texture:repeating-linear-gradient(var(--tint) 0 1px,transparent 1px 3px); --col-rule:none; --thread:26%; --bead-round:1; --fab-r:50%; --fab-shadow:0 0 0 4px var(--surface),0 0 18px var(--glow);
   --edge:#7a695d;
@@ -63,7 +63,7 @@
   --pill-edge:rgba(0,0,0,.14);
   --confetti-1:#b84e0d; --confetti-2:#efc782; --confetti-3:#a0d0cb; --confetti-4:#f2b3b8; --confetti-5:#e3d39a; --confetti-6:#24140b;
   --line:rgba(184,78,13,.3); --line-2:rgba(184,78,13,.16); --tint:rgba(150,80,20,.05);
-  --float-r:18px; --float-r2:18px; --radius-board:18px; --radius-ctl:12px; --radius-pill:999px; --card-edge:1px solid var(--line);
+  --float-r:18px; --float-r2:18px; --radius-ctl:12px; --radius-pill:999px; --card-edge:1px solid var(--line);
   --board-outline:2px solid var(--line-2); --board-outline-offset:5px; --board-texture:repeating-linear-gradient(var(--tint) 0 1px,transparent 1px 3px); --tex:1; --board-margin:none;
   --band-texture:repeating-linear-gradient(var(--tint) 0 1px,transparent 1px 3px); --col-rule:none; --thread:26%; --bead-round:1; --fab-r:50%; --fab-shadow:0 0 0 4px var(--surface),0 0 18px var(--glow);
   --edge:#907a6a;
@@ -85,7 +85,7 @@
   --pill-edge:rgba(255,255,255,.22);
   --confetti-1:#ff4fa3; --confetti-2:#3fe4ff; --confetti-3:#ffe14d; --confetti-4:#ff6fb0; --confetti-5:#7dff9a; --confetti-6:#ffffff;
   --line:#3fe4ff; --line-2:rgba(63,228,255,.42); --tint:rgba(63,228,255,.06);
-  --float-r:8px; --float-r2:8px; --radius-board:8px; --radius-ctl:6px; --radius-pill:3px; --card-edge:2px solid var(--line);
+  --float-r:8px; --float-r2:8px; --radius-ctl:6px; --radius-pill:3px; --card-edge:2px solid var(--line);
   --board-outline:none; --board-outline-offset:0px; --board-texture:none; --tex:1; --board-margin:none;
   --band-texture:none; --col-rule:none; --thread:26%; --bead-round:0; --fab-r:8px; --fab-shadow:0 0 0 2px var(--line),0 0 0 5px var(--surface);
   --edge:#6b76b0;
@@ -103,7 +103,7 @@
   --pill-edge:rgba(0,0,0,.14);
   --confetti-1:#c2185b; --confetti-2:#5fd8f5; --confetti-3:#ffe066; --confetti-4:#ff9cc8; --confetti-5:#8ff0a8; --confetti-6:#060a1c;
   --line:#0a8db3; --line-2:rgba(10,141,179,.34); --tint:rgba(10,141,179,.06);
-  --float-r:8px; --float-r2:8px; --radius-board:8px; --radius-ctl:6px; --radius-pill:3px; --card-edge:2px solid var(--line);
+  --float-r:8px; --float-r2:8px; --radius-ctl:6px; --radius-pill:3px; --card-edge:2px solid var(--line);
   --board-outline:none; --board-outline-offset:0px; --board-texture:none; --tex:1; --board-margin:none;
   --band-texture:none; --col-rule:none; --thread:26%; --bead-round:0; --fab-r:8px; --fab-shadow:0 0 0 2px var(--line),0 0 0 5px var(--surface);
   --edge:#6f7b96;
@@ -122,7 +122,7 @@
   --pill-edge:rgba(255,255,255,.22);
   --confetti-1:#8fb6ff; --confetti-2:#f2e05a; --confetti-3:#8fe08c; --confetti-4:#ff98c6; --confetti-5:#82ccff; --confetti-6:#fbfcff;
   --line:rgba(200,208,224,.5); --line-2:rgba(255,120,120,.5); --tint:rgba(140,180,255,.16);
-  --float-r:6px; --float-r2:6px; --radius-board:6px; --radius-ctl:6px; --radius-pill:2px; --card-edge:1.5px dashed var(--line);
+  --float-r:6px; --float-r2:6px; --radius-ctl:6px; --radius-pill:2px; --card-edge:1.5px dashed var(--line);
   --board-outline:none; --board-outline-offset:0px; --board-texture:linear-gradient(transparent calc(100% - 1px),var(--tint) 0); --tex:1; --board-margin:3px double var(--line-2);
   --band-texture:linear-gradient(transparent calc(100% - 1px),var(--tint) 0); --col-rule:none; --thread:100%; --bead-round:0; --fab-r:12px; --fab-shadow:0 0 0 4px var(--surface);
   --edge:#7c8496;
@@ -140,7 +140,7 @@
   --pill-edge:rgba(0,0,0,.14);
   --confetti-1:#2457c5; --confetti-2:#fff06a; --confetti-3:#aef0a4; --confetti-4:#ffb2d4; --confetti-5:#a2dcff; --confetti-6:#10141f;
   --line:rgba(60,70,90,.55); --line-2:rgba(220,70,70,.55); --tint:rgba(64,120,200,.24);
-  --float-r:6px; --float-r2:6px; --radius-board:6px; --radius-ctl:6px; --radius-pill:2px; --card-edge:1.5px dashed var(--line);
+  --float-r:6px; --float-r2:6px; --radius-ctl:6px; --radius-pill:2px; --card-edge:1.5px dashed var(--line);
   --board-outline:none; --board-outline-offset:0px; --board-texture:linear-gradient(transparent calc(100% - 1px),var(--tint) 0); --tex:1; --board-margin:3px double var(--line-2);
   --band-texture:linear-gradient(transparent calc(100% - 1px),var(--tint) 0); --col-rule:none; --thread:100%; --bead-round:0; --fab-r:12px; --fab-shadow:0 0 0 4px var(--surface);
   --edge:#7a8396;
@@ -159,7 +159,7 @@
   --pill-edge:rgba(255,255,255,.22);
   --confetti-1:#ff9878; --confetti-2:#afce00; --confetti-3:#ffa747; --confetti-4:#91c1ff; --confetti-5:#ffa098; --confetti-6:#f9fafc;
   --line:#6a6e75; --line-2:#6a6e75; --tint:rgba(230,232,235,.22);
-  --float-r:4px; --float-r2:4px; --radius-board:4px; --radius-ctl:4px; --radius-pill:2px; --card-edge:1px solid var(--line);
+  --float-r:4px; --float-r2:4px; --radius-ctl:4px; --radius-pill:2px; --card-edge:1px solid var(--line);
   --board-outline:none; --board-outline-offset:0px; --board-texture:radial-gradient(circle at 0 0,var(--tint) 1.3px,transparent 1.8px); --tex:1; --board-margin:none;
   --band-texture:none; --col-rule:none; --thread:18%; --bead-round:1; --fab-r:6px; --fab-shadow:0 0 0 1.5px var(--line),0 0 0 4px var(--surface);
   --edge:#7e8187;
@@ -177,7 +177,7 @@
   --pill-edge:rgba(0,0,0,.14);
   --confetti-1:#d63600; --confetti-2:#c2e233; --confetti-3:#ffc392; --confetti-4:#b3d4ff; --confetti-5:#ffbeb8; --confetti-6:#0d1013;
   --line:#5b6065; --line-2:#5b6065; --tint:rgba(31,34,37,.28);
-  --float-r:4px; --float-r2:4px; --radius-board:4px; --radius-ctl:4px; --radius-pill:2px; --card-edge:1px solid var(--line);
+  --float-r:4px; --float-r2:4px; --radius-ctl:4px; --radius-pill:2px; --card-edge:1px solid var(--line);
   --board-outline:none; --board-outline-offset:0px; --board-texture:radial-gradient(circle at 0 0,var(--tint) 1.3px,transparent 1.8px); --tex:1; --board-margin:none;
   --band-texture:none; --col-rule:none; --thread:18%; --bead-round:1; --fab-r:6px; --fab-shadow:0 0 0 1.5px var(--line),0 0 0 4px var(--surface);
   --edge:#5b6065;
@@ -196,7 +196,7 @@
   --pill-edge:rgba(255,255,255,.22);
   --confetti-1:#f1ecd3; --confetti-2:#fad71e; --confetti-3:#3cbeeb; --confetti-4:#f564a5; --confetti-5:#78d250; --confetti-6:#fffbea;
   --line:#d9d2ae; --line-2:#d9d2ae; --tint:rgba(241,236,211,.11);
-  --float-r:2px; --float-r2:2px; --radius-board:2px; --radius-ctl:2px; --radius-pill:2px; --card-edge:1px solid var(--line);
+  --float-r:2px; --float-r2:2px; --radius-ctl:2px; --radius-pill:2px; --card-edge:1px solid var(--line);
   --board-outline:1px solid var(--line); --board-outline-offset:3px; --board-texture:radial-gradient(circle,var(--tint) 24%,transparent 30%); --tex:.25; --board-margin:none;
   --band-texture:none; --col-rule:1px solid var(--line); --thread:26%; --bead-round:0; --fab-r:2px; --fab-shadow:0 0 0 1.5px var(--line),0 0 0 4px var(--surface);
   --edge:#e0dab9;
@@ -214,7 +214,7 @@
   --pill-edge:rgba(0,0,0,.14);
   --confetti-1:#1c1a10; --confetti-2:#ffbf76; --confetti-3:#8fd9e8; --confetti-4:#faabc5; --confetti-5:#abe18b; --confetti-6:#0d0c06;
   --line:#1c1a10; --line-2:#1c1a10; --tint:rgba(28,26,16,.1);
-  --float-r:2px; --float-r2:2px; --radius-board:2px; --radius-ctl:2px; --radius-pill:2px; --card-edge:1px solid var(--line);
+  --float-r:2px; --float-r2:2px; --radius-ctl:2px; --radius-pill:2px; --card-edge:1px solid var(--line);
   --board-outline:1px solid var(--line); --board-outline-offset:3px; --board-texture:radial-gradient(circle,var(--tint) 24%,transparent 30%); --tex:.25; --board-margin:none;
   --band-texture:none; --col-rule:1px solid var(--line); --thread:26%; --bead-round:0; --fab-r:2px; --fab-shadow:0 0 0 1.5px var(--line),0 0 0 4px var(--surface);
   --edge:#1c1a10;
@@ -233,7 +233,7 @@
   --pill-edge:rgba(255,255,255,.22);
   --confetti-1:#ff4a3d; --confetti-2:#ff4a3d; --confetti-3:#e0e0e0; --confetti-4:#9c9c9c; --confetti-5:#ffb4ab; --confetti-6:#ffffff;
   --line:#f2f2f2; --line-2:#ff4a3d; --tint:transparent;
-  --float-r:0px; --float-r2:0px; --radius-board:0px; --radius-ctl:0px; --radius-pill:0px; --card-edge:0 none;
+  --float-r:0px; --float-r2:0px; --radius-ctl:0px; --radius-pill:0px; --card-edge:0 none;
   --board-outline:none; --board-outline-offset:0px; --board-texture:none; --tex:1; --board-margin:none;
   --band-texture:none; --col-rule:3px solid var(--line); --thread:44%; --bead-round:0; --fab-r:0px; --fab-shadow:0 0 0 4px var(--surface);
   --edge:#8a8a8a;
@@ -251,7 +251,7 @@
   --pill-edge:rgba(0,0,0,.14);
   --confetti-1:#d0211a; --confetti-2:#ff5a4e; --confetti-3:#d4d4d4; --confetti-4:#a8a8a8; --confetti-5:#ffb4ab; --confetti-6:#000000;
   --line:#111111; --line-2:#d0211a; --tint:transparent;
-  --float-r:0px; --float-r2:0px; --radius-board:0px; --radius-ctl:0px; --radius-pill:0px; --card-edge:0 none;
+  --float-r:0px; --float-r2:0px; --radius-ctl:0px; --radius-pill:0px; --card-edge:0 none;
   --board-outline:none; --board-outline-offset:0px; --board-texture:none; --tex:1; --board-margin:none;
   --band-texture:none; --col-rule:3px solid var(--line); --thread:44%; --bead-round:0; --fab-r:0px; --fab-shadow:0 0 0 4px var(--surface);
   --edge:#6e6e6e;
@@ -270,7 +270,7 @@
   --pill-edge:rgba(255,255,255,.22);
   --confetti-1:#ff9a5f; --confetti-2:#db9400; --confetti-3:#00b9cf; --confetti-4:#fd7562; --confetti-5:#83b83f; --confetti-6:#f6fbff;
   --line:#5a8fbc; --line-2:rgba(127,211,255,.5); --tint:rgba(127,211,255,.12);
-  --float-r:3px; --float-r2:3px; --radius-board:3px; --radius-ctl:4px; --radius-pill:4px; --card-edge:1px solid var(--line);
+  --float-r:3px; --float-r2:3px; --radius-ctl:4px; --radius-pill:4px; --card-edge:1px solid var(--line);
   --board-outline:1px dashed var(--line-2); --board-outline-offset:6px; --board-texture:linear-gradient(var(--tint) 1px,transparent 1px),linear-gradient(90deg,var(--tint) 1px,transparent 1px),linear-gradient(transparent calc(50% - .5px),color-mix(in srgb,var(--tint) 45%,transparent) 0 calc(50% + .5px),transparent 0),linear-gradient(90deg,transparent calc(50% - .5px),color-mix(in srgb,var(--tint) 45%,transparent) 0 calc(50% + .5px),transparent 0); --tex:1; --board-margin:none;
   --band-texture:linear-gradient(transparent calc(100% - 1px),var(--tint) 0); --col-rule:1px dashed var(--line-2); --thread:18%; --bead-round:1; --fab-r:4px; --fab-shadow:0 0 0 1.5px var(--line),0 0 0 4px var(--surface);
   --edge:#668fb1;
@@ -288,7 +288,7 @@
   --pill-edge:rgba(0,0,0,.14);
   --confetti-1:#c64a14; --confetti-2:#ffc166; --confetti-3:#77e0f2; --confetti-4:#ffbaae; --confetti-5:#b2df82; --confetti-6:#00121c;
   --line:#4b81a5; --line-2:rgba(10,95,138,.55); --tint:rgba(10,95,138,.14);
-  --float-r:3px; --float-r2:3px; --radius-board:3px; --radius-ctl:4px; --radius-pill:4px; --card-edge:1px solid var(--line);
+  --float-r:3px; --float-r2:3px; --radius-ctl:4px; --radius-pill:4px; --card-edge:1px solid var(--line);
   --board-outline:1px dashed var(--line-2); --board-outline-offset:6px; --board-texture:linear-gradient(var(--tint) 1px,transparent 1px),linear-gradient(90deg,var(--tint) 1px,transparent 1px),linear-gradient(transparent calc(50% - .5px),color-mix(in srgb,var(--tint) 45%,transparent) 0 calc(50% + .5px),transparent 0),linear-gradient(90deg,transparent calc(50% - .5px),color-mix(in srgb,var(--tint) 45%,transparent) 0 calc(50% + .5px),transparent 0); --tex:1; --board-margin:none;
   --band-texture:linear-gradient(transparent calc(100% - 1px),var(--tint) 0); --col-rule:1px dashed var(--line-2); --thread:18%; --bead-round:1; --fab-r:4px; --fab-shadow:0 0 0 1.5px var(--line),0 0 0 4px var(--surface);
   --edge:#396582;
@@ -307,7 +307,7 @@
   --pill-edge:rgba(255,255,255,.22);
   --confetti-1:#6fc2c9; --confetti-2:#e0b066; --confetti-3:#79bfb3; --confetti-4:#e3907a; --confetti-5:#a9bd76; --confetti-6:#fbf3e3;
   --line:rgba(230,200,150,.55); --line-2:rgba(230,200,150,.4); --tint:rgba(230,200,150,.1);
-  --float-r:10px; --float-r2:10px; --radius-board:10px; --radius-ctl:8px; --radius-pill:999px; --card-edge:1.5px dashed var(--line);
+  --float-r:10px; --float-r2:10px; --radius-ctl:8px; --radius-pill:999px; --card-edge:1.5px dashed var(--line);
   --board-outline:1px solid var(--line); --board-outline-offset:4px; --board-texture:linear-gradient(var(--tint) 1px,transparent 1px),linear-gradient(90deg,var(--tint) 1px,transparent 1px); --tex:3; --board-margin:none;
   --band-texture:none; --col-rule:none; --thread:26%; --bead-round:1; --fab-r:50%; --fab-shadow:0 0 0 1.5px var(--line),0 0 0 4px var(--surface);
   --edge:#8c7556;
@@ -325,7 +325,7 @@
   --pill-edge:rgba(0,0,0,.14);
   --confetti-1:#1f6474; --confetti-2:#ebbd78; --confetti-3:#a2d4ca; --confetti-4:#eca896; --confetti-5:#c2d196; --confetti-6:#24180b;
   --line:rgba(110,80,40,.6); --line-2:rgba(110,80,40,.45); --tint:rgba(110,80,40,.12);
-  --float-r:10px; --float-r2:10px; --radius-board:10px; --radius-ctl:8px; --radius-pill:999px; --card-edge:1.5px dashed var(--line);
+  --float-r:10px; --float-r2:10px; --radius-ctl:8px; --radius-pill:999px; --card-edge:1.5px dashed var(--line);
   --board-outline:1px solid var(--line); --board-outline-offset:4px; --board-texture:linear-gradient(var(--tint) 1px,transparent 1px),linear-gradient(90deg,var(--tint) 1px,transparent 1px); --tex:3; --board-margin:none;
   --band-texture:none; --col-rule:none; --thread:26%; --bead-round:1; --fab-r:50%; --fab-shadow:0 0 0 1.5px var(--line),0 0 0 4px var(--surface);
   --edge:#8a704a;
@@ -344,7 +344,7 @@
   --pill-edge:rgba(255,255,255,.22);
   --confetti-1:#ffc75e; --confetti-2:#ffb547; --confetti-3:#5fd4b4; --confetti-4:#ff86ab; --confetti-5:#8fadff; --confetti-6:#ffffff;
   --line:#f3efe6; --line-2:rgba(0,0,0,.6); --tint:transparent;
-  --float-r:28px; --float-r2:28px; --radius-board:28px; --radius-ctl:14px; --radius-pill:999px; --card-edge:3px solid var(--line);
+  --float-r:28px; --float-r2:28px; --radius-ctl:14px; --radius-pill:999px; --card-edge:3px solid var(--line);
   --board-outline:none; --board-outline-offset:0px; --board-texture:none; --tex:1; --board-margin:none;
   --band-texture:none; --col-rule:none; --thread:40%; --bead-round:1; --fab-r:50%; --fab-shadow:0 0 0 3px var(--line),0 0 0 5px var(--surface);
   --edge:#8d98a6;
@@ -362,7 +362,7 @@
   --pill-edge:rgba(0,0,0,.14);
   --confetti-1:#c42a63; --confetti-2:#ffc54d; --confetti-3:#6fe0c0; --confetti-4:#ff9fc0; --confetti-5:#9fc0ff; --confetti-6:#0d0d14;
   --line:#1a1a24; --line-2:#1a1a24; --tint:transparent;
-  --float-r:28px; --float-r2:28px; --radius-board:28px; --radius-ctl:14px; --radius-pill:999px; --card-edge:3px solid var(--line);
+  --float-r:28px; --float-r2:28px; --radius-ctl:14px; --radius-pill:999px; --card-edge:3px solid var(--line);
   --board-outline:none; --board-outline-offset:0px; --board-texture:none; --tex:1; --board-margin:none;
   --band-texture:none; --col-rule:none; --thread:40%; --bead-round:1; --fab-r:50%; --fab-shadow:0 0 0 3px var(--line),0 0 0 5px var(--surface);
   --edge:#1a1a24;
@@ -381,7 +381,7 @@
   --pill-edge:rgba(255,255,255,.22);
   --confetti-1:#ffd84d; --confetti-2:#ff6b6b; --confetti-3:#4dc3ff; --confetti-4:#7ee07e; --confetti-5:#ffa64d; --confetti-6:#ffffff;
   --line:#ffd84d; --line-2:#03060c; --tint:rgba(77,195,255,.22);
-  --float-r:6px; --float-r2:6px; --radius-board:6px; --radius-ctl:6px; --radius-pill:6px; --card-edge:2.5px solid var(--line);
+  --float-r:6px; --float-r2:6px; --radius-ctl:6px; --radius-pill:6px; --card-edge:2.5px solid var(--line);
   --board-outline:none; --board-outline-offset:0px; --board-texture:radial-gradient(circle,var(--tint) 26%,transparent 30%); --tex:.34; --board-margin:none;
   --band-texture:none; --col-rule:none; --thread:40%; --bead-round:1; --fab-r:12px; --fab-shadow:0 0 0 2.5px var(--line),0 0 0 5px var(--surface);
   --edge:#7d8fb0;
@@ -399,7 +399,7 @@
   --pill-edge:rgba(0,0,0,.14);
   --confetti-1:#c8101e; --confetti-2:#ff7a7a; --confetti-3:#6fd0ff; --confetti-4:#8fe68f; --confetti-5:#ffb366; --confetti-6:#000000;
   --line:#111111; --line-2:#111111; --tint:rgba(230,40,60,.3);
-  --float-r:6px; --float-r2:6px; --radius-board:6px; --radius-ctl:6px; --radius-pill:6px; --card-edge:2.5px solid var(--line);
+  --float-r:6px; --float-r2:6px; --radius-ctl:6px; --radius-pill:6px; --card-edge:2.5px solid var(--line);
   --board-outline:none; --board-outline-offset:0px; --board-texture:radial-gradient(circle,var(--tint) 26%,transparent 30%); --tex:.34; --board-margin:none;
   --band-texture:none; --col-rule:none; --thread:40%; --bead-round:1; --fab-r:12px; --fab-shadow:0 0 0 2.5px var(--line),0 0 0 5px var(--surface);
   --edge:#3d3d3d;
@@ -418,7 +418,7 @@
   --pill-edge:rgba(255,255,255,.22);
   --confetti-1:#ff9e80; --confetti-2:#ff9e80; --confetti-3:#7fcfbf; --confetti-4:#f59fbd; --confetti-5:#d8c26a; --confetti-6:#fff6f3;
   --line:#523a3d; --line-2:#6a4d50; --tint:rgba(0,0,0,.4);
-  --float-r:14px; --float-r2:14px; --radius-board:14px; --radius-ctl:12px; --radius-pill:8px; --card-edge:0 none;
+  --float-r:14px; --float-r2:14px; --radius-ctl:12px; --radius-pill:8px; --card-edge:0 none;
   --board-outline:none; --board-outline-offset:0px; --board-texture:none; --tex:1; --board-margin:none;
   --band-texture:none; --col-rule:none; --thread:26%; --bead-round:1; --fab-r:50%; --fab-shadow:0 0 0 4px var(--surface),0 4px 10px var(--tint);
   --edge:#8f7276;
@@ -436,7 +436,7 @@
   --pill-edge:rgba(0,0,0,.14);
   --confetti-1:#b5432c; --confetti-2:#f6b48f; --confetti-3:#9fd3c7; --confetti-4:#f2a6b8; --confetti-5:#d2da92; --confetti-6:#23130f;
   --line:#f5c6b6; --line-2:#e8a491; --tint:rgba(120,60,40,.2);
-  --float-r:14px; --float-r2:14px; --radius-board:14px; --radius-ctl:12px; --radius-pill:8px; --card-edge:0 none;
+  --float-r:14px; --float-r2:14px; --radius-ctl:12px; --radius-pill:8px; --card-edge:0 none;
   --board-outline:none; --board-outline-offset:0px; --board-texture:none; --tex:1; --board-margin:none;
   --band-texture:none; --col-rule:none; --thread:26%; --bead-round:1; --fab-r:50%; --fab-shadow:0 0 0 4px var(--surface),0 4px 10px var(--tint);
   --edge:#8a685f;
@@ -455,7 +455,7 @@
   --pill-edge:rgba(255,255,255,.22);
   --confetti-1:#e0825a; --confetti-2:#96d26e; --confetti-3:#e6825a; --confetti-4:#e6c85a; --confetti-5:#6ec8be; --confetti-6:#f5f3e4;
   --line:transparent; --line-2:transparent; --tint:transparent;
-  --float-r:34px; --float-r2:10px; --radius-board:34px; --radius-ctl:18px; --radius-pill:14px 4px 14px 4px; --card-edge:0 none;
+  --float-r:34px; --float-r2:10px; --radius-ctl:18px; --radius-pill:14px 4px 14px 4px; --card-edge:0 none;
   --board-outline:none; --board-outline-offset:0px; --board-texture:none; --tex:1; --board-margin:none;
   --band-texture:none; --col-rule:none; --thread:26%; --bead-round:1; --fab-r:50% 14%; --fab-shadow:0 0 0 4px var(--surface);
   --edge:#6d8770;
@@ -473,7 +473,7 @@
   --pill-edge:rgba(0,0,0,.14);
   --confetti-1:#a94d2c; --confetti-2:#9fd47e; --confetti-3:#f2b48f; --confetti-4:#efd06a; --confetti-5:#9ed2c8; --confetti-6:#132111;
   --line:transparent; --line-2:transparent; --tint:transparent;
-  --float-r:34px; --float-r2:10px; --radius-board:34px; --radius-ctl:18px; --radius-pill:14px 4px 14px 4px; --card-edge:0 none;
+  --float-r:34px; --float-r2:10px; --radius-ctl:18px; --radius-pill:14px 4px 14px 4px; --card-edge:0 none;
   --board-outline:none; --board-outline-offset:0px; --board-texture:none; --tex:1; --board-margin:none;
   --band-texture:none; --col-rule:none; --thread:26%; --bead-round:1; --fab-r:50% 14%; --fab-shadow:0 0 0 4px var(--surface);
   --edge:#627f5b;
@@ -492,7 +492,7 @@
   --pill-edge:rgba(255,255,255,.22);
   --confetti-1:#f6e27a; --confetti-2:#f6e27a; --confetti-3:#9fd8f0; --confetti-4:#f4a8b8; --confetti-5:#b8e6a0; --confetti-6:#ffffff;
   --line:rgba(240,240,228,.72); --line-2:#6e4b2e; --tint:transparent;
-  --float-r:8px; --float-r2:8px; --radius-board:8px; --radius-ctl:8px; --radius-pill:999px; --card-edge:2px dashed var(--line);
+  --float-r:8px; --float-r2:8px; --radius-ctl:8px; --radius-pill:999px; --card-edge:2px dashed var(--line);
   --board-outline:7px solid var(--line-2); --board-outline-offset:0px; --board-texture:none; --tex:1; --board-margin:none;
   --band-texture:none; --col-rule:none; --thread:26%; --bead-round:1; --fab-r:50%; --fab-shadow:0 0 0 4px var(--surface);
   --edge:#7f8f88;
@@ -510,7 +510,7 @@
   --pill-edge:rgba(0,0,0,.14);
   --confetti-1:#2f6f57; --confetti-2:#ffe680; --confetti-3:#a9dcf2; --confetti-4:#f8b4c2; --confetti-5:#bfe8a8; --confetti-6:#101814;
   --line:rgba(40,52,48,.7); --line-2:#b08356; --tint:transparent;
-  --float-r:8px; --float-r2:8px; --radius-board:8px; --radius-ctl:8px; --radius-pill:999px; --card-edge:2px dashed var(--line);
+  --float-r:8px; --float-r2:8px; --radius-ctl:8px; --radius-pill:999px; --card-edge:2px dashed var(--line);
   --board-outline:7px solid var(--line-2); --board-outline-offset:0px; --board-texture:none; --tex:1; --board-margin:none;
   --band-texture:none; --col-rule:none; --thread:26%; --bead-round:1; --fab-r:50%; --fab-shadow:0 0 0 4px var(--surface);
   --edge:#5f6e67;
@@ -529,7 +529,7 @@
   --pill-edge:rgba(255,255,255,.22);
   --confetti-1:#f2c14e; --confetti-2:#ff8080; --confetti-3:#f2c14e; --confetti-4:#8fc3f2; --confetti-5:#e8e2d0; --confetti-6:#ffffff;
   --line:#f4efe1; --line-2:rgba(242,193,78,.55); --tint:rgba(255,255,255,.06);
-  --float-r:12px; --float-r2:12px; --radius-board:12px; --radius-ctl:10px; --radius-pill:999px; --card-edge:2.5px solid var(--line);
+  --float-r:12px; --float-r2:12px; --radius-ctl:10px; --radius-pill:999px; --card-edge:2.5px solid var(--line);
   --board-outline:1px solid var(--line-2); --board-outline-offset:-7px; --board-texture:linear-gradient(45deg,transparent calc(50% - .6px),var(--tint) 0 calc(50% + .6px),transparent 0),linear-gradient(-45deg,transparent calc(50% - .6px),var(--tint) 0 calc(50% + .6px),transparent 0); --tex:.5; --board-margin:none;
   --band-texture:none; --col-rule:none; --thread:26%; --bead-round:1; --fab-r:12px; --fab-shadow:0 0 0 2px var(--line),0 0 0 4px var(--surface);
   --edge:#7fa892;
@@ -547,7 +547,7 @@
   --pill-edge:rgba(0,0,0,.14);
   --confetti-1:#1f6b48; --confetti-2:#ff9a9a; --confetti-3:#ffd36b; --confetti-4:#a9d2f5; --confetti-5:#ddd5bd; --confetti-6:#0b1d12;
   --line:#ffffff; --line-2:rgba(180,40,30,.55); --tint:rgba(31,107,72,.07);
-  --float-r:12px; --float-r2:12px; --radius-board:12px; --radius-ctl:10px; --radius-pill:999px; --card-edge:2.5px solid var(--line);
+  --float-r:12px; --float-r2:12px; --radius-ctl:10px; --radius-pill:999px; --card-edge:2.5px solid var(--line);
   --board-outline:1px solid var(--line-2); --board-outline-offset:-7px; --board-texture:linear-gradient(45deg,transparent calc(50% - .6px),var(--tint) 0 calc(50% + .6px),transparent 0),linear-gradient(-45deg,transparent calc(50% - .6px),var(--tint) 0 calc(50% + .6px),transparent 0); --tex:.5; --board-margin:none;
   --band-texture:none; --col-rule:none; --thread:26%; --bead-round:1; --fab-r:12px; --fab-shadow:0 0 0 2px var(--line),0 0 0 4px var(--surface);
   --edge:#4a6654;
@@ -921,30 +921,71 @@ body{position:fixed;inset:0;width:100%;height:100%;container:page/size}
   background-size:300% 100%;background-position:100% 0}
 #gridbox.sweep::after{animation:sweep .9s ease-out}
 @keyframes sweep{0%{opacity:0;background-position:100% 0}20%{opacity:1}80%{opacity:1}100%{opacity:0;background-position:-50% 0}}
-/* Styles (settings.ts STYLES, main.ts applyStyle sets the root's data-style): how the board and the
-   found words are drawn; the layout is the same under all three. What is above is Beads, found words
-   strung as beads. Glass draws them as solid bars, its words' marks rings until found. */
-:root[data-style="glass"] .w:not(.done,.glow)::before{background:none;box-shadow:inset 0 0 0 1.5px var(--edge)}
-/* Glass and Tiles draw found words as solid bars: Glass on the board, Tiles in the solved mark. */
-:root:is([data-style="glass"],[data-style="tiles"]) .pill:is(.p1,.p2,.p3,.p4){border-radius:var(--radius-pill);background:var(--bead,var(--pill-1))}
-/* Tiles: every letter on its own tile of the surface, the background showing between them, and a found
-   word colouring its tiles (view.ts tags a found cell with its colour, p1-p4). The board itself is a
-   faint wash, so the tiles carry it. The drag is a ring above the tiles rather than a bar under them,
-   and a miss a wash of its red over them. */
-:root[data-style="tiles"] #app #gridbox{background-color:color-mix(in srgb,var(--surface) 28%,transparent);background-image:none;
-  border-color:transparent;box-shadow:none;outline:none;-webkit-backdrop-filter:none;backdrop-filter:none}
-:root[data-style="tiles"] #pills{z-index:1}
-:root[data-style="tiles"] #pills .pill:is(.p1,.p2,.p3,.p4){display:none}
-:root[data-style="tiles"] #pills .pill:is(.sel,.miss){background:none;box-shadow:inset 0 0 0 3px var(--accent)}
-:root[data-style="tiles"] #pills .pill.miss{box-shadow:none;background:var(--pill-miss)}
-:root[data-style="tiles"] .cell{z-index:0}
-:root[data-style="tiles"] .cell::before{content:'';position:absolute;inset:6%;z-index:-1;border-radius:min(22%,var(--radius-board));background:var(--surface)}
-:root[data-style="tiles"] .cell.p1::before{background:var(--pill-1)}
-:root[data-style="tiles"] .cell.p2::before{background:var(--pill-2)}
-:root[data-style="tiles"] .cell.p3::before{background:var(--pill-3)}
-:root[data-style="tiles"] .cell.p4::before{background:var(--pill-4)}
-/* Its words' marks are small tiles. */
-:root[data-style="tiles"] .w::before{border-radius:3px}
+/* Styles (settings.ts STYLES, main.ts applyStyle sets the root's data-style): how a found word is
+   drawn on its pill. The layout is the same under all of them. What is above is Beads. Each style
+   takes the theme's own pill colours, corners (--radius-pill) and bead shape (--bead-round), so every
+   look keeps its character. --ink is the pill colour pulled toward the strongest text, a line that
+   reads on the board in both flavours; --sw is a line's weight, from the cell so the solved mark's
+   is finer. Styles that put the letters on opaque pill colour keep the found text colour (checked by
+   tools/palettes/check.mjs); the line styles leave the letters on the board in the strongest ink, as
+   an unfound letter is (tools/sims/backgrounds/glass.mjs). */
+.pill:is(.p1,.p2,.p3,.p4){box-sizing:border-box;--ink:color-mix(in srgb,var(--bead,var(--pill-1)) 68%,var(--text-strong));
+  --sw:max(1.5px,calc(var(--cell) * .075))}
+:root:is([data-style="outline"],[data-style="neon"],[data-style="stamp"],[data-style="brackets"],[data-style="chain"],[data-style="dots"],[data-style="underline"]) .cell.found{color:var(--text-strong)}
+/* Glass: a solid bar; its words' marks rings until found. */
+:root[data-style="glass"] .pill:is(.p1,.p2,.p3,.p4){border-radius:var(--radius-pill);background:var(--bead,var(--pill-1))}
+:root:is([data-style="glass"],[data-style="outline"],[data-style="neon"],[data-style="chain"]) .w:not(.done,.glow)::before{background:none;box-shadow:inset 0 0 0 1.5px var(--edge)}
+/* Highlighter: a flat marker stroke with hard chisel-cut ends, thinner than a bar. */
+:root[data-style="highlighter"] .pill:is(.p1,.p2,.p3,.p4){--thick:.66;border-radius:0;background:var(--bead);
+  clip-path:polygon(calc(var(--h) * .26) 0,100% 0,calc(100% - var(--h) * .26) 100%,0 100%)}
+:root[data-style="highlighter"] .w::before{border-radius:0;clip-path:polygon(35% 0,100% 0,65% 100%,0 100%);width:14px;height:8px;top:calc(50% - 4px)}
+/* Ribbon: a square-cut band with a forked tail folded out behind each end, in a deeper shade. The
+   tails reach a fifth of a cell past the word, short of the next letter. */
+:root[data-style="ribbon"] .pill:is(.p1,.p2,.p3,.p4){--thick:.7;border-radius:0;background:var(--bead)}
+:root[data-style="ribbon"] .pill:is(.p1,.p2,.p3,.p4)::before,:root[data-style="ribbon"] .pill:is(.p1,.p2,.p3,.p4)::after{content:'';position:absolute;top:14%;bottom:14%;
+  width:calc(var(--h) * .36);background:var(--ink)}
+:root[data-style="ribbon"] .pill:is(.p1,.p2,.p3,.p4)::before{right:100%;clip-path:polygon(0 0,100% 0,100% 100%,0 100%,45% 50%)}
+:root[data-style="ribbon"] .pill:is(.p1,.p2,.p3,.p4)::after{left:100%;clip-path:polygon(0 0,100% 0,55% 50%,100% 100%,0 100%)}
+:root[data-style="ribbon"] .w::before{border-radius:0;width:13px;clip-path:polygon(0 0,100% 0,72% 50%,100% 100%,0 100%,28% 50%)}
+/* Outline: a loop of ink round the word, drawn a touch unevenly, as by hand. */
+:root[data-style="outline"] .pill:is(.p1,.p2,.p3,.p4){--thick:.9;background:none;border:var(--sw) solid var(--ink);
+  border-radius:min(var(--radius-pill),calc(var(--h) * .5)) min(var(--radius-pill),calc(var(--h) * .62)) min(var(--radius-pill),calc(var(--h) * .46)) min(var(--radius-pill),calc(var(--h) * .58))
+    / min(var(--radius-pill),calc(var(--h) * .56)) min(var(--radius-pill),calc(var(--h) * .44)) min(var(--radius-pill),calc(var(--h) * .5)) min(var(--radius-pill),calc(var(--h) * .4))}
+/* Neon: a thin lit tube round the word, glowing in its colour, always round as bent glass is. */
+:root[data-style="neon"] .pill:is(.p1,.p2,.p3,.p4){--thick:.86;background:none;border:max(1.5px,calc(var(--cell) * .06)) solid var(--ink);border-radius:999px;
+  box-shadow:0 0 calc(var(--cell) * .2) color-mix(in srgb,var(--bead) 75%,transparent),inset 0 0 calc(var(--cell) * .1) color-mix(in srgb,var(--bead) 55%,transparent)}
+:root[data-style="neon"] .w:is(.done,.glow)::before{box-shadow:0 0 6px var(--chip)}
+/* Stamp: a square frame of double rule, like a rubber stamp's border. */
+:root[data-style="stamp"] .pill:is(.p1,.p2,.p3,.p4){--thick:.88;background:none;border:max(3px,calc(var(--cell) * .12)) double var(--ink);border-radius:min(var(--radius-pill),3px)}
+:root:is([data-style="stamp"],[data-style="brackets"]) .w::before{border-radius:min(var(--radius-pill),2px)}
+/* Brackets: a bracket at each end of the word and nothing between. */
+:root[data-style="brackets"] .pill:is(.p1,.p2,.p3,.p4){--thick:.88;background:none}
+:root[data-style="brackets"] .pill:is(.p1,.p2,.p3,.p4)::before,:root[data-style="brackets"] .pill:is(.p1,.p2,.p3,.p4)::after{content:'';position:absolute;top:0;bottom:0;
+  width:calc(var(--h) * .3);box-sizing:border-box;border:calc(var(--sw) * 1.25) solid var(--ink);--r:min(var(--radius-pill),calc(var(--h) * .14))}
+:root[data-style="brackets"] .pill:is(.p1,.p2,.p3,.p4)::before{left:calc(var(--h) * .04);border-right:0;border-radius:var(--r) 0 0 var(--r)}
+:root[data-style="brackets"] .pill:is(.p1,.p2,.p3,.p4)::after{right:calc(var(--h) * .04);border-left:0;border-radius:0 var(--r) var(--r) 0}
+/* Chain: a ring round each letter, linked to the next by a short bar; round rings, or square ones
+   where the theme's beads are square. */
+:root[data-style="chain"] .pill:is(.p1,.p2,.p3,.p4){--thick:.84;--o:calc(var(--bh) / 2 - var(--step) / 2);--sq:calc(var(--h) * .74);background:
+  radial-gradient(circle closest-side,transparent calc(100% - var(--sw) - .5px),var(--ink) calc(100% - var(--sw)) calc(100% - .5px),transparent) var(--o) 0/calc(var(--step) * var(--bead-round,1)) 100% repeat-x,
+  linear-gradient(90deg,transparent calc(50% - var(--sq) / 2),var(--ink) 0 calc(50% - var(--sq) / 2 + var(--sw)),transparent 0 calc(50% + var(--sq) / 2 - var(--sw)),var(--ink) 0 calc(50% + var(--sq) / 2),transparent 0) var(--o) 50%/calc(var(--step) * (1 - var(--bead-round,1))) var(--sq) repeat-x,
+  linear-gradient(90deg,transparent calc(50% - var(--sq) / 2),var(--ink) 0 calc(50% + var(--sq) / 2),transparent 0) var(--o) calc(50% - var(--sq) / 2 + var(--sw) / 2)/calc(var(--step) * (1 - var(--bead-round,1))) var(--sw) repeat-x,
+  linear-gradient(90deg,transparent calc(50% - var(--sq) / 2),var(--ink) 0 calc(50% + var(--sq) / 2),transparent 0) var(--o) calc(50% + var(--sq) / 2 - var(--sw) / 2)/calc(var(--step) * (1 - var(--bead-round,1))) var(--sw) repeat-x,
+  linear-gradient(90deg,var(--ink) calc(50% - var(--h) * .45),transparent 0 calc(50% + var(--h) * .45),var(--ink) 0) var(--o) 50%/var(--step) var(--sw) repeat-x}
+/* Dots: a dot between each two letters, round or square as the theme's beads are. */
+:root[data-style="dots"] .pill:is(.p1,.p2,.p3,.p4){background:none}
+:root[data-style="dots"] .pill:is(.p1,.p2,.p3,.p4)::before{content:'';position:absolute;left:calc(var(--bh) / 2);right:calc(var(--bh) / 2);top:calc(50% - var(--d) / 2);height:var(--d);
+  --d:max(4px,calc(var(--cell) * .26));background:
+  radial-gradient(circle closest-side,var(--ink) calc(100% - .5px),transparent) 0 0/calc(var(--step) * var(--bead-round,1)) 100% repeat-x,
+  linear-gradient(90deg,transparent calc(50% - var(--d) / 2),var(--ink) 0 calc(50% + var(--d) / 2),transparent 0) 0 0/calc(var(--step) * (1 - var(--bead-round,1))) 100% repeat-x}
+:root[data-style="dots"] .w::before{width:7px;height:7px;top:calc(50% - 3.5px);left:3px}
+/* Underline: one round-ended stroke under the letters. */
+:root[data-style="underline"] .pill:is(.p1,.p2,.p3,.p4){--thick:.9;background:none}
+:root[data-style="underline"] .pill:is(.p1,.p2,.p3,.p4)::after{content:'';position:absolute;left:calc(var(--h) * .2);right:calc(var(--h) * .2);bottom:2%;
+  height:max(2px,calc(var(--cell) * .1));border-radius:var(--radius-pill);background:var(--ink)}
+:root[data-style="underline"] .w::before{height:4px;top:calc(50% + 3px);width:12px}
+/* The solved mark keeps its fine strokes whatever thickness a style gives the board's. */
+:root[data-style] #solved .pill:is(.p1,.p2,.p3,.p4){--thick:.62}
 #hint{margin:0;padding-top:8px;border-top:1px solid var(--border);font-size:13.5px;line-height:1.4;color:var(--hint)}
 #hint b{color:var(--text)}
 /* safe center plus a scroll, so a card taller than a landscape phone can still be reached. */
@@ -1207,7 +1248,7 @@ label[for="picker-select"]{display:block;font-family:var(--display);font-weight:
 .selfield{position:relative}
 #picker-field::after,.selfield::after{content:'';position:absolute;right:18px;top:50%;width:9px;height:9px;margin-top:-7px;
   border-right:2px solid var(--muted);border-bottom:2px solid var(--muted);transform:rotate(45deg);pointer-events:none}
-#picker-select,#settings-bgmode{appearance:none;-webkit-appearance:none;width:100%;box-sizing:border-box;display:block;
+#picker-select,#settings-bgmode,#settings-style{appearance:none;-webkit-appearance:none;width:100%;box-sizing:border-box;display:block;
   background:var(--bg);color:var(--text);border:1.5px solid var(--edge);border-radius:12px;
   padding:11px 40px 11px 14px;font-family:inherit;font-size:15px;min-height:44px;cursor:pointer}
 #picker-error{margin:-12px 0 16px;text-align:left}
@@ -1235,10 +1276,10 @@ label[for="picker-select"]{display:block;font-family:var(--display);font-weight:
    everything else. */
 @media (pointer:fine){
   @supports (appearance:base-select){
-    :is(#picker-select,#settings-bgmode),:is(#picker-select,#settings-bgmode)::picker(select){appearance:base-select}
+    :is(#picker-select,#settings-bgmode,#settings-style),:is(#picker-select,#settings-bgmode,#settings-style)::picker(select){appearance:base-select}
     /* The wrapper already draws a chevron. */
-    :is(#picker-select,#settings-bgmode)::picker-icon{display:none}
-    :is(#picker-select,#settings-bgmode)::picker(select){margin-top:6px;padding:6px;
+    :is(#picker-select,#settings-bgmode,#settings-style)::picker-icon{display:none}
+    :is(#picker-select,#settings-bgmode,#settings-style)::picker(select){margin-top:6px;padding:6px;
       background:var(--bg);color:var(--text);border:1.5px solid var(--accent);border-radius:12px;
       box-shadow:var(--card-shadow);overflow-y:auto;scrollbar-width:thin;scrollbar-color:var(--muted) transparent}
     /* No author max-height: the UA's own stretch sizing keeps the list below its control
@@ -1257,14 +1298,14 @@ label[for="picker-select"]{display:block;font-family:var(--display);font-weight:
       grid-template-columns:repeat(2,minmax(0,1fr));column-gap:4px;align-content:start}
     /* #picker in front: the shared option rule below has equal specificity and comes later. */
     #picker #picker-select option{min-height:28px;block-size:28px;padding:0 10px;line-height:28px}
-    :is(#picker-select,#settings-bgmode) option::checkmark{display:none}
-    :is(#picker-select,#settings-bgmode) option{box-sizing:border-box;min-height:40px;padding:8px 12px;border-radius:8px;
+    :is(#picker-select,#settings-bgmode,#settings-style) option::checkmark{display:none}
+    :is(#picker-select,#settings-bgmode,#settings-style) option{box-sizing:border-box;min-height:40px;padding:8px 12px;border-radius:8px;
       font-size:15px;color:var(--text);background:transparent;cursor:pointer}
-    :is(#picker-select,#settings-bgmode) option:hover,:is(#picker-select,#settings-bgmode) option:focus-visible{background:var(--accent-wash);outline:none}
-    :is(#picker-select,#settings-bgmode) option:checked{color:var(--accent-text);font-weight:700}
+    :is(#picker-select,#settings-bgmode,#settings-style) option:hover,:is(#picker-select,#settings-bgmode,#settings-style) option:focus-visible{background:var(--accent-wash);outline:none}
+    :is(#picker-select,#settings-bgmode,#settings-style) option:checked{color:var(--accent-text);font-weight:700}
     /* Accent text on the wash is 4.33:1 in Phosphor light; the strongest text colour is not. */
-    :is(#picker-select,#settings-bgmode) option:checked:is(:hover,:focus-visible){color:var(--text-strong)}
-    :is(#picker-select,#settings-bgmode) option:disabled{color:var(--muted);cursor:default;background:transparent}
+    :is(#picker-select,#settings-bgmode,#settings-style) option:checked:is(:hover,:focus-visible){color:var(--text-strong)}
+    :is(#picker-select,#settings-bgmode,#settings-style) option:disabled{color:var(--muted);cursor:default;background:transparent}
   }
 }
 /* After both cards' own rules on purpose: their `padding` shorthands would otherwise reset
