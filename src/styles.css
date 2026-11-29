@@ -310,7 +310,10 @@ body{position:fixed;inset:0;width:100%;height:100%;container:page/size}
   /* Portrait: the title card, the band and the dock have fixed heights (each rule that changes one
      changes its token), so the board's size is known here, and the column every piece shares is the
      board's. The band is never narrower than its two columns of words; where that is wider than the
-     board a short screen allows, the board centres in it. */
+     board a short screen allows, the board centres in it. The board's row grows to the board and no
+     further, and the dock's takes what is left over, so a tall phone's spare height sits above the
+     dock, in reach of the thumb, and the board and the words stay together. Were a piece ever taller
+     than its token, the board's row gives way first, down to the floor. */
   --gap:10px;--hdr-h:62px;--bar-h:79px;
   --side-h:calc(var(--rows,4) * var(--row-h) + 2 * var(--band-pt));
   --board:max(var(--min-board),min(var(--max-board),100cqw - var(--pad-x),
@@ -318,7 +321,7 @@ body{position:fixed;inset:0;width:100%;height:100%;container:page/size}
   --col:min(100cqw - var(--pad-x),max(var(--board),2 * var(--col-w) + var(--col-gap) + 2 * var(--band-px)));
   height:100%;display:grid;box-sizing:border-box;overflow:auto;
   padding:calc(10px + env(safe-area-inset-top)) calc(10px + env(safe-area-inset-right)) calc(10px + env(safe-area-inset-bottom)) calc(10px + env(safe-area-inset-left));
-  grid-template-columns:var(--col);justify-content:center;grid-template-rows:auto minmax(var(--min-board),1fr) auto auto;
+  grid-template-columns:var(--col);justify-content:center;grid-template-rows:auto minmax(var(--min-board),var(--board)) auto 1fr;
   grid-template-areas:"hdr" "stage" "side" "bar";align-content:start;gap:var(--gap)}
 /* A short phone held upright (an iPhone SE): everything tighter, so the board keeps the column. */
 @media (max-height:600px) and (aspect-ratio < 27/25){
@@ -354,8 +357,7 @@ body{position:fixed;inset:0;width:100%;height:100%;container:page/size}
   #app{--gap:8px;--row-h:24px;--band-px:14px;--band-pt:6px}
 }
 /* The board's area. A size container, so the board can be the largest square in it. The board takes
-   its top, so a tall phone's spare height sits between it and the words (where a background's hero
-   is placed: icon-swim.ts), centred across, `safe` so a board at its floor overflows to the end. */
+   its top, centred across, `safe` so a board at its floor overflows to the end. */
 #stage{grid-area:stage;container:stage/size;min-width:0;min-height:0;display:grid;place-items:start safe center}
 /* The largest square the stage holds, between the floor and the cap. Border-box, so the 1px hairline
    is inside it: the cells sit 10px inside the border (main.ts PAD), so a cell is
@@ -489,7 +491,7 @@ body{position:fixed;inset:0;width:100%;height:100%;container:page/size}
 /* The dock: every control in one floating capsule, each a glyph over a short label, New game a round
    accent key raised in the middle. The bar's top padding is the room the raised key takes, so it
    never runs over the words. */
-#bar{grid-area:bar;display:flex;min-width:0;height:var(--bar-h);box-sizing:border-box;padding-top:14px}
+#bar{grid-area:bar;display:flex;min-width:0;height:var(--bar-h);box-sizing:border-box;padding-top:14px;align-self:end}
 #dock{flex:1;display:flex;justify-content:space-around;align-items:flex-end;min-width:0;padding:5px 6px}
 #dock > button{flex:1 1 0;min-width:44px;max-width:96px;min-height:44px;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:2px;
   margin:0;padding:3px 0 2px;border:none;border-radius:16px;background:none;color:var(--text-strong);
