@@ -127,7 +127,7 @@ test('main.js places panes at the same breakpoints the stylesheet lays them out 
     'anchorPane anchors a card the stylesheet draws as a full-width sheet, or the reverse');
   assert.equal(
     num(main, /innerHeight > (\d+)/, "anchorPane's height cut-off"),
-    num(css, /@media \(min-width:\d+px\) and \(max-height:(\d+)px\)\{\s*#picker,#settings\{padding-top/, 'the short-screen pane breakpoint'),
+    num(css, /@media \(max-height:(\d+)px\)\{\s*#picker,#settings\{padding-top/, 'the short-screen pane breakpoint'),
     'anchorPane drops a pane under the header on a screen the stylesheet pins it to the top');
 });
 

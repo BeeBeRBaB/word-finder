@@ -556,29 +556,6 @@ test('the background shows through the board but not through its found words', a
   expect(bead.image).toContain(bead.c);
 });
 
-test('at 320 wide the Background page stacks each label over its control, and nothing runs off the card', async ({ page }) => {
-  await page.setViewportSize({ width: 320, height: 568 });
-  await page.goto('/?seed=1&subject=sports/golf');
-  await openPage(page);
-  await setMode(page, 'manual');
-  await page.locator('#bgdrop').click();
-  const edges = await page.evaluate(() => {
-    const card = (document.getElementById('settingscard') as HTMLElement);
-    const right = card.getBoundingClientRect().right - parseFloat(getComputedStyle(card).paddingRight);
-    const controls = [...document.querySelectorAll('#settings-bgpage :is(select, .bgdrop, .bgmenu:not([hidden]) .bgtile)')].map(b => b.getBoundingClientRect().right);
-    return { scroll: card.scrollWidth, client: card.clientWidth, right, widest: Math.max(...controls), count: controls.length };
-  });
-  expect(edges.count).toBe(1 + 1 + BACKGROUNDS.length);
-  expect(edges.scroll).toBeLessThanOrEqual(edges.client);
-  expect(edges.widest).toBeLessThanOrEqual(edges.right + 0.5);
-  const label = await page.locator('#lbl-bgmode').boundingBox();
-  const select = await page.locator('#settings-bgmode').boundingBox();
-  expect((select?.y ?? 0)).toBeGreaterThanOrEqual((label?.y ?? 0) + (label?.height ?? 0));
-  const head = await page.locator('#bghead').boundingBox();
-  const drop = await page.locator('#bgdrop').boundingBox();
-  expect((drop?.y ?? 0)).toBeGreaterThanOrEqual((head?.y ?? 0) + (head?.height ?? 0));
-});
-
 test('Subject motion\'s one large school starts beside the board, so a reduced-motion frame shows it', async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('wordfinder-settings-v1',
     JSON.stringify({ bgmode: 'manual', art: 'motion', motion: 'reduce' })));

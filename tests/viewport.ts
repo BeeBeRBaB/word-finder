@@ -3,26 +3,32 @@
 // separate copies had already drifted, letting cells sit off the unscrollable left edge
 // while the suite stayed green.
 //
-// Heights are real Safari innerHeight, chrome already subtracted: an iPhone 13 is 390px
-// tall in landscape on paper and ~300px in a browser, and that gap is where layout
+// Heights are real Safari innerHeight, chrome already subtracted: an iPhone 16 is 393px
+// tall in landscape on paper and ~340px in a browser, and that gap is where layout
 // breaks. A PWA has no chrome, which is why these bugs are browser-only.
+//
+// The owner's targets and nothing else (2026-11-29: "We only adjust for devices and
+// orientation"): current iPhones and iPads in both orientations, in Safari and as a Home
+// Screen app, and laptops from 1280x720 to 1920x1080. styles.css has no rule for any other shape.
 
 import type { Page } from '@playwright/test';
 export type Device = {name:string, w:number, h:number};
 
 export const DEVICES: Device[] = [
-  { name: 'iPhone 13 portrait', w: 390, h: 664 },
-  { name: 'iPhone 13 landscape', w: 844, h: 300 },
-  { name: 'iPhone 13 landscape PWA', w: 844, h: 390 },
-  { name: 'iPhone Pro Max portrait', w: 430, h: 752 },
-  { name: 'iPhone Pro Max landscape', w: 932, h: 340 },
+  { name: 'iPhone portrait', w: 393, h: 659 },
+  { name: 'iPhone portrait PWA', w: 393, h: 852 },
+  { name: 'iPhone landscape', w: 852, h: 340 },
+  { name: 'iPhone landscape PWA', w: 852, h: 393 },
+  { name: 'iPhone Pro Max portrait', w: 440, h: 760 },
+  { name: 'iPhone Pro Max landscape', w: 956, h: 360 },
+  { name: 'iPhone Pro Max landscape PWA', w: 956, h: 440 },
   { name: 'iPad Mini portrait', w: 744, h: 1053 },
   { name: 'iPad Mini landscape', w: 1133, h: 664 },
+  { name: 'iPad 13 portrait', w: 1032, h: 1290 },
+  { name: 'iPad 13 landscape PWA', w: 1376, h: 1032 },
+  { name: 'Laptop 720p', w: 1280, h: 720 },
   { name: 'Desktop', w: 1440, h: 900 },
-  // The two edges the others miss: the narrowest phone still in use, and a window whose rail
-  // sits at its 320px floor, where the word-list header row is tightest.
-  { name: 'iPhone SE portrait', w: 320, h: 568 },
-  { name: 'Narrow laptop window', w: 980, h: 740 },
+  { name: 'Laptop 1080p', w: 1920, h: 1080 },
 ];
 
 export function device(name: string): Device {

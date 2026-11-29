@@ -64,7 +64,7 @@ export default defineConfig({
     {
       name: 'mobile',
       testMatch: /(gameplay|smoke)\.spec\.ts/,
-      use: { ...devices['Desktop Chrome'], viewport: { width: device('iPhone 13 portrait').w, height: device('iPhone 13 portrait').h }, hasTouch: true },
+      use: { ...devices['Desktop Chrome'], viewport: { width: device('iPhone portrait').w, height: device('iPhone portrait').h }, hasTouch: true },
     },
   ],
 });

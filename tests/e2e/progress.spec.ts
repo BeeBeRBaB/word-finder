@@ -154,12 +154,12 @@ test('a fully covered category is marked done in the select', async ({ page }) =
 });
 
 test('the picker action buttons stay reachable on a short landscape phone', async ({ page }) => {
-  // 844x300 is the tightest shape in tests/viewport.ts, and the dialog gained a row.
+  // 852x340 is the tightest shape in tests/viewport.ts, and the dialog gained a row.
   // Opened WITH a game in progress and an error showing, which is the tallest the card
   // ever gets: #picker-warning and #picker-error are both hidden on a fresh board, and a
   // version of this test that skipped them missed ~58px and passed while Start sat 37px
   // below the fold.
-  await page.setViewportSize({ width: 844, height: 300 });
+  await page.setViewportSize({ width: 852, height: 340 });
   // The worker would serve the pool from its own cache where page.route cannot see the
   // request -- see blockServiceWorker's comment in helpers.ts.
   await blockServiceWorker(page);
@@ -182,7 +182,7 @@ test('the picker action buttons stay reachable on a short landscape phone', asyn
   expect(card).not.toBeNull();
   const c = (card as {y:number,height:number});
   expect(c.y).toBeGreaterThanOrEqual(0);
-  expect(c.y + c.height, 'the card must not extend past the fold').toBeLessThanOrEqual(300);
+  expect(c.y + c.height, 'the card must not extend past the fold').toBeLessThanOrEqual(340);
 
   // ...and Start must be in view, which is the guarantee that actually matters. The card
   // scrolls it there when the error appears; the bug this guards first was a cap with no
@@ -192,7 +192,7 @@ test('the picker action buttons stay reachable on a short landscape phone', asyn
   expect(box).not.toBeNull();
   const b = (box as {y:number,height:number});
   expect(b.y, 'Start must not sit above the top').toBeGreaterThanOrEqual(0);
-  expect(b.y + b.height, 'nor below it').toBeLessThanOrEqual(300);
+  expect(b.y + b.height, 'nor below it').toBeLessThanOrEqual(340);
   await expect(start).toBeVisible();
   // Cancel rather than Start: a failed deal clears the select, which correctly disables
   // Start. Cancel sits in the same row, so pressing it proves the row is reachable.

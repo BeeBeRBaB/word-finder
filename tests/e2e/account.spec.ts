@@ -92,7 +92,7 @@ test('a level already started is continued at its own difficulty, and one point 
 });
 
 test('a 20-character username is cut short rather than running under Sign out', DEV, async ({ page }) => {
-  await page.setViewportSize({ width: 320, height: 568 });
+  await page.setViewportSize({ width: 393, height: 659 });
   await mount(page, { ...IN, username: 'mmmmmmmmmmmmmmmmmmmm', pending: true }, 'levels', PROGRESS);
   await page.locator('#acct-host').getByRole('button', { name: 'Sign out' }).click();   // the wider "Sign out anyway"
   // Text overflowing its box does not move the box, so clipping is what keeps it off the button.
@@ -104,7 +104,7 @@ test('a 20-character username is cut short rather than running under Sign out', 
   });
   expect(m.right).toBeLessThanOrEqual(m.left);
   expect(m.contained).toBe(true);
-  expect(m.btnRight).toBeLessThanOrEqual(320);
+  expect(m.btnRight).toBeLessThanOrEqual(393);
 });
 
 test('signing out with progress not saved online asks once more', DEV, async ({ page }) => {
@@ -272,24 +272,6 @@ test('a level\'s win card names the level and plays its score, with the new tota
   await expect(card.getByRole('button', { name: /Next level/ })).toBeFocused();
   await card.getByRole('button', { name: /Next level/ }).click();
   expect(await calls(page)).toEqual(['next']);
-});
-
-// A phone in split screen: one row cut the countdown to "Nex…", so Next level goes under it.
-for (const [w, h] of [[412, 360], [463, 400]]) test(`at ${w}x${h} the score card's countdown is whole and nothing scrolls`, DEV, async ({ page }) => {
-  await page.setViewportSize({ width: w, height: h });
-  await levelWin(page, { focus: true });
-  await page.evaluate(() => (window as any).pb.skip());
-  await page.locator('#wincard').evaluate((e) => Promise.all(e.getAnimations().map(a => a.finished)));
-  await expect(page.locator('#wincard .sc-line')).toBeVisible();
-  const m = await page.evaluate(() => {
-    const win = (document.getElementById('win') as HTMLElement);
-    const count = (document.querySelector('.sc-count') as HTMLElement);
-    const go = (document.querySelector('.sc-go') as HTMLElement);
-    return { scroll: win.scrollHeight - win.clientHeight, clipped: count.scrollWidth > count.clientWidth, goBottom: go.getBoundingClientRect().bottom };
-  });
-  expect(m.clipped, 'the countdown is cut short').toBe(false);
-  expect(m.scroll).toBeLessThanOrEqual(0);
-  expect(m.goBottom).toBeLessThanOrEqual(h);
 });
 
 test('while the score plays, focus waits on Skip', DEV, async ({ page }) => {
