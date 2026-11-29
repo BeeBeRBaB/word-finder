@@ -8,7 +8,7 @@ import { buildPuzzle, cap, matchWord, snap, spanOf } from './puzzle.js';
 import { fillsScreen, pickPreset, PRESETS, mixFor } from './layout.js';
 import { renderGrid, renderList, renderPills, renderFoundCells, renderSolvedShape } from './view.js';
 import { burst, pop } from './effects.js';
-import { makeStorage } from './storage.js';
+import { makeStorage, makeBadgeMemory } from './storage.js';
 import { makeProgress, chooseSubject } from './progress.js';
 import { makeAppearance, THEMES } from './appearance.js';
 import { makeSettings, pickStyle, savedStyle, STYLES } from './settings.js';
@@ -44,8 +44,6 @@ export type State = {
   minCell: number,
 };
 
-// The cells' inset inside the board's border: #gridbox's --pad in styles.css.
-const PAD = 10;
 // Which board THIS DEVICE deals, resolved once from `screen` so a resize or rotation
 // never changes it. Governs new games only; a restored board keeps the size it was
 // saved at.
@@ -221,22 +219,38 @@ function persist(): void {
 }
 
 /** The title card's badge: the subject's hero icon, from its category's drawings file (a lazy chunk,
- * as the subject backgrounds load it). It never holds up the deal: it shows when the file lands, and
- * stays empty while the file cannot load (offline), to try again on the next deal or once online. */
+ * as the subject backgrounds load it). It never holds up the deal. The owner saw it arrive after the
+ * card on an iPhone (2026-11-29), so: the icons of the last subjects shown are remembered and painted
+ * with the card (the board the app opens on is the last one shown); a deal starts the drawings file
+ * loading beside its word pool (`fetchCategory`), not after it; and the badge keeps its disc while
+ * the file loads, so the name never shifts when the icon lands. The file still loads under a
+ * remembered icon, which it replaces if a build redrew it. The badge goes only while the file
+ * cannot load (offline), to try again on the next deal or once online. */
 const badge = must('badge');
+const badgeMemory = makeBadgeMemory();
 let badgeFor = '';
+type IconFile = { ICONS: Readonly<Record<string,string>>; HEROES: Readonly<Record<string,string>>; };
 /** A category's drawings file, through the lazy route rather than a shell chunk loaded on demand,
  * which a page an update took over could no longer fetch by its old name. */
-const importBadge = retryingImport((file, query) => importLazy<{ ICONS: Readonly<Record<string,string>>; HEROES: Readonly<Record<string,string>>; }>('icons', file, query));
+const importBadge = retryingImport((file, query) => importLazy<IconFile>('icons', file, query));
+const paintBadge = (markup: string): void => { badge.innerHTML = `<svg viewBox="0 0 64 64">${markup}</svg>`; };
 function showBadge(): void {
   const want = subjectId;
   if (badgeFor === want) return;
   badgeFor = want;
-  badge.replaceChildren();
+  badge.hidden = false;
+  const known = badgeMemory.get(want);
+  if (known) paintBadge(known); else badge.replaceChildren();
   importBadge(categoryOf(want)).then(({ ICONS, HEROES }) => {
     const markup = ICONS[HEROES[want] ?? HEROES['']];
-    if (badgeFor === want && markup) badge.innerHTML = `<svg viewBox="0 0 64 64">${markup}</svg>`;
-  }).catch(() => { if (badgeFor === want) badgeFor = ''; });
+    if (!markup) return;
+    badgeMemory.put(want, markup);
+    if (badgeFor === want && markup !== known) paintBadge(markup);
+  }).catch(() => {
+    if (badgeFor !== want) return;
+    badgeFor = '';
+    if (!known) badge.hidden = true;
+  });
 }
 addEventListener('online', () => { if (!badge.firstChild) { badgeFor = ''; showBadge(); } });
 
@@ -328,8 +342,11 @@ function onResize(): void {
 }
 
 const pills = () => renderPills(els, state);
-/** The board's cell size this moment, read from the board: styles.css sizes it, 10px inside the border. */
-const cellSize = (): number => (els.gridbox.clientWidth - 2 * PAD) / state.size;
+/** The cells' inset inside the board's border this moment: #gridbox's --pad, which styles.css sets per
+ * shape (4px on a phone held upright, 10px elsewhere), so it is read from the board, not repeated here. */
+const boardPad = (): number => parseFloat(getComputedStyle(els.gridbox).getPropertyValue('--pad')) || 0;
+/** The board's cell size this moment, read from the board: styles.css sizes it, --pad inside the border. */
+const cellSize = (): number => (els.gridbox.clientWidth - 2 * boardPad()) / state.size;
 function list(): void {
   if (!state.puzzle) return;
   renderList(els, state.puzzle, state, justFound);
@@ -348,10 +365,10 @@ function flashMiss(s: Selection): void {
 
 function cellXY(e: PointerEvent): { fx: number; fy: number; } {
   // The cells sit inside the board's border; the rect's edge is the border's.
-  const gb = els.gridbox, r = gb.getBoundingClientRect(), cell = cellSize();
+  const gb = els.gridbox, r = gb.getBoundingClientRect(), cell = cellSize(), pad = boardPad();
   return {
-    fx: (e.clientX - r.left - gb.clientLeft - PAD) / cell - 0.5,
-    fy: (e.clientY - r.top - gb.clientTop - PAD) / cell - 0.5,
+    fx: (e.clientX - r.left - gb.clientLeft - pad) / cell - 0.5,
+    fy: (e.clientY - r.top - gb.clientTop - pad) / cell - 0.5,
   };
 }
 const clampI = (v: number): number => Math.max(0, Math.min(state.size - 1, Math.round(v)));
@@ -392,7 +409,7 @@ function claim(hit: string, s: Selection, revealed: boolean = false): void {
   if (won) progress.addSolve();
   // Banked at the find, not when the card shows: a reload in between must not lose the level.
   const finished = won && level ? play.finish() : null;
-  if (!prefersReducedMotion()) burst(els.fx, s, won ? 90 : 34, cellSize(), PAD, confettiColors());
+  if (!prefersReducedMotion()) burst(els.fx, s, won ? 90 : 34, cellSize(), boardPad(), confettiColors());
   if (cfg.get().sound) pop(won);
   if (cfg.get().vibrate) navigator.vibrate?.(won ? [30, 50, 90] : 18);
   // Glow, then strike through. The timer only clears if `hit` is still the one
@@ -491,6 +508,9 @@ const unavailableCategories: Set<string> = new Set();
  * that (cache warmed, network back; the loader retries on a fresh URL so this can happen)
  * and notes its size. Every deal goes through here: boot's, newGame's and a level's. */
 async function fetchCategory(id: string): Promise<import('./subjects.js').CategoryData> {
+  // The badge's drawings file, loading beside the word pool rather than after the deal. showBadge
+  // reports its failure; this one need not.
+  importBadge(id).catch(() => {});
   try {
     const cat = await loadCategory(id);
     unavailableCategories.delete(id);

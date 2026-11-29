@@ -14,9 +14,11 @@ test('dragging across a word finds it', async ({ page }) => {
   const total = await page.locator('.w').count();
   await expect(page.locator('#count')).toContainText(`1 of ${total} found`);
   await expect(page.locator('#pills .pill')).toHaveCount(1);
-  // The title card's progress, as read on screen: "found" is for a screen reader only.
+  // The title card's progress, as read on screen: a "1/8" bubble, which a screen reader hears as
+  // "1 of 8 found" instead.
   await expect(page.locator('#hdr #count')).toBeVisible();
-  expect(await page.locator('#count').evaluate((el) => el.firstChild?.textContent)).toBe(`1 of ${total}`);
+  await expect(page.locator('#count [aria-hidden="true"]')).toHaveText(`1/${total}`);
+  await expect(page.locator('#count .sr')).toHaveText(`1 of ${total} found`);
   await expect(page.locator('.w.p1')).toHaveCount(1);
 });
 

@@ -1,6 +1,6 @@
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
-import { makeStorage, safeStore } from '../../src/storage.js';
+import { makeStorage, makeBadgeMemory, safeStore } from '../../src/storage.js';
 import { memStore } from './helpers.js';
 import { buildPuzzle } from '../../src/puzzle.js';
 import { makeRng } from '../../src/rng.js';
@@ -175,4 +175,26 @@ test('a board that does not hold together is dropped, and the rest of the save k
     assert.equal(back.placements, undefined, `${what}: placements`);
     assert.deepEqual(back.found, s.found, `${what}: found`);
   }
+});
+
+test('the badge memory keeps the latest subjects, most recent first, and reads junk as nothing', () => {
+  const store = memStore();
+  const m = makeBadgeMemory(store, 2);
+  assert.equal(m.get('a/x'), null);
+  m.put('a/x', '<path d="1"/>');
+  m.put('b/y', '<path d="2"/>');
+  assert.equal(m.get('a/x'), '<path d="1"/>');
+  m.put('a/x', '<path d="3"/>');   // replaced, and now the latest
+  m.put('c/z', '<path d="4"/>');   // so b/y, the oldest, goes
+  assert.equal(m.get('a/x'), '<path d="3"/>');
+  assert.equal(m.get('b/y'), null);
+  assert.equal(m.get('c/z'), '<path d="4"/>');
+  store.setItem('wordfinder-badges-v1', '{not json');
+  assert.equal(m.get('a/x'), null);
+  store.setItem('wordfinder-badges-v1', JSON.stringify([['a/x', 5], 'b', ['c/z', '<g/>']]));
+  assert.equal(m.get('a/x'), null);
+  assert.equal(m.get('c/z'), '<g/>');
+  store.setItem('wordfinder-badges-v1', '{}');
+  assert.equal(m.get('c/z'), null);
+  assert.doesNotThrow(() => makeBadgeMemory(null).put('a/x', '<g/>'));
 });

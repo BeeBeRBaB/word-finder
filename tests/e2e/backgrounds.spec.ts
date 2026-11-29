@@ -479,6 +479,19 @@ test('the title card shows the subject\'s icon once its drawings load, and nothi
   expect(await page.locator('#badge svg').innerHTML()).not.toBe('');
 });
 
+// The owner saw the icon arrive after the card on an iPhone: a subject shown before paints its icon
+// with the card, from memory, without waiting on its drawings file at all.
+test('the title card paints a remembered subject\'s icon with the card, before its drawings load', async ({ page }) => {
+  await page.goto('/?seed=1&subject=animals/dogs');
+  await expect(page.locator('#badge svg')).toBeVisible();
+  const icon = await page.locator('#badge').innerHTML();
+  await page.route(lazyChunk('icons'), (route) => route.abort());
+  await page.reload();
+  await page.locator('.cell').first().waitFor();
+  expect(await page.locator('#badge').innerHTML()).toBe(icon);
+  await expect(page.locator('#badge')).toBeVisible();
+});
+
 test('Subject motion runs the motion its subject is mapped to, and a new subject can change it', async ({ page }) => {
   await handPickedBackground(page, 'motion');
   await page.setViewportSize({ width: 1280, height: 800 });
