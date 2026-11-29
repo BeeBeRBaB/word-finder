@@ -6,7 +6,7 @@
 // board, its pills), captured the same way. What counts is the ring within 2px of each
 // glyph, where legibility is decided. 95% of that ring must reach 4.5:1 for text (3:1 if large)
 // and 3:1 for icons. Prints the highest host opacity that would pass as well (#bg and the still
-// art are now always at 1). Exits 1 if anything fails. Since the header and word list sit on solid
+// art are now always at 1). Exits 1 if anything fails. Since the title card and the dock sit on solid
 // plates, only the board's letters see the background; tools/palettes/check.mjs bounds those
 // exactly, in a second, over black and white.
 //   npx tsx tools/sims/backgrounds/contrast.mjs        (this tree's Vite build)
@@ -33,9 +33,10 @@ const WORKERS = Number(process.env.WORKERS || 3);
 const STEPS = [0, 0.05, 0.1, 0.15, 0.2, 0.25, 0.3, 0.35, 0.4, 0.45, 0.5, 0.55, 0.6, 0.65, 0.7, 0.75, 0.8, 0.85, 0.9, 0.95, 1];
 const RING = Number(process.env.RING || 2);
 
-// What sits over the background: the word list, the header and the board. Icons need 3:1, as non-text.
-const ROLES = ['.w', '#count', '#reveal', '#category', '#subject', '#newbtn', '#appearance svg', '#catbtn svg', '#letters .cell'];
-const ICONS = ['#appearance svg', '#catbtn svg'];
+// What sits over the background: the words' band, the title card, the dock and the board. Icons need
+// 3:1, as non-text.
+const ROLES = ['.w', '#category', '#subject', '#dock .keylabel', '#dock .ico svg', '#letters .cell'];
+const ICONS = ['#dock .ico svg'];
 
 const jobs = [];
 for (const shape of SHAPES) for (const id of IDS) {

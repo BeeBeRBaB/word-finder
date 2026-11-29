@@ -4,8 +4,8 @@
 // filter, so any share s composites as s*X100 + (1-s)*X0 (a shot at 50% matches that but for a few
 // antialiased pixels). The ring within 2px of each glyph is what counts: 95% of it must reach 4.5:1,
 // or 3:1 for large text, as tools/sims/backgrounds/contrast.mjs holds it.
-// Board letters are held to --glass-board, the words to --glass-list, the count row to BAND and the
-// header to HDR, each capped by the background's own share when it has one (--clear-board,
+// Board letters are held to --glass-board, the words to --glass-list, and the title card and the
+// dock's labels to HDR, each capped by the background's own share when it has one (--clear-board,
 // --clear-list, from src/glass-shares.ts). Exits 1 when a share is short; the summary
 // gives each look's needs. Each look takes FRAMES frames GAP ms apart and keeps the worst; the
 // backgrounds that draw the subject's icons (perDeal) run once per subject in SUBJECTS.
@@ -30,11 +30,11 @@ const STYLE = process.env.STYLE || 'beads';
 const SUBJECTS = list('SUBJECTS', [process.env.SUBJECT || 'history/industrial-revolution']);
 const WORKERS = Number(process.env.WORKERS || 4), WAIT = Number(process.env.WAIT || 700);
 const FRAMES = Number(process.env.FRAMES || 1), GAP = Number(process.env.GAP || 1500);
-// The frosted shares in src/styles.css: the list's count row and the header.
-const BAND = 0.9, HDR = 0.88;
+// The frosted share in src/styles.css: the title card and the dock.
+const HDR = 0.88;
 const STEPS = Array.from({ length: 21 }, (_, i) => i / 20);
-const GROUP = { cell: 'board', '.w': 'list', '.w.done': 'list', '#count': 'band', '#reveal': 'band', '#category': 'hdr', '#subject': 'hdr' };
-const ROLES = ['.w', '#count', '#reveal', '#category', '#subject', '#letters .cell'];
+const GROUP = { cell: 'board', '.w': 'list', '.w.done': 'list', '#category': 'hdr', '#subject': 'hdr', 'key label': 'hdr' };
+const ROLES = ['.w', '#category', '#subject', '#dock .keylabel', '#letters .cell'];
 
 const jobs = [];
 for (const shape of SHAPES) for (const id of IDS) {
@@ -51,8 +51,7 @@ const needs = {};
 let shortfalls = 0;
 
 /** The cards at a share of the surface, over their own backdrop filters. @param {number} a */
-const cardCss = (a) => `#app :is(#gridbox,#hdr,#side){background-color:color-mix(in srgb,var(--surface) ${a}%,transparent)!important}
-  #app #side{background-image:none!important}`;
+const cardCss = (a) => `#app :is(#gridbox,#hdr,#side,#dock){background-color:color-mix(in srgb,var(--surface) ${a}%,transparent)!important}`;
 
 /** One background x shape x subject, through every look. */
 async function run({ shape, id, subject }, math) {
@@ -105,13 +104,13 @@ async function run({ shape, id, subject }, math) {
           .filter(x => x.b.width > 0 && x.b.height > 0 && x.cs.visibility !== 'hidden' && x.cs.display !== 'none')
           .map(({ e, b, cs }) => {
             const size = parseFloat(cs.fontSize), bold = Number(cs.fontWeight) >= 700;
-            const role = e.matches('.cell.found') ? 'cell found' : e.matches('.cell') ? 'cell' : e.matches('.w.done') ? '.w.done' : e.matches('.w') ? '.w' : `#${e.id}`;
+            const role = e.matches('.cell.found') ? 'cell found' : e.matches('.cell') ? 'cell' : e.matches('.w.done') ? '.w.done' : e.matches('.w') ? '.w' : e.matches('.keylabel') ? 'key label' : `#${e.id}`;
             return { role, need: size >= 24 || (size >= 18.66 && bold) ? 3 : 4.5, fg: cs.color,
               x: Math.max(0, Math.floor(b.x) - 4), y: Math.max(0, Math.floor(b.y) - 4), w: Math.ceil(b.width) + 8, h: Math.ceil(b.height) + 8 };
           }),
       };
     }, sel);
-    shares[look] = { ...info.share, band: BAND, hdr: HDR };
+    shares[look] = { ...info.share, hdr: HDR };
     // Glyphs alone, in black on white; then the pills alone, so a plain letter's ring leaves out a
     // diagonal pill grazing it.
     await ground('#ffffff');
