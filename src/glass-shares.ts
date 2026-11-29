@@ -133,7 +133,7 @@ export const GLASS_SHARES: Readonly<Record<string,{ dark: readonly number[]; lig
   'chladni': { dark: [15, 10], light: [10, 10] },
   'cloud-chamber': { dark: [10, 10], light: [10, 10] },
   'chess': { dark: [60, 10], light: [10, 10] },
-  'reversi': { dark: [70, 30], light: [25, 10] },
+  'reversi': { dark: [70, 45], light: [25, 10] },
   'card-cascade': { dark: [55, 30], light: [10, 10] },
   'dice': { dark: [65, 40], light: [30, 15] },
   'pinball': { dark: [70, 45], light: [20, 10] },
