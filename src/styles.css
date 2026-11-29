@@ -373,7 +373,7 @@ body{position:fixed;inset:0;width:100%;height:100%;container:page/size}
   #app #list{flex-direction:column;flex-wrap:nowrap;gap:2px}
 }
 /* A short phone held upright: the keys and the words give up height the board can use. */
-@media (max-height:600px) and (max-aspect-ratio:27/25){
+@media (max-height:600px) and (aspect-ratio < 27/25){
   #app .w{padding-top:2px;padding-bottom:2px}
   #app #list{row-gap:4px}
   #app :is(#newbtn,#catbtn){min-height:44px}
@@ -976,11 +976,11 @@ label[for="picker-select"]{display:block;font-family:var(--display);font-weight:
    from the bottom edge, in reach of the thumb that pressed Category; wider, main.ts sets data-rise
    and lifts the card above the keys where they sit low on the screen. */
 @keyframes riseIn{from{transform:translateY(24px);opacity:0}to{transform:none;opacity:1}}
-@media (max-width:599px) and (max-aspect-ratio:27/25){
+@media (max-width:599px) and (aspect-ratio < 27/25){
   #picker{align-items:flex-end}
   #pickercard{border-radius:20px 20px 0 0;animation-name:riseIn;padding-top:26px;padding-bottom:calc(30px + env(safe-area-inset-bottom))}
 }
-@media (max-width:599px) and (max-aspect-ratio:27/25) and (max-height:420px){
+@media (max-width:599px) and (aspect-ratio < 27/25) and (max-height:420px){
   #pickercard{padding-top:16px;padding-bottom:calc(16px + env(safe-area-inset-bottom))}
 }
 #picker[data-rise]{align-items:flex-end;padding-top:0}
