@@ -916,32 +916,32 @@ function showBackdrop(): void {
   });
 }
 globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').addEventListener?.('change', showBackdrop);
-// The Theme page: a swatch per theme, each showing both flavours, and the Dark mode switch,
-// which the Settings card carries too. The stylesheet never changes under a running page, so
-// a theme's colours are read once: the row's on first need, the rest on the page's first open.
+// The Theme page: the Dark mode switch, and a swatch per theme, its light half and its dark half
+// each a miniature of the game in that look. The stylesheet never changes under a running page,
+// so a look's tokens are read once: the row's on first need, the rest on the page's first open.
 const lookTiles = must('theme-tiles'), lookNow = must('settings-theme-now');
 const darkBoxes = [...settings.querySelectorAll('input.darkswitch')] as HTMLInputElement[];
 lookTiles.innerHTML = lookTilesMarkup();
 const swatchVars = new Map<string,string>();
-/** A theme's swatch colours, kept once the stylesheet has given them (WebKit holds it back at boot). */
+/** A theme's two looks' tokens, kept once the stylesheet has given them (WebKit holds it back at boot). */
 function swatchOf(...themes: string[]): void {
-  const want = themes.filter(t => !swatchVars.has(t));
+  const want = themes.filter(t => !swatchVars.has(`${t}/light`));
   if (!want.length) return;
-  for (const [t, v] of readLooks(document.documentElement, getComputedStyle, want)) {
-    if (/--look-light-bg:[^;]/.test(v)) swatchVars.set(t, v);
+  for (const [look, v] of readLooks(document.documentElement, getComputedStyle, want)) {
+    if (/--bg:[^;]/.test(v)) swatchVars.set(look, v);
   }
 }
 function fillPreviews(): void {
   swatchOf(...THEMES);
-  for (const tile of lookTiles.querySelectorAll('[data-swatch]')) {
-    tile.querySelector('.swatchchip')?.setAttribute('style', swatchVars.get((tile as HTMLElement).dataset.swatch ?? '') ?? '');
+  for (const half of lookTiles.querySelectorAll('[data-look]')) {
+    half.querySelector('.mini')?.setAttribute('style', swatchVars.get((half as HTMLElement).dataset.look ?? '') ?? '');
   }
 }
-/** The Theme row's summary, the checked swatch and both Dark mode switches. */
+/** The Theme row's summary, the checked half and the Dark mode switch. */
 function syncLook(theme: string, pref: string): void {
   swatchOf(theme);
-  lookNow.innerHTML = lookSummaryMarkup(theme, swatchVars.get(theme) ?? '');
-  const on = (lookTiles.querySelector(`input[value="${theme}"]`) as HTMLInputElement|null);
+  lookNow.innerHTML = lookSummaryMarkup(theme, swatchVars.get(`${theme}/light`) ?? '', swatchVars.get(`${theme}/dark`) ?? '');
+  const on = (lookTiles.querySelector(`input[value="${theme}/${pref}"]`) as HTMLInputElement|null);
   if (on) on.checked = true;
   for (const box of darkBoxes) box.checked = pref === 'dark';
 }
@@ -1177,7 +1177,7 @@ settings.addEventListener('click', (e) => {
 settings.addEventListener('change', (e) => {
   const el = e.target;
   if (el === leastBox) { progress.setFavourLeastSeen(leastBox.checked); return; }
-  if (el instanceof HTMLInputElement && el.name === 'theme') { appearance.setTheme(el.value); return; }
+  if (el instanceof HTMLInputElement && el.name === 'look') { const [t, p] = el.value.split('/'); appearance.setLook(t, p); return; }
   if (el instanceof HTMLInputElement && el.classList.contains('darkswitch')) { appearance.setDark(el.checked); return; }
   if (el instanceof HTMLInputElement && el.name === 'bg') { pickBg(el.value); return; }
   if (!(el instanceof HTMLInputElement || el instanceof HTMLSelectElement) || !el.dataset.setting) return;

@@ -1,4 +1,5 @@
-// Appearance: the theme, and dark mode as its own switch. Split like storage.ts: the decisions
+// Appearance: the theme and its flavour, light or dark (a Theme page half, or its Dark mode
+// switch). Split like storage.ts: the decisions
 // are pure functions any unit test can call, and every side effect goes through an injectable
 // dependency, so nothing here needs a browser.
 //
@@ -11,14 +12,22 @@ export const PREF_KEY = 'wordfinder-appearance';
 export const PREFS: readonly ['light','dark'] = ['light', 'dark'];
 
 export const THEME_KEY = 'wordfinder-theme';
-/** Every theme, default first, in Theme page order. Each has its own fixed colours, a dark and a
- * light block in styles.css, except the default, which is the base blocks themselves. */
-export const THEMES: readonly string[] = ['tangerine', 'lagoon', 'meadow', 'berry', 'cobalt', 'sunny', 'slate'];
+/** Every theme, default first, in Theme page order: two to a row, so neighbours are kin (two
+ * screens, two papers, two prints, two charts, two inks, two soft ones, two boards). Each has its
+ * own colours and its own shape in a dark and a light block in styles.css, except the default,
+ * which is the base blocks themselves. */
+export const THEMES: readonly string[] = ['phosphor', 'arcade', 'scratchpad', 'graphite', 'broadsheet', 'poster',
+  'drafting', 'atlas', 'sticker', 'comic', 'papercraft', 'grove', 'chalkboard', 'cardtable'];
 
-/** The themes before 2026-11-29, each now the theme that took over its background. */
+/** A theme's display name where it is not its id with a capital. */
+const NAMES: Readonly<Record<string,string>> = Object.freeze({ cardtable: 'Card table' });
+
+/** Retired themes, each the nearest theme now. The seven colour-named ones (2026-11-29) go back to
+ * the themes they replaced; Plum, named for a colour, and Lagoon, which replaced it, go to the
+ * nearest in spirit. */
 export const RETIRED_THEMES: Readonly<Record<string,string>> = Object.freeze({
-  phosphor: 'tangerine', graphite: 'slate', broadsheet: 'sunny', drafting: 'cobalt',
-  sticker: 'berry', plum: 'lagoon', grove: 'meadow',
+  tangerine: 'phosphor', slate: 'graphite', sunny: 'broadsheet', cobalt: 'drafting',
+  berry: 'sticker', meadow: 'grove', lagoon: 'arcade', plum: 'papercraft',
 });
 
 export type Pref = 'light'|'dark';
@@ -42,7 +51,7 @@ export function normalizeTheme(theme: string|null|undefined): string {
 }
 
 /** @returns the theme's display name */
-export const themeName = (theme: string): string => title(normalizeTheme(theme));
+export const themeName = (theme: string): string => { const t = normalizeTheme(theme); return NAMES[t] ?? title(t); };
 
 /** @returns the flavour's display name, Light or Dark */
 export const prefName = (pref: string): string => title(normalizePref(pref));
@@ -70,6 +79,14 @@ export function makeAppearance(deps: { store?: PrefStore|null; root?: Root; onAp
     setTheme(t: string): void {
       theme = normalizeTheme(t);
       kv.set(THEME_KEY, theme);
+      apply();
+    },
+    /** A theme in one flavour, as a Theme page half picks it: one apply, not two. */
+    setLook(t: string, p: string): void {
+      theme = normalizeTheme(t);
+      pref = normalizePref(p);
+      kv.set(THEME_KEY, theme);
+      kv.set(PREF_KEY, pref);
       apply();
     },
     /** Dark mode on or off, for whichever theme is on. */
