@@ -43,3 +43,22 @@ test('closing a pane that is not open leaves focus and the page alone', () => {
   assert.equal(focused, null);
   assert.equal(closes, 0);
 });
+
+test('a pane two keys open marks and refocuses whichever key opened it', () => {
+  const root = el(), heading = el(), first = el(), second = el();
+  const pane = makePane(({ root, heading, opener: [first, second] } as any));
+  assert.deepEqual([first.attrs['aria-expanded'], second.attrs['aria-expanded']], ['false', 'false']);
+  pane.open(second as any);
+  assert.deepEqual([first.attrs['aria-expanded'], second.attrs['aria-expanded']], ['false', 'true']);
+  pane.close();
+  assert.equal(second.attrs['aria-expanded'], 'false');
+  assert.equal(focused, second);
+  // Opened by the other key while open: the first lets go of it.
+  pane.open(second as any);
+  pane.open(first as any);
+  assert.deepEqual([first.attrs['aria-expanded'], second.attrs['aria-expanded']], ['true', 'false']);
+  pane.close();
+  assert.equal(focused, first);
+  pane.open();
+  assert.equal(first.attrs['aria-expanded'], 'true', 'open() alone is the first key');
+});

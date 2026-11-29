@@ -1,6 +1,6 @@
-// The levels screens outside the board: the Account section of Settings, the sign-in form, the
-// Levels side of New game and a level's score card. Each renders into a host main.ts gives it,
-// and talks to the account only through levelplay.ts; how dialogs and pages open is main.ts's.
+// The levels screens outside the board: the Levels dialog (the account and its level), the sign-in
+// form and a level's score card. Each renders into a host main.ts gives it, and talks to the
+// account only through levelplay.ts; how dialogs and pages open is main.ts's.
 import { playBreakdown, make, grouped } from './scorecard.js';
 import { codeOf } from './levelplay.js';
 import { DIFFICULTY_NAMES } from './scoring.js';
@@ -11,66 +11,100 @@ import type { Account } from './cloud.js';
 import type { Playback } from './scorecard.js';
 export type AccountPlay = {status():Status, signIn(u:string, p:string):Promise<Account>,
   signUp(u:string, p:string):Promise<Account>, signOut():void};
-export type ChoicePlay = {status():Status, progress():LevelProgress|null};
+export type LevelsPlay = {status():Status, progress():LevelProgress|null, signOut():void};
 /** focus: move focus into the card, as when no pane is open over it. */
 export type LevelWinOptions = Omit<import('./scorecard.js').PlayOptions, 'footnote'> & {focus?:boolean};
 
 /** @returns "1 point", "4,210 points" */
 const points = (n: number): string => `${grouped(Math.max(0, Math.round(n)))} ${n === 1 ? 'point' : 'points'}`;
 
-/** One line on where the account stands. */
+/** One line on where the account stands: its points and whether they are saved online. */
 function accountLine(s: Status): string {
   const saved = s.error === 'offline' ? 'offline, saved here'
     : s.error || s.pending ? 'not saved online yet' : 'saved';
-  return `Level ${s.level} · ${points(s.points)} · ${saved}`;
+  return `${points(s.points)} · ${saved}`;
 }
 
-/** A name over a muted line, beside one button: the layout of every account row. */
-function accountRow(doc: Document, name: HTMLElement, line: string, label: string): { row: HTMLElement; btn: HTMLButtonElement; note: HTMLElement; } {
-  const row = make(doc, 'div', 'acct-row');
-  const who = make(doc, 'span', 'acct-who');
-  const seg = make(doc, 'div', 'seg acct-seg');
-  const btn = (make(doc, 'button', '', label) as HTMLButtonElement);
+/** A button the dialog's Levels side draws. `act` names what it does, so focus on it can follow it
+ * across a redraw; `go` makes it the accent key, as where it stands in for Start. */
+function key(doc: Document, label: string, act: string, go: boolean): HTMLButtonElement {
+  const btn = (make(doc, 'button', go ? 'acct-go' : '', label) as HTMLButtonElement);
   btn.type = 'button';
-  seg.append(btn);
-  const note = make(doc, 'small', 'acct-line', line);
-  who.append(name, note);
-  row.append(who, seg);
-  return { row, btn, note };
+  btn.dataset.act = act;
+  return btn;
 }
 
-const PITCH = 'Numbered puzzles that keep your points on any device.';
+const PITCH = 'Numbered puzzles that get harder as you go. Your level and points follow you to any device.';
+const SIGN_OUT_WARNING = "Your latest progress isn't saved online yet. Signing out here loses it.";
 
-/** Render the Account section into `host`: Sign in when signed out, the account and Sign out
- * when signed in. Signing out with progress not yet saved online asks once more. */
-export function renderAccount(host: HTMLElement, play: AccountPlay, on: { onSignIn: () => void; onSignOut: () => void; }): void {
+/** Render the Levels side of the dialog into `host`, the account's profile and its level. Signed
+ * out: a pitch and Sign in. Signed in: the username and its points and saving, with Sign out (which
+ * asks once more while progress is not saved online), over the level to play. Returns what the
+ * dialog's Start says, and whether there is a level to start; where there is none, the side's own
+ * button (Sign in, Try again) is the accent key instead.
+ * @param on
+ *   difficulty: the setting, for a level not yet started; a started level keeps its own. */
+export function renderLevels(host: HTMLElement, play: LevelsPlay, on: { difficulty: Difficulty; onSignIn: () => void; onRetry: () => void; onSignOut: () => void; }): { ready: boolean; start: string; } {
   const doc = host.ownerDocument;
   const s = play.status();
-  // Signed in at level 0: no copy here, and the cloud has not answered.
-  const line = s.level ? accountLine(s) : "Your levels haven't loaded yet.";
+  if (!s.signedIn) {
+    const btn = key(doc, 'Sign in', 'signin', true);
+    btn.setAttribute('aria-expanded', 'false');   // it opens the sign-in page
+    btn.addEventListener('click', on.onSignIn);
+    host.replaceChildren(make(doc, 'p', 'acct-pitch', PITCH), wrap(doc, btn));
+    return { ready: false, start: '' };
+  }
+  const p = play.progress();
   // Asked once already: a redraw (a sync landing) keeps the warning and Sign out anyway, so the
-  // second tap still means what it says. Only the line under the name moves on.
-  const asked = host.querySelector('.acct-warn:not([hidden])');
-  const shown = host.querySelector('.acct-line');
-  if (asked && shown && s.signedIn && s.pending) { shown.textContent = line; return; }
-  const { row, btn } = s.signedIn
-    ? accountRow(doc, make(doc, 'b', 'acct-name', s.username ?? ''), line, 'Sign out')
-    : accountRow(doc, make(doc, 'span', 'acct-name', 'Levels'), PITCH, 'Sign in');
-  const warn = make(doc, 'p', 'panenote acct-warn', "Your latest progress isn't saved online yet. Signing out here loses it.");
-  warn.setAttribute('role', 'alert');   // shown in place of an action, so it is read out as it appears
-  warn.hidden = true;
-  if (!s.signedIn) btn.setAttribute('aria-expanded', 'false');   // it opens the sign-in page
-  host.replaceChildren(make(doc, 'h3', 'panesection', 'Account'), row, warn);
-  btn.addEventListener('click', () => {
-    if (!s.signedIn) { on.onSignIn(); return; }
+  // second tap still means what it says. The warning was read out when it appeared, so not again.
+  const asked = !!host.querySelector('.acct-warn:not([hidden])') && s.pending;
+
+  const row = make(doc, 'div', 'acct-row acct-profile');
+  const name = s.username ?? '';
+  row.append(make(doc, 'span', 'acct-avatar', name.charAt(0).toUpperCase()));
+  row.lastElementChild?.setAttribute('aria-hidden', 'true');
+  const who = make(doc, 'span', 'acct-who');
+  // Signed in with no level: no copy here, and the cloud has not answered.
+  who.append(make(doc, 'b', 'acct-name', name), make(doc, 'small', 'acct-line', p ? accountLine(s) : "Your levels haven't loaded yet."));
+  const out = key(doc, asked ? 'Sign out anyway' : 'Sign out', 'signout', false);
+  const seg = make(doc, 'div', 'seg acct-seg');
+  seg.append(out);
+  row.append(who, seg);
+  const warn = make(doc, 'p', 'panenote acct-warn', SIGN_OUT_WARNING);
+  if (!asked) warn.setAttribute('role', 'alert');   // shown in place of an action, so it is read out as it appears
+  warn.hidden = !asked;
+  out.addEventListener('click', () => {
     if (play.status().pending && warn.hidden) {
       warn.hidden = false;
-      btn.textContent = 'Sign out anyway';
+      out.textContent = 'Sign out anyway';
       return;
     }
     play.signOut();
     on.onSignOut();
   });
+
+  if (p) {
+    const d = p.current ? p.current.difficulty : on.difficulty;
+    const level = make(doc, 'div', 'acct-level');
+    level.append(make(doc, 'p', 'acct-lvl', `Level ${p.level}`), make(doc, 'p', 'acct-lvl-line', `${DIFFICULTY_NAMES[d]} difficulty`));
+    host.replaceChildren(row, warn, level);
+    return { ready: true, start: `${p.current ? 'Continue' : 'Play'} level ${p.level}` };
+  }
+  // Signed in with nothing to deal from: this device has no copy and the cloud has not answered.
+  // Drawn again after each Try again that fails, and read out each time, so the tap is answered.
+  const note = make(doc, 'p', 'panenote acct-retry', 'Check your connection, then try again.');
+  note.setAttribute('role', 'alert');
+  const retry = key(doc, 'Try again', 'retry', true);
+  retry.addEventListener('click', on.onRetry);
+  host.replaceChildren(row, warn, note, wrap(doc, retry));
+  return { ready: false, start: '' };
+}
+
+/** The row an accent key of the Levels side sits in. */
+function wrap(doc: Document, btn: HTMLElement): HTMLElement {
+  const row = make(doc, 'div', 'acct-act');
+  row.append(btn);
+  return row;
 }
 
 /** Render the sign-in form into `host`. One form serves both Sign in and Create an account;
@@ -157,31 +191,6 @@ export function renderSignIn(host: HTMLElement, play: AccountPlay, on: { onDone:
       (code === 'invalid' || code === 'taken' ? user : pass).focus();
     }
   });
-}
-
-/** Render the Levels side of the New game dialog into `host`: the level to play and where the
- * account stands, or a way in. Returns what the dialog's Start button says, and whether it can.
- * @param on
- *   difficulty: the setting, for a level not yet started; a started level keeps its own. */
-export function renderLevelChoice(host: HTMLElement, play: ChoicePlay, on: { difficulty: Difficulty; onSignIn: () => void; onRetry: () => void; }): { ready: boolean; start: string; } {
-  const doc = host.ownerDocument;
-  const s = play.status();
-  const p = play.progress();
-  if (p) {
-    const d = p.current ? p.current.difficulty : on.difficulty;
-    host.replaceChildren(make(doc, 'p', 'acct-lvl', `Level ${p.level}`),
-      make(doc, 'p', 'acct-lvl-line', `${points(p.points)} · ${DIFFICULTY_NAMES[d]}`));
-    return { ready: true, start: `Play level ${p.level}` };
-  }
-  // Signed in with nothing to deal from: this device has no copy and the cloud has not answered.
-  const { row, btn, note } = s.signedIn
-    ? accountRow(doc, make(doc, 'span', 'acct-name', 'Levels'), "Your levels haven't loaded yet. Check your connection, then try again.", 'Try again')
-    : accountRow(doc, make(doc, 'span', 'acct-name', 'Levels'), PITCH, 'Sign in');
-  // Drawn again after each Try again that fails, and read out each time, so the tap is answered.
-  if (s.signedIn) note.setAttribute('role', 'alert');
-  btn.addEventListener('click', s.signedIn ? on.onRetry : on.onSignIn);
-  host.replaceChildren(row);
-  return { ready: false, start: 'Play level' };
 }
 
 /** Make the win card a level's score card: "Level N complete" over the breakdown, played a line

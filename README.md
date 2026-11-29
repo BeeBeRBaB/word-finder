@@ -28,9 +28,10 @@ hidden across, down, diagonally and backwards. Drag across a word to find it.
 
 - **600 subjects in 25 categories.** Each subject has its own word list, and the game
   steers you towards subjects and words you haven't seen yet, so it keeps feeling new.
-- **Levels and points.** Sign in with a username and password to play an endless run of
-  levels on easy, normal or hard. Points add up for each word, for streaks and for speed,
-  and your progress follows you to any device. Random play never needs an account.
+- **Levels and points.** Tap Levels in the dock and sign in with a username and password to
+  play an endless run of levels on easy, normal or hard. Points add up for each word, for
+  streaks and for speed, and your progress follows you to any device. Random play never needs
+  an account.
 - **Art for every subject.** Each subject gets its own animated scene of its icons, behind
   the whole screen, in one colour or in full colour. Or choose another animated background such as Snowfall,
   Galaxy or Koi.

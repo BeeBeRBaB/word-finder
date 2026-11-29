@@ -298,75 +298,91 @@ test('New game works at once after the pane supersedes a one-click deal still lo
 });
 
 /** The real dialog, rebuilt by a second makePicker with a stand-in Levels side, so picker.ts
- * is tested in the page's own markup and CSS. Its tests are DEV, for /src/picker.ts. */
-async function levelsPicker(page: import('@playwright/test').Page, o: { enabled?: boolean; mode?: string; ready?: boolean; fail?: boolean; } = {}) {
+ * is tested in the page's own markup and CSS. The dock's Category and Levels keys are its openers.
+ * Its tests are DEV, for /src/picker.ts. */
+async function levelsPicker(page: import('@playwright/test').Page, o: { enabled?: boolean; side?: string; ready?: boolean; fail?: boolean; atStake?: boolean; } = {}) {
   await openBoard(page, '/?seed=1&subject=nature/birds');
-  await page.evaluate(async ({ enabled = true, mode = 'levels', ready = true, fail = false }) => {
+  await page.evaluate(async ({ enabled = true, side = 'levels', ready = true, fail = false, atStake = false }) => {
     const url = '/src/picker.ts';
     const { makePicker } = await import(url);
     const old = (document.getElementById('picker') as HTMLElement);
     const root = (old.cloneNode(true) as HTMLElement);
-    root.querySelector('#picker-mode')?.remove();
     root.querySelector('#picker-level')?.remove();
     old.replaceWith(root);
     const w = (window as any);
-    Object.assign(w, { log: [], mode, ready, fail, enabled });
+    Object.assign(w, { log: [], ready, fail, enabled });
     const q = (id: string) => root.querySelector('#' + id);
     w.p2 = makePicker({ root, heading: q('picker-title'), select: q('picker-select'), warning: q('picker-warning'),
       error: q('picker-error'), start: q('picker-start'), cancel: q('picker-cancel'),
       categories: [{ id: 'nature', name: 'Nature' }], isUnavailable: () => false, isComplete: () => false,
       onStart: async (id: string) => { w.log.push(['random', id]); },
+      opener: document.getElementById('catbtn'),
       levels: {
-        enabled: () => w.enabled, getMode: () => w.mode,
-        setMode: (m: string) => { w.log.push(['setMode', m]); w.mode = m; },
+        enabled: () => w.enabled, opener: document.getElementById('levelbtn'),
         render: (host: HTMLElement) => {
           host.textContent = 'Level 12';
-          if (!w.ready && !w.noButton) { const b = document.createElement('button'); b.type = 'button'; b.textContent = 'Try again'; host.append(b); }
-          return { ready: w.ready, start: w.ready ? 'Play level 12' : 'Play level' };
+          if (!w.ready && !w.noButton) {
+            const b = document.createElement('button');
+            b.type = 'button'; b.className = 'acct-go'; b.dataset.act = 'retry'; b.textContent = 'Try again';
+            host.append(b);
+          }
+          return { ready: w.ready, start: w.ready ? 'Play level 12' : '' };
         },
         onLevel: async () => { w.log.push(['level']); if (w.fail) throw new Error('offline'); },
       } });
-    w.p2.open(false);
+    w.p2.open(atStake, side);
   }, o);
 }
 const picks = (page: import('@playwright/test').Page) => page.evaluate(() => (window as any).log);
 
-test('the Levels side takes the category\'s place, and Start plays the level', DEV, async ({ page }) => {
+test('the Levels key opens the dialog titled Levels, in the category\'s place, and Start plays the level', DEV, async ({ page }) => {
   await levelsPicker(page);
-  const mode = page.locator('#picker-mode');
-  await expect(mode).toBeVisible();
-  await expect(mode.getByRole('button', { name: 'Levels' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('#picker-title')).toHaveText('Levels');
+  await expect(page.locator('#pickercard')).toHaveAccessibleName('Levels');
   await expect(page.locator('#picker-select')).toBeHidden();
   await expect(page.locator('label[for="picker-select"]')).toBeHidden();
   await expect(page.locator('#picker-level')).toHaveText('Level 12');
+  await expect(page.locator('#levelbtn')).toHaveAttribute('aria-expanded', 'true');
+  await expect(page.locator('#catbtn')).toHaveAttribute('aria-expanded', 'false');
   await expect(page.locator('#picker-start')).toHaveText('Play level 12');
   await page.locator('#picker-start').click();
   await expect(page.locator('#picker')).toBeHidden();
   expect(await picks(page)).toEqual([['level']]);
+  await expect(page.locator('#levelbtn')).toBeFocused();
+  await expect(page.locator('#levelbtn')).toHaveAttribute('aria-expanded', 'false');
 });
 
-test('Random brings the category back, and the side chosen is remembered', DEV, async ({ page }) => {
-  await levelsPicker(page);
-  await page.locator('#picker-mode').getByRole('button', { name: 'Random' }).click();
-  await expect(page.locator('#picker-mode').getByRole('button', { name: 'Random' })).toHaveAttribute('aria-pressed', 'true');
+test('the Category key opens the category list only, titled New game', DEV, async ({ page }) => {
+  await levelsPicker(page, { side: 'category' });
+  await expect(page.locator('#picker-title')).toHaveText('New game');
   await expect(page.locator('#picker-level')).toBeHidden();
+  await expect(page.locator('#picker-select')).toBeVisible();
+  await expect(page.locator('#catbtn')).toHaveAttribute('aria-expanded', 'true');
+  await expect(page.locator('#levelbtn')).toHaveAttribute('aria-expanded', 'false');
   await expect(page.locator('#picker-start')).toHaveText('Start');
   await expect(page.locator('#picker-start')).toBeDisabled();
   await page.locator('#picker-select').selectOption('nature');
   await page.locator('#picker-start').click();
-  expect(await picks(page)).toEqual([['setMode', 'random'], ['random', 'nature']]);
+  expect(await picks(page)).toEqual([['random', 'nature']]);
+  await expect(page.locator('#catbtn')).toBeFocused();
+  // Then the Levels key: the dialog on its other side.
+  await page.evaluate(() => (window as any).p2.open(false, 'levels'));
+  await expect(page.locator('#picker-title')).toHaveText('Levels');
+  await expect(page.locator('#picker-select')).toBeHidden();
 });
 
-test('a Levels side that cannot start yet keeps Start off until it is redrawn ready', DEV, async ({ page }) => {
-  await levelsPicker(page, { ready: false });
-  await expect(page.locator('#picker-start')).toHaveText('Play level');
-  await expect(page.locator('#picker-start')).toBeDisabled();
+test('a Levels side with nothing to start has no Start and no warning until it is redrawn ready', DEV, async ({ page }) => {
+  await levelsPicker(page, { ready: false, atStake: true });
+  await expect(page.locator('#picker-start')).toBeHidden();
+  await expect(page.locator('#picker-warning')).toBeHidden();
+  await expect(page.locator('#picker-level .acct-go')).toHaveText('Try again');
   await page.evaluate(() => { const w = (window as any); w.ready = true; w.p2.refresh(); });
   await expect(page.locator('#picker-start')).toBeEnabled();
   await expect(page.locator('#picker-start')).toHaveText('Play level 12');
+  await expect(page.locator('#picker-warning')).toBeVisible();
 });
 
-test('focus inside the Levels pane survives a redraw: to its new button, else to Start, else to the heading', DEV, async ({ page }) => {
+test('focus inside the Levels pane survives a redraw: to the key that does the same, else to Start, else to the heading', DEV, async ({ page }) => {
   await levelsPicker(page, { ready: false });
   const retry = page.locator('#picker-level').getByRole('button', { name: 'Try again' });
   await retry.focus();
@@ -385,9 +401,9 @@ test('focus inside the Levels pane survives a redraw: to its new button, else to
   await expect(page.locator('#picker-title')).toBeFocused();
 });
 
-test('without accounts there is no Levels side, whatever was chosen before', DEV, async ({ page }) => {
-  await levelsPicker(page, { enabled: false, mode: 'levels' });
-  await expect(page.locator('#picker-mode')).toBeHidden();
+test('without accounts there is no Levels side, whichever key asked', DEV, async ({ page }) => {
+  await levelsPicker(page, { enabled: false, side: 'levels' });
+  await expect(page.locator('#picker-title')).toHaveText('New game');
   await expect(page.locator('#picker-level')).toBeHidden();
   await expect(page.locator('#picker-select')).toBeVisible();
   await expect(page.locator('#picker-start')).toHaveText('Start');
@@ -400,8 +416,9 @@ test('a level that cannot load keeps the dialog open and says so', DEV, async ({
   await expect(page.locator('#picker')).toBeVisible();
   await expect(page.locator('#picker-start')).toBeEnabled();
   await expect(page.locator('#picker-start')).toBeFocused();   // to try again
-  // Switching side clears the message.
-  await page.locator('#picker-mode').getByRole('button', { name: 'Random' }).click();
+  // Opened again, on either side, the message is gone.
+  await page.locator('#picker-cancel').click();
+  await page.evaluate(() => (window as any).p2.open(false, 'category'));
   await expect(page.locator('#picker-error')).toBeHidden();
 });
 

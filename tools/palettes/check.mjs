@@ -15,7 +15,7 @@ function tokens(theme, mode) {
 }
 const KEYS = { bg: '--bg', surface: '--surface', border: '--border', text: '--text', strong: '--text-strong', muted: '--muted',
   label: '--label', hint: '--hint', accent: '--accent', accentText: '--accent-text', accentInk: '--accent-ink', sel: '--pill-sel',
-  foundText: '--found-text', edge: '--edge' };
+  foundText: '--found-text', edge: '--edge', wash: '--accent-wash' };
 const hex = h => { h = h.replace('#', ''); if (h.length === 3) h = [...h].map(c => c + c).join(''); return [0, 2, 4].map(i => parseInt(h.slice(i, i + 2), 16)); };
 const parse = c => c.startsWith('#') ? [...hex(c), 1] : c.match(/[\d.]+/g).map(Number);
 const over = (fg, bg) => { const [r, g, b, a] = parse(fg), B = parse(bg); return [r * a + B[0] * (1 - a), g * a + B[1] * (1 - a), b * a + B[2] * (1 - a), 1]; };
@@ -37,6 +37,8 @@ for (const t of THEMES) for (const m of ['light', 'dark']) {
     // --edge outlines the selects, the Settings rows, the tiles and the fields, so it must stand out
     // from the card and the ground.
     ['edge/surface', parse(p.edge), S, 3], ['edge/bg', parse(p.edge), B, 3],
+    // The Levels avatar's initial, on the accent wash over the dialog's card.
+    ['accentText on the accent wash', parse(p.accentText), over(p.wash, p.surface), 4.5],
     // A surface key is a 10% wash of the text over the surface (--key).
     ['strong on a surface key', parse(p.strong), over(`rgba(${parse(p.text).slice(0, 3).join(',')},.1)`, p.surface), 4.5],
     ...p.pills.map((c, i) => [`foundText on pill${i + 1}`, parse(p.foundText), over(c, p.surface), 4.5]),

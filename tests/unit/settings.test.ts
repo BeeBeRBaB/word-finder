@@ -8,7 +8,6 @@ test('a first visit gets the defaults', () => {
   assert.equal(DEFAULTS.art, 'drift');
   assert.equal(DEFAULTS.board, 'auto');
   assert.equal(DEFAULTS.difficulty, 'normal');
-  assert.equal(DEFAULTS.play, 'random', 'levels are opt-in');
   assert.equal(DEFAULTS.bgmode, 'theme', 'each theme brings its own background');
 });
 
@@ -38,12 +37,13 @@ test('a record from before the mode keeps a background the player picked', () =>
   assert.deepEqual([old.bgmode, old.art, old.sound], ['manual', 'snow', false]);
 });
 
-test('the New game side is remembered, and only random or levels', () => {
+test('the retired New game side (Random | Levels) loads harmlessly and is dropped', () => {
   const store = memStore();
-  makeSettings({ store }).set('play', 'levels');
-  assert.equal(makeSettings({ store }).get().play, 'levels');
-  assert.deepEqual(CHOICES.play, ['random', 'levels']);
-  assert.equal(normalizeSettings({ play: 'daily' }).play, 'random');
+  store.setItem(SETTINGS_KEY, JSON.stringify({ play: 'levels', sound: false }));
+  const got = makeSettings({ store }).get();
+  assert.equal('play' in got, false);
+  assert.equal(got.sound, false, 'the rest of the record stands');
+  assert.equal('play' in CHOICES, false);
 });
 
 // The Icons switch is gone (icons are always in their own colours): a record from before it drops

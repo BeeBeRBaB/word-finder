@@ -10,17 +10,16 @@ export const SETTINGS_KEY = 'wordfinder-settings-v1';
 const LEGACY_AUTO_KEY = 'wordfinder-autonext';
 
 /** bgmode: how the background is chosen (backgrounds.ts resolveBackground); art is Manual's pick.
- * play: the side of New game last chosen. It has no Settings control.
  * style: how found words and the cards are drawn (STYLES), or Random, which picks one per deal. */
 export type Settings = {bgmode:'theme'|'random'|'manual', art:string, board:'auto'|'compact'|'full',
   difficulty:'normal'|'easy'|'hard', letters:'normal'|'large', motion:'system'|'reduce',
-  sound:boolean, vibrate:boolean, reveal:boolean, autoNext:boolean, play:'random'|'levels',
+  sound:boolean, vibrate:boolean, reveal:boolean, autoNext:boolean,
   style:'beads'|'glass'|'tiles'|'random'};
 export type SettingsStore = Pick<Storage,'getItem'|'setItem'>;
 
 export const DEFAULTS: Readonly<Settings> = Object.freeze({
   bgmode: 'theme', art: 'drift', board: 'auto', difficulty: 'normal', letters: 'normal', motion: 'system',
-  sound: true, vibrate: true, reveal: true, autoNext: true, play: 'random', style: 'beads',
+  sound: true, vibrate: true, reveal: true, autoNext: true, style: 'beads',
 });
 
 /** The allowed values of each multiple-choice setting, default first. */
@@ -28,7 +27,7 @@ export const CHOICES = Object.freeze({
   bgmode: ['theme', 'random', 'manual'], art: BACKGROUNDS.map(b => b.id),
   board: ['auto', 'compact', 'full'],
   difficulty: ['normal', 'easy', 'hard'], letters: ['normal', 'large'], motion: ['system', 'reduce'],
-  play: ['random', 'levels'], style: ['beads', 'glass', 'tiles', 'random'],
+  style: ['beads', 'glass', 'tiles', 'random'],
 });
 const FLAGS = ['sound', 'vibrate', 'reveal', 'autoNext'];
 

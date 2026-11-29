@@ -346,7 +346,7 @@ body{position:fixed;inset:0;width:100%;height:100%;container:page/size}
    page's content and over the body's ground; a module fills its host, so it needs a box even while empty. */
 #bg{position:fixed;inset:0;pointer-events:none;overflow:hidden;z-index:-1}
 
-/* The title card: the badge beside the category (or "Level N"), the name and the pips, on every shape.
+/* The title card: the badge beside the category (and a level's "Level N" tag), the name and the pips, on every shape.
    A fixed height in portrait, so the name keeps one line and gives up its end (ellipsis) before that. */
 #hdr,#side,#dock{background-color:var(--surface);border-radius:var(--float-r);box-sizing:border-box;box-shadow:var(--card-shadow)}
 #hdr{grid-area:hdr;min-width:0;height:var(--hdr-h);display:flex;align-items:center;padding:0 16px 0 9px}
@@ -360,6 +360,11 @@ body{position:fixed;inset:0;width:100%;height:100%;container:page/size}
 /* Shrinkable, or its ellipsis never engages. Empty at first paint, before boot resolves a subject. */
 #category{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-family:var(--display);font-weight:700;font-size:13px;line-height:15px;color:var(--label)}
 #category:empty{display:none}
+/* A level's number, a small accent pill after the category: it never shrinks, so the category gives
+   up its end first, and its line is the category's, so the name under it stays put. */
+#leveltag{flex:none;margin-left:6px;padding:0 7px;border-radius:999px;background:var(--accent);color:var(--accent-ink);
+  font-family:var(--display);font-weight:700;font-size:11px;line-height:15px;white-space:nowrap}
+#leveltag[hidden]{display:none}
 /* overflow clips at the padding box, so 4px of padding keeps the name's descenders; the margin
    gives the height back. */
 #subject{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding-bottom:4px;margin-bottom:-4px;
@@ -377,6 +382,7 @@ body{position:fixed;inset:0;width:100%;height:100%;container:page/size}
   #badge{width:38px;height:38px}
   #badge svg{width:26px;height:26px}
   #category{font-size:12px;line-height:14px}
+  #leveltag{line-height:14px}
   #subject{font-size:17px;line-height:20px}
   #pips{margin-top:3px}
 }
@@ -445,19 +451,19 @@ body{position:fixed;inset:0;width:100%;height:100%;container:page/size}
 
 /* Keys: flat, with no ring or lip. The accent keys carry the actions; the surface keys the rest, on a
    wash of the text colour. The dock's keys are drawn by the dock's rules. A press shrinks a key a touch. */
-:is(#winbtn,#picker-start,#toast-undo,.sc-go,.acct-submit,.seg button[aria-pressed="true"]){
+:is(#winbtn,#picker-start,#toast-undo,.sc-go,.acct-submit,.acct-go,.seg button[aria-pressed="true"]){
   border:none;background:var(--accent);color:var(--accent-ink)}
 :is(#picker-cancel,.seg button:not([aria-pressed="true"])){
   border:none;background:var(--key);color:var(--text-strong)}
-:is(#winbtn,#picker-start,#toast-undo,.sc-go,.acct-submit,#picker-cancel,.seg button){
+:is(#winbtn,#picker-start,#toast-undo,.sc-go,.acct-submit,.acct-go,#picker-cancel,.seg button){
   font-family:var(--display);font-weight:700;transition:transform .08s ease-out}
 #dock > button{transition:transform .08s ease-out}
 /* Weightless, so a disabled or busy key's own cursor wins; a disabled key doesn't press. */
-:where(#dock > button,#winbtn,#picker-start,#toast-undo,.sc-go,.acct-submit,#picker-cancel,.seg button){cursor:pointer}
-:is(#dock > button,#winbtn,#picker-start,#toast-undo,.sc-go,.acct-submit,#picker-cancel,.seg button):active:not(:disabled,[aria-disabled="true"]){
+:where(#dock > button,#winbtn,#picker-start,#toast-undo,.sc-go,.acct-submit,.acct-go,#picker-cancel,.seg button){cursor:pointer}
+:is(#dock > button,#winbtn,#picker-start,#toast-undo,.sc-go,.acct-submit,.acct-go,#picker-cancel,.seg button):active:not(:disabled,[aria-disabled="true"]){
   transform:scale(.96)}
-/* The dock: every control in one floating capsule, each a glyph over a short label, New game a round
-   accent key raised in the middle. The bar's top padding is the room the raised key takes, so it
+/* The dock: every control in one floating capsule, each a glyph over a short label (Hint, Category,
+   New game, Levels, Settings), New game a round accent key raised in the middle. The bar's top padding is the room the raised key takes, so it
    never runs over the words. */
 #bar{grid-area:bar;display:flex;min-width:0;height:var(--bar-h);box-sizing:border-box;padding-top:14px;align-self:end}
 #dock{flex:1;display:flex;justify-content:space-around;align-items:flex-end;min-width:0;padding:5px 6px}
@@ -469,6 +475,14 @@ body{position:fixed;inset:0;width:100%;height:100%;container:page/size}
 #dock #newbtn .ico{width:52px;height:52px;margin-top:-18px;border-radius:50%;background:var(--accent);color:var(--accent-ink);box-shadow:0 0 0 4px var(--surface)}
 #dock #newbtn .ico svg{width:28px;height:28px;stroke-width:2.6}
 .keylabel{max-width:100%;overflow:hidden;text-overflow:ellipsis}
+/* Levels is off until levels are on offer: the key's display above would beat its hidden attribute. */
+#dock > button[hidden]{display:none}
+/* Five labels on a phone under 375px wide: a size smaller, and the dock's own padding given to the
+   keys, or Category and New game run together. */
+@media (max-width:374px) and (aspect-ratio < 27/25){
+  #dock{padding-left:2px;padding-right:2px}
+  #dock > button{font-size:11px;line-height:13px}
+}
 /* Nothing left to reveal: the key keeps its place, so the others stay put. */
 #reveal[disabled]{visibility:hidden}
 @media (max-height:600px) and (aspect-ratio < 27/25){
@@ -1040,7 +1054,7 @@ label[for="picker-select"]{display:block;font-family:var(--display);font-weight:
 }
 /* End level score card */
 /* Account */
-/* account.ts's Account section in Settings and its sign-in form. */
+/* account.ts's Levels side of the New game dialog (the profile and the level) and its sign-in form. */
 .acct-row{display:flex;align-items:center;justify-content:space-between;gap:12px}
 .acct-who{min-width:0;font-size:15px;line-height:1.3;color:var(--text)}
 .acct-name{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -1065,17 +1079,31 @@ b.acct-name{color:var(--text-strong)}
   font-weight:700;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
 /* Busy reads in the submit label, not by dimming: .6 took some looks' text under 3:1. */
 .acct-form[aria-busy="true"] .acct-submit,.acct-form button[aria-disabled="true"]{cursor:progress}
-/* The Levels side of New game: the level to play over the account's points and difficulty. */
-.acct-lvl{margin:0;font-family:var(--display);font-weight:700;font-size:22px;line-height:1.2;color:var(--text-strong)}
-.acct-lvl-line{margin:2px 0 0;font-size:14.5px;color:var(--muted)}
+/* The Levels side: the profile (a round initial, the username over its points and saving, Sign
+   out), then the level to play, large, over its difficulty. Signed out, a pitch over Sign in. */
+.acct-profile{gap:12px;text-align:left}
+.acct-profile .acct-who{flex:1}
+.acct-avatar{flex:none;display:grid;place-items:center;width:44px;height:44px;border-radius:50%;background:var(--accent-wash);
+  color:var(--accent-text);font-family:var(--display);font-weight:700;font-size:20px;line-height:1}
+#picker-level .acct-warn{margin:10px 0 0;text-align:left}
+.acct-level{margin-top:16px;padding-top:16px;border-top:1px solid var(--hairline)}
+.acct-lvl{margin:0;font-family:var(--display);font-weight:700;font-size:34px;line-height:1.1;color:var(--text-strong);letter-spacing:-.01em}
+.acct-lvl-line{margin:4px 0 0;font-size:14.5px;color:var(--muted)}
+.acct-pitch{margin:0 auto 18px;max-width:320px;font-size:15px;line-height:1.45;color:var(--text);text-wrap:balance}
+.acct-retry{margin:14px 0 12px}
+.acct-act{display:flex;justify-content:center}
+.acct-go{min-height:44px;padding:12px 22px;border-radius:var(--radius-ctl);font-size:15px}
 /* End account */
 /* Levels */
-#picker-mode{margin:0 0 18px}
 #picker-level{margin:0 0 20px}
-#picker-level .acct-who{text-align:left}
-/* Room for Random | Levels on a short landscape phone, with Cancel and Start still in the card. */
+/* A short landscape phone: the profile and the level, with Cancel and Start still in the card. */
 @media (max-height:420px){
-  #picker-mode,#picker-level{margin-bottom:8px}
+  #picker-level{margin-bottom:8px}
+  /* The level beside its difficulty, on one line. */
+  .acct-level{display:flex;justify-content:center;align-items:baseline;flex-wrap:wrap;column-gap:10px;margin-top:8px;padding-top:6px}
+  .acct-lvl{font-size:24px}
+  .acct-lvl-line{margin:0}
+  .acct-pitch{margin-bottom:10px}
 }
 /* While the win card is a level's, the score card replaces the plain card's shape, message and buttons. */
 #wincard[data-level] #solved,#wincard[data-level] #winmsg,#wincard[data-level] #winstats,

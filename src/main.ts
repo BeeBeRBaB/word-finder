@@ -26,7 +26,7 @@ import { retryingImport } from './importer.js';
 // network and cannot fail on its own.
 import 'virtual:lazy-chunks';
 import { makeLevelPlay, levelPuzzle, replaySelections } from './levelplay.js';
-import { renderAccount, renderSignIn, renderLevelChoice, showLevelWin, clearLevelWin } from './account.js';
+import { renderSignIn, renderLevels, showLevelWin, clearLevelWin } from './account.js';
 
 import type { Puzzle, Selection } from './puzzle.js';
 import type { Preset } from './layout.js';
@@ -240,9 +240,12 @@ function showBadge(): void {
 }
 addEventListener('online', () => { if (!badge.firstChild) { badgeFor = ''; showBadge(); } });
 
-/** The title card's label line: the level's number on a level, else the subject's category. */
+/** The title card's label line: the subject's category and, on a level, a "Level N" tag after it. */
+const levelTag = must('leveltag');
 function showCategory(): void {
-  els.category.textContent = levelBoard ? `Level ${levelBoard.level}` : categoryName;
+  els.category.textContent = categoryName;
+  levelTag.textContent = levelBoard ? `Level ${levelBoard.level}` : '';
+  levelTag.hidden = !levelBoard;
 }
 
 /** Time the level on screen. Finds the account already has for it go back on the board, and
@@ -266,8 +269,8 @@ function startLevel(deal: Deal): void {
  * solve to count and a score card to show. */
 function completeLevel(deal: Deal, won: boolean): void {
   const finished = play.finish();
-  // A sync can complete it with Settings open, whose Account line then waits on this save.
-  if (finished) void finished.saved.then(renderAccountSection);
+  // A sync can complete it with Levels open, whose saving line then waits on this save.
+  if (finished) void finished.saved.then(accountChanged);
   if (won) return;
   progress.addSolve();
   if (finished) showLevelCard(finished, deal.level, paneOpen());
@@ -547,6 +550,8 @@ async function dealLevel(stillWanted: () => boolean = () => true): Promise<boole
 // What New game and Settings cover: inert while either is open, as their aria-modal says, so
 // Tab and a screen reader stay inside the pane.
 const behindPanes = [els.app, els.win, must('toast')];
+// The dock's Levels key: the account's level once it is known, hidden while levels are off.
+const levelKey = must('levelbtn'), levelKeyLabel = (levelKey.querySelector('.keylabel') as HTMLElement);
 // newGame rejects when a category cannot be fetched; the picker catches that to keep
 // itself open, so the rejection must survive rather than being swallowed here.
 const picker = makePicker({
@@ -566,12 +571,12 @@ const picker = makePicker({
   opener: must('catbtn'),
   levels: {
     enabled: () => play.enabled,
-    getMode: () => cfg.get().play,
-    setMode: (m) => cfg.set('play', m),
-    render: (host) => renderLevelChoice(host, play, {
+    opener: levelKey,
+    render: (host) => renderLevels(host, play, {
       difficulty: cfg.get().difficulty,
-      onSignIn: () => openSignIn(true),
+      onSignIn: openSignIn,
       onRetry: () => { void play.sync().then(afterSync); },
+      onSignOut: signedOut,
     }),
     onLevel: async () => { if (await dealLevel() === null) throw new Error('signed out'); },
   },
@@ -594,13 +599,21 @@ function anchorPane(pane: HTMLElement): void {
     else { pane.dataset.rise = ''; pane.style.paddingBottom = (innerHeight - r.top + 8) + 'px'; }
   }
 }
-function openPicker(): void {
+/** New game, on its category list or, from the Levels key, on the account and its level. */
+function openPicker(side: 'category'|'levels' = 'category'): void {
   hideToast();   // an Undo must never restore over a board dealt from the pane
   quickGen++;    // nor a one-click deal still loading land over it
   cancelAutoNext();
   dealGen++;
   anchorPane(els.picker);
-  picker.open(progressAtStake());
+  picker.open(progressAtStake(), side);
+}
+function openLevels(): void {
+  // A save that failed is tried again when the player looks. One merely waiting is not: it goes when
+  // the level is left or the page hidden, and a deal from here is what hears its answer.
+  const st = play.status();
+  if (st.signedIn && st.error) void play.sync().then(afterSync);
+  openPicker('levels');
 }
 /** Whether a new deal would throw finds away: those on the board showing or, with none showing,
  * those in a save still waiting for the network. A level keeps its finds when left. */
@@ -611,7 +624,8 @@ function progressAtStake(): boolean {
   return !!saved && saved.found.length > 0 && saved.found.length < saved.count
     && !play.resumable(saved.subjectId, saved.seed, saved.size);
 }
-must('catbtn').addEventListener('click', openPicker);
+must('catbtn').addEventListener('click', () => openPicker());
+levelKey.addEventListener('click', openLevels);
 // ---- The win card's countdown ----
 const winnext = must('winnext'), wincount = must('wincount'), winbtn = must('winbtn');
 const wincard = must('wincard'), wintitle = must('wintitle');
@@ -846,7 +860,8 @@ const themeColorMeta = document.querySelector('meta[name="theme-color"]');
 const settings = must('settings');
 // Safari there never offers to install, so Settings says how until it is installed.
 must('settings-install').hidden = STANDALONE !== false;
-const settingsPane = makePane({ root: settings, heading: must('settings-title'), opener: els.appearance, behind: behindPanes, onClose: paneClosed });
+// Its Sign in page opens from the Levels key, which then reads expanded and takes focus back.
+const settingsPane = makePane({ root: settings, heading: must('settings-title'), opener: [els.appearance, levelKey], behind: behindPanes, onClose: paneClosed });
 const leastBox = (must('settings-least-box') as HTMLInputElement);
 // Vibration is a no-op where unsupported (iOS Safari, most desktops); do not offer it there.
 if (!('vibrate' in navigator)) must('settings-vibrate').hidden = true;
@@ -1007,41 +1022,49 @@ const lookPage = makeSubpage({
   onOpen: fillPreviews, focus: () => lookTiles.querySelector('input:checked'),
 });
 // ---- The account ----
-const accountHost = must('settings-account'), signInHost = must('signin-form');
-// Sign in from New game's Levels side goes back to New game once signed in.
-let signInFromPicker = false;
-// The Account section's button is redrawn with it, so the page looks it up each time.
+// The account lives in the Levels dialog; its Sign in page is a page of Settings, opened from there.
+const signInHost = must('signin-form');
+// Signing in from Levels goes back to Levels once signed in, unless Settings was closed meanwhile.
+let signInFromLevels = false;
+// The Levels side's Sign in key is in a dialog that is closed while the page shows, so the page has
+// no row of its own; Back goes back to Levels.
 const signInPage = makeSubpage({
-  card: must('settingscard'), page: must('settings-signinpage'), row: () => accountHost.querySelector('.acct-seg button'),
+  card: must('settingscard'), page: must('settings-signinpage'), row: () => null,
   back: must('signin-back'), name: 'signin',
   onOpen: () => { renderSignIn(signInHost, play, { onDone: signedIn }); },
   focus: () => signInHost.querySelector('input'),
+  onBack: () => { closeSettings(); openLevels(); },
 });
-/** The Account section, redrawn whenever the account or its saving changes. Focus on its
- * button stays on the button that replaces it. */
-function renderAccountSection(): void {
-  accountHost.hidden = !play.enabled;
-  if (!play.enabled) return;
-  const had = accountHost.contains(document.activeElement);
-  renderAccount(accountHost, play, { onSignIn: () => signInPage.open(), onSignOut: signedOut });
-  if (had) (accountHost.querySelector('button') as HTMLElement|null)?.focus({ preventScroll: true });
+/** The Levels key's label: the account's level once it is known, else "Levels". Its accessible name
+ * is the label, so a voice command for what shows works (WCAG 2.5.3). */
+function syncLevelKey(): void {
+  levelKey.hidden = !play.enabled;
+  const s = play.status();
+  const text = s.signedIn && s.level ? `Level ${s.level}` : 'Levels';
+  levelKeyLabel.textContent = text;
+  levelKey.setAttribute('aria-label', text);
 }
-/** Settings, at its sign-in page. */
-function openSignIn(fromPicker: boolean): void {
-  openSettings();
-  signInFromPicker = fromPicker;
+/** The account or its saving changed: the Levels key and an open Levels dialog follow it. */
+function accountChanged(): void {
+  syncLevelKey();
+  picker.refresh();
+}
+/** Settings, at its sign-in page, opened from Levels. */
+function openSignIn(): void {
+  openSettings(levelKey);
+  signInFromLevels = true;
   signInPage.open();
 }
 function signedIn(): void {
-  afterSync();   // New game may have opened over the sign-in while it was in flight
-  if (signInFromPicker) { closeSettings(); openPicker(); return; }   // closing clears the flag
+  afterSync();   // Levels may have opened over the sign-in while it was in flight
+  if (signInFromLevels) { closeSettings(); openLevels(); return; }   // closing clears the flag
   signInPage.close();
 }
 /** The board stays, as an ordinary one; a level's score card goes with the account. */
 function signedOut(): void {
   if (levelBoard) letLevelGo('');
   if (wincard.dataset.level) hideWin();
-  renderAccountSection();
+  accountChanged();
 }
 /** After the account's progress changed under the board: link the board to the level it is,
  * pick up finds another device made on it, or let it go once the account is past it.
@@ -1079,33 +1102,29 @@ function letLevelGo(why: string): void {
   if (why) showToast(why, false);
 }
 function afterSync(): void {
-  reconcileLevel();   // first: it can bank a level, which the two below then show
-  renderAccountSection();
-  picker.refresh();
+  reconcileLevel();   // first: it can bank a level, which the Levels key and dialog then show
+  accountChanged();
 }
-function openSettings(): void {
+/** @param from the key it opens from: the Levels key for its Sign in page */
+function openSettings(from: HTMLElement = els.appearance): void {
   cancelAutoNext();
   dealGen++;
   picker.close();
   bgPage.close(false);
   lookPage.close(false);
   signInPage.close(false);
-  signInFromPicker = false;
+  signInFromLevels = false;
   syncSettings();
-  renderAccountSection();
-  // Progress this device has not got online yet is tried again when the player looks.
-  const st = play.status();
-  if (st.signedIn && (st.pending || st.error)) void play.sync().then(afterSync);
   anchorPane(settings);
-  settingsPane.open();
+  settingsPane.open(from);
 }
 function closeSettings(): void {
   if (!settingsPane.isOpen()) return;
   bgPage.close(false);
   lookPage.close(false);
   signInPage.close(false);
-  // A sign-in still in flight lands in Settings, not by reopening New game.
-  signInFromPicker = false;
+  // A sign-in still in flight lands quietly, not by reopening Levels.
+  signInFromLevels = false;
   settingsPane.close();
 }
 els.appearance.addEventListener('click', () => {
@@ -1175,8 +1194,6 @@ must('settings-close').addEventListener('click', closeSettings);
 must('bg-close').addEventListener('click', closeSettings);
 must('theme-close').addEventListener('click', closeSettings);
 must('signin-close').addEventListener('click', closeSettings);
-// Back to the Account section: signing in from there stays in Settings.
-must('signin-back').addEventListener('click', () => { signInFromPicker = false; });
 must('settings-back').addEventListener('click', closeSettings);
 settings.addEventListener('click', (e) => { if (e.target === settings) closeSettings(); });
 document.addEventListener('keydown', (e) => {
@@ -1299,7 +1316,7 @@ async function restore(saved: import('./storage.js').SaveData, stillWanted: () =
   if (level) startLevel(level);
 }
 
-renderAccountSection();
+syncLevelKey();
 // The account's progress, once the cloud has answered; and again whenever the device is back online.
 void booted.then(afterSync);
 window.addEventListener('online', () => {

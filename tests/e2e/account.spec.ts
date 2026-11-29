@@ -3,79 +3,102 @@ import { openBoard, DEV } from './helpers.js';
 
 import type { Page } from '@playwright/test';
 
-// account.ts on its own: each test mounts it in a host inside the open Settings card, in place of
-// the game's own Account section, against a stand-in for levelplay.ts that records what it was asked.
-// Every test is DEV: it imports /src/account.ts into the page, which only the dev server serves.
+// account.ts on its own: each test mounts it in a host in an open dialog, the Levels side under the
+// New game dialog's heading and the sign-in form in the Settings card, against a stand-in for
+// levelplay.ts that records what it was asked. Every test is DEV: it imports /src/account.ts into the
+// page, which only the dev server serves.
 test.use({ serviceWorkers: 'block' });
 
-/** @param what 'account' or 'signin' */
-async function mount(page: Page, status: object, what: string) {
+/** @param what 'levels' or 'signin' */
+async function mount(page: Page, status: object, what: string, progress: object|null = null) {
   await page.goto('/?seed=1&subject=nature/birds');
-  await page.click('#appearance');
-  await page.evaluate(async ({ status, what }) => {
+  await page.click(what === 'levels' ? '#catbtn' : '#appearance');
+  await page.evaluate(async ({ status, what, progress }) => {
     const url = '/src/account.ts';
     const m = await import(url);
     const w = (window as any);
     w.calls = [];
-    let s: any = status;
+    let s: any = status, p: any = progress;
     w.next = null;   // the error the next sign-in throws, or null to succeed
     w.gate = null;   // a promise the next sign-in waits on
-    const attempt = (kind: string) => async (u: string, p: string) => {
-      w.calls.push([kind, u, p]);
+    const attempt = (kind: string) => async (u: string, pw: string) => {
+      w.calls.push([kind, u, pw]);
       if (w.gate) await w.gate;
       if (w.next) { const e = Object.assign(new Error(w.next.message), { code: w.next.code }); throw e; }
       return { uid: 'uid-1', username: u };
     };
+    // As levelplay.ts: no progress without a session, though the device keeps its copy.
     const play = {
-      status: () => s,
+      status: () => s, progress: () => (s.signedIn ? p : null),
       signIn: attempt('signIn'), signUp: attempt('signUp'),
       signOut: () => { w.calls.push(['signOut']); s = { ...s, signedIn: false }; },
     };
-    const host = document.createElement('section');
+    const host = document.createElement(what === 'levels' ? 'div' : 'section');
     host.id = 'acct-host';
-    host.className = 'panegroup';
-    document.getElementById('settings-account')?.remove();
-    document.getElementById('settings-body')?.prepend(host);
-    // Drawn again, as a sync landing does, optionally with a new status.
-    w.redraw = (next: any) => {
+    if (what === 'levels') document.querySelector('#pickercard h2')?.after(host);
+    else document.getElementById('settings-body')?.prepend(host);
+    // Drawn again, as a sync landing does, optionally with a new status and progress.
+    w.redraw = (next: any, nextProgress: any) => {
       if (next) s = next;
-      m.renderAccount(host, play, { onSignIn: () => w.calls.push(['onSignIn']), onSignOut: () => w.calls.push(['onSignOut']) });
+      if (nextProgress !== undefined) p = nextProgress;
+      w.result = m.renderLevels(host, play, { difficulty: 'easy', onSignIn: () => w.calls.push(['onSignIn']),
+        onRetry: () => w.calls.push(['onRetry']), onSignOut: () => w.calls.push(['onSignOut']) });
     };
-    if (what === 'account') w.redraw();
+    if (what === 'levels') w.redraw();
     else m.renderSignIn(host, play, { onDone: (a: any) => w.calls.push(['onDone', a.username]) });
-  }, { status, what });
+  }, { status, what, progress });
 }
 
 const calls = (page: Page) => page.evaluate(() => (window as any).calls);
+const result = (page: Page) => page.evaluate(() => (window as any).result);
 const OUT = { signedIn: false, username: null, level: 0, points: 0, pending: false, error: null };
 const IN = { signedIn: true, username: 'ana_reads', level: 12, points: 4210, pending: false, error: null };
+const PROGRESS = { seed: 7, level: 12, points: 4210, history: [], current: null };
 
-test('signed out, the Account section offers Sign in', DEV, async ({ page }) => {
-  await mount(page, OUT, 'account');
+test('signed out, Levels pitches them and offers Sign in as its accent key, with nothing to start', DEV, async ({ page }) => {
+  await mount(page, OUT, 'levels', PROGRESS);
   const host = page.locator('#acct-host');
-  await expect(host.getByRole('heading', { name: 'Account' })).toBeVisible();
-  await expect(host).toContainText('Numbered puzzles that keep your points on any device.');
+  await expect(host).toContainText('Numbered puzzles that get harder as you go. Your level and points follow you to any device.');
+  await expect(host.locator('.acct-lvl')).toHaveCount(0);
+  await expect(host.locator('.acct-go')).toHaveText('Sign in');
+  expect(await result(page)).toEqual({ ready: false, start: '' });
   await host.getByRole('button', { name: 'Sign in' }).click();
   expect(await calls(page)).toEqual([['onSignIn']]);
 });
 
-test('signed in, it names the account and where it stands, and signs out', DEV, async ({ page }) => {
-  await mount(page, IN, 'account');
+test('signed in, Levels shows the profile over the level to play next, at the difficulty setting', DEV, async ({ page }) => {
+  await mount(page, IN, 'levels', PROGRESS);
   const host = page.locator('#acct-host');
-  await expect(host).toContainText('ana_reads');
-  await expect(host).toContainText('Level 12 · 4,210 points · saved');
+  await expect(host.locator('.acct-avatar')).toHaveText('A');
+  await expect(host.locator('.acct-avatar')).toHaveAttribute('aria-hidden', 'true');
+  await expect(host.locator('.acct-name')).toHaveText('ana_reads');
+  await expect(host.locator('.acct-line')).toHaveText('4,210 points · saved');
+  await expect(host.locator('.acct-lvl')).toHaveText('Level 12');
+  await expect(host.locator('.acct-lvl-line')).toHaveText('Easy difficulty');
+  expect(await result(page)).toEqual({ ready: true, start: 'Play level 12' });
+  // Sign out is the one button, and a surface key: Start is the dialog's accent key.
+  await expect(host.getByRole('button')).toHaveCount(1);
+  await expect(host.locator('.acct-go')).toHaveCount(0);
   await host.getByRole('button', { name: 'Sign out' }).click();
   expect(await calls(page)).toEqual([['signOut'], ['onSignOut']]);
 });
 
+test('a level already started is continued at its own difficulty, and one point is singular', DEV, async ({ page }) => {
+  const current = { level: 3, subject: 'nature/birds', difficulty: 'hard', events: [], elapsedMs: 0 };
+  await mount(page, { ...IN, points: 1 }, 'levels', { ...PROGRESS, level: 3, points: 1, current });
+  await expect(page.locator('#acct-host .acct-line')).toHaveText('1 point · saved');
+  await expect(page.locator('#acct-host .acct-lvl-line')).toHaveText('Hard difficulty');
+  expect(await result(page)).toEqual({ ready: true, start: 'Continue level 3' });
+});
+
 test('a 20-character username is cut short rather than running under Sign out', DEV, async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 568 });
-  await mount(page, { ...IN, username: 'mmmmmmmmmmmmmmmmmmmm', pending: true }, 'account');
+  await mount(page, { ...IN, username: 'mmmmmmmmmmmmmmmmmmmm', pending: true }, 'levels', PROGRESS);
   await page.locator('#acct-host').getByRole('button', { name: 'Sign out' }).click();   // the wider "Sign out anyway"
   // Text overflowing its box does not move the box, so clipping is what keeps it off the button.
   const m = await page.evaluate(() => {
-    const name = (document.querySelector('.acct-name') as HTMLElement);
-    const btn = (document.querySelector('.acct-seg button') as HTMLElement);
+    const name = (document.querySelector('#acct-host .acct-name') as HTMLElement);
+    const btn = (document.querySelector('#acct-host .acct-seg button') as HTMLElement);
     return { right: name.getBoundingClientRect().right, left: btn.getBoundingClientRect().left, btnRight: btn.getBoundingClientRect().right,
       contained: name.scrollWidth <= name.clientWidth || getComputedStyle(name).overflowX === 'hidden' };
   });
@@ -85,28 +108,44 @@ test('a 20-character username is cut short rather than running under Sign out', 
 });
 
 test('signing out with progress not saved online asks once more', DEV, async ({ page }) => {
-  await mount(page, { ...IN, pending: true, error: 'offline' }, 'account');
+  await mount(page, { ...IN, pending: true, error: 'offline' }, 'levels', PROGRESS);
   const host = page.locator('#acct-host');
-  await expect(host).toContainText('Level 12 · 4,210 points · offline, saved here');
+  await expect(host.locator('.acct-line')).toHaveText('4,210 points · offline, saved here');
   await host.getByRole('button', { name: 'Sign out' }).click();
-  await expect(host).toContainText("Your latest progress isn't saved online yet.");
-  expect(await calls(page)).toEqual([]);
-  // A sync landing meanwhile redraws the section: the question stands, and its line moves on.
-  await page.evaluate((st) => (window as any).redraw(st), { ...IN, level: 13, pending: true, error: 'offline' });
-  await expect(host.locator('.acct-line')).toHaveText('Level 13 · 4,210 points · offline, saved here');
   await expect(host.getByRole('alert')).toHaveText("Your latest progress isn't saved online yet. Signing out here loses it.");
+  expect(await calls(page)).toEqual([]);
+  // A sync landing meanwhile redraws the side: the question stands, and the rest moves on.
+  await page.evaluate(({ st, p }) => (window as any).redraw(st, p), { st: { ...IN, level: 13, points: 4300, pending: true, error: 'offline' }, p: { ...PROGRESS, level: 13, points: 4300 } });
+  await expect(host.locator('.acct-line')).toHaveText('4,300 points · offline, saved here');
+  await expect(host.locator('.acct-lvl')).toHaveText('Level 13');
+  await expect(host.locator('.acct-warn')).toBeVisible();
   await host.getByRole('button', { name: 'Sign out anyway' }).click();
   expect(await calls(page)).toEqual([['signOut'], ['onSignOut']]);
 });
 
 test('once the progress is saved, a redraw drops the warning and Sign out signs out', DEV, async ({ page }) => {
-  await mount(page, { ...IN, pending: true, error: 'offline' }, 'account');
+  await mount(page, { ...IN, pending: true, error: 'offline' }, 'levels', PROGRESS);
   const host = page.locator('#acct-host');
   await host.getByRole('button', { name: 'Sign out' }).click();
   await page.evaluate((st) => (window as any).redraw(st), IN);
-  await expect(host.getByRole('alert')).toBeHidden();
+  await expect(host.locator('.acct-warn')).toBeHidden();
   await host.getByRole('button', { name: 'Sign out', exact: true }).click();
   expect(await calls(page)).toEqual([['signOut'], ['onSignOut']]);
+});
+
+test('signed in with no progress to deal from, it says so and offers to try again as its accent key', DEV, async ({ page }) => {
+  await mount(page, IN, 'levels', null);
+  const host = page.locator('#acct-host');
+  await expect(host.locator('.acct-line')).toHaveText("Your levels haven't loaded yet.");
+  // An alert, so the line is read out again each time a Try again fails and draws it anew.
+  await expect(host.getByRole('alert')).toHaveText('Check your connection, then try again.');
+  expect(await result(page)).toEqual({ ready: false, start: '' });
+  await expect(host.locator('.acct-go')).toHaveText('Try again');
+  await host.getByRole('button', { name: 'Try again' }).click();
+  expect(await calls(page)).toEqual([['onRetry']]);
+  const b = await host.getByRole('button', { name: 'Try again' }).boundingBox();
+  expect(b && b.height).toBeGreaterThanOrEqual(44);
+  await expect(host.getByRole('button', { name: 'Sign out' })).toBeVisible();
 });
 
 test('the form signs in with what was typed, and Enter submits it', DEV, async ({ page }) => {
@@ -184,65 +223,6 @@ test('every control is a 44px touch target, and the fields are 16px so iOS does 
   for (const f of await page.evaluate(() => [...document.querySelectorAll('#acct-host input')].map(el => [getComputedStyle(el).touchAction, getComputedStyle(el).userSelect]))) {
     expect(f).toEqual(['manipulation', 'text']);
   }
-});
-
-/** Mount the Levels side of New game under the open dialog's heading. */
-async function mountChoice(page: Page, status: { signedIn: boolean; }, progress: object|null) {
-  await page.goto('/?seed=1&subject=nature/birds');
-  await page.click('#catbtn');
-  await page.evaluate(async ({ status, progress }) => {
-    const url = '/src/account.ts';
-    const m = await import(url);
-    const w = (window as any);
-    w.calls = [];
-    const host = document.createElement('div');
-    host.id = 'lv-host';
-    document.querySelector('#pickercard h2')?.after(host);
-    // As levelplay.ts: no progress without a session, though the device keeps its copy.
-    const play = { status: () => status, progress: () => (status.signedIn ? progress : null) };
-    w.result = m.renderLevelChoice(host, play, { difficulty: 'easy', onSignIn: () => w.calls.push(['onSignIn']), onRetry: () => w.calls.push(['onRetry']) });
-  }, { status, progress });
-}
-
-const result = (page: Page) => page.evaluate(() => (window as any).result);
-const PROGRESS = { seed: 7, level: 12, points: 4210, history: [], current: null };
-
-test('New game shows the level to play next, at the difficulty setting', DEV, async ({ page }) => {
-  await mountChoice(page, IN, PROGRESS);
-  const host = page.locator('#lv-host');
-  await expect(host.locator('.acct-lvl')).toHaveText('Level 12');
-  await expect(host.locator('.acct-lvl-line')).toHaveText('4,210 points · Easy');
-  expect(await result(page)).toEqual({ ready: true, start: 'Play level 12' });
-  await expect(host.getByRole('button')).toHaveCount(0);
-});
-
-test('a level already started keeps its own difficulty, and one point is singular', DEV, async ({ page }) => {
-  const current = { level: 3, subject: 'nature/birds', difficulty: 'hard', events: [], elapsedMs: 0 };
-  await mountChoice(page, IN, { ...PROGRESS, level: 3, points: 1, current });
-  await expect(page.locator('#lv-host .acct-lvl-line')).toHaveText('1 point · Hard');
-  expect(await result(page)).toEqual({ ready: true, start: 'Play level 3' });
-});
-
-test('signed out, the Levels side offers Sign in and cannot start', DEV, async ({ page }) => {
-  await mountChoice(page, OUT, PROGRESS);
-  const host = page.locator('#lv-host');
-  await expect(host).toContainText('Numbered puzzles that keep your points on any device.');
-  await expect(host.locator('.acct-lvl')).toHaveCount(0);
-  expect(await result(page)).toEqual({ ready: false, start: 'Play level' });
-  await host.getByRole('button', { name: 'Sign in' }).click();
-  expect(await calls(page)).toEqual([['onSignIn']]);
-});
-
-test('signed in with no progress to deal from, it says so and offers to try again', DEV, async ({ page }) => {
-  await mountChoice(page, IN, null);
-  const host = page.locator('#lv-host');
-  // An alert, so the line is read out again each time a Try again fails and draws it anew.
-  await expect(host.getByRole('alert')).toHaveText("Your levels haven't loaded yet. Check your connection, then try again.");
-  expect(await result(page)).toEqual({ ready: false, start: 'Play level' });
-  await host.getByRole('button', { name: 'Try again' }).click();
-  expect(await calls(page)).toEqual([['onRetry']]);
-  const b = await host.getByRole('button', { name: 'Try again' }).boundingBox();
-  expect(b && b.height).toBeGreaterThanOrEqual(44);
 });
 
 test('the score card footnote is the account\'s new total', DEV, async ({ page }) => {

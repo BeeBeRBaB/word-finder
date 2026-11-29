@@ -26,9 +26,9 @@ async function solve(page: Page): Promise<void> {
 }
 
 // Both panes say aria-modal; Tab used to walk out of them onto the board's controls behind.
-test('Tab stays inside Settings and New game while they are open', async ({ page }) => {
+test('Tab stays inside Settings, New game and Levels while they are open', async ({ page }) => {
   await page.goto('/?seed=1&subject=nature/birds');
-  for (const opener of ['#appearance', '#catbtn']) {
+  for (const opener of ['#appearance', '#catbtn', '#levelbtn']) {
     await page.locator(opener).click();
     for (let i = 0; i < 30; i++) {
       await page.keyboard.press('Tab');
@@ -303,12 +303,12 @@ test('Reveal, sound, vibrate and motion toggles take effect and persist', async 
   await expect(page.locator('#settings-motion-box')).toBeChecked();
 });
 
-test('the Settings button is a gear, and Settings has Account, Look, Game and Feedback sections', async ({ page }) => {
+test('the Settings button is a gear, and Settings has Look, Game and Feedback sections (the account is in Levels)', async ({ page }) => {
   await page.goto('/?seed=1&subject=nature/birds');
   await page.waitForSelector('#letters .cell');
   await expect(page.locator('#appearance svg')).toBeVisible();
   await page.locator('#appearance').click();
-  await expect(page.locator('#settings .panesection:visible')).toHaveText(['Account', 'Look', 'Game', 'Feedback']);
+  await expect(page.locator('#settings .panesection:visible')).toHaveText(['Look', 'Game', 'Feedback']);
 });
 
 test('Settings fits a laptop without scrolling, and is a full-screen page with Back on a phone', async ({ page }) => {

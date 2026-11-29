@@ -1,16 +1,20 @@
-// The category dialog. Owns no game state: it reports a chosen category id and lets
-// main.ts decide what that means.
+// The New game dialog, on one of two sides: the category list (the dock's Category key) or Levels,
+// the account and its level (the Levels key). Owns no game state: it reports a chosen category id,
+// or that the level was asked for, and lets main.ts decide what that means.
 import { makePane } from './pane.js';
 
 import type { Category } from './catalog.js';
-export type PlayMode = 'random'|'levels';
-/** The Levels side, offered while `enabled()`: `render` fills its pane and says what Start
- * reads; `onLevel` deals the level. Its failures are handled like a category's. */
-export type LevelSide = {enabled:() => boolean, getMode:() => PlayMode, setMode:(m:PlayMode) => void,
-  render:(host:HTMLElement) => {ready:boolean, start:string}, onLevel:() => Promise<void>};
+export type Side = 'category'|'levels';
+/** The Levels side, offered while `enabled()`: `render` fills its pane and says what Start reads
+ * and whether there is a level to start; `onLevel` deals the level. Its failures are handled like a
+ * category's. */
+export type LevelSide = {enabled:() => boolean, render:(host:HTMLElement) => {ready:boolean, start:string},
+  onLevel:() => Promise<void>, opener?:HTMLElement};
 
 /**
- * @param deps `behind` is the page under the dialog, inert while it is open; `onClose` runs once it closes.
+ * @param deps `opener` is the Category key and `levels.opener` the Levels key, each marked expanded
+ *   while it has the dialog open; `behind` is the page under the dialog, inert while it is open;
+ *   `onClose` runs once it closes.
  */
 export function makePicker({ root, heading, select, warning, error, start, cancel, categories, isUnavailable, isComplete, onStart, opener, levels, behind = [], onClose }: {
 root: HTMLElement; heading: HTMLElement; select: HTMLSelectElement; warning: HTMLElement; error: HTMLElement;
@@ -35,38 +39,24 @@ opener?: HTMLElement; levels?: LevelSide; behind?: HTMLElement[]; onClose?: () =
     select.appendChild(o);
   }
 
-  // Random | Levels, under the heading, and the Levels pane in the category's place. Built
-  // here so the markup holds only what every game shows.
+  // The Levels pane, in the category's place. Built here so the markup holds only what every game
+  // shows.
   const doc = root.ownerDocument;
-  const seg = doc.createElement('div');
-  seg.className = 'seg';
-  seg.id = 'picker-mode';
-  seg.setAttribute('role', 'group');
-  seg.setAttribute('aria-label', 'Game');
-  for (const [mode, text] of [['random', 'Random'], ['levels', 'Levels']]) {
-    const b = doc.createElement('button');
-    b.type = 'button';
-    b.dataset.mode = mode;
-    b.textContent = text;
-    seg.append(b);
-  }
-  heading.after(seg);
   const pane = doc.createElement('div');
   pane.id = 'picker-level';
   error.before(pane);
-  // Shown and hidden by style throughout: .seg and the category label set display, which
+  // Shown and hidden by style throughout: the category label and the buttons set display, which
   // would beat the hidden attribute.
   const field = select.parentElement, label = select.labels?.[0];
-  let levelReady = false;
-  seg.style.display = pane.style.display = 'none';
+  pane.style.display = 'none';
+  let side: Side = 'category', levelReady = false, atStake = false;
 
-  const onLevels = (): boolean => !!levels && levels.enabled() && levels.getMode() === 'levels';
+  const onLevels = (): boolean => side === 'levels' && !!levels && levels.enabled();
 
-  /** Show the side the player last chose; Random whenever levels are unavailable. */
+  /** Show the side the dialog was opened on: the category list, or the account and its level. */
   function showSide(): void {
-    seg.style.display = levels && levels.enabled() ? '' : 'none';
     const lv = onLevels();
-    for (const b of seg.querySelectorAll('button')) b.setAttribute('aria-pressed', String((b.dataset.mode === 'levels') === lv));
+    heading.textContent = lv ? 'Levels' : 'New game';
     for (const el of [field, label]) if (el) el.style.display = lv ? 'none' : '';
     pane.style.display = lv ? '' : 'none';
     if (lv && levels) {
@@ -75,8 +65,14 @@ opener?: HTMLElement; levels?: LevelSide; behind?: HTMLElement[]; onClose?: () =
       start.textContent = r.start;
     } else {
       pane.replaceChildren();
+      levelReady = false;
       start.textContent = 'Start';
     }
+    // No level to deal: no Start, and the side's own button (Sign in, Try again) is the accent
+    // key. Nothing to deal is nothing to lose, so no warning either.
+    const startable = !lv || levelReady;
+    start.style.display = startable ? '' : 'none';
+    warning.style.display = atStake && startable ? '' : 'none';
   }
 
   // True while a deal is in flight. Without it, Start twice deals two puzzles, and
@@ -90,7 +86,7 @@ opener?: HTMLElement; levels?: LevelSide; behind?: HTMLElement[]; onClose?: () =
     if (!on) syncDisabled();
   }
 
-  const modal = makePane({ root, heading, opener, behind, onClose });
+  const modal = makePane({ root, heading, opener: [opener, levels?.opener].filter((o): o is HTMLElement => !!o), behind, onClose });
   const close = () => { if (!pending) modal.close(); };
 
   // Derived from main.ts's shared failure record on every call, never tracked here, so
@@ -120,18 +116,24 @@ opener?: HTMLElement; levels?: LevelSide; behind?: HTMLElement[]; onClose?: () =
     }
   }
 
-  function open(inProgress: boolean): void {
+  /** @param inProgress a deal would throw away finds; @param on the side to show, Levels only
+   *   while levels are on offer */
+  function open(inProgress: boolean, on: Side = 'category'): void {
     // Reset on every open. Choosing a category is an act, not a setting: a remembered
     // choice would silently narrow every later game to it. (Least-seen IS a setting, which
     // is why it lives in Settings rather than here.)
+    side = on;
+    atStake = inProgress;
     select.value = '';
     labelOptions();
     showSide();
     syncDisabled();
-    warning.style.display = inProgress ? '' : 'none';
     error.hidden = true;
-    modal.open();
+    modal.open(onLevels() ? levels?.opener : opener);
   }
+
+  /** The button focus lands on when the Start it would have gone back to is not there. */
+  const fallback = (): HTMLElement => (start.hasAttribute('disabled') || start.style.display === 'none' ? heading : start);
 
   /** @param chosen the category; unused on the Levels side */
   async function deal(chosen: string, label: string): Promise<void> {
@@ -153,21 +155,13 @@ opener?: HTMLElement; levels?: LevelSide; behind?: HTMLElement[]; onClose?: () =
       if (!lv && select.value === chosen) select.value = '';   // not a choice made while it loaded
       setBusy(false);
       // Disabling Start for the deal dropped focus out of the dialog. Back on Start to try the
-      // level again, else on the heading: focusing the select opens it on an iPhone.
-      ((start.hasAttribute('disabled') ? heading : start) as HTMLElement).focus({ preventScroll: true });
+      // level again, else on the side's own key (Sign in, once a session lapsed), else on the
+      // heading: focusing the select opens it on an iPhone.
+      ((lv && !levelReady ? pane.querySelector('.acct-go') : null) as HTMLElement|null ?? fallback()).focus({ preventScroll: true });
       // A short screen scrolls the card: keep the message and the buttons under it in view.
       start.scrollIntoView({ block: 'nearest' });
     }
   }
-
-  seg.addEventListener('click', (e) => {
-    const b = e.target instanceof Element ? e.target.closest('button[data-mode]') : null;
-    if (!b || !levels || pending) return;
-    levels.setMode(((b as HTMLElement).dataset.mode as PlayMode));
-    error.hidden = true;
-    showSide();
-    syncDisabled();
-  });
 
   select.addEventListener('change', syncDisabled);
   // The label from `categories`, not from the option's text: labelOptions() may have
@@ -182,18 +176,24 @@ opener?: HTMLElement; levels?: LevelSide; behind?: HTMLElement[]; onClose?: () =
 
   /** Redraw the Levels pane and the offered categories, as when the account or the network
    * has changed. A failed deal's message goes with what it was about: any, back `online`;
-   * a level's, once the pane reads differently. Focus inside the pane moves to its new
-   * button, else to Start, else to the heading, never to the page. */
+   * a level's, once the pane reads differently. Focus inside the pane stays on the key that does
+   * what it did (Sign out on Sign out), else moves to the pane's accent key, else to Start, else
+   * to the heading, never to the page. */
   function refresh(online: boolean = false): void {
     if (!modal.isOpen() || pending) return;
-    const had = pane.contains(doc.activeElement), was = pane.textContent;
+    const active = doc.activeElement;
+    const had = pane.contains(active), was = pane.textContent;
+    const act = had && active instanceof HTMLElement ? active.dataset.act : undefined;
     showSide();
     syncDisabled();
     if (online || pane.textContent !== was) error.hidden = true;
     if (!had) return;
-    const next = pane.querySelector('button') ?? (start.hasAttribute('disabled') ? heading : start);
-    (next as HTMLElement).focus();
+    const next = (act ? pane.querySelector(`[data-act="${act}"]`) : null) ?? pane.querySelector('.acct-go') ?? fallback();
+    (next as HTMLElement).focus({ preventScroll: true });
   }
 
-  return { open, close, refresh, isOpen: modal.isOpen };
+  /** @returns the side showing, while open */
+  const showing = (): Side|null => (modal.isOpen() ? (onLevels() ? 'levels' : 'category') : null);
+
+  return { open, close, refresh, isOpen: modal.isOpen, showing };
 }

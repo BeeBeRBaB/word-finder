@@ -113,3 +113,13 @@ test('a re-rendered row is looked up each time and never bound; focus can be pic
   sp2.close();
   assert.equal(focused, null);
 });
+
+test('a page opened from outside Settings can send Back elsewhere', () => {
+  const card = el('card'), page = el('page'), back = el('back');
+  let backs = 0;
+  const sp = makeSubpage(({ card, page, row: () => null, back, name: 'signin', onBack: () => backs++ } as any));
+  sp.open();
+  back.click();
+  assert.equal(backs, 1);
+  assert.equal(sp.isOpen(), true, 'onBack decides; the page stays until it closes it');
+});

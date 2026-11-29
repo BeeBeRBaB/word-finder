@@ -1,6 +1,7 @@
-// WCAG contrast of every text role on the score card (against the win card) and on the account
-// section and sign-in form (against the Settings card), and of the countdown bar against its
-// track (3:1, non-text), for each theme in each flavour. Exits 1 on any failure.
+// WCAG contrast of every text role on the score card (against the win card), on the Levels dialog
+// (against its card: signed in, signed out and with nothing loaded), on the sign-in form (against the
+// Settings card) and on the title card's level tag, and of the countdown bar against its track (3:1,
+// non-text), for each theme in each flavour. Exits 1 on any failure.
 //   npx tsx tools/levels-review/levels-contrast.mjs   (a Vite dev server: the page imports src/*.ts)
 import { chromium } from '@playwright/test';
 import { dev } from '../sims/site.mjs';
@@ -30,15 +31,28 @@ await page.evaluate(async () => {
   if (settings) settings.style.display = 'flex';
   const body = document.getElementById('settings-body');
   const status = { signedIn: true, username: 'ana', level: 3, points: 90, pending: false, error: null };
-  const play = { status: () => status, signIn: async () => ({ uid: '', username: '' }), signUp: async () => ({ uid: '', username: '' }), signOut() {} };
-  for (const id of ['acct-section', 'acct-page']) {
-    const host = document.createElement('section');
+  const progress = { v: 1, seed: 1, level: 3, points: 90, history: [], current: null };
+  /** @param {any} st @param {any} p */
+  const playOf = (st, p) => ({ status: () => st, progress: () => p, signIn: async () => ({ uid: '', username: '' }), signUp: async () => ({ uid: '', username: '' }), signOut() {} });
+  const play = playOf(status, progress);
+  const page = document.createElement('section');
+  page.id = 'acct-page';
+  page.className = 'panegroup';
+  body?.prepend(page);
+  acct.renderSignIn(page, play, { onDone() {} });
+  // The Levels dialog, three ways, in its own card.
+  const picker = document.getElementById('picker');
+  if (picker) picker.style.display = 'flex';
+  const pcard = document.getElementById('pickercard');
+  const on = { difficulty: 'normal', onSignIn() {}, onRetry() {}, onSignOut() {} };
+  for (const [id, st, p] of [['lv-in', status, progress], ['lv-out', { ...status, signedIn: false }, null], ['lv-none', status, null]]) {
+    const host = document.createElement('div');
     host.id = id;
-    host.className = 'panegroup';
-    body?.prepend(host);
+    pcard?.append(host);
+    acct.renderLevels(host, playOf(st, p), on);
   }
-  acct.renderAccount(/** @type {HTMLElement} */ (document.getElementById('acct-section')), play, { onSignIn() {}, onSignOut() {} });
-  acct.renderSignIn(/** @type {HTMLElement} */ (document.getElementById('acct-page')), play, { onDone() {} });
+  const tag = document.getElementById('leveltag');
+  if (tag) { tag.hidden = false; tag.textContent = 'Level 3'; }
   const err = /** @type {HTMLElement} */ (document.querySelector('.acct-err'));
   err.hidden = false;
   err.textContent = 'Wrong username or password.';
@@ -70,8 +84,17 @@ for (const mode of PREFS) for (const theme of THEMES) {
       next: cr(cs('#sc-pos .sc-go').color, cs('#sc-pos .sc-go').backgroundColor),
     };
     const pane = over(cs('#settingscard').backgroundColor, page);
+    const lv = over(cs('#pickercard').backgroundColor, page);
+    const hdr = over(cs('#hdr').backgroundColor, page);
     Object.assign(text, {
-      acctName: cr(cs('#acct-section .acct-name').color, pane), acctLine: cr(cs('#acct-section .acct-line').color, pane),
+      acctName: cr(cs('#lv-in .acct-name').color, lv), acctLine: cr(cs('#lv-in .acct-line').color, lv),
+      avatar: cr(cs('#lv-in .acct-avatar').color, cs('#lv-in .acct-avatar').backgroundColor, lv),
+      signOut: cr(cs('#lv-in .acct-seg button').color, cs('#lv-in .acct-seg button').backgroundColor, lv),
+      level: cr(cs('#lv-in .acct-lvl').color, lv), levelLine: cr(cs('#lv-in .acct-lvl-line').color, lv),
+      pitch: cr(cs('#lv-out .acct-pitch').color, lv),
+      signIn: cr(cs('#lv-out .acct-go').color, cs('#lv-out .acct-go').backgroundColor, lv),
+      retryNote: cr(cs('#lv-none .acct-retry').color, lv),
+      levelTag: cr(cs('#leveltag').color, cs('#leveltag').backgroundColor, hdr),
       fieldLabel: cr(cs('#acct-page .panelabel').color, pane), note: cr(cs('#acct-page .panenote').color, pane),
       input: cr(cs('#acct-page input').color, cs('#acct-page input').backgroundColor, pane),
       error: cr(cs('#acct-page .acct-err').color, cs('#acct-page .acct-err').backgroundColor, pane),

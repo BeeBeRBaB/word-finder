@@ -4,11 +4,12 @@
 /** `card` holds the main page and every subpage; `name` is what card[data-page] says while open;
  * `onOpen` runs before the page shows, to fill it. `row` is a function when the row is
  * re-rendered: it is then looked up each time, and main.ts opens the page itself.
- * `focus` picks where focus lands instead of the current choice. */
+ * `focus` picks where focus lands instead of the current choice. `onBack`, where given, is what Back
+ * does instead of returning to the main page, as for a page opened from outside Settings. */
 export type SubpageEls = {card:HTMLElement, page:HTMLElement, row:HTMLElement|(() => HTMLElement|null), back:HTMLElement,
-  name:string, onOpen?:() => void, focus?:() => HTMLElement|null};
+  name:string, onOpen?:() => void, focus?:() => HTMLElement|null, onBack?:() => void};
 
-export function makeSubpage({ card, page, row, back, name, onOpen, focus }: SubpageEls) {
+export function makeSubpage({ card, page, row, back, name, onOpen, focus, onBack }: SubpageEls) {
   const rowEl = (): HTMLElement|null => (typeof row === 'function' ? row() : row);
   const isOpen = (): boolean => card.dataset.page === name;
 
@@ -36,6 +37,6 @@ export function makeSubpage({ card, page, row, back, name, onOpen, focus }: Subp
     row.setAttribute('aria-expanded', 'false');
     row.addEventListener('click', open);
   }
-  back.addEventListener('click', () => close());
+  back.addEventListener('click', () => { if (onBack) onBack(); else close(); });
   return { open, close, isOpen };
 }
