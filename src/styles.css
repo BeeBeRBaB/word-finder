@@ -272,6 +272,12 @@ html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);font-family:
 /* touch-action is not inherited, but a touch intersects it up the ancestor chain, so
    `none` above stopped iOS ever opening a <select>. Give the controls it back. */
 button,select,label{touch-action:manipulation;-webkit-user-select:auto;user-select:auto}
+/* iOS 26 lays out a Home Screen app a status bar short while the document is shorter than the
+   screen (WebKit 301108), leaving a band of --bg at the bottom; a document that tall gets the
+   full screen. 100lvh caps it where the inset is real, as on iOS 18, so nothing scrolls. */
+@media (display-mode:standalone){
+  html{min-height:min(100lvh,calc(100% + env(safe-area-inset-top)))}
+}
 /* A size container, so #app's landscape tracks size the board by the page's height (cqh). */
 body{position:fixed;inset:0;width:100%;height:100%;container:page/size}
 /* One ring for every control rather than per-element rules, so a keyboard reaches
