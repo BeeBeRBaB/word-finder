@@ -272,29 +272,42 @@ html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);font-family:
 /* touch-action is not inherited, but a touch intersects it up the ancestor chain, so
    `none` above stopped iOS ever opening a <select>. Give the controls it back. */
 button,select,label{touch-action:manipulation;-webkit-user-select:auto;user-select:auto}
-body{position:fixed;inset:0;width:100%;height:100%}
+/* A size container, so #app's landscape tracks size the board by the page's height (cqh). */
+body{position:fixed;inset:0;width:100%;height:100%;container:page/size}
 /* One ring for every control rather than per-element rules, so a keyboard reaches
    nothing that shows only the UA default against these colours. */
 :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-/* Set by the inline script in <head>, cleared once boot() has laid the board out.
-   Without it the shell paints in the wrong orientation with a 0-size grid. #bg too: an
+/* Set by the inline script in <head>, cleared once boot() has dealt the board.
+   Without it the shell paints an empty board and "Loading…" first. #bg too: an
    iPad Home Screen app holds it while its window grows, and iPadOS scales what shows. */
 :root[data-booting] #app,:root[data-booting] #bg{visibility:hidden}
-/* Set by applyLayout only when the board's legibility floor makes it larger than the
-   window. A readable board you can scroll beats an unreadable one that fits, and beats
-   overflow:hidden, which would put cells where nothing can reach them. */
-#app[data-scroll]{overflow:auto}
-#app{height:100%;display:grid;box-sizing:border-box;overflow:hidden;
+/* The layout is CSS alone: no script measures anything, so a resize or a turn runs none. main.ts sets
+   --n, the board's size, and --min-cell, its legibility floor. The board takes whatever the header
+   and the words leave, so a name on two lines or a longer list shrinks it rather than pushing words
+   off the screen. Where the floor wins, #app scrolls: a readable board you can scroll beats an
+   unreadable one that fits. 22px is the board's two 10px insets and its 1px border. */
+#app{--min-board:calc(var(--n,10) * var(--min-cell,16) * 1px + 22px);
+  /* The largest cell: a big monitor would otherwise deal letters the size of the rail's headings. */
+  --max-board:calc(var(--n,10) * 96px + 22px);
+  height:100%;display:grid;box-sizing:border-box;overflow:auto;
   padding:calc(10px + env(safe-area-inset-top)) calc(10px + env(safe-area-inset-right)) calc(10px + env(safe-area-inset-bottom)) calc(10px + env(safe-area-inset-left));
-  grid-template-columns:1fr;grid-template-areas:"hdr" "grid" "side";
-  justify-items:center;align-content:start;gap:10px}
-/* Rows are explicit so the header hugs its own height and the list takes the rest. The board and
-   the rail are centred as a pair: the rail is capped (layout.ts RAIL_MAX), so a wide window shares
-   its spare width on both sides rather than leaving it idle in the rail. `safe center`, never bare
-   `center`: the rail's floor (layout.ts MIN_SIDE) can make the tracks wider than a narrow window,
-   and bare `center` splits that overflow across both edges, where the start half is unreachable;
-   `safe` falls back to start, which can only overflow to the right, which IS scrollable. */
-#app[data-landscape]{grid-template-areas:"grid hdr" "grid side";grid-template-rows:min-content 1fr;align-content:start;justify-items:start;justify-content:safe center;column-gap:20px;row-gap:0}
+  grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(var(--min-board),1fr) auto;
+  grid-template-areas:"hdr" "stage" "side";align-content:start;gap:10px}
+/* Landscape from 27:25. The rail keeps a floor of two columns of the widest word list (352px: the
+   12 longest words of all 600 subjects peak at 312px, plus the card's padding) and a 500px cap,
+   past which a wider rail only widens the card around the same words. The board takes the
+   height, or what the rail's floor leaves of the width. The pair is centred: `safe center`, never
+   bare `center`, which splits an overflow across both edges where the start half is unreachable;
+   `safe` falls back to start, and the end is scrollable. */
+@media (min-aspect-ratio:27/25){
+  #app{--rail:352px;grid-template-areas:"stage hdr" "stage side";grid-template-rows:min-content 1fr;
+    grid-template-columns:max(var(--min-board),min(var(--max-board),100cqh - 20px - env(safe-area-inset-top) - env(safe-area-inset-bottom),100% - 20px - var(--rail))) minmax(var(--rail),500px);
+    justify-content:safe center;column-gap:20px;row-gap:0}
+}
+/* The board's area. A size container, so the board can be the largest square in it. The board takes
+   its top, so a tall phone's spare height sits between it and the words (where a background's hero
+   is placed: icon-swim.ts), centred across, `safe` so a board at its floor overflows to the end. */
+#stage{grid-area:stage;container:stage/size;min-width:0;min-height:0;display:grid;place-items:start safe center}
 /* The header stays on one line in BOTH orientations and the title truncates instead.
    Wrapping dropped the buttons to a second row, doubling the header to ~105px and pushing
    words off the bottom; vertical space is the scarce axis here. Portrait used to be
@@ -330,8 +343,8 @@ body{position:fixed;inset:0;width:100%;height:100%}
    just a phone. A name that does not fit takes a second line rather than an ellipsis. */
 #hdr{container:hdr/inline-size}
 /* Up to where every name fits on one line: the widest, 284px at the rail's 26px, beside 210px of
-   buttons and Glass's 46px of padding. In portrait the grid gives up what the second line adds
-   (layout.ts, `header`); in landscape the rail holds it. */
+   buttons and Glass's 46px of padding. In portrait the board gives up what the second line adds;
+   in landscape the rail holds it. */
 @container hdr (max-width:559px){
   #subject{white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}
 }
@@ -342,21 +355,25 @@ body{position:fixed;inset:0;width:100%;height:100%}
   #newbtn .when-wide{display:none}
   #app #newbtn{width:44px;padding:0;font-size:18px}
 }
-@container hdr (max-width:384px){
-  #app[data-landscape] #newbtn .when-wide{display:none}
-  #app[data-landscape] #newbtn{width:44px;padding:0;font-size:18px}
+@media (min-aspect-ratio:27/25){
+  @container hdr (max-width:384px){
+    #app #newbtn .when-wide{display:none}
+    #app #newbtn{width:44px;padding:0;font-size:18px}
+  }
+  #app #list{gap:4px 14px}
+  /* Words keep their size and give up vertical padding: 2px off each of 6 rows is 24px,
+     the difference between fitting an iPhone landscape and overflowing it. */
+  #app .w{padding-top:2px;padding-bottom:2px}
 }
-#app[data-landscape] #list{gap:4px 14px}
-/* Words keep their size and give up vertical padding: 2px off each of 6 rows is 24px,
-   the difference between fitting an iPhone landscape and overflowing it. */
-#app[data-landscape] .w{padding-top:2px;padding-bottom:2px}
-/* A rail tall enough for the words in one column (layout.ts oneColumn) sets them larger, to match
-   the board beside it. */
-#app[data-onecol] #list{gap:2px}
-#app[data-onecol] .w{font-size:23px;padding:5px 0 5px 24px}
-#app[data-onecol] .w::before{width:12px;height:12px;top:calc(50% - 6px)}
-#app[data-onecol] .w.done::after{left:24px}
-#app[data-onecol] #subject{font-size:26px}
+/* A rail tall enough for twelve words in one column (its header card, the list's header and a
+   40px row a word) sets them larger, to match the board beside it. */
+@media (min-aspect-ratio:27/25) and (min-height:650px){
+  #app #list{grid-template-columns:minmax(0,1fr);gap:2px}
+  #app .w{font-size:23px;padding:5px 0 5px 24px}
+  #app .w::before{width:12px;height:12px;top:calc(50% - 6px)}
+  #app .w.done::after{left:24px}
+  #app #subject{font-size:26px}
+}
 #hdr{grid-area:hdr;width:100%;display:flex;align-items:center;justify-content:space-between;gap:10px}
 /* The category (or "Level N") is a small word in the label colour above the name, so the subject
    name is the only large thing in the header. */
@@ -390,25 +407,37 @@ body{position:fixed;inset:0;width:100%;height:100%}
 #actions{display:flex;align-items:center;gap:8px}
 #appearance{flex:none;width:44px;height:44px;padding:0;display:flex;align-items:center;justify-content:center;border-radius:50%}
 #appearance svg{display:block;width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
-/* The border stays 1px in every theme: layout.ts reserves exactly 2px for it. A hairline, as the
-   board is a card like the header and the list. */
-#gridbox{grid-area:grid;position:relative;background:var(--surface);background-image:var(--board-texture);background-size:9px 9px;border:1px solid var(--hairline);border-radius:var(--radius-board);box-shadow:var(--card-shadow);
-  outline:var(--board-outline);outline-offset:var(--board-outline-offset);touch-action:none;cursor:pointer;flex:none}
+/* The largest square the stage holds, between the floor and the cap. Border-box, so the 1px hairline
+   is inside it: the cells sit 10px inside the border (main.ts PAD), so a cell is
+   (clientWidth - 20) / n, which hit-testing reads from here. An inline-size container, so what is
+   on the board sizes itself by its width (--cell). */
+#gridbox{position:relative;box-sizing:border-box;width:max(var(--min-board),min(var(--max-board),100cqw,100cqh));aspect-ratio:1;
+  container:board/inline-size;--pad:10px;--cell:calc((100cqw - 2 * var(--pad)) / var(--n,10));
+  background:var(--surface);background-image:var(--board-texture);background-size:9px 9px;border:1px solid var(--hairline);border-radius:var(--radius-board);box-shadow:var(--card-shadow);
+  outline:var(--board-outline);outline-offset:var(--board-outline-offset);touch-action:none;cursor:pointer}
 #pills,#fx{position:absolute;inset:0;pointer-events:none}
-#app[data-landscape] #side{display:flex;flex-direction:column}
+/* Confetti flies past the board: layout containment makes that ink overflow, so it never gives #app
+   a scrollbar (and the board a jolt as the scrollbar takes its width). */
+#fx{contain:layout}
+/* The letters, one per cell of an n x n grid, 10px inside the border. */
+#letters{position:absolute;inset:var(--pad);display:grid;
+  grid-template:repeat(var(--n,10),minmax(0,1fr)) / repeat(var(--n,10),minmax(0,1fr))}
+@media (min-aspect-ratio:27/25){
+  #app #side{display:flex;flex-direction:column}
+}
 /* Backgrounds (backgrounds.ts): #bg fills the page behind #app. z-index:-1 puts it under the
    page's content and over the body's ground; a module fills its host, so it needs a box even while empty. */
 #bg{position:fixed;inset:0;pointer-events:none;overflow:hidden;z-index:-1}
 #side{position:relative}
-/* Portrait: the list's row takes the spare height. */
-#app:not([data-landscape]){grid-template-rows:auto auto 1fr}
 /* The header and the word list are cards of the surface, like the board. In landscape they make one
    card down the rail: the header its top, the list the rest, as tall as its words. */
 #hdr,#side{background-color:var(--surface);border-radius:var(--radius-board);box-sizing:border-box}
 #hdr{padding:8px 8px 8px 14px}
 #side{padding:2px 14px 12px;align-self:start}
-#app[data-landscape] #hdr{border-radius:var(--radius-board) var(--radius-board) 0 0;padding:16px 12px 6px 20px}
-#app[data-landscape] #side{border-radius:0 0 var(--radius-board) var(--radius-board);padding:2px 20px 18px}
+@media (min-aspect-ratio:27/25){
+  #app #hdr{border-radius:var(--radius-board) var(--radius-board) 0 0;padding:16px 12px 6px 20px}
+  #app #side{border-radius:0 0 var(--radius-board) var(--radius-board);padding:2px 20px 18px}
+}
 /* The board and the words are clear glass: a light blur keeps the background's shapes, under the
    surface at the look's own share (--glass-board, --glass-list), the least that keeps their letters
    at AA over every background (tools/sims/backgrounds/glass.mjs). The header and the list's count
@@ -435,12 +464,21 @@ body{position:fixed;inset:0;width:100%;height:100%}
 }
 /* Pill colours are class-driven so they live in the theme's colours; as rgba literals in JS
    they were tuned for a dark surface and all but invisible on paper. The drag and a miss are
-   plain pills. */
-.pill{position:absolute;border-radius:var(--radius-pill);box-shadow:inset 0 0 0 1px var(--pill-edge)}
+   plain pills. view.ts gives a pill only its run in cells: the first cell (--x0, --y0), the length
+   (--len), the steps (--steps) and the angle (--a). Its box comes from the cell size, so a resize
+   moves nothing: --h tall at --thick of a cell, from half a bar before the first centre to half a
+   bar after the last, turning about the first. */
+.pill{position:absolute;border-radius:var(--radius-pill);box-shadow:inset 0 0 0 1px var(--pill-edge);
+  --h:calc(var(--cell) * var(--thick,.82));
+  left:calc(var(--pad) + (var(--x0,0) + .5) * var(--cell) - var(--h) / 2);
+  top:calc(var(--pad) + (var(--y0,0) + .5) * var(--cell) - var(--h) / 2);
+  width:calc(var(--len,0) * var(--cell) + var(--h));height:var(--h);
+  transform-origin:calc(var(--h) / 2) center;transform:rotate(calc(var(--a,0) * 1deg));
+  --bh:var(--h);--step:calc(var(--len,0) / max(var(--steps,0),1) * var(--cell))}
 .pill.sel{background:var(--pill-sel)}
 .pill.miss{background:var(--pill-miss)}
 /* A found word is strung as beads, one per letter, on a thread between the first and the last.
-   view.ts sets --step, the letter spacing along the pill, and --bh, its height; a bead is a circle
+   --step is the letter spacing along the pill and --bh its height; a bead is a circle
    of the pill's height, repeated every step from the first letter's centre. The colours are
    opaque, so a later word's beads cover an earlier one's where they cross. */
 .pill:is(.p1,.p2,.p3,.p4){border-radius:0;box-shadow:none;background:
@@ -455,7 +493,11 @@ body{position:fixed;inset:0;width:100%;height:100%}
 #pills .pill:is(.sel,.miss){background-color:var(--surface)}
 #pills .sel{background-image:linear-gradient(var(--pill-sel),var(--pill-sel))}
 #pills .miss{background-image:linear-gradient(var(--pill-miss),var(--pill-miss))}
-.cell{position:absolute;text-align:center;font-weight:700;color:var(--text-strong);pointer-events:none}
+/* A letter takes its cell's share of the board: .46 of it, or .58 under Large (main.ts sets
+   #app's data-letters). */
+.cell{position:relative;text-align:center;line-height:var(--cell);font-size:calc(var(--cell) * var(--letter-scale,.46));
+  font-weight:700;color:var(--text-strong);pointer-events:none}
+#app[data-letters="large"]{--letter-scale:.58}
 /* A found letter sits on its bead in the found text colour, dark ink on the opaque colours. */
 .cell.found{color:var(--found-text)}
 /* One phosphor pass as a puzzle appears. Animating background-position keeps the
@@ -471,7 +513,7 @@ body{position:fixed;inset:0;width:100%;height:100%}
 #side{grid-area:side;flex:none;min-width:0;justify-self:stretch}
 /* The count and Reveal over a progress line, the words under it. */
 #listhdr{position:relative;display:flex;justify-content:flex-start;align-items:baseline;gap:9px;margin:10px 0 16px}
-/* One line always: layout.ts reserves this row at 21px. The count never wraps; on a narrow
+/* One line always. The count never wraps; on a narrow
    rail or a 320px phone it is Reveal that gives up width (ellipsis), not the row its height.
    Tabular digits, or it jitters sideways as the count climbs. */
 #count{font-family:var(--display);font-weight:500;font-size:15px;font-variant-numeric:tabular-nums;color:var(--text);white-space:nowrap;flex:none}
@@ -482,7 +524,7 @@ body{position:fixed;inset:0;width:100%;height:100%}
 #count::after{content:'';position:absolute;left:0;right:0;bottom:-8px;height:3px;border-radius:3px;
   background:linear-gradient(90deg,var(--accent) calc(var(--found,0) * 100%),var(--hairline) 0)}
 /* Reveal a word, a text button. A full 44px target whose negative margins give the height back,
-   so the header row stays 21px: layout.ts's portrait reserve counts it at that. */
+   so the header row stays 21px. */
 #reveal{margin:-12px 0 -12px auto;min-height:44px;padding:0 0 0 12px;border:none;background:transparent;
   color:var(--accent-text);font-family:var(--display);font-weight:700;font-size:14px;
   cursor:pointer;white-space:nowrap;min-width:0;overflow:hidden;text-overflow:ellipsis}
@@ -494,8 +536,9 @@ body{position:fixed;inset:0;width:100%;height:100%}
    shape. A found word is struck through in the same ink, and its mark takes its beads' colour on
    the board (view.ts tags it p1-p4). The ink is the strongest, and a found word keeps it, because
    the list is clear glass: dimmer words need more surface behind them over every background
-   (tools/sims/backgrounds/glass.mjs). The board's letters and the count are inked the same way. */
-#list{display:grid;gap:6px 14px}
+   (tools/sims/backgrounds/glass.mjs). The board's letters and the count are inked the same way.
+   Content-sized columns, not `1fr 1fr`: a fr split puts the second column wherever the card ends. */
+#list{display:grid;grid-template-columns:max-content max-content;gap:6px 14px}
 .w{position:relative;justify-self:start;font-weight:700;font-size:19px;line-height:1.2;padding:4px 0 4px 20px;cursor:default;color:var(--text-strong)}
 .w::before{content:'';position:absolute;left:1px;top:calc(50% - 5px);width:10px;height:10px;border-radius:var(--radius-pill);background:var(--hairline)}
 .w.p1{--chip:var(--pill-1)}
@@ -513,25 +556,28 @@ body{position:fixed;inset:0;width:100%;height:100%}
 /* Glass: frosted bars along the screen's edges in place of the cards: a bar across the top and a sheet
    up from the bottom on a phone, one sidebar down the right edge in landscape. Each bar's negative
    margins take it over #app's padding to the edge, and its own padding gives that back, so what is in
-   it stays where it was. layout() measures the header with its margins for this. Found words are
-   solid bars. */
+   it stays where it was. Found words are solid bars. */
 :root[data-style="glass"] #app :is(#hdr,#side){border-radius:0;width:auto;justify-self:stretch}
-:root[data-style="glass"] #app:not([data-landscape]) #hdr{
+/* Portrait: a bar across the top and a sheet up from the bottom. */
+:root[data-style="glass"] #app #hdr{
   margin:calc(-10px - env(safe-area-inset-top)) calc(-10px - env(safe-area-inset-right)) 0 calc(-10px - env(safe-area-inset-left));
   padding:calc(18px + env(safe-area-inset-top)) calc(18px + env(safe-area-inset-right)) 8px calc(24px + env(safe-area-inset-left));
   box-shadow:inset 0 -1px 0 var(--hairline)}
-:root[data-style="glass"] #app:not([data-landscape]) #side{align-self:stretch;
+:root[data-style="glass"] #app #side{align-self:stretch;
   margin:0 calc(-10px - env(safe-area-inset-right)) calc(-10px - env(safe-area-inset-bottom)) calc(-10px - env(safe-area-inset-left));
   padding:2px calc(24px + env(safe-area-inset-right)) calc(22px + env(safe-area-inset-bottom)) calc(24px + env(safe-area-inset-left));
   border-radius:var(--radius-board) var(--radius-board) 0 0;box-shadow:inset 0 1px 0 var(--hairline)}
-/* `safe end`, as `safe center` above: a rail wider than the window overflows to the scrollable side. */
-:root[data-style="glass"] #app[data-landscape]{justify-content:safe end}
-:root[data-style="glass"] #app[data-landscape] #gridbox{align-self:center}
-:root[data-style="glass"] #app[data-landscape] :is(#hdr,#side){margin-right:calc(-10px - env(safe-area-inset-right));box-shadow:inset 1px 0 0 var(--hairline)}
-:root[data-style="glass"] #app[data-landscape] #hdr{margin-top:calc(-10px - env(safe-area-inset-top));
-  padding:calc(26px + env(safe-area-inset-top)) calc(22px + env(safe-area-inset-right)) 6px 24px}
-:root[data-style="glass"] #app[data-landscape] #side{align-self:stretch;margin-bottom:calc(-10px - env(safe-area-inset-bottom));
-  padding:2px calc(22px + env(safe-area-inset-right)) calc(28px + env(safe-area-inset-bottom)) 24px}
+/* Landscape: one sidebar down the right edge, the board centred in the height beside it. `safe end`,
+   as `safe center` above: a rail wider than the window overflows to the scrollable side. */
+@media (min-aspect-ratio:27/25){
+  :root[data-style="glass"] #app{justify-content:safe end}
+  :root[data-style="glass"] #stage{align-items:center}
+  :root[data-style="glass"] #app :is(#hdr,#side){box-shadow:inset 1px 0 0 var(--hairline)}
+  :root[data-style="glass"] #app #hdr{margin:calc(-10px - env(safe-area-inset-top)) calc(-10px - env(safe-area-inset-right)) 0 0;
+    padding:calc(26px + env(safe-area-inset-top)) calc(22px + env(safe-area-inset-right)) 6px 24px}
+  :root[data-style="glass"] #app #side{margin:0 calc(-10px - env(safe-area-inset-right)) calc(-10px - env(safe-area-inset-bottom)) 0;
+    padding:2px calc(22px + env(safe-area-inset-right)) calc(28px + env(safe-area-inset-bottom)) 24px;border-radius:0}
+}
 /* Its words' marks are rings until found. */
 :root[data-style="glass"] .w:not(.done,.glow)::before{background:none;box-shadow:inset 0 0 0 1.5px var(--edge)}
 /* Glass and Tiles draw found words as solid bars: Glass on the board, Tiles in the solved mark. */
@@ -561,9 +607,11 @@ body{position:fixed;inset:0;width:100%;height:100%}
 /* The cards (this, Settings, New game, the toast) float on a soft shadow, like the board. */
 #wincard{position:relative;min-width:260px;background:var(--surface);border-radius:24px;padding:34px 42px;text-align:center;animation:popIn .45s ease;
   box-shadow:var(--card-shadow)}
-/* Sized in px to match SOLVED_BOX in view.ts — the two have to agree or the mark is
-   cropped or floats. */
-#solved{position:relative;width:148px;height:148px;margin:0 auto 16px;
+/* The mark is laid out against this box rather than the live board, so it is identical whatever
+   viewport solved it: its pills take its own cell, 9px in from the edge, and are finer (.62 of a
+   cell), as twelve bars in 148px would otherwise blur. view.ts sets --n. */
+#solved{--box:148px;--pad:9px;--thick:.62;--cell:calc((var(--box) - 2 * var(--pad)) / var(--n,10));
+  position:relative;width:var(--box);height:var(--box);margin:0 auto 16px;
   border-radius:14px;background:var(--bg);overflow:hidden}
 #wincard h2{font-family:var(--display);font-weight:700;font-size:30px;letter-spacing:-.015em;
   color:var(--text-strong);margin:8px 0 4px}
@@ -581,7 +629,9 @@ body{position:fixed;inset:0;width:100%;height:100%}
 #toast{pointer-events:none}
 #toast-undo{pointer-events:auto}
 /* In landscape, over the rail's empty space rather than the middle of the board. */
-#app[data-landscape] ~ #toast{left:auto;right:calc(10px + env(safe-area-inset-right));transform:none}
+@media (min-aspect-ratio:27/25){
+  #toast{left:auto;right:calc(10px + env(safe-area-inset-right));transform:none}
+}
 #toast-undo{min-height:44px;padding:0 16px;border-radius:var(--radius-ctl);font-size:15px}
 /* Read by a screen reader, not shown. */
 .sr{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}

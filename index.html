@@ -9,9 +9,9 @@
      the default. The storage read has its own inner try, so a throwing getItem (iOS "Block All
      Cookies") falls through to the defaults rather than aborting. Covered by appearance.spec.ts. -->
 <script>try{var p=null,t=null;try{p=localStorage.getItem('wordfinder-appearance');t=localStorage.getItem('wordfinder-theme')}catch(e){}if(p!=='light')p='dark';if(['graphite','broadsheet','drafting','sticker','plum','grove'].indexOf(t)<0)t='phosphor';document.documentElement.dataset.appearance=p;document.documentElement.dataset.theme=t}catch(e){}</script>
-<!-- Hold the first paint until main.ts has laid the board out. The shell paints
-     portrait with an unsized grid, and JS then flips orientation and sizes it, which
-     measured CLS 0.66 — one shift moving #gridbox, #hdr and #side at once. Its own
+<!-- Hold the first paint until main.ts has dealt the board. The shell once painted
+     portrait with an unsized grid that JS then flipped and sized, which measured CLS
+     0.66; styles.css lays it out now, but the board is empty until the deal. Its own
      try, so an appearance failure above cannot strand the page, and its own timeout,
      so a main.ts that never arrives degrades to the old shell rather than a blank. -->
 <script>try{var d=document.documentElement;d.dataset.booting='1';setTimeout(function(){d.removeAttribute('data-booting')},3000)}catch(e){}</script>
@@ -44,7 +44,8 @@
       <div id="newgroup"><button id="newbtn" type="button" aria-label="New game">&#8635;<span class="when-wide"> New game</span></button><button id="catbtn" type="button" aria-label="Choose a category" aria-haspopup="dialog" aria-controls="picker" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9.5l6 6 6-6"/></svg></button></div>
     </div>
   </div>
-  <div id="gridbox"><div id="pills"></div><div id="letters"></div><div id="fx"></div></div>
+  <!-- The board's grid area, a size container: the board is the largest square it holds. -->
+  <div id="stage"><div id="gridbox"><div id="pills"></div><div id="letters"></div><div id="fx"></div></div></div>
   <div id="side">
     <div id="listhdr"><span id="count"></span><button id="reveal" type="button" aria-label="Reveal a word">Reveal<span class="when-wide"> a word</span></button></div>
     <div id="list"></div>

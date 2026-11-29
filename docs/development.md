@@ -28,7 +28,7 @@ have no DOM access at all, which is what makes them cheap to unit-test:
 | --- | --- | --- |
 | `src/rng.ts` | Seeded PRNG and `?seed=` / `?subject=` / `?category=` resolution. | pure |
 | `src/puzzle.ts` | Word placement, grid fill, drag snapping, hit-detection. | pure |
-| `src/layout.ts` | Screen arithmetic → grid dimensions. | pure |
+| `src/layout.ts` | Which board a device deals (presets, word mixes); the layout itself is `styles.css`. | pure |
 | `src/storage.ts` | Reads and writes the saved game; discards a save it cannot trust. Also `isRecord`, the plain-object check `progress.ts` and `levels.ts` validate with. | pure |
 | `src/progress.ts` | Word coverage per subject: the shuffle bag, and the draw preference. | pure |
 | `src/levels.ts` | Level mode: level n's category, subject and puzzle seed from the account seed alone, so every device deals the same level; the progress record, its merge rule, and its local cache. | pure |

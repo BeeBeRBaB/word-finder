@@ -1,15 +1,14 @@
 // Confetti and sound. Decoration only — nothing here feeds back into puzzle state.
 
 import type { Selection } from './puzzle.js';
-import type { LayoutDims } from './layout.js';
 
 /**
  * Confetti from the middle of a found selection. Math.random on purpose — a reproducible
  * puzzle means a reproducible grid, not identical confetti. The caller decides whether
  * motion is wanted at all.
+ * @param cell the board's cell size at this moment, in px
  * @param colors the look's six confetti colours */
-export function burst(fxEl: HTMLElement, s: Selection, count: number, dims: LayoutDims, pad: number, colors: string[]): void {
-  const cell = dims.cell;
+export function burst(fxEl: HTMLElement, s: Selection, count: number, cell: number, pad: number, colors: string[]): void {
   const cx = pad + ((s.x0 + s.x1) / 2 + 0.5) * cell, cy = pad + ((s.y0 + s.y1) / 2 + 0.5) * cell;
   for (let i = 0; i < count; i++) {
     const d = document.createElement('div');

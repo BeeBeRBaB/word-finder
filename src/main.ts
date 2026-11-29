@@ -5,8 +5,8 @@ import { CATEGORIES, categoryOf } from './catalog.js';
 import { loadCategory, loadSubject, SubjectLoadError } from './subjects.js';
 import { makeRng, resolveSeed, resolveTarget } from './rng.js';
 import { buildPuzzle, cap, matchWord, snap, spanOf } from './puzzle.js';
-import { computeLayout, fillsScreen, pickPreset, PRESETS, mixFor } from './layout.js';
-import { applyLayout, renderGrid, renderList, renderPills, renderFoundCells, renderSolvedShape } from './view.js';
+import { fillsScreen, pickPreset, PRESETS, mixFor } from './layout.js';
+import { renderGrid, renderList, renderPills, renderFoundCells, renderSolvedShape } from './view.js';
 import { burst, pop } from './effects.js';
 import { makeStorage } from './storage.js';
 import { makeProgress, chooseSubject } from './progress.js';
@@ -27,7 +27,7 @@ import { makeLevelPlay, levelPuzzle, replaySelections } from './levelplay.js';
 import { renderAccount, renderSignIn, renderLevelChoice, showLevelWin, clearLevelWin } from './account.js';
 
 import type { Puzzle, Selection } from './puzzle.js';
-import type { LayoutDims, Preset } from './layout.js';
+import type { Preset } from './layout.js';
 import type { Els, FoundEntry } from './view.js';
 import type { Deal, Finish } from './levelplay.js';
 export type State = {
@@ -38,12 +38,11 @@ export type State = {
   sel: Selection|null,
   miss: Selection|null,
   drag: {x:number, y:number}|null,
-  dims: LayoutDims,
   winTimer: ReturnType<typeof setTimeout>|null,
   minCell: number,
-  rendered: {puzzle: Puzzle|null, cell: number},
 };
 
+// The cells' inset inside the board's border: #gridbox's --pad in styles.css.
 const PAD = 10;
 // Which board THIS DEVICE deals, resolved once from `screen` so a resize or rotation
 // never changes it. Governs new games only; a restored board keeps the size it was
@@ -89,9 +88,8 @@ const els: Els = {
   solved: must('solved'),
 };
 
-// The board, its finds, the drag on it and its layout. Everything else main.ts tracks (the deal
-// counters, the board's subject and seed, the level it is) is a module-level let beside the code
-// that uses it. `dims` is a placeholder newPuzzle() replaces before any event can fire.
+// The board, its finds and the drag on it. Everything else main.ts tracks (the deal counters, the
+// board's subject and seed, the level it is) is a module-level let beside the code that uses it.
 const state: State = {
   puzzle: null,
   size: shapeFor().size,
@@ -101,11 +99,7 @@ const state: State = {
   sel: null,
   miss: null,
   drag: null,
-  dims: { landscape: false, cell: 34, gridSize: 0, sideWidth: 0, listColumns: '1fr 1fr', oneColumn: false, scroll: false },
   winTimer: null,
-  // What the on-screen cells were built from; cell:0 matches nothing, so the first
-  // layout() always renders.
-  rendered: { puzzle: null, cell: 0 },
 };
 
 const store = makeStorage();
@@ -192,7 +186,7 @@ function showBoard(b: Snapshot): void {
   hideWin();
   // A toast is about the board this replaces, and its Undo would restore over this one.
   hideToast();
-  layout();   // a new puzzle object, so this rebuilds the cells, found ones and pills
+  render();
   showBackdrop();
   list();
   persist();
@@ -271,28 +265,13 @@ function addFinds(events: { word: string; revealed?: boolean; }[]): boolean {
   return added;
 }
 
-function layout(): void {
+/** Put the board's cells, found ones and pills on the page. styles.css sizes and places all of it
+ * from --n and --min-cell, so this runs for a new board only, never on a resize. */
+function render(): void {
   if (!state.puzzle) return;
-  const cs = getComputedStyle(els.app);
-  const padX = parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight);
-  const padY = parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom);
-  const hcs = getComputedStyle(els.hdr);
-  state.dims = computeLayout({
-    vw: window.innerWidth - padX,
-    vh: window.innerHeight - padY,
-    size: state.size, pad: PAD, count: state.puzzle.words.length, minCell: state.minCell,
-    // With its margins: Glass's top bar reaches over #app's padding to the screen's edge.
-    header: els.hdr.offsetHeight + parseFloat(hcs.marginTop) + parseFloat(hcs.marginBottom),
-  });
-  applyLayout(els, state.dims);
-  // Unchanged means the rebuild would be byte-identical — true on nearly every resize
-  // frame. Keyed on the puzzle object, not just its shape, or a new board at the same
-  // size would keep the old letters. Size needs no check of its own: only newPuzzle
-  // changes it, and it replaces state.puzzle in the same breath.
-  const r = state.rendered;
-  if (r.puzzle === state.puzzle && r.cell === state.dims.cell) return;
-  state.rendered = { puzzle: state.puzzle, cell: state.dims.cell };
-  renderGrid(els, state.puzzle, state.dims, state.size, PAD, cfg.get().letters === 'large' ? 0.58 : 0.46);
+  els.app.style.setProperty('--n', String(state.size));
+  els.app.style.setProperty('--min-cell', String(state.minCell));
+  renderGrid(els, state.puzzle, state.size);
   // renderGrid rebuilds every cell, so found-ness has to be reapplied after it.
   renderFoundCells(els, state, state.size);
   pills();
@@ -303,20 +282,20 @@ function layout(): void {
 const SETTLE_QUIET = 500, SETTLE_CAP = 1500;
 
 let resizeFrame = 0;
-/** One relayout per frame. Cancel-and-reschedule rather than a pending flag, which would
- * latch shut for good if a frame scheduled in a hidden tab were dropped. The real saving
- * is layout()'s guard — a browser already fires resize about once per frame. */
+/** An open pane follows the header's buttons, which a resize moves; the board needs nothing.
+ * Once a frame, cancel-and-reschedule rather than a pending flag, which would latch shut for
+ * good if a frame scheduled in a hidden tab were dropped. */
 function onResize(): void {
   cancelAnimationFrame(resizeFrame);
   resizeFrame = requestAnimationFrame(() => {
-    layout();
-    // After it, not in the resize event: an open pane's offsets follow the header's buttons.
     if (picker.isOpen()) anchorPane(els.picker);
     if (settingsPane.isOpen()) anchorPane(settings);
   });
 }
 
-const pills = () => renderPills(els, state, state.dims, PAD);
+const pills = () => renderPills(els, state);
+/** The board's cell size this moment, read from the board: styles.css sizes it, 10px inside the border. */
+const cellSize = (): number => (els.gridbox.clientWidth - 2 * PAD) / state.size;
 function list(): void {
   if (!state.puzzle) return;
   renderList(els, state.puzzle, state, justFound);
@@ -335,10 +314,10 @@ function flashMiss(s: Selection): void {
 
 function cellXY(e: PointerEvent): { fx: number; fy: number; } {
   // The cells sit inside the board's border; the rect's edge is the border's.
-  const gb = els.gridbox, r = gb.getBoundingClientRect();
+  const gb = els.gridbox, r = gb.getBoundingClientRect(), cell = cellSize();
   return {
-    fx: (e.clientX - r.left - gb.clientLeft - PAD) / state.dims.cell - 0.5,
-    fy: (e.clientY - r.top - gb.clientTop - PAD) / state.dims.cell - 0.5,
+    fx: (e.clientX - r.left - gb.clientLeft - PAD) / cell - 0.5,
+    fy: (e.clientY - r.top - gb.clientTop - PAD) / cell - 0.5,
   };
 }
 const clampI = (v: number): number => Math.max(0, Math.min(state.size - 1, Math.round(v)));
@@ -379,7 +358,7 @@ function claim(hit: string, s: Selection, revealed: boolean = false): void {
   if (won) progress.addSolve();
   // Banked at the find, not when the card shows: a reload in between must not lose the level.
   const finished = won && level ? play.finish() : null;
-  if (!prefersReducedMotion()) burst(els.fx, s, won ? 90 : 34, state.dims, PAD, confettiColors());
+  if (!prefersReducedMotion()) burst(els.fx, s, won ? 90 : 34, cellSize(), PAD, confettiColors());
   if (cfg.get().sound) pop(won);
   if (cfg.get().vibrate) navigator.vibrate?.(won ? [30, 50, 90] : 18);
   // Glow, then strike through. The timer only clears if `hit` is still the one
@@ -1106,7 +1085,7 @@ function syncSettings(): void {
 function applySetting(key: string): void {
   const now = cfg.get();
   if (key === 'art' || key === 'bgmode' || key === 'motion') showBackdrop();
-  if (key === 'letters') { state.rendered = { puzzle: null, cell: 0 }; layout(); }
+  if (key === 'letters') els.app.dataset.letters = now.letters;
   if (key === 'reveal') els.app.dataset.reveal = now.reveal ? 'on' : 'off';
   if (key === 'style') applyStyle();
   if (key === 'motion') document.documentElement.dataset.motion = now.motion;
@@ -1139,6 +1118,7 @@ settings.addEventListener('change', (e) => {
 });
 // Settings that shape the page before any game is dealt.
 applySetting('reveal');
+applySetting('letters');
 applySetting('style');
 applySetting('motion');
 must('settings-close').addEventListener('click', closeSettings);
@@ -1161,13 +1141,10 @@ document.addEventListener('keydown', (e) => {
     else if (winShown()) hideWin();
   }
 });
-// Styles or fonts that land after boot change the chrome around the board; re-measure once.
+// Styles or fonts that land after boot move the header's buttons an open pane hangs from.
 // The backdrop again too: a size or a font that landed late.
 window.addEventListener('load', () => { onResize(); syncThemeColor(); showBackdrop(); });
 window.addEventListener('resize', onResize);
-// The header's height sizes the portrait grid, and a name, a late font or a turn changes it after
-// layout() measured. It settles: no layout() changes the header's height in portrait, and landscape ignores it.
-new ResizeObserver(onResize).observe(els.hdr);
 
 /** Explicit `?seed=` / `?subject=` / `?category=` always wins, even over a saved game —
  * that is the point of pinning a puzzle by URL. Otherwise prefer the save, and only deal
@@ -1176,15 +1153,6 @@ new ResizeObserver(onResize).observe(els.hdr);
 async function boot(): Promise<void> {
   const stillWanted = () => !state.puzzle;
   const params = new URLSearchParams(location.search);
-  // WebKit can run this module before any stylesheet applies: styles.css is parsed but held
-  // back while the cross-origin font sheet loads, so the first layout read #app's padding as
-  // 0 and sized the board 20px too wide. Wait until it is live, or the page has loaded.
-  const css = document.querySelector('link[rel="stylesheet"]');
-  const live = () => [...document.styleSheets].some(s => s.ownerNode === css);
-  if (css && !live()) await new Promise((done) => {
-    window.addEventListener('load', done, { once: true });
-    setTimeout(done, 2000);   // never hold the board for a font server
-  });
   syncThemeColor();
   try {
     if (params.has('seed') || params.has('subject') || params.has('category')) {
@@ -1241,7 +1209,6 @@ function reveal(): void {
   const done = () => {
     clearTimeout(quiet); clearTimeout(cap);
     window.removeEventListener('resize', onSize);
-    layout();   // at the settled size now, not on the next frame
     lift();
   };
   let quiet = setTimeout(done, SETTLE_QUIET);

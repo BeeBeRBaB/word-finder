@@ -23,6 +23,7 @@ for (const d of DEVICES) {
       // to -- a centring change once put a board's whole first column out there and
       // every one of these tests still passed.
       expect(m.offscreenCells, 'grid cells off screen').toBe(0);
+      expect(m.overlap, 'the board runs over the header, the words or the keys').toBe(0);
       expect(m.gridOverflowY, 'grid extends below the viewport').toBeLessThanOrEqual(0);
       expect(m.gridOverflowX, 'grid extends past the right edge').toBeLessThanOrEqual(0);
       expect(m.clippedY, 'content clipped vertically by #app').toBe(0);
@@ -49,6 +50,26 @@ for (const d of DEVICES) {
     });
   });
 }
+
+// The layout is styles.css alone, so turning a phone re-fits the board with no script: the cells on
+// screen are still the ones dealt, and nothing on the board carries a size of its own.
+test('a turn re-fits the board with no script', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 664 });
+  await openBoard(page, '/?subject=nature/birds');
+  const before = (await page.locator('#gridbox').boundingBox())?.width ?? 0;
+  await page.locator('.cell').first().evaluate(el => el.setAttribute('data-dealt', ''));
+  await page.setViewportSize({ width: 844, height: 390 });
+  const m = await measure(page);
+  expect(m.offscreenWords, `words off screen: ${m.offscreenWords.join(', ')}`).toHaveLength(0);
+  expect(m.offscreenCells, 'grid cells off screen').toBe(0);
+  expect(m.clippedY + m.clippedX, 'content clipped by #app').toBe(0);
+  expect(m.overlap, 'the board runs over the rail').toBe(0);
+  // Landscape: the board fills the height (370 inside #app's padding) and sits beside the rail.
+  expect(m.grid).toBe(370);
+  expect(m.grid).not.toBe(Math.round(before));
+  await expect(page.locator('.cell[data-dealt]')).toHaveCount(1);
+  expect(await page.locator('#gridbox, #letters, .cell').evaluateAll(els => els.filter(e => e.getAttribute('style')).length)).toBe(0);
+});
 
 // An iPad Home Screen app opens in a window still growing to the screen, and iPadOS scales the
 // frame on screen until the page lays out again, so a board shown at launch opened zoomed in.

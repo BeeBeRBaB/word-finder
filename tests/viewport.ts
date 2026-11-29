@@ -35,7 +35,7 @@ export function device(name: string): Device {
  * Everything either consumer needs to decide "does the board fit here". */
 export function measure(page: Page): Promise<{
 gridOverflowY: number; gridOverflowX: number; clippedY: number; clippedX: number;
-offscreenWords: (string|null)[]; offscreenCells: number; cell: number; grid: number; list: number;
+offscreenWords: (string|null)[]; offscreenCells: number; overlap: number; cell: number; grid: number; list: number;
 }> {
   return page.evaluate(() => {
     const q = (id: string): HTMLElement => {
@@ -52,6 +52,13 @@ offscreenWords: (string|null)[]; offscreenCells: number; cell: number; grid: num
       r.right > innerWidth + 0.5 || r.bottom > innerHeight + 0.5;
     const anyEdge = (r: DOMRect) =>
       past(r) || r.left < -0.5 || r.top < -0.5;
+    // The board is the largest square its stage holds, and the stage clips nothing: a board
+    // larger than the stage runs over the cards beside it while every edge check passes.
+    // The deepest the board runs into one, in px.
+    const cards = ['hdr', 'side', 'bar'].map((id) => document.getElementById(id)).filter((e) => e)
+      .map((e) => (e as HTMLElement).getBoundingClientRect());
+    const into = (r: DOMRect) => Math.min(Math.min(gb.right, r.right) - Math.max(gb.left, r.left),
+      Math.min(gb.bottom, r.bottom) - Math.max(gb.top, r.top));
     return {
       gridOverflowY: Math.round(gb.bottom - innerHeight),
       gridOverflowX: Math.round(gb.right - innerWidth),
@@ -61,6 +68,7 @@ offscreenWords: (string|null)[]; offscreenCells: number; cell: number; grid: num
         .filter((e) => past(e.getBoundingClientRect())).map((e) => e.textContent),
       offscreenCells: [...document.querySelectorAll('.cell')]
         .filter((e) => anyEdge(e.getBoundingClientRect())).length,
+      overlap: Math.round(Math.max(0, ...cards.map(into))),
       cell: Math.round(document.querySelector('.cell')?.getBoundingClientRect().width ?? 0),
       grid: Math.round(gb.width),
       list: Math.round(q('list').getBoundingClientRect().width),

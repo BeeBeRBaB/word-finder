@@ -64,8 +64,9 @@ test('a diagonal drag selects exactly the cells under the pointer', async ({ pag
     // The live selection pill spans (cells-1)*cell + height. Recover the cell count.
     const pill = (document.querySelector('#pills .pill') as HTMLElement | null);
     if (!pill) throw new Error('missing .pill');
-    const h = parseFloat(pill.style.height);
-    const w = parseFloat(pill.style.width);
+    // Computed: styles.css sizes a pill from its run in cells.
+    const h = parseFloat(getComputedStyle(pill).height);
+    const w = parseFloat(getComputedStyle(pill).width);
     ev('pointerup', b);
     return Math.round((w - h) / (cell * Math.SQRT2)) + 1;
   });

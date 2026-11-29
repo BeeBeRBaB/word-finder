@@ -3,7 +3,6 @@
 import { cap, lineIndices } from './puzzle.js';
 
 import type { Puzzle, Selection } from './puzzle.js';
-import type { LayoutDims } from './layout.js';
 /** revealed: put there by Reveal, which a level scores differently. */
 export type FoundEntry = {sel:Selection, revealed?:boolean};
 export type GameState = {found:Record<string, FoundEntry>, foundOrder:string[], sel:Selection|null, miss:Selection|null};
@@ -15,38 +14,14 @@ export type Els = {
   picker:HTMLElement, winclose:HTMLElement, appearance:HTMLElement, solved:HTMLElement,
 };
 
-export function applyLayout(els: Els, dims: import('./layout.js').LayoutDims): void {
-  els.gridbox.style.width = dims.gridSize + 'px';
-  els.gridbox.style.height = dims.gridSize + 'px';
-  if (dims.landscape) {
-    els.app.setAttribute('data-landscape', '');
-    els.app.style.gridTemplateColumns = dims.gridSize + 'px ' + dims.sideWidth + 'px';
-  } else {
-    els.app.removeAttribute('data-landscape');
-    els.app.style.gridTemplateColumns = '1fr';
-  }
-  els.list.style.gridTemplateColumns = dims.listColumns;
-  els.app.toggleAttribute('data-onecol', dims.oneColumn);
-  // minCell won and the board is bigger than its space: scroll, or #app's
-  // overflow:hidden would put cells where nothing can reach them.
-  els.app.toggleAttribute('data-scroll', dims.scroll);
-}
-
-/** Rebuild every letter cell at the current cell size.
- * @param scale letter size as a share of the cell: .46, or .58 for Large */
-export function renderGrid(els: Els, puzzle: Puzzle, dims: LayoutDims, size: number, pad: number, scale: number = 0.46): void {
-  const cell = dims.cell;
+/** Build the letter cells of a new puzzle. styles.css lays them out as an n x n grid sized by the
+ * board, so this runs once per puzzle, never on a resize. */
+export function renderGrid(els: Els, puzzle: Puzzle, size: number): void {
   els.letters.innerHTML = '';
-  const fs = Math.round(cell * scale);
-  for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
+  for (let i = 0; i < size * size; i++) {
     const s = document.createElement('span');
     s.className = 'cell';
-    s.textContent = puzzle.cells[y * size + x];
-    s.style.left = (pad + x * cell) + 'px';
-    s.style.top = (pad + y * cell) + 'px';
-    s.style.width = cell + 'px';
-    s.style.lineHeight = cell + 'px';
-    s.style.fontSize = fs + 'px';
+    s.textContent = puzzle.cells[i];
     els.letters.appendChild(s);
   }
 }
@@ -55,34 +30,27 @@ export function renderGrid(els: Els, puzzle: Puzzle, dims: LayoutDims, size: num
 // styles.css so they follow the theme; this module holds none.
 const PILL_CLASS = ['p1', 'p2', 'p3', 'p4'];
 
-/** One rounded bar over a selection. `thick` is its height as a fraction of the cell —
- * finer for the solved shape, where twelve bars in a 148px box would otherwise blur. A found
- * word's bar is drawn as beads, so it carries the letter spacing along it (--step) and its height. */
-function pillDiv(s: Selection, variant: string, cell: number, pad: number, thick: number = 0.82): HTMLDivElement {
-  const h = Math.round(cell * thick);
-  const cx0 = pad + (s.x0 + 0.5) * cell, cy0 = pad + (s.y0 + 0.5) * cell;
-  const cx1 = pad + (s.x1 + 0.5) * cell, cy1 = pad + (s.y1 + 0.5) * cell;
+/** One rounded bar over a selection, given as its run in cells: styles.css (.pill) sizes and turns
+ * it from the cell size of the box it is in, the board or the solved mark. */
+function pillDiv(s: Selection, variant: string): HTMLDivElement {
+  const dx = s.x1 - s.x0, dy = s.y1 - s.y0;
   const d = document.createElement('div');
   d.className = 'pill ' + variant;
-  d.style.left = Math.round(cx0 - h / 2) + 'px';
-  d.style.top = Math.round(cy0 - h / 2) + 'px';
-  d.style.width = Math.round(Math.sqrt(Math.pow(cx1 - cx0, 2) + Math.pow(cy1 - cy0, 2)) + h) + 'px';
-  d.style.height = h + 'px';
-  d.style.transformOrigin = (h / 2) + 'px center';
-  d.style.transform = 'rotate(' + Math.round(Math.atan2(cy1 - cy0, cx1 - cx0) * 180 / Math.PI) + 'deg)';
-  const steps = Math.max(Math.abs(s.x1 - s.x0), Math.abs(s.y1 - s.y0));
-  d.style.setProperty('--bh', h + 'px');
-  d.style.setProperty('--step', (steps ? Math.hypot(cx1 - cx0, cy1 - cy0) / steps : h) + 'px');
+  d.style.setProperty('--x0', String(s.x0));
+  d.style.setProperty('--y0', String(s.y0));
+  d.style.setProperty('--len', String(Math.hypot(dx, dy)));
+  d.style.setProperty('--steps', String(Math.max(Math.abs(dx), Math.abs(dy))));
+  d.style.setProperty('--a', String(Math.round(Math.atan2(dy, dx) * 180 / Math.PI)));
   return d;
 }
 
 /** The live selection and a miss, then found-word pills in discovery order over them: a found
  * letter keeps its own colour under a drag, as its dark ink would not read on the drag's. */
-export function renderPills(els: Els, state: GameState, dims: LayoutDims, pad: number): void {
+export function renderPills(els: Els, state: GameState): void {
   els.pills.innerHTML = '';
-  if (state.sel) els.pills.appendChild(pillDiv(state.sel, 'sel', dims.cell, pad));
-  if (state.miss) els.pills.appendChild(pillDiv(state.miss, 'miss', dims.cell, pad));
-  state.foundOrder.forEach((w, i) => els.pills.appendChild(pillDiv(state.found[w].sel, PILL_CLASS[i % 4], dims.cell, pad)));
+  if (state.sel) els.pills.appendChild(pillDiv(state.sel, 'sel'));
+  if (state.miss) els.pills.appendChild(pillDiv(state.miss, 'miss'));
+  state.foundOrder.forEach((w, i) => els.pills.appendChild(pillDiv(state.found[w].sel, PILL_CLASS[i % 4])));
 }
 
 /** Colour the letters of a found word, tagged with its pill's colour for the Tiles style, where a
@@ -97,18 +65,12 @@ export function renderFoundCells(els: Els, state: GameState, size: number): void
   });
 }
 
-// The solved-shape plate, matching #solved in styles.css. Laid out against this rather
-// than the live grid so the mark is identical whatever viewport solved it; the inset
-// keeps edge words off the border.
-const SOLVED_BOX = 148, SOLVED_INSET = 9;
-
 /** The finished puzzle as bare strokes, no letters. Seeded puzzles make this a stable
- * per-seed mark, which is what makes it worth showing. */
+ * per-seed mark, which is what makes it worth showing. #solved sizes it (styles.css). */
 export function renderSolvedShape(els: Els, state: GameState, size: number): void {
   els.solved.innerHTML = '';
-  const cell = (SOLVED_BOX - SOLVED_INSET * 2) / size;
-  state.foundOrder.forEach((w, i) =>
-    els.solved.appendChild(pillDiv(state.found[w].sel, PILL_CLASS[i % 4], cell, SOLVED_INSET, 0.62)));
+  els.solved.style.setProperty('--n', String(size));
+  state.foundOrder.forEach((w, i) => els.solved.appendChild(pillDiv(state.found[w].sel, PILL_CLASS[i % 4])));
 }
 
 /**

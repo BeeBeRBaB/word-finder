@@ -63,8 +63,11 @@ test('the type block is first, so it is what a bare `:root` lookup finds', () =>
     'the first `:root` block in styles.css is not the type block — did the palettes move above it?');
 });
 
-test('every var() the stylesheet references is declared in the palettes or the type block', () => {
-  const declared = new Set([...tokensIn(DEFAULT_DARK), ...tokensIn(TYPE)]);
+test('every var() the stylesheet references is declared in the palettes, the type block or a layout rule', () => {
+  // Layout properties are declared on the rule that sizes something (#app's --min-board, #gridbox's
+  // --cell) rather than in a palette. One that main.ts or view.ts sets is read with a fallback.
+  const layout = [...css.matchAll(/[{;\s](--[\w-]+)\s*:/g)].map(m => m[1]);
+  const declared = new Set([...tokensIn(DEFAULT_DARK), ...tokensIn(TYPE), ...layout]);
   const used = new Set([...css.matchAll(/var\((--[\w-]+)\)/g)].map(m => m[1]));
   assert.deepEqual([...used].filter(t => !declared.has(t)), [], 'referenced but never declared');
 });
@@ -79,7 +82,7 @@ test('all six confetti slots exist in both palettes', () => {
 });
 
 // Numbers written in both a module and the stylesheet, each commented "must match". A drift
-// renders wrong rather than throwing: the grid overlaps the rail, the solved mark is cropped,
+// renders wrong rather than throwing: a drag picks the cell beside the one under the finger,
 // a word strikes out mid-glow, the next-puzzle bar drains at a different pace than the deal,
 // or a pane is placed for a card on a screen that shows it as a page.
 const read = (p: string): string => readFileSync(new URL(p, import.meta.url), 'utf8');
@@ -90,14 +93,11 @@ const num = (src: string, re: RegExp, what: string): number => {
 };
 
 test('the numbers shared between a module and the stylesheet agree', () => {
+  // Hit-testing reads a cell as (clientWidth - 2 * PAD) / n, the board's own rule for it.
   assert.equal(
-    num(read('../../src/layout.ts'), /const GAP = (\d+)/, 'GAP in layout.js'),
-    num(css, /#app\[data-landscape\]\{[^}]*column-gap:(\d+)px/, "#app[data-landscape]'s column-gap"),
-    'layout.js reserves a different landscape gap than the stylesheet draws');
-  assert.equal(
-    num(read('../../src/view.ts'), /SOLVED_BOX = (\d+)/, 'SOLVED_BOX in view.js'),
-    num(css, /#solved\{[^}]*width:(\d+)px/, "#solved's width"),
-    'renderSolvedShape lays out against a different box than #solved draws');
+    num(read('../../src/main.ts'), /const PAD = (\d+)/, 'PAD in main.js'),
+    num(css, /#gridbox\{[^}]*--pad:(\d+)px/, "#gridbox's --pad"),
+    'main.js hit-tests cells at a different inset than the stylesheet places them');
   assert.equal(
     num(read('../../src/main.ts'), /const GLOW_MS = (\d+)/, 'GLOW_MS in main.js'),
     num(css, /\.w\.glow\{[^}]*animation:foundGlow ([\d.]+)s/, "the foundGlow duration") * 1000,
@@ -107,7 +107,7 @@ test('the numbers shared between a module and the stylesheet agree', () => {
   // 600 at the rail's 26px is 284px beside 210px of buttons and the card's padding.
   assert.ok(
     num(css, /@container hdr \(max-width:(\d+)px\)\{\s*#subject\{white-space:normal/, "the header's wrap breakpoint")
-      >= num(read('../../src/layout.ts'), /const RAIL_MAX = (\d+)/, 'RAIL_MAX in layout.js'),
+      >= num(css, /minmax\(var\(--rail\),(\d+)px\)/, "the rail's cap"),
     'a rail at its cap cuts a long subject name rather than wrapping it');
   const main = read('../../src/main.ts');
   assert.equal(
