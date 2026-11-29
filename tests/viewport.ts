@@ -65,6 +65,7 @@ wordsOutside: (string|null)[]; cell: number; grid: number; list: number;
     // The dock's bar includes the room its raised New game key takes above the dock.
     const meets = cards.flatMap((a, i) => cards.slice(i + 1).map((b) => depth(a, b)));
     const side = document.getElementById('side')?.getBoundingClientRect();
+    const words = [...document.querySelectorAll('.w')], rects = words.map((e) => e.getBoundingClientRect());
     return {
       gridOverflowY: Math.round(gb.bottom - innerHeight),
       gridOverflowX: Math.round(gb.right - innerWidth),
@@ -80,10 +81,12 @@ wordsOutside: (string|null)[]; cell: number; grid: number; list: number;
         .map((e) => e.id),
       overlap: Math.round(Math.max(0, ...cards.map(into))),
       cardOverlap: Math.round(Math.max(0, ...meets)),
-      // A word wider than its column runs out of the band, over the background or the next column.
-      wordsOutside: side ? [...document.querySelectorAll('.w')].filter((e) => {
-        const r = e.getBoundingClientRect();
-        return r.right > side.right + 0.5 || r.bottom > side.bottom + 0.5 || r.left < side.left - 0.5;
+      // A word wider than its column runs out of the band, over the background, or into the word
+      // beside it in the next column.
+      wordsOutside: side ? words.filter((e, i) => {
+        const r = rects[i];
+        return r.right > side.right + 0.5 || r.bottom > side.bottom + 0.5 || r.left < side.left - 0.5
+          || rects.some((o, j) => j !== i && depth(r, o) > 0.5);
       }).map((e) => e.textContent) : [],
       cell: Math.round(document.querySelector('.cell')?.getBoundingClientRect().width ?? 0),
       grid: Math.round(gb.width),
