@@ -10,7 +10,7 @@ import ts from 'typescript';
 // resolve to the .ts), so only comments are scanned. `sw.js` names the built worker and stays.
 const ROOT = fileURLToPath(new URL('../../', import.meta.url));
 const ALLOWED = new Set(['sw']);
-const SKIP_DIRS = new Set(['node_modules', 'dist', 'coverage', 'test-results', '.git', '.shots']);
+const SKIP_DIRS = new Set(['node_modules', 'dist', 'coverage', 'test-results', '.git', '.shots', '.claude', '.scratch']);
 
 function walk(dir: string, out: string[] = []): string[] {
   for (const e of readdirSync(dir, { withFileTypes: true })) {
@@ -76,7 +76,8 @@ const scanned = all.filter((f) => {
     || rel === 'index.html' || rel === 'src/styles.css';
 });
 
-test('no comment names a .js module whose .ts now exists', () => {
+// Every .ts file through the TypeScript scanner: about 5s on a CI runner, so it gets more than the default.
+test('no comment names a .js module whose .ts now exists', { timeout: 30_000 }, () => {
   assert.ok(scanned.length > 20, 'the scan found too few files to mean anything');
   const stale = scanned.flatMap((f) => staleNames(f, readFileSync(f, 'utf8')));
   assert.deepEqual(stale, [], `comments name .js files that are now .ts:\n${stale.join('\n')}`);
