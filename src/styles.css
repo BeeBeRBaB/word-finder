@@ -420,6 +420,9 @@ body{position:fixed;inset:0;width:100%;height:100%;container:page/size}
     border-radius:0 var(--radius-board) 0 0}
   #newgroup{gap:8px}
   :is(#newbtn,#catbtn){flex:none;min-height:44px;padding:0 14px;font-size:15px}
+  /* Its glyph alone here (its aria-label names it), so the subject name keeps one line. */
+  #catbtn{width:44px;padding:0}
+  #catbtn .keylabel{display:none}
 }
 #actions{display:flex;align-items:center;gap:8px}
 #appearance{flex:none;width:44px;height:44px;padding:0;display:flex;align-items:center;justify-content:center;border-radius:50%}
