@@ -20,11 +20,11 @@ mkdirSync(OUT, { recursive: true });
  *   found:number, open?:'theme'|'bg'}} Shot */
 /** @type {Shot[]} */
 const SHOTS = [
-  { file: 'laptop.jpg', w: 1440, h: 900, theme: 'phosphor', look: 'dark', subject: 'space/rockets', found: 5 },
-  { file: 'iphone.jpg', w: 430, h: 752, theme: 'grove', look: 'light', subject: 'animals/penguins', found: 3 },
-  { file: 'iphone-won.jpg', w: 430, h: 752, theme: 'sticker', look: 'light', subject: 'food/desserts', found: 99 },
-  { file: 'iphone-themes.jpg', w: 430, h: 752, theme: 'plum', look: 'dark', subject: 'music/guitars', found: 0, open: 'theme' },
-  { file: 'ipad.jpg', w: 1133, h: 664, theme: 'broadsheet', look: 'light', subject: 'history/vikings', found: 4 },
+  { file: 'laptop.jpg', w: 1440, h: 900, theme: 'tangerine', look: 'dark', subject: 'space/rockets', found: 5 },
+  { file: 'iphone.jpg', w: 430, h: 752, theme: 'meadow', look: 'light', subject: 'animals/penguins', found: 3 },
+  { file: 'iphone-won.jpg', w: 430, h: 752, theme: 'berry', look: 'light', subject: 'food/desserts', found: 99 },
+  { file: 'iphone-themes.jpg', w: 430, h: 752, theme: 'lagoon', look: 'dark', subject: 'music/guitars', found: 0, open: 'theme' },
+  { file: 'ipad.jpg', w: 1133, h: 664, theme: 'sunny', look: 'light', subject: 'history/vikings', found: 4 },
 ];
 
 const browser = await chromium.launch();

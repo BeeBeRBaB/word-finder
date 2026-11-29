@@ -10,7 +10,7 @@
 // gives each look's needs. Each look takes FRAMES frames GAP ms apart and keeps the worst; the
 // backgrounds that draw the subject's icons (perDeal) run once per subject in SUBJECTS.
 //   npx tsx tools/sims/backgrounds/glass.mjs                   every background, phone (this tree's Vite build)
-//   SHAPES=phone,landscape,desktop ONLY=voronoi,drift LOOKS=plum/dark STYLE=glass
+//   SHAPES=phone,landscape,desktop ONLY=voronoi,drift LOOKS=lagoon/dark STYLE=glass
 //   FRAMES=3 GAP=1500 SUBJECTS=animals/frogs,food/sushi
 //   WORKERS=4 WAIT=700 OUT=needs.jsonl                         a JSON line per job, for
 //   tools/sims/backgrounds/glass-shares.mjs to turn into src/glass-shares.ts
@@ -87,11 +87,14 @@ async function run({ shape, id, subject }, math) {
   for (const look of LOOKS) {
     // Through the app's own controls, so the background restarts in the look's colours.
     const moved = await page.evaluate((look) => {
-      const r = /** @type {HTMLInputElement | null} */ (document.querySelector(`input[name="look"][value="${look}"]`));
-      if (!r || r.checked) return false;
+      const [t, f] = look.split('/');
+      const r = /** @type {HTMLInputElement | null} */ (document.querySelector(`input[name="theme"][value="${t}"]`));
+      const d = /** @type {HTMLInputElement} */ (document.getElementById('theme-dark'));
+      if (!r || (r.checked && d.checked === (f === 'dark'))) return false;
       document.querySelectorAll('#bg > *').forEach(e => e.setAttribute('data-old', ''));
-      r.checked = true;
-      r.dispatchEvent(new Event('change', { bubbles: true }));
+      // The theme's swatch, then the Dark mode switch: the later restart overtakes the first.
+      if (!r.checked) { r.checked = true; r.dispatchEvent(new Event('change', { bubbles: true })); }
+      if (d.checked !== (f === 'dark')) { d.checked = f === 'dark'; d.dispatchEvent(new Event('change', { bubbles: true })); }
       return true;
     }, look);
     if (moved) await page.waitForSelector('#bg > *:not([data-old])', { timeout: 3000 }).catch(() => {});

@@ -2,12 +2,12 @@
 //  1. With main.ts blocked, odd and hostile stored themes and flavours resolve exactly as
 //     normalizeTheme and normalizePref do, each without disturbing the other.
 //  2. Throwing localStorage still yields the defaults.
-//  3. theme-color meta tracks --bg at boot and after a flavour and a theme change on the Theme page.
+//  3. theme-color meta tracks --bg at boot and after a Dark mode and a theme change on the Theme page.
 // Runs on a Vite dev server: the page imports src/appearance.ts itself, which the build bundles away.
 //   npx tsx tools/sims/appearance/resolver.mjs           Exits 1 on any problem.
 //   ENGINES=chromium npx tsx tools/sims/appearance/resolver.mjs   where WebKit is not installed.
 import { chromium, webkit } from '@playwright/test';
-import { THEMES } from '../../../src/appearance.js';
+import { THEMES, RETIRED_THEMES } from '../../../src/appearance.js';
 import { dev } from '../site.mjs';
 const site = await dev();
 const MAIN = /\/src\/main\.ts(\?|$)/;
@@ -16,8 +16,8 @@ let failed = 0;
 const hostile = [null, '', 'neon', 'system', 'classic', 'undefined', 'null', 'toString', 'constructor', '__proto__', '"><img src=x onerror=alert(1)>'];
 // Each key's fuzz: its own valid values, near misses of them, and the shared hostile ones.
 const FUZZ = {
-  'wordfinder-theme': { fixed: ['wordfinder-appearance', 'light'], inputs: [...THEMES, 'Grove', ' grove', 'grove ', 'plum\n', ...hostile] },
-  'wordfinder-appearance': { fixed: ['wordfinder-theme', 'grove'], inputs: ['light', 'dark', 'Light', 'LIGHT', ' light', 'light ', ...hostile] },
+  'wordfinder-theme': { fixed: ['wordfinder-appearance', 'light'], inputs: [...THEMES, ...Object.keys(RETIRED_THEMES), 'Meadow', ' lagoon', 'slate ', 'Grove', ' grove', 'grove ', 'plum\n', ...hostile] },
+  'wordfinder-appearance': { fixed: ['wordfinder-theme', 'meadow'], inputs: ['light', 'dark', 'Light', 'LIGHT', ' light', 'light ', ...hostile] },
 };
 for (const bt of [chromium, webkit].filter(e => (process.env.ENGINES || 'chromium,webkit').split(',').includes(e.name()))) {
   const b = await bt.launch();
@@ -52,25 +52,28 @@ for (const bt of [chromium, webkit].filter(e => (process.env.ENGINES || 'chromiu
     console.log(bt.name(), 'throwing storage ->', JSON.stringify(r));
     await ctx.close();
   }
-  // 3. theme-color meta at boot and after look changes (full app), each through a Theme page tile
-  for (const [theme, pref] of [['grove', 'dark'], ['phosphor', 'light'], ['sticker', 'light'], ['plum', 'dark']]) {
+  // 3. theme-color meta at boot and after look changes (full app), each through the Theme page's
+  // Dark mode switch and a swatch. A retired stored theme boots as its successor.
+  for (const [stored, pref] of [['meadow', 'dark'], ['tangerine', 'light'], ['sticker', 'light'], ['plum', 'dark']]) {
+    const theme = RETIRED_THEMES[stored] ?? stored;
     const ctx = await b.newContext({ serviceWorkers: 'block', viewport: { width: 1440, height: 900 } });
     const page = await ctx.newPage();
-    await page.addInitScript(([t, p]) => { localStorage.setItem('wordfinder-theme', t); localStorage.setItem('wordfinder-appearance', p); }, [theme, pref]);
+    await page.addInitScript(([t, p]) => { localStorage.setItem('wordfinder-theme', t); localStorage.setItem('wordfinder-appearance', p); }, [stored, pref]);
     await page.goto(URL_);
     await page.waitForSelector('.cell');
-    const snap = () => page.evaluate(() => ({ meta: document.querySelector('meta[name="theme-color"]').getAttribute('content'), bg: getComputedStyle(document.documentElement).getPropertyValue('--bg').trim(), sel: document.querySelector('input[name="look"]:checked')?.value, look: `${document.documentElement.dataset.theme}/${document.documentElement.dataset.appearance}` }));
+    const snap = () => page.evaluate(() => ({ meta: document.querySelector('meta[name="theme-color"]').getAttribute('content'), bg: getComputedStyle(document.documentElement).getPropertyValue('--bg').trim(), sel: `${document.querySelector('input[name="theme"]:checked')?.value}/${document.getElementById('theme-dark').checked ? 'dark' : 'light'}`, look: `${document.documentElement.dataset.theme}/${document.documentElement.dataset.appearance}` }));
     const check = async (when, look) => { const s = await snap(); if (s.meta !== s.bg || s.sel !== look || s.look !== look) bad.push(`${when}: ${JSON.stringify(s)}`); return s; };
     await check(`boot ${theme}/${pref}`, `${theme}/${pref}`);
     await page.locator('#appearance').click();
     await page.locator('#settings-theme').click();
     const other = pref === 'dark' ? 'light' : 'dark';
-    await page.locator(`.looktile[data-look="${theme}/${other}"]`).click();
-    await check(`after flavour change to ${theme}/${other}`, `${theme}/${other}`);
-    await page.locator(`.looktile[data-look="graphite/${pref}"]`).click();
-    const s = await check(`after theme change to graphite/${pref}`, `graphite/${pref}`);
-    const stored = await page.evaluate(() => `${localStorage.getItem('wordfinder-theme')}/${localStorage.getItem('wordfinder-appearance')}`);
-    if (stored !== `graphite/${pref}`) bad.push(`not stored: ${stored}`);
+    await page.locator('#theme-dark').setChecked(other === 'dark');
+    await check(`after Dark mode change to ${theme}/${other}`, `${theme}/${other}`);
+    await page.locator('#theme-dark').setChecked(pref === 'dark');
+    await page.locator('.swatch[data-swatch="slate"]').click();
+    const s = await check(`after theme change to slate/${pref}`, `slate/${pref}`);
+    const kept = await page.evaluate(() => `${localStorage.getItem('wordfinder-theme')}/${localStorage.getItem('wordfinder-appearance')}`);
+    if (kept !== `slate/${pref}`) bad.push(`not stored: ${kept}`);
     console.log(bt.name(), theme, pref, '->', JSON.stringify(s));
     await ctx.close();
   }

@@ -3,7 +3,7 @@
 // flavour, on a phone (page) and a desktop (card). Text under 4.5:1 (3:1 if large) is listed;
 // disabled controls are exempt, as WCAG has them. Exits 1 if any text fails.
 //   npx tsx tools/sims/settings/contrast.mjs          (the page is this tree's Vite build)
-//   THEMES=plum,grove MODES=light npx tsx tools/sims/settings/contrast.mjs
+//   THEMES=lagoon,meadow MODES=light npx tsx tools/sims/settings/contrast.mjs
 import { chromium } from '@playwright/test';
 import { serve } from '../site.mjs';
 import { THEMES as ALL_THEMES, PREFS } from '../../../src/appearance.js';

@@ -81,7 +81,8 @@ for (const name of engines) {
   }));
   check(/assets\/index-/.test(after.entry ?? ''), `the page runs the new build (${after.entry})`);
   check(after.subject === before.subject, `the board in progress came back (${after.subject})`);
-  check(after.large === 'large' && after.theme === 'grove', 'settings and theme survived');
+  // The old build's Grove is retired: it comes back as its successor, Meadow.
+  check(after.large === 'large' && after.theme === 'meadow', `settings and theme survived (${after.theme})`);
   await page.waitForTimeout(500);
   const left = await page.evaluate(() => caches.keys());
   check(!left.some((k) => /^wordfinder-(v\d+|subjects)$/.test(k)), `the old worker's caches are gone (${left.join(', ')})`);

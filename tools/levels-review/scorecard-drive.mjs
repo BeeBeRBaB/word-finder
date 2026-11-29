@@ -1,7 +1,7 @@
 // Mounts the score card in the real win card and screenshots / measures it. Starts its own Vite dev
 // server (the page imports src/scorecard.ts and src/scoring.ts, which the build bundles away) and
 // writes PNGs to .shots/scorecard/ (gitignored), or to SHOTS_DIR.
-//   node tools/levels-review/scorecard-drive.mjs [--mode=shots|behaviour|wipe|extra] [--themes=default,grove]
+//   node tools/levels-review/scorecard-drive.mjs [--mode=shots|behaviour|wipe|extra] [--themes=default,meadow]
 import { chromium } from '@playwright/test';
 import { mkdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -78,7 +78,7 @@ const measure = (page) => page.evaluate(() => {
 });
 
 const shapes = [{ w: 1440, h: 900, tag: 'desk' }, { w: 390, h: 844, tag: 'phone' }];
-const themes = (only('themes') ?? 'default,grove,broadsheet').split(',');
+const themes = (only('themes') ?? 'default,meadow,sunny').split(',');
 const looks = ['dark', 'light'];
 const report = [];
 const mode = only('mode') ?? 'shots';
