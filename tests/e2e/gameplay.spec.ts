@@ -14,10 +14,9 @@ test('dragging across a word finds it', async ({ page }) => {
   const total = await page.locator('.w').count();
   await expect(page.locator('#count')).toContainText(`1 of ${total} found`);
   await expect(page.locator('#pills .pill')).toHaveCount(1);
-  // The title card's progress: a pip per word, the first filled in the found word's colour.
-  await expect(page.locator('#pips i')).toHaveCount(total);
-  await expect(page.locator('#pips i.on')).toHaveCount(1);
-  await expect(page.locator('#pips i').first()).toHaveClass('on p1');
+  // The title card's progress, as read on screen: "found" is for a screen reader only.
+  await expect(page.locator('#hdr #count')).toBeVisible();
+  expect(await page.locator('#count').evaluate((el) => el.firstChild?.textContent)).toBe(`1 of ${total}`);
   await expect(page.locator('.w.p1')).toHaveCount(1);
 });
 

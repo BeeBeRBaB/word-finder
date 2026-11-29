@@ -85,7 +85,7 @@ function must(id: string): HTMLElement {
 }
 const els: Els = {
   app: must('app'), hdr: must('hdr'), gridbox: must('gridbox'), pills: must('pills'), letters: must('letters'), fx: must('fx'),
-  list: must('list'), side: must('side'), count: must('count'), pips: must('pips'),
+  list: must('list'), side: must('side'), count: must('count'),
   subject: must('subject'), category: must('category'), win: must('win'), winmsg: must('winmsg'),
   winstats: must('winstats'),
   picker: must('picker'), winclose: must('winclose'), appearance: must('appearance'),
@@ -590,12 +590,24 @@ const SETTINGS_PAGE = '(max-width:599px), (max-height:420px)';
 function anchorPane(pane: HTMLElement): void {
   pane.style.paddingRight = pane.style.paddingTop = pane.style.paddingBottom = '';
   delete pane.dataset.rise;
+  const card = pane.id === 'settings' ? (pane.firstElementChild as HTMLElement) : null;
+  if (card) card.style.maxHeight = '';
   // Queried fresh: WebKit reports a stored MediaQueryList's previous state inside resize.
-  if (innerWidth < 600 || (pane.id === 'settings' && matchMedia(SETTINGS_PAGE).matches)) return;
-  const r = must(pane.id === 'settings' ? 'hdr' : 'bar').getBoundingClientRect();
+  if (innerWidth < 600 || (card && matchMedia(SETTINGS_PAGE).matches)) return;
+  const r = must(card ? 'hdr' : 'bar').getBoundingClientRect();
   pane.style.paddingRight = Math.max(8, innerWidth - r.right) + 'px';
   if (innerHeight > 420) {
-    if (r.top < innerHeight / 2) pane.style.paddingTop = (r.bottom + 8) + 'px';
+    if (r.top < innerHeight / 2) {
+      let top = r.bottom + 8;
+      if (card) {
+        // A short laptop: Settings rises over the title card as far as it must to show whole,
+        // rather than scroll. Its height reads 0 while closed, so openSettings anchors it once open.
+        const need = card.scrollHeight;
+        if (need > innerHeight - top - 8) top = Math.max(8, innerHeight - 8 - need);
+        card.style.maxHeight = (innerHeight - top - 8) + 'px';
+      }
+      pane.style.paddingTop = top + 'px';
+    }
     else { pane.dataset.rise = ''; pane.style.paddingBottom = (innerHeight - r.top + 8) + 'px'; }
   }
 }
@@ -865,12 +877,9 @@ const settingsPane = makePane({ root: settings, heading: must('settings-title'),
 const leastBox = (must('settings-least-box') as HTMLInputElement);
 // Vibration is a no-op where unsupported (iOS Safari, most desktops); do not offer it there.
 if (!('vibrate' in navigator)) must('settings-vibrate').hidden = true;
-// This screen's own board is the compact one, so the large board is not on offer.
-if (PRESET === PRESETS.compact) {
-  const large = (settings.querySelector('[data-setting="board"] [data-value="full"]') as HTMLButtonElement);
-  large.disabled = true;
-  large.title = 'Needs a larger screen';
-}
+// This screen's own board is the compact one, so Board has no choice to offer: Large is never
+// dealt here, and Auto and Compact are the same board.
+if (PRESET === PRESETS.compact) for (const el of settings.querySelectorAll('.boardopt')) (el as HTMLElement).hidden = true;
 /** The browser chrome takes the ground colour. Skipped while no stylesheet applies (WebKit
  * holds it back at boot), when --bg reads empty; boot() calls it again once it is live. */
 function syncThemeColor(): void {
@@ -1115,8 +1124,8 @@ function openSettings(from: HTMLElement = els.appearance): void {
   signInPage.close(false);
   signInFromLevels = false;
   syncSettings();
-  anchorPane(settings);
   settingsPane.open(from);
+  anchorPane(settings);   // once open, so it can measure the card
 }
 function closeSettings(): void {
   if (!settingsPane.isOpen()) return;
@@ -1157,6 +1166,25 @@ function applySetting(key: string): void {
   if (key === 'reveal') els.app.dataset.reveal = now.reveal ? 'on' : 'off';
   if (key === 'style') applyStyle();
   if (key === 'motion') document.documentElement.dataset.motion = now.motion;
+  if (key === 'board') redealAtSize();
+}
+/** Board changed: the subject on screen is dealt again at the new size at once, when that is a
+ * different size from the board showing. Finds on it are kept for the toast's Undo, as New game
+ * keeps them. A level keeps its own board. */
+function redealAtSize(): void {
+  const p = state.puzzle, shape = shapeFor(), id = subjectId;
+  if (!p || !id || levelBoard || shape.size === state.size) return;
+  const n = state.foundOrder.length;
+  const snap = n > 0 && n < p.words.length ? snapshot() : null;
+  hideToast();
+  cancelAutoNext();
+  dealGen++;   // a deal the win card started gives way to this one
+  const gen = ++quickGen;   // and so does a one-click one still loading
+  loadSubject(id).then((subject) => {
+    if (gen !== quickGen || subjectId !== id || levelBoard) return;
+    newPuzzle(Date.now() >>> 0, subject, shape);
+    if (snap) { undoSnap = snap; showToast('New board dealt.', true); }
+  }).catch(() => { if (gen === quickGen) showToast(LOAD_FAILED, false); });
 }
 /** Draw the board in the chosen style, or under Random in the board's own pick. */
 function applyStyle(): void {

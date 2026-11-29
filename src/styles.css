@@ -689,7 +689,7 @@ body{position:fixed;inset:0;width:100%;height:100%;container:page/size}
    page's content and over the body's ground; a module fills its host, so it needs a box even while empty. */
 #bg{position:fixed;inset:0;pointer-events:none;overflow:hidden;z-index:-1}
 
-/* The title card: the badge beside the category (and a level's "Level N" tag), the name and the pips, on every shape.
+/* The title card: the badge beside the category (and a level's "Level N" tag), the name and the count, on every shape.
    A fixed height in portrait, so the name keeps one line and gives up its end (ellipsis) before that. */
 #hdr,#side,#dock{background-color:var(--surface);border-radius:var(--float-r);box-sizing:border-box;box-shadow:var(--card-shadow)}
 #hdr{grid-area:hdr;min-width:0;height:var(--hdr-h);display:flex;align-items:center;padding:0 16px 0 9px}
@@ -712,14 +712,11 @@ body{position:fixed;inset:0;width:100%;height:100%;container:page/size}
    gives the height back. */
 #subject{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding-bottom:4px;margin-bottom:-4px;
   font-family:var(--display);font-weight:700;font-size:19px;line-height:22px;color:var(--text-strong);letter-spacing:-.015em}
-/* The progress: a pip per word, filled in the order they were found, each in its word's colour. */
-#pips{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px;height:8px;overflow:hidden}
-#pips i{flex:none;width:8px;height:8px;border-radius:50%;box-sizing:border-box;border:1.5px solid var(--edge)}
-#pips i.on{border:none}
-#pips i.p1{background:var(--pill-1)}
-#pips i.p2{background:var(--pill-2)}
-#pips i.p3{background:var(--pill-3)}
-#pips i.p4{background:var(--pill-4)}
+/* The progress, "3 of 12": muted, which holds AA on the card at 88% over any background
+   (tools/palettes/check.mjs), in tabular digits so a find never shifts it. */
+#count{margin-top:2px;font-family:var(--display);font-weight:500;font-size:13px;line-height:15px;color:var(--muted);
+  font-variant-numeric:tabular-nums;white-space:nowrap}
+#count:empty{display:none}
 @media (max-height:600px) and (aspect-ratio < 27/25), (min-aspect-ratio:8/3) and (max-height:420px){
   #hdr{padding-left:8px}
   #badge{width:38px;height:38px}
@@ -727,15 +724,14 @@ body{position:fixed;inset:0;width:100%;height:100%;container:page/size}
   #category{font-size:12px;line-height:14px}
   #leveltag{line-height:14px}
   #subject{font-size:17px;line-height:20px}
-  #pips{margin-top:3px}
+  #count{margin-top:1px;font-size:12px;line-height:14px}
 }
 @media (min-width:600px) and (aspect-ratio < 27/25){
   #hdr{padding:0 18px 0 12px}
   #badge{width:52px;height:52px}
   #badge svg{width:36px;height:36px}
   #subject{font-size:24px;line-height:28px}
-  #pips{margin-top:6px;height:9px}
-  #pips i{width:9px;height:9px}
+  #count{margin-top:4px;font-size:14px;line-height:17px}
 }
 /* In the rail the card takes its content's height, and a name too long for one line takes two. */
 @media (min-aspect-ratio:27/25){
@@ -743,17 +739,16 @@ body{position:fixed;inset:0;width:100%;height:100%;container:page/size}
   #badge{width:52px;height:52px}
   #badge svg{width:36px;height:36px}
   #subject{font-size:22px;line-height:26px}
-  #pips{margin-top:6px}
+  #count{margin-top:4px;font-size:14px;line-height:17px}
 }
 @media (min-aspect-ratio:27/25) and (min-height:600px){
   #subject{font-size:24px;line-height:28px}
-  #pips{height:9px}
-  #pips i{width:9px;height:9px}
 }
 @media (min-aspect-ratio:8/3) and (max-height:420px){
   #hdr{padding:7px 16px 7px 8px}
   #badge{width:40px;height:40px}
   #subject{font-size:18px;line-height:21px}
+  #count{margin-top:2px;font-size:12px;line-height:14px}
 }
 @container hdr (max-width:559px){
   #subject{white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}
@@ -951,7 +946,7 @@ body{position:fixed;inset:0;width:100%;height:100%;container:page/size}
 :root[data-style="tiles"] .cell.p4::before{background:var(--pill-4)}
 /* Its words' marks are small tiles. */
 :root[data-style="tiles"] .w::before{border-radius:3px}
-#hint{margin:8px 0 0;padding-top:12px;border-top:1px solid var(--border);font-size:13.5px;line-height:1.45;color:var(--hint)}
+#hint{margin:0;padding-top:8px;border-top:1px solid var(--border);font-size:13.5px;line-height:1.4;color:var(--hint)}
 #hint b{color:var(--text)}
 /* safe center plus a scroll, so a card taller than a landscape phone can still be reached. */
 #win{position:fixed;inset:0;background:var(--scrim);display:none;align-items:safe center;justify-content:center;z-index:50;overflow-y:auto}
@@ -1015,7 +1010,7 @@ body{position:fixed;inset:0;width:100%;height:100%;container:page/size}
 #picker,#settings{position:fixed;inset:0;background:var(--scrim);display:none;align-items:flex-start;justify-content:center;z-index:60}
 @keyframes dropIn{from{transform:translateY(-24px);opacity:0}to{transform:none;opacity:1}}
 #settingscard{background:var(--surface);box-shadow:var(--card-shadow);padding:18px 22px 20px;
-  display:flex;flex-direction:column;gap:12px;text-align:left;box-sizing:border-box;overflow-y:auto;overscroll-behavior:contain;
+  display:flex;flex-direction:column;gap:8px;text-align:left;box-sizing:border-box;overflow-y:auto;overscroll-behavior:contain;
   max-height:calc(100vh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 16px);
   max-height:calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 16px)}
 .panehead{display:flex;align-items:center;justify-content:space-between;gap:8px}
@@ -1030,16 +1025,18 @@ body{position:fixed;inset:0;width:100%;height:100%;container:page/size}
   color:var(--accent-text);font-family:inherit;font-weight:700;font-size:16px;cursor:pointer}
 .paneback svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
 .panelabel{display:block;font-family:var(--display);font-weight:700;font-size:15px;color:var(--text-strong)}
-#settings-body{display:grid;gap:14px 28px;align-items:start}
+#settings-body{display:grid;gap:8px;align-items:start}
 /* A container, so a row stacks its label over the control when its column is too narrow
    for a three-way switch, whatever made it narrow. */
-.panegroup{display:flex;flex-direction:column;gap:6px;min-width:0;container-type:inline-size}
+.panegroup{display:flex;flex-direction:column;gap:4px;min-width:0;container-type:inline-size}
 /* display above would beat the hidden attribute (Install, and Account until account.ts draws it). */
 .panegroup[hidden]{display:none}
 /* A rule between groups shown: the first one shown has none under the header. */
-.panegroup:not([hidden]) ~ .panegroup{padding-top:12px;border-top:1px solid var(--border)}
-.panesection{margin:0 0 2px;font-family:var(--display);font-size:17px;font-weight:700;color:var(--text-strong)}
+.panegroup:not([hidden]) ~ .panegroup{padding-top:8px;border-top:1px solid var(--border)}
+.panesection{margin:0;font-family:var(--display);font-size:17px;line-height:20px;font-weight:700;color:var(--text-strong)}
 .row{display:grid;grid-template-columns:92px minmax(0,1fr);align-items:center;column-gap:10px}
+/* display above would beat the hidden attribute (Board, on a phone). */
+.row[hidden]{display:none}
 @container (max-width:335px){.row{grid-template-columns:minmax(0,1fr);row-gap:4px}}
 .panenote{margin:0;font-size:13px;line-height:1.35;color:var(--hint)}
 .checks{display:flex;flex-wrap:wrap;column-gap:20px}
@@ -1305,7 +1302,7 @@ label[for="picker-select"]{display:block;font-family:var(--display);font-weight:
 /* Settings is one column everywhere: a card a little wider than the picker's, after the shared pane
    rules above, which set the same properties. */
 @media (min-width:600px){
-  #settingscard{width:420px}
+  #settingscard{width:420px;padding-top:18px;padding-bottom:16px}
 }
 /* A phone, or any screen too short for a card, gets a full-screen page with Back instead: the
    card scrolled there. The header stays put while the page scrolls under it. */

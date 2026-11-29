@@ -8,7 +8,7 @@ export type FoundEntry = {sel:Selection, revealed?:boolean};
 export type GameState = {found:Record<string, FoundEntry>, foundOrder:string[], sel:Selection|null, miss:Selection|null};
 export type Els = {
   app:HTMLElement, hdr:HTMLElement, gridbox:HTMLElement, pills:HTMLElement, letters:HTMLElement, fx:HTMLElement,
-  list:HTMLElement, side:HTMLElement, count:HTMLElement, pips:HTMLElement,
+  list:HTMLElement, side:HTMLElement, count:HTMLElement,
   subject:HTMLElement, category:HTMLElement, win:HTMLElement, winmsg:HTMLElement,
   winstats:HTMLElement,
   picker:HTMLElement, winclose:HTMLElement, appearance:HTMLElement, solved:HTMLElement,
@@ -74,13 +74,15 @@ export function renderSolvedShape(els: Els, state: GameState, size: number): voi
 }
 
 /**
- * The word list, and the title card's progress: a pip per word, filled in the order the words were
- * found, each in its word's colour. This module keeps no state of its own. `justFound` renders
+ * The word list, and the title card's progress as "3 of 12" (with "found" for a screen reader only).
+ * This module keeps no state of its own. `justFound` renders
  * `glow` instead of `done` so it animates before being struck through. */
 export function renderList(els: Els, puzzle: Puzzle, state: GameState, justFound?: string|null): void {
   els.list.innerHTML = '';
-  // Shown by the pips; read by a screen reader before the words.
-  els.count.textContent = state.foundOrder.length + ' of ' + puzzle.words.length + ' found';
+  const sr = document.createElement('span');
+  sr.className = 'sr';
+  sr.textContent = ' found';
+  els.count.replaceChildren(state.foundOrder.length + ' of ' + puzzle.words.length, sr);
   puzzle.words.forEach((w) => {
     const s = document.createElement('span');
     s.className = 'w';
@@ -88,11 +90,5 @@ export function renderList(els: Els, puzzle: Puzzle, state: GameState, justFound
     // A found word's mark takes its pill's colour on the board.
     if (state.found[w]) s.className = `w ${w === justFound ? 'glow' : 'done'} ${PILL_CLASS[state.foundOrder.indexOf(w) % 4]}`;
     els.list.appendChild(s);
-  });
-  els.pips.innerHTML = '';
-  puzzle.words.forEach((_, i) => {
-    const pip = document.createElement('i');
-    if (i < state.foundOrder.length) pip.className = 'on ' + PILL_CLASS[i % 4];
-    els.pips.appendChild(pip);
   });
 }
