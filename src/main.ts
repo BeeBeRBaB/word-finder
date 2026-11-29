@@ -11,7 +11,7 @@ import { burst, pop } from './effects.js';
 import { makeStorage } from './storage.js';
 import { makeProgress, chooseSubject } from './progress.js';
 import { makeAppearance, THEMES } from './appearance.js';
-import { makeSettings, pickStyle, STYLES } from './settings.js';
+import { makeSettings, pickStyle, savedStyle, STYLES } from './settings.js';
 import { makePicker } from './picker.js';
 import { makeBackdrop, resolveBackground, lookOf, RANDOM_POOL } from './backgrounds.js';
 import { glassVars } from './glass-shares.js';
@@ -1308,7 +1308,7 @@ async function restore(saved: import('./storage.js').SaveData, stillWanted: () =
   // it again would advance the bag twice for one puzzle, silently, on every reload.
   // Its Random pick as saved; a save from before it was kept picks again by its seed.
   const bg = saved.bg && RANDOM_POOL.includes(saved.bg) ? saved.bg : undefined;
-  const style = saved.style && STYLES.includes(saved.style) ? saved.style : undefined;
+  const style = savedStyle(saved.style);
   newPuzzle(saved.seed, subject, {
     size: saved.size, count: saved.count, mix: shape.mix, minCell: shape.minCell,
   }, false, dealt, level, bg, style);

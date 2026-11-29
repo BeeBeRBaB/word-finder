@@ -1,6 +1,6 @@
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
-import { makeSettings, normalizeSettings, pickStyle, DEFAULTS, CHOICES, SETTINGS_KEY, STYLES } from '../../src/settings.js';
+import { makeSettings, normalizeSettings, pickStyle, savedStyle, DEFAULTS, CHOICES, SETTINGS_KEY, STYLES } from '../../src/settings.js';
 import { memStore } from './helpers.js';
 
 test('a first visit gets the defaults', () => {
@@ -134,11 +134,21 @@ test('the style is Beads unless chosen; Random picks one per deal by its seed, n
   assert.equal(pickStyle('nope', 1), 'beads');
   const seen = new Set();
   for (let seed = 0; seed < 200; seed++) {
-    const prev = STYLES[seed % 3], s = pickStyle('random', seed, prev);
+    const prev = STYLES[seed % STYLES.length], s = pickStyle('random', seed, prev);
     assert.notEqual(s, prev);
     assert.equal(pickStyle('random', seed, prev), s, 'the same deal picks the same style');
     seen.add(s);
   }
   assert.deepEqual([...seen].sort(), [...STYLES].sort(), 'Random reaches every style');
-  assert.ok(STYLES.includes(pickStyle('random', 7)), 'a first deal picks from all three');
+  assert.ok(STYLES.includes(pickStyle('random', 7)), 'a first deal picks from all of them');
+});
+
+test('Tiles is gone: a stored or saved tiles is drawn as Beads, and there are eight styles or more besides', () => {
+  assert.ok(!STYLES.includes('tiles'));
+  assert.ok(STYLES.length >= 10, 'Beads, Glass and at least eight more');
+  assert.equal(normalizeSettings({ style: 'tiles' }).style, 'beads');
+  assert.equal(savedStyle('tiles'), 'beads');
+  assert.equal(savedStyle('neon'), 'neon');
+  assert.equal(savedStyle('random'), undefined, 'a board keeps a style, never Random');
+  assert.equal(savedStyle(undefined), undefined);
 });

@@ -3,6 +3,7 @@ import { openBoard, handPickedBackground, findAndDrag, pickBackground, lazyChunk
 import { BACKGROUNDS, findBackground, resolveBackground } from '../../src/backgrounds.js';
 import { MOTIONS } from '../../src/backgrounds/subject-motion.js';
 import { GLASS_SHARES } from '../../src/glass-shares.js';
+import { STYLES } from '../../src/settings.js';
 import { motionFor } from '../../src/backgrounds/icon-scene.js';
 
 import type { Page } from '@playwright/test';
@@ -216,7 +217,7 @@ test('a background runs behind the whole page and takes no clicks', async ({ pag
   expect(await page.locator('#bg').evaluate(el => getComputedStyle(el).pointerEvents)).toBe('none');
   const top = await page.evaluate(() => {
     const r = (document.getElementById('gridbox') as HTMLElement).getBoundingClientRect();
-    // Mid-edge rather than a corner, which --radius-board rounds off and hit testing follows.
+    // Mid-edge rather than a corner, which the board's corner radius rounds off and hit testing follows.
     return document.elementFromPoint(r.x + r.width / 2, r.y + 5)?.closest('#gridbox') !== null;
   });
   expect(top).toBe(true);
@@ -224,8 +225,7 @@ test('a background runs behind the whole page and takes no clicks', async ({ pag
 
 // The board and the words are clear glass, a light blur under the look's own share of the surface
 // (tools/sims/backgrounds/glass.mjs measures those shares); the title card and the dock, whose text
-// is small, stay frosted (tools/palettes/check.mjs bounds them). Tiles drops the board to a faint
-// wash, its tiles carrying the letters, and Glass keeps the same pieces.
+// is small, stay frosted (tools/palettes/check.mjs bounds them), in every style.
 test('the board and the words are clear glass over the background, the title card and the dock frosted', async ({ page }) => {
   await page.goto('/?seed=1&subject=space/jupiter');
   /** The alpha of an element's background colour, its backdrop blur and its background image. */
@@ -245,7 +245,7 @@ test('the board and the words are clear glass over the background, the title car
     const [board, ownBoard] = await share('--glass-board'), [list, ownList] = await share('--glass-list');
     expect(board, look).toBeGreaterThan(0.3);
     expect(list, look).toBeGreaterThan(0.3);
-    for (const style of ['beads', 'glass']) {
+    for (const style of STYLES) {
       await page.evaluate((s) => { document.documentElement.dataset.style = s; }, style);
       const b = await card('#gridbox'), hdr = await card('#hdr'), side = await card('#side'), dock = await card('#dock');
       // The lesser of the look's share and the background's own.
@@ -258,9 +258,6 @@ test('the board and the words are clear glass over the background, the title car
       expect(side.image, `${look} ${style}`).toBe('none');
     }
   }
-  await page.evaluate(() => { document.documentElement.dataset.style = 'tiles'; });
-  expect((await card('#gridbox')).a).toBeCloseTo(0.28, 2);
-  expect((await card('#hdr')).a).toBeCloseTo(0.88, 2);
   // Words are plain text on the card, never tiles of their own.
   expect((await card('#list .w')).a).toBe(0);
 });

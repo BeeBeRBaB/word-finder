@@ -14,7 +14,9 @@ const LEGACY_AUTO_KEY = 'wordfinder-autonext';
 export type Settings = {bgmode:'theme'|'random'|'manual', art:string, board:'auto'|'compact'|'full',
   difficulty:'normal'|'easy'|'hard', letters:'normal'|'large', motion:'system'|'reduce',
   sound:boolean, vibrate:boolean, reveal:boolean, autoNext:boolean,
-  style:'beads'|'glass'|'tiles'|'random'};
+  style:Style|'random'};
+/** The styles a board can be drawn in, Beads first (the default). */
+export type Style = 'beads'|'glass'|'highlighter'|'ribbon'|'outline'|'neon'|'stamp'|'brackets'|'chain'|'dots'|'underline';
 export type SettingsStore = Pick<Storage,'getItem'|'setItem'>;
 
 export const DEFAULTS: Readonly<Settings> = Object.freeze({
@@ -27,12 +29,18 @@ export const CHOICES = Object.freeze({
   bgmode: ['theme', 'random', 'manual'], art: BACKGROUNDS.map(b => b.id),
   board: ['auto', 'compact', 'full'],
   difficulty: ['normal', 'easy', 'hard'], letters: ['normal', 'large'], motion: ['system', 'reduce'],
-  style: ['beads', 'glass', 'tiles', 'random'],
+  style: ['beads', 'glass', 'highlighter', 'ribbon', 'outline', 'neon', 'stamp', 'brackets', 'chain', 'dots', 'underline', 'random'],
 });
 const FLAGS = ['sound', 'vibrate', 'reveal', 'autoNext'];
 
 /** The styles a board can be drawn in: #app's data-style in styles.css. */
-export const STYLES = Object.freeze(['beads', 'glass', 'tiles']);
+export const STYLES: readonly string[] = Object.freeze(CHOICES.style.filter(s => s !== 'random'));
+
+/** A board's saved style, when it is one there still is: Tiles (gone 2026-11-29) is drawn as Beads. */
+export function savedStyle(s: unknown): string|undefined {
+  if (s === 'tiles') return STYLES[0];
+  return typeof s === 'string' && STYLES.includes(s) ? s : undefined;
+}
 
 /** The style a deal shows: the setting, or under Random one picked by the deal's seed, never
  * `previous`, so a new game always changes it. Off by one from the seed so it does not move in step
