@@ -625,10 +625,11 @@ body{position:fixed;inset:0;width:100%;height:100%;container:page/size}
      dock, in reach of the thumb, and the board and the words stay together. Were a piece ever taller
      than its token, the board's row gives way first, down to the floor. */
   --gap:10px;--hdr-h:62px;--bar-h:79px;
-  --side-h:calc(var(--rows,4) * var(--row-h) + 2 * var(--band-pt));
+  /* The 6px in both: room for the widest theme edge (3px a side) on the band, whose box includes it. */
+  --side-h:calc(var(--rows,4) * var(--row-h) + 2 * var(--band-pt) + 6px);
   --board:max(var(--min-board),min(var(--max-board),100cqw - var(--pad-x),
     100cqh - var(--pad-y) - var(--hdr-h) - var(--side-h) - var(--bar-h) - 3 * var(--gap)));
-  --col:min(100cqw - var(--pad-x),max(var(--board),2 * var(--col-w) + var(--col-gap) + 2 * var(--band-px)));
+  --col:min(100cqw - var(--pad-x),max(var(--board),2 * var(--col-w) + var(--col-gap) + 2 * var(--band-px) + 6px));
   height:100%;display:grid;box-sizing:border-box;overflow:auto;
   padding:calc(10px + env(safe-area-inset-top)) calc(10px + env(safe-area-inset-right)) calc(10px + env(safe-area-inset-bottom)) calc(10px + env(safe-area-inset-left));
   grid-template-columns:var(--col);justify-content:center;grid-template-rows:auto minmax(var(--min-board),var(--board)) auto 1fr;
@@ -845,6 +846,15 @@ body{position:fixed;inset:0;width:100%;height:100%;container:page/size}
   #dock > button{padding:0;justify-content:center}
   #dock #newbtn .ico{width:44px;height:44px;margin-top:0;box-shadow:none}
   #dock #newbtn .ico svg{width:24px;height:24px}
+}
+/* A phone held upright: the dock sits on the screen's bottom edge, edge to edge, its keys above the
+   home indicator (owner 2026-11-29: "the menu should have been flush"). It reaches out over #app's
+   padding and past the column: the keys keep their height, 10px lower than a floating dock's. #app #dock matches the Theme character rule's weight. */
+@media (max-width:599px) and (aspect-ratio < 27/25){
+  #bar{justify-self:center;width:100vw;margin-bottom:calc(-10px - env(safe-area-inset-bottom));
+    height:calc(var(--bar-h) + env(safe-area-inset-bottom))}
+  #app #dock{border-radius:var(--float-r) var(--float-r2) 0 0;border-bottom:none;border-left:none;border-right:none;
+    padding-bottom:calc(5px + env(safe-area-inset-bottom))}
 }
 
 /* The board and the words are clear glass: a light blur keeps the background's shapes, under the
