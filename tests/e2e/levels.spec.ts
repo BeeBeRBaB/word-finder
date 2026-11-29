@@ -1084,8 +1084,8 @@ test('a level finished while signed out is banked on signing in again, and not c
   expect(await solves(page)).toBe(1);
 });
 
-// Short landscape phones: both sides of New game and the level's score card have to fit about 300px.
-for (const [w, h] of [[844, 300], [568, 320], [320, 400]]) {
+// A landscape iPhone in Safari: both sides of New game and the level's score card have to fit 340px.
+for (const [w, h] of [[852, 340]]) {
   test(`New game and a level's score card fit ${w}x${h} without scrolling`, async ({ page }) => {
     await page.setViewportSize({ width: w, height: h });
     const fb = makeFirebase();

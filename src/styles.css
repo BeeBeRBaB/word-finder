@@ -632,12 +632,6 @@ body{position:fixed;inset:0;width:100%;height:100%;container:page/size}
   padding:calc(10px + env(safe-area-inset-top)) calc(10px + env(safe-area-inset-right)) calc(10px + env(safe-area-inset-bottom)) calc(10px + env(safe-area-inset-left));
   grid-template-columns:var(--col);justify-content:center;grid-template-rows:auto minmax(var(--min-board),var(--board)) auto 1fr;
   grid-template-areas:"hdr" "stage" "side" "bar";align-content:start;gap:var(--gap)}
-/* A short phone held upright (an iPhone SE): everything tighter, so the board keeps the column. */
-@media (max-height:600px) and (aspect-ratio < 27/25){
-  #app{--gap:8px;--hdr-h:54px;--bar-h:69px;--row-h:24px;--col-gap:10px;--band-pt:6px;
-    /* 12px less the widest theme edge: at 320px wide --col is capped, so the 6px it allows for edges is gone. */
-    --band-px:9px}
-}
 /* A tablet held upright: the words and the title as large as a tall rail's. */
 @media (min-width:600px) and (aspect-ratio < 27/25){
   #app{--hdr-h:76px;--wf:22px;--row-h:32px;--mark:22px;--col-gap:20px;--band-px:18px;--band-pt:14px}
@@ -717,15 +711,6 @@ body{position:fixed;inset:0;width:100%;height:100%;container:page/size}
 #count{margin-top:2px;font-family:var(--display);font-weight:500;font-size:13px;line-height:15px;color:var(--muted);
   font-variant-numeric:tabular-nums;white-space:nowrap}
 #count:empty{display:none}
-@media (max-height:600px) and (aspect-ratio < 27/25), (min-aspect-ratio:8/3) and (max-height:420px){
-  #hdr{padding-left:8px}
-  #badge{width:38px;height:38px}
-  #badge svg{width:26px;height:26px}
-  #category{font-size:12px;line-height:14px}
-  #leveltag{line-height:14px}
-  #subject{font-size:17px;line-height:20px}
-  #count{margin-top:1px;font-size:12px;line-height:14px}
-}
 @media (min-width:600px) and (aspect-ratio < 27/25){
   #hdr{padding:0 18px 0 12px}
   #badge{width:52px;height:52px}
@@ -747,6 +732,8 @@ body{position:fixed;inset:0;width:100%;height:100%;container:page/size}
 @media (min-aspect-ratio:8/3) and (max-height:420px){
   #hdr{padding:7px 16px 7px 8px}
   #badge{width:40px;height:40px}
+  #category{font-size:12px;line-height:14px}
+  #leveltag{line-height:14px}
   #subject{font-size:18px;line-height:21px}
   #count{margin-top:2px;font-size:12px;line-height:14px}
 }
@@ -762,7 +749,7 @@ body{position:fixed;inset:0;width:100%;height:100%;container:page/size}
 @media (min-aspect-ratio:27/25){
   #side{margin-top:var(--gap)}
 }
-@media (min-aspect-ratio:27/25) and (min-height:860px) and (min-width:1100px){
+@media (min-aspect-ratio:27/25) and (min-height:860px){
   #list{columns:1}
 }
 /* The words are plain text in the look's strongest ink, each after a mark in the theme's pill
@@ -780,7 +767,8 @@ body{position:fixed;inset:0;width:100%;height:100%;container:page/size}
 .w.done::before,.w.glow::before{background:var(--chip,var(--accent));transform:scale(1.25)}
 /* The strike spans the text, so its left inset is .w's. */
 .w.done::after{content:'';position:absolute;left:var(--mark);right:0;top:calc(50% - .75px);height:1.5px;background:currentColor}
-@media (min-aspect-ratio:27/25) and (min-height:600px), (min-width:600px) and (aspect-ratio < 27/25){
+/* An iPad or a laptop, either way up. */
+@media (min-width:600px) and (min-height:600px){
   .w::before{width:12px;height:12px;top:calc(50% - 6px)}
 }
 /* Pops for one beat, then main.ts swaps in `.done`. Duration matches GLOW_MS. */
@@ -815,20 +803,8 @@ body{position:fixed;inset:0;width:100%;height:100%;container:page/size}
 .keylabel{max-width:100%;overflow:hidden;text-overflow:ellipsis}
 /* Levels is off until levels are on offer: the key's display above would beat its hidden attribute. */
 #dock > button[hidden]{display:none}
-/* Five labels on a phone under 375px wide: a size smaller, and the dock's own padding given to the
-   keys, or Category and New game run together. */
-@media (max-width:374px) and (aspect-ratio < 27/25){
-  #dock{padding-left:2px;padding-right:2px}
-  #dock > button{font-size:11px;line-height:13px}
-}
 /* Nothing left to reveal: the key keeps its place, so the others stay put. */
 #reveal[disabled]{visibility:hidden}
-@media (max-height:600px) and (aspect-ratio < 27/25){
-  #bar{padding-top:10px}
-  #dock .ico{width:30px;height:30px}
-  #dock #newbtn .ico{width:44px;height:44px;margin-top:-14px}
-  #dock #newbtn .ico svg{width:24px;height:24px}
-}
 @media (min-aspect-ratio:27/25){
   #bar{height:auto;padding-top:calc(var(--gap) + 14px)}
 }
@@ -845,9 +821,7 @@ body{position:fixed;inset:0;width:100%;height:100%;container:page/size}
 /* A phone held upright: the dock sits on the screen's bottom edge, edge to edge, its keys above the
    home indicator (owner 2026-11-29: "the menu should have been flush"). It reaches out over #app's
    padding and past the column: the keys keep their height, 10px lower than a floating dock's. #app #dock matches the Theme character rule's weight. */
-@media (max-width:599px) and (aspect-ratio < 27/25){
-  /* A classic scrollbar (a narrow desktop window) makes 100vw wider than #app: clip, never scroll sideways. */
-  #app{overflow-x:clip}
+@media (max-width:599px){
   #bar{justify-self:center;width:100vw;margin-bottom:calc(-10px - env(safe-area-inset-bottom));
     height:calc(var(--bar-h) + env(safe-area-inset-bottom))}
   #app #dock{border-radius:var(--float-r) var(--float-r2) 0 0;border-bottom:none;border-left:none;border-right:none;
@@ -1057,12 +1031,7 @@ body{position:fixed;inset:0;width:100%;height:100%;container:page/size}
 #winbtn{min-height:44px;border-radius:var(--radius-ctl);padding:13px 30px;font-size:17px}
 #winclose{position:absolute;top:0;right:0;width:44px;height:44px;border:none;background:transparent;color:var(--muted);font-size:22px;line-height:1;cursor:pointer;display:flex;align-items:center;justify-content:center}
 #winclose:hover{color:var(--text-strong)}
-/* At 320px the 260px minimum plus 84px of padding pushed the card 26px off the right edge.
-   Before the short-screen block, so a short and narrow window keeps that block's padding. */
-@media (max-width:359px){
-  #wincard{min-width:0;padding:26px 18px}
-}
-/* A landscape phone is ~300px tall and the countdown row made the card 444px. The solved
+/* A landscape phone is ~340px tall and the countdown row made the card 444px. The solved
    mark is decorative (aria-hidden), so it goes first. */
 @media (max-height:420px){
   #solved{display:none}
@@ -1091,9 +1060,7 @@ body{position:fixed;inset:0;width:100%;height:100%;container:page/size}
 .paneback svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
 .panelabel{display:block;font-family:var(--display);font-weight:700;font-size:15px;color:var(--text-strong)}
 #settings-body{display:grid;gap:8px;align-items:start}
-/* A container, so a row stacks its label over the control when its column is too narrow
-   for a three-way switch, whatever made it narrow. */
-.panegroup{display:flex;flex-direction:column;gap:4px;min-width:0;container-type:inline-size}
+.panegroup{display:flex;flex-direction:column;gap:4px;min-width:0}
 /* display above would beat the hidden attribute (Install, and Account until account.ts draws it). */
 .panegroup[hidden]{display:none}
 /* A rule between groups shown: the first one shown has none under the header. */
@@ -1102,7 +1069,6 @@ body{position:fixed;inset:0;width:100%;height:100%;container:page/size}
 .row{display:grid;grid-template-columns:92px minmax(0,1fr);align-items:center;column-gap:10px}
 /* display above would beat the hidden attribute (Board, on a phone). */
 .row[hidden]{display:none}
-@container (max-width:335px){.row{grid-template-columns:minmax(0,1fr);row-gap:4px}}
 .panenote{margin:0;font-size:13px;line-height:1.35;color:var(--hint)}
 .checks{display:flex;flex-wrap:wrap;column-gap:20px}
 .check[hidden]{display:none}
@@ -1132,11 +1098,8 @@ body{position:fixed;inset:0;width:100%;height:100%;container:page/size}
 .subpage{display:flex;flex-direction:column;gap:12px}
 .subpage[hidden]{display:none}
 .subpage .paneback{display:flex}
-/* A container like .panegroup, so its rows stack their labels too where a three-way switch would not fit.
-   Its label column fits a radio and ANIMATED. */
-#settings-bgpage{container-type:inline-size}
+/* The Background page's label column fits a radio and ANIMATED. */
 #settings-bgpage .row{grid-template-columns:112px minmax(0,1fr)}
-@container (max-width:335px){#settings-bgpage .row{grid-template-columns:minmax(0,1fr)}}
 /* Tiles on the Theme and Background pages. The radio stays in the tab order and the tile
    draws its focus and check. */
 .tile{position:relative;display:flex;flex-direction:column;gap:4px;min-width:0;padding:7px 8px 8px;
@@ -1166,8 +1129,6 @@ body{position:fixed;inset:0;width:100%;height:100%;container:page/size}
 /* The menu's section headings, each across the whole row above its tiles. */
 .bggroup{grid-column:1/-1;margin:10px 2px -2px;font-family:var(--display);font-size:15px;font-weight:700;color:var(--text-strong)}
 .bggroup:first-child{margin-top:2px}
-/* Below that, as on a 360px phone, two columns rather than a cut name. */
-@container (max-width:335px){.bgmenu{grid-template-columns:repeat(2,minmax(0,1fr))}}
 /* Dark mode, atop the Theme page: a switch drawn on a
    checkbox (role="switch"). Off, a key with the controls' edge and a knob in --muted; on, the
    accent with a knob in its ink. */
@@ -1345,7 +1306,7 @@ label[for="picker-select"]{display:block;font-family:var(--display);font-weight:
 }
 /* A short landscape phone cannot spare the 64px drop: the picker's buttons went below the
    fold at 300px tall. Pin the card to the top instead. */
-@media (min-width:600px) and (max-height:420px){
+@media (max-height:420px){
   #picker,#settings{padding-top:calc(8px + env(safe-area-inset-top))}
   #pickercard,#settingscard{padding-top:16px;
     max-height:calc(100vh - 16px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
@@ -1355,12 +1316,9 @@ label[for="picker-select"]{display:block;font-family:var(--display);font-weight:
    from the bottom edge, in reach of the thumb that pressed Category; wider, main.ts sets data-rise
    and lifts the card above the keys where they sit low on the screen. */
 @keyframes riseIn{from{transform:translateY(24px);opacity:0}to{transform:none;opacity:1}}
-@media (max-width:599px) and (aspect-ratio < 27/25){
+@media (max-width:599px){
   #picker{align-items:flex-end}
   #pickercard{border-radius:20px 20px 0 0;animation-name:riseIn;padding-top:26px;padding-bottom:calc(30px + env(safe-area-inset-bottom))}
-}
-@media (max-width:599px) and (aspect-ratio < 27/25) and (max-height:420px){
-  #pickercard{padding-top:16px;padding-bottom:calc(16px + env(safe-area-inset-bottom))}
 }
 #picker[data-rise]{align-items:flex-end;padding-top:0}
 #picker[data-rise] #pickercard{animation-name:riseIn}
@@ -1440,20 +1398,27 @@ label[for="picker-select"]{display:block;font-family:var(--display);font-weight:
 .sc-neg .sc-bar i{background:var(--miss-bar);transform-origin:right center}
 .sc-go{align-self:center;min-height:44px;margin-top:10px;padding:12px 22px;border-radius:var(--radius-ctl);font-size:15px}
 .sc-still .sc-bar{display:none}
-/* A landscape phone: wider and tighter, with the countdown, Stay and Next on one row, so the card
-   fits the height. */
+/* A level's footnote under the total: the account's new total, or why it is unchanged. Shown with the total. */
+.sc-all{margin:8px 0 0;text-align:center;font-size:14px;line-height:1.35;color:var(--muted);visibility:hidden}
+.sc-all.sc-in{visibility:visible}
+/* A landscape phone: a title, six lines and the footnote over the total have to fit, so the card is
+   wider and tighter, with the countdown, Stay and Next on one row and the bar under the countdown. */
 @media (max-height:420px){
-  .sc{width:min(400px,100vw - 120px)}
-  .sc-row{padding:4px 2px}
-  .sc-total{padding-top:6px}
+  /* Wide enough to keep the longer footnote on one line. */
+  .sc{width:min(480px,100vw - 120px)}
+  .sc-row{padding:2px}
+  /* Space Grotesk's normal line height is about 1.3em, which made each row 2px taller with the web font loaded. */
+  .sc-row .sc-pts{line-height:1}
+  .sc-total{padding-top:4px}
   .sc-total .sc-pts{font-size:22px}
-  .sc-foot{margin-top:8px}
-  .sc-next,.sc-foot > .sc-next[hidden]{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;column-gap:10px;row-gap:6px}
+  .sc-all{margin-top:0}
+  .sc-foot{margin-top:4px}
+  .sc-next,.sc-foot > .sc-next[hidden]{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;column-gap:10px;row-gap:0}
   .sc-line{display:contents}
   .sc-count{grid-area:1/1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-family:var(--display);font-size:14px;color:var(--text)}
   .sc-stay{grid-area:1/2;margin-right:0}
   .sc-go{grid-area:1/3;margin-top:0}
-  .sc-bar{grid-area:2/1/3/4}
+  .sc-bar{grid-area:1/1;align-self:end;margin-bottom:4px}
   .sc-line[hidden] ~ .sc-go{grid-column:1/4;justify-self:center}
 }
 @media (prefers-reduced-motion: reduce){
@@ -1462,36 +1427,6 @@ label[for="picker-select"]{display:block;font-family:var(--display);font-weight:
 }
 :root[data-motion="reduce"] .sc-row.sc-in{animation:none}
 :root[data-motion="reduce"] .sc-bar{display:none}
-/* After the short block's .sc too: its 28px card padding still leaves 7px a side at 320x400,
-   so widening that padding by more overflows a short 320px screen. */
-@media (max-width:359px){
-  .sc{width:calc(100vw - 72px)}
-}
-/* A level's footnote under the total: the account's new total, or why it is unchanged. Shown with the total. */
-.sc-all{margin:8px 0 0;text-align:center;font-size:14px;line-height:1.35;color:var(--muted);visibility:hidden}
-.sc-all.sc-in{visibility:visible}
-/* In the game the card has a title and that footnote too, so on a short landscape phone it tightens
-   further and the bar runs under the countdown in the same row. After the rules above, to win. */
-@media (max-height:420px){
-  .sc-row{padding:2px}
-  /* Space Grotesk's normal line height is about 1.3em, which made each row 2px taller with the web font loaded. */
-  .sc-row .sc-pts{line-height:1}
-  .sc-total{padding-top:4px}
-  .sc-all{margin-top:0}
-  .sc-foot{margin-top:4px}
-  .sc-next,.sc-foot > .sc-next[hidden]{row-gap:0}
-  .sc-bar{grid-area:1/1;align-self:end;margin-bottom:4px}
-}
-/* Wide enough to keep the longer footnote on one line. Not at 320px, which has its own width. */
-@media (min-width:600px) and (max-height:420px){
-  .sc{width:min(480px,100vw - 120px)}
-}
-/* Narrow and short (320px, or a phone in split screen): Next level goes under the countdown, which one
-   row cut to "Nex…". Between 360 and 463px wide only from 360px tall, below which two rows do not fit. */
-@media (max-width:359px) and (max-height:420px), (max-width:463px) and (min-height:360px) and (max-height:420px){
-  .sc-next,.sc-foot > .sc-next[hidden]{grid-template-columns:minmax(0,1fr) auto;row-gap:2px}
-  .sc-go{grid-area:2/1/3/3;justify-self:center}
-}
 /* End level score card */
 /* Account */
 /* account.ts's Levels side of the New game dialog (the profile and the level) and its sign-in form. */

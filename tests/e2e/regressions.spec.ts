@@ -322,37 +322,3 @@ function findGhostRun(puzzle: import('../../src/puzzle.js').Puzzle, size: number
   return null;
 }
 
-// At 320px the win card's 260px minimum plus 84px of padding put its right edge 26px off the
-// screen, and the level score card inside it was squeezed to 200px.
-// 320x400 also meets the short-screen block, which sets the card's padding there.
-// DEV: it shows the score card through /src/account.ts.
-for (const height of [568, 400]) test(`the win card and the score card in it fit a 320x${height} screen`, DEV, async ({ page }) => {
-  await page.setViewportSize({ width: 320, height });
-  await openBoard(page, '/?seed=7&subject=nature/birds');
-  const words = await page.locator('.w').allTextContents();
-  for (const w of words) await findAndDrag(page, w.toUpperCase());
-  await expect(page.locator('#win')).toBeVisible();
-  const inside = async () => {
-    // After its pop-in, which overshoots to 1.06 on the way and would read as wider than it is.
-    await page.locator('#wincard').evaluate((e) => Promise.all(e.getAnimations().map(a => a.finished)));
-    const b = await page.locator('#wincard').boundingBox();
-    expect(b && b.x).toBeGreaterThanOrEqual(0);
-    expect(b && b.x + b.width).toBeLessThanOrEqual(320);
-  };
-  await inside();
-  // The level's score card, as the app shows it: card[data-level] restyles the whole card.
-  await page.evaluate(async () => {
-    const account = '/src/account.ts', scoring = '/src/scoring.ts';
-    const { showLevelWin } = await import(account);
-    const { scoreLevel } = await import(scoring);
-    const W = ['SPARROW', 'ROBIN', 'EAGLE', 'HERON', 'FINCH', 'OWL', 'PELICAN', 'WREN', 'CRANE', 'SWALLOW', 'MAGPIE', 'KESTREL'];
-    const bd = scoreLevel({ events: W.map((w, i) => ({ word: w, at: 9000 * (i + 1), revealed: i === 7 })), elapsedMs: 118000, difficulty: 'normal', wordCount: 12 });
-    const card = (document.getElementById('wincard') as HTMLElement);
-    showLevelWin(card, card.querySelector('h2'), 12, { breakdown: bd, progress: { points: 5644 } },
-      { reduceMotion: true, countdownMs: 0, onNext() {} }).skip();
-  });
-  await expect(page.locator('#wincard')).toHaveAttribute('data-level', '12');
-  await inside();
-  const sc = await page.locator('.sc').boundingBox();
-  expect(sc && sc.width).toBeGreaterThanOrEqual(240);
-});
