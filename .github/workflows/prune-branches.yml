@@ -1,0 +1,34 @@
+# Deletes every branch already merged into main, after each push to main. Work reaches main by a
+# merge and a push, never a pull request, so GitHub's "Automatically delete head branches" setting
+# (which fires only when a pull request merges) never does it.
+name: Prune merged branches
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: prune-branches
+  cancel-in-progress: true
+
+jobs:
+  prune:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      # Each delete carries a lease on the tip it saw: a branch someone pushed new work to since
+      # the fetch is refused rather than lost, and goes at the next push to main once merged.
+      - name: Delete merged branches
+        run: |
+          git for-each-ref refs/remotes/origin --merged origin/main --format='%(refname:lstrip=3) %(objectname)' |
+          while read -r name sha; do
+            case "$name" in main|HEAD) continue ;; esac
+            echo "Deleting $name ($sha)"
+            git push --force-with-lease="refs/heads/$name:$sha" origin ":refs/heads/$name" || echo "::warning::Kept $name"
+          done

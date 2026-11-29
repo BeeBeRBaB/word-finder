@@ -35,7 +35,10 @@ Push to `main` and it goes live: [.github/workflows/pages.yml](.github/workflows
 runs `npm run typecheck`, the unit tests and `npm run build`, then deploys `dist/` (Pages'
 Source is "GitHub Actions" since 2026-11-28). No PRs; the e2e suite runs locally before a push.
 The live site serves `version.txt` with the deployed commit's SHA: a push is live when it
-matches. **`/ship` is user-invoked** — Claude cannot launch it (the
+matches. A second workflow,
+[.github/workflows/prune-branches.yml](.github/workflows/prune-branches.yml), deletes every
+branch already merged into main after each push to main: GitHub's "Automatically delete head
+branches" fires only on a pull request's merge, and work here never goes through one. **`/ship` is user-invoked** — Claude cannot launch it (the
 skill sets `disable-model-invocation`, deliberately: deploying is the user's call).
 Ask the user to run it, or follow its steps in `.claude/skills/ship/SKILL.md` by
 hand and say that is what you did. It
