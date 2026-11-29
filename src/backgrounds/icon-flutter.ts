@@ -173,7 +173,7 @@ export function start(host: HTMLElement, opts: BackgroundOptions): () => void {
     const [w, h] = hostSize(host);
     const d = Math.min(3, devicePixelRatio || 1);
     if (w === W && h === H && d === dpr && birds.length) return;
-    const remake = d !== dpr || !birds.length;
+    const first = !birds.length, remake = d !== dpr || first;
     // Icons in flight keep their place, scaled to the new size, so dragging a window edge
     // does not reshuffle the field.
     const sx = W ? w / W : 1, sy = H ? h / H : 1;
@@ -191,7 +191,18 @@ export function start(host: HTMLElement, opts: BackgroundOptions): () => void {
     } else {
       shown = birds.map((_, i) => Math.floor((i + 1) * n / MAX) > Math.floor(i * n / MAX));
     }
+    // Reduced motion never flies them on, so flocks placed along the launch size's crossings
+    // (their spacing fixed in px) would stay part off a host that grew: place them again.
+    if (reduced && !first && layout === 1) { flocks.forEach((f, i) => launch(f, i, true)); settle(); }
     if (remake) makeSprites(); else draw();
+  }
+
+  /** Placed, then a moment of flight, so a still frame already banks and faces its way. */
+  function settle(): void {
+    settling = true;
+    step(0);
+    for (let i = 0; i < 20; i++) step(1 / 30);
+    settling = false;
   }
 
   /** @param dt seconds */
@@ -264,11 +275,7 @@ export function start(host: HTMLElement, opts: BackgroundOptions): () => void {
 
   t = rng.random() * 20;
   resize();
-  // Placed, then a moment of flight, so the first frame already banks and faces its way.
-  settling = true;
-  step(0);
-  for (let i = 0; i < 20; i++) step(1 / 30);
-  settling = false;
+  settle();
   draw();
   const stop = frameLoop(host, resize, (dt) => {
     step(dt);

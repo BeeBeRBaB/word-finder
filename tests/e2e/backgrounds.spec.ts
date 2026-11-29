@@ -641,3 +641,31 @@ test('flutter\'s flocks never leave a phone\'s screen bare for long', async ({ p
   }, lazyChunkPath('backgrounds', 'icon-flutter'));
   expect(bare).toBeLessThan(2000);
 });
+
+// An iPad Home Screen app's window grows just after launch, and a rotation resizes too: a scene
+// that fixed its sizes, counts or places at the launch size stayed zoomed in, or stopped at the
+// old edge, until a new game. Each of these did; tools/sims/backgrounds/resize.mjs runs them all.
+for (const file of ['cells', 'kites', 'cracks', 'automaton', 'sunflower', 'fireworks']) {
+  test(`${file} grown from a small window draws what a start at the large one does`, async ({ page }) => {
+    await page.goto('/?seed=1&subject=space/jupiter');
+    const same = await page.evaluate(async (mod) => {
+      const { start } = await import(mod);
+      const frame = () => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+      /** The canvas a still start at `w` x `h` draws, after growing it to 1180 x 820 when it is smaller. */
+      const run = async (w: number, h: number) => {
+        const host = document.createElement('div');
+        host.style.cssText = `position:fixed;left:0;top:0;width:${w}px;height:${h}px`;
+        document.body.append(host);
+        const stop = start(host, { colors: ['#e33', '#3a3', '#33e', '#ea3', '#3ae', '#a3e'], dark: true, reducedMotion: true, subject: 'space/jupiter', seed: 1 });
+        await frame();
+        host.style.width = '1180px'; host.style.height = '820px';
+        await frame(); await frame();
+        const url = (host.querySelector('canvas') as HTMLCanvasElement).toDataURL();
+        stop(); host.remove();
+        return url;
+      };
+      return await run(700, 500) === await run(1180, 820);
+    }, lazyChunkPath('backgrounds', file));
+    expect(same).toBe(true);
+  });
+}

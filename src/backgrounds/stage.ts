@@ -5,6 +5,14 @@
 import { makeRng } from '../rng.js';
 import { frameLoop, hostCanvas, hostSize } from './frame-loop.js';
 
+/** How far either side of the host may move from the size a scene was made at before the scene
+ * is made again: past it, lay() alone is not trusted (see stage()). */
+export const REMAKE = 0.15;
+
+/** Whether a host gone from `from` to `to` (CSS px) has moved far enough to make the scene again. */
+export const remakes = (from: readonly [number, number], to: readonly [number, number]): boolean =>
+  from.some((v, i) => Math.abs(to[i] - v) > REMAKE * Math.max(1, v));
+
 export type StageOptions = {colors:string[], dark:boolean, reducedMotion:boolean, subject?:string, seed?:number};
 export type Scene = {lay:() => void, step:(dt:number) => void, draw:() => void, stop?:() => void};
 /** W, H are CSS px and draw() paints in them; t is seconds run; colors the background's own colours
@@ -22,6 +30,11 @@ export const TAU = Math.PI * 2;
 
 /**
  * Starts `make`'s scene on a canvas over `host`.
+ * A small resize (a window edge dragged, a toolbar shown) calls lay(). One that moves either side
+ * more than REMAKE from the size the scene was made at (a rotation, or an iPad Home Screen app's
+ * window growing just after launch) makes the scene again, from the seed, exactly as a start at
+ * the new size would: many scenes fix sizes, counts and places in make() or on their first lay(),
+ * and kept the launch size's (shapes too big or small, or the picture stopping at the old edge).
  * @param host positioned element the canvas fills
  * @param make builds the scene once; called after the first measure
  * @param given the variant, when the caller picked it
@@ -39,6 +52,15 @@ export function stage(host: HTMLElement, opts: StageOptions, make: (s: Stage) =>
     seed, layout: given.layout ?? seed % 3, paint, onDpr: () => {},
   };
   let scene: Scene|null = null;
+  /** The host size the scene was made at. */
+  let made: [number, number] = [0, 0];
+
+  /** A scene from scratch at the current size: its own seeded rng, clock and dpr hook. */
+  function fresh(): Scene {
+    s.rng = makeRng(seed); s.t = 0; s.onDpr = () => {};
+    made = [s.W, s.H];
+    return make(s);
+  }
 
   function paint(): void {
     if (!scene) return;
@@ -60,7 +82,8 @@ export function stage(host: HTMLElement, opts: StageOptions, make: (s: Stage) =>
     const dprChanged = d !== s.dpr;
     s.W = w; s.H = h; s.dpr = d;
     s.cv.width = Math.round(w * d); s.cv.height = Math.round(h * d);
-    if (!scene) scene = make(s);
+    if (scene && remakes(made, [w, h])) { scene.stop?.(); scene = null; }
+    if (!scene) scene = fresh();
     else if (dprChanged) s.onDpr();
     scene.lay();
     paint();
