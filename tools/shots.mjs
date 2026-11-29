@@ -72,7 +72,11 @@ for (const d of shapes) {
     note = `  cell=${m.cell}px grid=${m.grid} list=${m.list} ratio=1:${(m.list / m.grid).toFixed(2)}`
       + `${m.offscreenCells ? `  ** ${m.offscreenCells} CELLS OFF-SCREEN **` : ''}`
       + `${m.offscreenWords.length ? `  ** ${m.offscreenWords.length} WORDS OFF-SCREEN **` : ''}`
-      + `${m.overlap ? `  ** BOARD OVERLAPS A CARD BY ${m.overlap}px **` : ''}`;
+      + `${m.overlap ? `  ** BOARD OVERLAPS A CARD BY ${m.overlap}px **` : ''}`
+      + `${m.cardOverlap ? `  ** CARDS OVERLAP BY ${m.cardOverlap}px **` : ''}`
+      + `${m.offscreenKeys.length ? `  ** OFF-SCREEN: ${m.offscreenKeys.join(', ')} **` : ''}`
+      + `${m.wordsOutside.length ? `  ** ${m.wordsOutside.length} WORDS OUT OF THE BAND **` : ''}`
+      + `${m.clippedX || m.clippedY ? `  ** #app SCROLLS ${m.clippedX}x${m.clippedY} **` : ''}`;
   }
   console.log(`${d.name.padEnd(26)} ${String(d.w).padStart(4)}x${String(d.h).padEnd(4)}${note}`);
   await ctx.close();

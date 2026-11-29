@@ -226,10 +226,10 @@ test('a background runs behind the whole page and takes no clicks', async ({ pag
 });
 
 // The board and the words are clear glass, a light blur under the look's own share of the surface
-// (tools/sims/backgrounds/glass.mjs measures those shares); the header and the list's count row stay
-// frosted (tools/palettes/check.mjs bounds them). Tiles drops the board to a faint wash, its tiles
-// carrying the letters, and Glass keeps the same cards as bars.
-test('the board and the words are clear glass over the background, the header frosted', async ({ page }) => {
+// (tools/sims/backgrounds/glass.mjs measures those shares); the title card and the dock, whose text
+// is small, stay frosted (tools/palettes/check.mjs bounds them). Tiles drops the board to a faint
+// wash, its tiles carrying the letters, and Glass keeps the same pieces.
+test('the board and the words are clear glass over the background, the title card and the dock frosted', async ({ page }) => {
   await page.goto('/?seed=1&subject=space/jupiter');
   /** The alpha of an element's background colour, its backdrop blur and its background image. */
   const card = (sel: string) => page.locator(sel).first().evaluate(el => {
@@ -250,15 +250,15 @@ test('the board and the words are clear glass over the background, the header fr
     expect(list, look).toBeGreaterThan(0.3);
     for (const style of ['beads', 'glass']) {
       await page.evaluate((s) => { document.documentElement.dataset.style = s; }, style);
-      const b = await card('#gridbox'), hdr = await card('#hdr'), side = await card('#side');
+      const b = await card('#gridbox'), hdr = await card('#hdr'), side = await card('#side'), dock = await card('#dock');
       // The lesser of the look's share and the background's own.
       expect(b.a, `${look} ${style}`).toBeCloseTo(Math.min(board, ownBoard), 2);
-      expect([b.blur, side.blur, hdr.blur], `${look} ${style}`).toEqual(['3', '3', '18']);
+      expect([b.blur, side.blur, hdr.blur, dock.blur], `${look} ${style}`).toEqual(['3', '3', '18', '18']);
       expect(hdr.a, `${look} ${style}`).toBeCloseTo(0.88, 2);
-      // The list's own colour is clear; a gradient carries the count row's frost and the words' glass.
-      expect(side.a, `${look} ${style}`).toBe(0);
-      expect([...side.image.matchAll(/\/ ([\d.]+)\)/g)].map(m => Number(m[1])), `${look} ${style}`)
-        .toEqual([0.9, Math.min(list, ownList)].map(v => expect.closeTo(v, 2)));
+      expect(dock.a, `${look} ${style}`).toBeCloseTo(0.88, 2);
+      // The words' band is one glass, the lesser of the look's share and the background's own.
+      expect(side.a, `${look} ${style}`).toBeCloseTo(Math.min(list, ownList), 2);
+      expect(side.image, `${look} ${style}`).toBe('none');
     }
   }
   await page.evaluate(() => { document.documentElement.dataset.style = 'tiles'; });
@@ -277,12 +277,12 @@ test('each background brings its own glass, and the board and the words take the
   const ids = Object.keys(GLASS_SHARES).sort((a, b) => GLASS_SHARES[a].dark[1] - GLASS_SHARES[b].dark[1]);
   const calm = ids[0], busy = (ids.at(-1) as string);
   expect(GLASS_SHARES[calm].dark[1]).toBeLessThan(GLASS_SHARES[busy].dark[1]);
-  /** The board's alpha, the list's two gradient alphas, and the look's tokens. */
+  /** The board's alpha, the words' band's alpha, and the look's tokens. */
   const glass = () => page.evaluate(() => {
     const a = (c: string) => [...c.matchAll(/\/ ([\d.]+)\)/g)].map(m => Number(m[1]));
     const root = getComputedStyle(document.documentElement), pct = (k: string) => parseFloat(root.getPropertyValue(k));
     return { board: a(getComputedStyle((document.querySelector('#gridbox') as Element)).backgroundColor)[0] ?? 1,
-      list: a(getComputedStyle((document.querySelector('#side') as Element)).backgroundImage), tokens: [pct('--glass-board'), pct('--glass-list')] };
+      list: a(getComputedStyle((document.querySelector('#side') as Element)).backgroundColor)[0] ?? 1, tokens: [pct('--glass-board'), pct('--glass-list')] };
   });
   await openPage(page);
   for (const look of ['lagoon/dark', 'lagoon/light']) {
@@ -292,7 +292,7 @@ test('each background brings its own glass, and the board and the words take the
       await pickBackground(page, id);
       const g = await glass(), [b, l] = GLASS_SHARES[id][flavour];
       expect(g.board, `${id} ${look}`).toBeCloseTo(Math.min(g.tokens[0], b) / 100, 2);
-      expect(g.list, `${id} ${look}`).toEqual([90, Math.min(g.tokens[1], l)].map(v => expect.closeTo(v / 100, 2)));
+      expect(g.list, `${id} ${look}`).toBeCloseTo(Math.min(g.tokens[1], l) / 100, 2);
     }
   }
   // Subject motion takes the glass of the background it runs for the subject.
@@ -468,6 +468,21 @@ test('icons that failed to load offline draw once the device is back online', as
   await page.unroute(lazyChunk('icons'));
   await page.evaluate(() => window.dispatchEvent(new Event('online')));
   await expect.poll(() => painted(page, '#bg > canvas')).toBe(true);
+});
+
+// The title card's badge is the subject's hero icon, from the same drawings file: it never holds up
+// the deal, shows nothing while the file cannot load, and lands once the device is back online.
+test('the title card shows the subject\'s icon once its drawings load, and nothing while offline', async ({ page }) => {
+  await page.route(lazyChunk('icons'), (route) => route.abort());
+  await page.goto('/?seed=1&subject=animals/dogs');
+  await page.locator('.cell').first().waitFor();
+  await page.waitForTimeout(500);
+  await expect(page.locator('#badge')).toBeEmpty();
+  await expect(page.locator('#badge')).toBeHidden();
+  await page.unroute(lazyChunk('icons'));
+  await page.evaluate(() => window.dispatchEvent(new Event('online')));
+  await expect(page.locator('#badge svg')).toBeVisible();
+  expect(await page.locator('#badge svg').innerHTML()).not.toBe('');
 });
 
 test('Subject motion runs the motion its subject is mapped to, and a new subject can change it', async ({ page }) => {
