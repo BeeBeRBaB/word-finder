@@ -1,20 +1,25 @@
-// Appearance: the theme and its flavour, light or dark, chosen together as one look. Split
-// like storage.ts: the decisions are pure functions any unit test can call, and every side
-// effect goes through an injectable dependency, so nothing here needs a browser.
+// Appearance: the theme, and dark mode as its own switch. Split like storage.ts: the decisions
+// are pure functions any unit test can call, and every side effect goes through an injectable
+// dependency, so nothing here needs a browser.
 //
 // This module knows nothing about the Theme page or the theme-color meta tag; those are
 // page shape, and reach it through the `onApply` callback.
 import { safeStore } from './storage.js';
 
 export const PREF_KEY = 'wordfinder-appearance';
-/** A theme's two flavours, in the order its Theme page tiles show them. */
+/** Every theme's two flavours: dark mode off, then on. */
 export const PREFS: readonly ['light','dark'] = ['light', 'dark'];
 
 export const THEME_KEY = 'wordfinder-theme';
-/** Every theme, default first, in Theme page order: a phone shows two to a row, so each
- * neighbour shares a style. Each has its own fixed colours, a dark and a light block in
- * styles.css, except the default, which is the base blocks themselves. */
-export const THEMES: readonly string[] = ['phosphor', 'graphite', 'broadsheet', 'drafting', 'sticker', 'plum', 'grove'];
+/** Every theme, default first, in Theme page order. Each has its own fixed colours, a dark and a
+ * light block in styles.css, except the default, which is the base blocks themselves. */
+export const THEMES: readonly string[] = ['tangerine', 'lagoon', 'meadow', 'berry', 'cobalt', 'sunny', 'slate'];
+
+/** The themes before 2026-11-29, each now the theme that took over its background. */
+export const RETIRED_THEMES: Readonly<Record<string,string>> = Object.freeze({
+  phosphor: 'tangerine', graphite: 'slate', broadsheet: 'sunny', drafting: 'cobalt',
+  sticker: 'berry', plum: 'lagoon', grove: 'meadow',
+});
 
 export type Pref = 'light'|'dark';
 export type PrefStore = Pick<Storage,'getItem'|'setItem'>;
@@ -29,10 +34,11 @@ export function normalizePref(pref: string|null|undefined): Pref {
   return PREFS.some(p => p === pref) ? (pref as Pref) : 'dark';
 }
 
-/** Same contract as normalizePref: an unknown or retired theme falls back to the default,
- * matching index.html's inline resolver. */
+/** Same contract as normalizePref: a retired theme is its successor, and anything else unknown
+ * is the default, matching index.html's inline resolver. */
 export function normalizeTheme(theme: string|null|undefined): string {
-  return THEMES.find(t => t === theme) ?? THEMES[0];
+  const now = typeof theme === 'string' && Object.prototype.hasOwnProperty.call(RETIRED_THEMES, theme) ? RETIRED_THEMES[theme] : theme;
+  return THEMES.find(t => t === now) ?? THEMES[0];
 }
 
 /** @returns the theme's display name */
@@ -56,15 +62,19 @@ export function makeAppearance(deps: { store?: PrefStore|null; root?: Root; onAp
   }
 
   // Plain functions closing over the state rather than methods using `this`, so a
-  // destructured `const {setLook} = makeAppearance()` still works.
+  // destructured `const {setTheme} = makeAppearance()` still works.
   return {
     get: (): Pref => pref,
     getTheme: (): string => theme,
-    /** A theme in one of its flavours, chosen as one tile on the Theme page and applied once. */
-    setLook(t: string, p: string): void {
+    /** A theme from the Theme page, in whichever flavour dark mode is in. */
+    setTheme(t: string): void {
       theme = normalizeTheme(t);
-      pref = normalizePref(p);
       kv.set(THEME_KEY, theme);
+      apply();
+    },
+    /** Dark mode on or off, for whichever theme is on. */
+    setDark(on: boolean): void {
+      pref = on ? 'dark' : 'light';
       kv.set(PREF_KEY, pref);
       apply();
     },

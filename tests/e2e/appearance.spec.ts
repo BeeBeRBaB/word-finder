@@ -10,12 +10,11 @@ import type { Page } from '@playwright/test';
 // owns the service worker's behaviour and keeps its own workers.
 test.use({ serviceWorkers: 'block' });
 
-/** Flip light/dark the way a player now does: the current theme's other tile on the Theme page. */
+/** Flip light/dark the way a player does: the Dark mode switch on the Settings card. */
 async function switchMode(page: Page, to?: 'light'|'dark'): Promise<void> {
-  const { theme, appearance } = await page.evaluate(() => ({ ...document.documentElement.dataset }));
+  const { appearance } = await page.evaluate(() => ({ ...document.documentElement.dataset }));
   await page.locator('#appearance').click();
-  await page.locator('#settings-theme').click();
-  await page.locator(`.looktile[data-look="${theme}/${to ?? (appearance === 'light' ? 'dark' : 'light')}"]`).click();
+  await page.locator('#settings-dark').setChecked((to ?? (appearance === 'light' ? 'dark' : 'light')) === 'dark');
   await page.keyboard.press('Escape');
   await expect(page.locator('#settings')).toBeHidden();
 }
@@ -55,19 +54,19 @@ test('a found word paints its colour from the stylesheet, in every style', async
   expect(tiles.tile).toBe(tiles.want);
 });
 
-// A Global Constraint of this work is that dark is unchanged value for value. These
-// are the literals styles.css shipped with, read back through the token layer. The build's
+// The default look's dark palette, value for value: the literals styles.css ships for Tangerine
+// (2026-11-29), read back through the token layer. The build's
 // minifier respells colours (rgba(255,255,255,.25) as #ffffff40), so both sides are compared
 // as the colour a `color` property computes them to.
 test('the dark palette still resolves to the colours the game shipped with', async ({ page }) => {
   await page.goto('/?seed=1&subject=nature/birds');
   await page.evaluate(() => { document.documentElement.dataset.appearance = 'dark'; });
   const want = {
-    bg: '#100a05', surface: '#241a15', border: '#3d2b21',
-    text: '#f0e0d2', textStrong: '#fdf4ea', muted: '#bfa694',
-    label: '#e0913f', hint: '#a89283',
-    accent: '#ff8c3a', accentText: '#ffa869', accentInk: '#2b1508',
-    pill1: '#ffb74d', pillEdge: 'rgba(255,255,255,.25)',
+    bg: '#1c120b', surface: '#2c1e15', border: '#483a30',
+    text: '#f6e6d8', textStrong: '#fff7ef', muted: '#c9a991',
+    label: '#ff9d57', hint: '#c9a991',
+    accent: '#ff8a3d', accentText: '#ffa566', accentInk: '#2a1104',
+    pill1: '#ffbd5c', pillEdge: 'rgba(255,255,255,.22)',
   };
   const { seen, shipped } = await page.evaluate((want) => {
     const cs = getComputedStyle(document.documentElement);
@@ -103,10 +102,10 @@ test('a throwing localStorage.getItem resolves dark, it does not abort the resol
     const cs = getComputedStyle(document.documentElement);
     return { bg: cs.getPropertyValue('--bg').trim(), surface: cs.getPropertyValue('--surface').trim() };
   });
-  expect(seen).toEqual({ bg: '#100a05', surface: '#241a15' });
+  expect(seen).toEqual({ bg: '#1c120b', surface: '#2c1e15' });
   // The computed rule, not just the declared tokens — proves something is actually
   // consuming --bg rather than it merely sitting on the attribute unused.
-  expect(await page.evaluate(() => getComputedStyle(document.body).backgroundColor)).toBe('rgb(16, 10, 5)');
+  expect(await page.evaluate(() => getComputedStyle(document.body).backgroundColor)).toBe('rgb(28, 18, 11)');
 });
 
 // Replaces a test that broke matchMedia to reach the "resolver cannot run" branch. The
@@ -194,7 +193,7 @@ test('a throwing localStorage resolves dark, and does not flip on hydration', as
 // One pass over both flavours, asserting the stored pref, the resolved mode and the repaint
 // (background AND a grid letter: the page background alone would still pass if a token were
 // declared in only one block) at each step.
-test('the Light and Dark tiles flip the flavour, repainting each step', async ({ page }) => {
+test('the Dark mode switch flips the flavour, repainting each step', async ({ page }) => {
   await page.goto('/?seed=1&subject=nature/birds');
   const darkPaint: Record<string,string> = { bg: await bgOf(page), ink: await inkOf(page) };
   for (const [i, mode] of ['dark', 'light', 'dark'].entries()) {
@@ -247,9 +246,9 @@ test('a stored preference applies with the module blocked entirely', async ({ pa
 test('the status bar colour tracks the page background', async ({ page }) => {
   await page.goto('/');
   const meta = page.locator('meta[name="theme-color"]');
-  await expect(meta).toHaveAttribute('content', '#100a05');
+  await expect(meta).toHaveAttribute('content', '#1c120b');
   await switchMode(page, 'light');
-  await expect(meta).toHaveAttribute('content', '#f2e3d5');
+  await expect(meta).toHaveAttribute('content', '#fff1e2');
 });
 
 // The migration off the third setting. Anyone holding 'system' when this shipped must
@@ -265,25 +264,41 @@ test('a stored "system" preference migrates to dark at first paint', async ({ pa
   expect(await modeOf(page)).toBe('dark');
 });
 
-// A look is a theme and its flavour together, and the <head> resolver applies both before any
-// module runs, so a stored look never flashes the default colours first.
+// A look is a theme in the flavour Dark mode picks, and the <head> resolver applies both before
+// any module runs, so a stored look never flashes the default colours first.
 test('a look recolours the page, is remembered, and is applied at first paint', async ({ page }) => {
   await page.goto('/?seed=1&subject=nature/birds');
   await page.waitForSelector('#letters .cell');
   const bg = () => page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--bg').trim());
-  const phosphor = await bg();
+  const tangerine = await bg();
   await page.locator('#appearance').click();
   await page.locator('#settings-theme').click();
-  await page.locator('.looktile[data-look="grove/light"]').click();
-  await expect(page.locator('html')).toHaveAttribute('data-theme', 'grove');
+  await page.locator('#theme-dark').setChecked(false);
+  await page.locator('.swatch[data-swatch="meadow"]').click();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'meadow');
   await expect(page.locator('html')).toHaveAttribute('data-appearance', 'light');
-  expect(await bg()).toBe('#bfe3bd');
-  expect(await page.locator('meta[name="theme-color"]').getAttribute('content')).toBe('#bfe3bd');
-  expect(phosphor).not.toBe('#bfe3bd');
+  expect(await bg()).toBe('#ecf6e3');
+  expect(await page.locator('meta[name="theme-color"]').getAttribute('content')).toBe('#ecf6e3');
+  expect(tangerine).not.toBe('#ecf6e3');
   await page.route(ENTRY, route => route.abort());
   await page.reload();
   await expect(page.locator('.cell')).toHaveCount(0);   // only the inline resolver ran
-  await expect(page.locator('html')).toHaveAttribute('data-theme', 'grove');
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'meadow');
   await expect(page.locator('html')).toHaveAttribute('data-appearance', 'light');
-  expect(await bg()).toBe('#bfe3bd');
+  expect(await bg()).toBe('#ecf6e3');
+});
+
+// The themes before 2026-11-29 are stored under the same key: each opens as its successor at
+// first paint, in the stored flavour, with no module run.
+test('a retired stored theme paints as its successor at first paint', async ({ page }) => {
+  await page.addInitScript(() => {
+    window.localStorage.setItem('wordfinder-theme', 'plum');
+    window.localStorage.setItem('wordfinder-appearance', 'light');
+  });
+  await page.route(ENTRY, route => route.abort());
+  await page.goto('/?seed=1&subject=nature/birds');
+  await expect(page.locator('.cell')).toHaveCount(0);
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'lagoon');
+  await expect(page.locator('html')).toHaveAttribute('data-appearance', 'light');
+  expect(await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--bg').trim())).toBe('#e3f6f4');
 });

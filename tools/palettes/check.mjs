@@ -62,10 +62,9 @@ for (const m of ['light', 'dark']) {
     if ((dh < 25 && Math.abs(a.sat - b.sat) < .06 && Math.abs(a.light - b.light) < .06) || (bothGrey && Math.abs(a.light - b.light) < .06)) { console.log(`  TOO SIMILAR: ${a.t} ~ ${b.t}`); close++; }
   }
   if (close) fail++;
+  // No floor on how pale or how dark the grounds are: the themes picked on 2026-11-29 are pale
+  // tints in Light and near-black in Dark on purpose, each told apart by its accent and pills.
   const avgSat = rows.reduce((s, o) => s + o.sat, 0) / rows.length;
-  // Phosphor's dark is black on purpose: an amber terminal. The other dark grounds keep some light.
-  const pale = m === 'light' && avgSat < .14, black = m === 'dark' && rows.some(o => o.light < .09 && o.t !== THEMES[0]), dull = m === 'dark' && avgSat < .08;
-  console.log(`  average background chroma ${avgSat.toFixed(2)}${pale ? '  (FAIL: light themes too pale, aim average chroma >= .14)' : ''}${black ? '  (FAIL: a dark background is near-black, aim lightness >= .09)' : ''}${dull ? '  (FAIL: dark themes too grey, aim average chroma >= .08)' : ''}`);
-  if (pale || black || dull) fail++;
+  console.log(`  average background chroma ${avgSat.toFixed(2)}`);
 }
 console.log(fail ? `\n${fail} problem(s)` : '\nALL CHECKS PASS'); process.exit(fail ? 1 : 0);

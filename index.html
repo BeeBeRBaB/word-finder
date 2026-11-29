@@ -5,10 +5,11 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <!-- Resolves the look before first paint; module scripts are deferred, so main.ts would land
      after a flash. Must stay equivalent to normalizePref() and normalizeTheme() in
-     src/appearance.ts: anything but exactly 'light' is dark, and anything but a listed theme is
-     the default. The storage read has its own inner try, so a throwing getItem (iOS "Block All
-     Cookies") falls through to the defaults rather than aborting. Covered by appearance.spec.ts. -->
-<script>try{var p=null,t=null;try{p=localStorage.getItem('wordfinder-appearance');t=localStorage.getItem('wordfinder-theme')}catch(e){}if(p!=='light')p='dark';if(['graphite','broadsheet','drafting','sticker','plum','grove'].indexOf(t)<0)t='phosphor';document.documentElement.dataset.appearance=p;document.documentElement.dataset.theme=t}catch(e){}</script>
+     src/appearance.ts: anything but exactly 'light' is dark, a retired theme is its successor
+     (RETIRED_THEMES), and anything but a listed theme is the default. The storage read has its
+     own inner try, so a throwing getItem (iOS "Block All Cookies") falls through to the defaults
+     rather than aborting. Covered by appearance.spec.ts and tools/sims/appearance/resolver.mjs. -->
+<script>try{var p=null,t=null;try{p=localStorage.getItem('wordfinder-appearance');t=localStorage.getItem('wordfinder-theme')}catch(e){}if(p!=='light')p='dark';var r={phosphor:'tangerine',graphite:'slate',broadsheet:'sunny',drafting:'cobalt',sticker:'berry',plum:'lagoon',grove:'meadow'};if(typeof t==='string'&&Object.prototype.hasOwnProperty.call(r,t))t=r[t];if(['lagoon','meadow','berry','cobalt','sunny','slate'].indexOf(t)<0)t='tangerine';document.documentElement.dataset.appearance=p;document.documentElement.dataset.theme=t}catch(e){}</script>
 <!-- Hold the first paint until main.ts has dealt the board. The shell once painted
      portrait with an unsized grid that JS then flipped and sized, which measured CLS
      0.66; styles.css lays it out now, but the board is empty until the deal. Its own
@@ -17,7 +18,7 @@
 <script>try{var d=document.documentElement;d.dataset.booting='1';setTimeout(function(){d.removeAttribute('data-booting')},3000)}catch(e){}</script>
 <title>Word Finder</title>
 <link rel="manifest" href="/manifest.webmanifest">
-<meta name="theme-color" content="#100a05">
+<meta name="theme-color" content="#1c120b">
 <link rel="icon" href="/icon-192.png">
 <link rel="apple-touch-icon" href="/icon-192.png">
 <meta name="mobile-web-app-capable" content="yes">
@@ -86,6 +87,8 @@
   <section id="settings-look" class="panegroup" aria-labelledby="sec-look"><h3 class="panesection" id="sec-look">Look</h3>
     <div class="row"><span class="panelabel" id="lbl-theme">Theme</span>
       <button id="settings-theme" class="navrow" type="button" aria-labelledby="lbl-theme settings-theme-now" aria-controls="settings-themepage"><span id="settings-theme-now" class="navnow"></span><svg class="navchev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button></div>
+    <!-- The Theme page carries the same switch; main.ts keeps the two in step. -->
+    <label class="row switchrow"><span class="panelabel" id="lbl-dark">Dark mode</span><input type="checkbox" role="switch" id="settings-dark" class="darkswitch" aria-labelledby="lbl-dark"></label>
     <div class="row"><span class="panelabel" id="lbl-bg">Background</span>
       <button id="settings-bg" class="navrow" type="button" aria-labelledby="lbl-bg settings-bg-now" aria-controls="settings-bgpage"><span id="settings-bg-now" class="navnow"></span><svg class="navchev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button></div>
     <div class="row"><span class="panelabel" id="lbl-style">Style</span>
@@ -117,6 +120,7 @@
     <div class="panehead"><button id="theme-back" class="paneback" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>Back</button>
       <h2 id="theme-title">Theme</h2>
       <button id="theme-close" class="paneclose" type="button" aria-label="Close">&times;</button></div>
+    <label class="switchrow themedark"><span class="switchtext"><span class="panelabel" id="lbl-theme-dark">Dark mode</span><span class="panenote" id="note-theme-dark">Every theme has a light and a dark side</span></span><input type="checkbox" role="switch" id="theme-dark" class="darkswitch" aria-labelledby="lbl-theme-dark" aria-describedby="note-theme-dark"></label>
     <div id="theme-tiles" role="radiogroup" aria-labelledby="theme-title"></div>
   </div>
   <div id="settings-bgpage" class="subpage" hidden>

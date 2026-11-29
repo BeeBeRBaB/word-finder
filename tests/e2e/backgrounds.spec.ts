@@ -21,6 +21,14 @@ async function openPage(page: Page) {
   await page.locator('#settings-bg').click();
   await expect(page.locator('#settings-bgpage')).toBeVisible();
 }
+/** A theme in a flavour (`theme/flavour`), through the Theme page's own swatch and Dark mode
+ * switch, whether or not the page is showing. */
+const wearLook = (page: Page, look: string) => page.evaluate((look) => {
+  const [t, f] = look.split('/');
+  const dark = document.getElementById('theme-dark') as HTMLInputElement;
+  if (dark.checked !== (f === 'dark')) dark.click();
+  (document.querySelector(`#theme-tiles input[value="${t}"]`) as HTMLInputElement).click();
+}, look);
 const setMode = (page: Page, mode: string) => page.locator('#settings-bgmode').selectOption(mode);
 /** The background showing, as the Settings row names it. */
 const checked = async (page: Page): Promise<string> => {
@@ -92,20 +100,20 @@ test('the Background page has the mode, and under Manual a dropdown of every bac
 
 test('Theme mode shows each theme\'s own background, in either flavour, and follows a change of theme', async ({ page }) => {
   await page.goto('/?seed=1&subject=space/jupiter');
-  await expect(page.locator('#bg canvas')).toHaveCount(1);   // Phosphor's Galaxy, on the whole page
+  await expect(page.locator('#bg canvas')).toHaveCount(1);   // Tangerine's Galaxy, on the whole page
   await page.locator('#appearance').click();
   await expect(page.locator('#settings-bg')).toHaveAccessibleName('Background Galaxy Theme');
   await page.locator('#settings-theme').click();
-  // Broadsheet's is Halftone.
+  // Sunny's is Halftone.
   const halftone = page.waitForRequest(lazyChunk('backgrounds', 'halftone'));
-  await page.locator('.looktile[data-look="broadsheet/light"]').click();
+  await wearLook(page, 'sunny/light');
   await halftone;
   await expect(page.locator('#bg canvas')).toHaveCount(1);
   const loaded = page.waitForRequest(lazyChunk('backgrounds', 'constellation'));
-  await page.locator('.looktile[data-look="graphite/dark"]').click();
+  await wearLook(page, 'slate/dark');
   await loaded;
   await expect(page.locator('#bg canvas')).toHaveCount(1);
-  await page.locator('.looktile[data-look="graphite/light"]').click();
+  await wearLook(page, 'slate/light');
   await page.locator('#theme-back').click();
   await expect(page.locator('#settings-bg')).toHaveAccessibleName('Background Constellation Theme');
   await page.locator('#settings-bg').click();
@@ -124,7 +132,7 @@ test('a pick in the menu shows and closes it, and outlasts a new theme, Theme mo
   await expect(page.locator('#settings-bg')).toHaveAccessibleName('Background Snowfall');
   // A new theme leaves a Manual pick alone.
   await page.locator('#settings-theme').click();
-  await page.locator('.looktile[data-look="broadsheet/light"]').click();
+  await wearLook(page, 'sunny/light');
   await page.locator('#theme-back').click();
   await expect(page.locator('#settings-bg')).toHaveAccessibleName('Background Snowfall');
   await expect(page.locator('#bg canvas')).toHaveCount(1);
@@ -163,7 +171,7 @@ test('Random picks again for every new game, and Undo and a reload keep the boar
   await expect(page.locator('#settings-bg')).toHaveAccessibleName(new RegExp(` Random$`));
   // Not a new theme or a resize: only a new game picks again.
   await page.locator('#settings-theme').click();
-  await page.locator('.looktile[data-look="plum/light"]').click();
+  await wearLook(page, 'lagoon/light');
   await page.locator('#theme-back').click();
   await page.locator('#settings-bg').click();
   await page.setViewportSize({ width: 1100, height: 760 });
@@ -211,7 +219,8 @@ test('a background runs behind the whole page and takes no clicks', async ({ pag
   expect(await page.locator('#bg').evaluate(el => getComputedStyle(el).pointerEvents)).toBe('none');
   const top = await page.evaluate(() => {
     const r = (document.getElementById('gridbox') as HTMLElement).getBoundingClientRect();
-    return document.elementFromPoint(r.x + 5, r.y + 5)?.closest('#gridbox') !== null;
+    // Mid-edge rather than a corner, which --radius-board rounds off and hit testing follows.
+    return document.elementFromPoint(r.x + r.width / 2, r.y + 5)?.closest('#gridbox') !== null;
   });
   expect(top).toBe(true);
 });
@@ -233,7 +242,7 @@ test('the board and the words are clear glass over the background, the header fr
     return Number.isNaN(v) ? 1 : v / 100;
   }), name);
   await page.locator('#list .w').first().waitFor();
-  for (const look of ['phosphor/dark', 'grove/light']) {
+  for (const look of ['tangerine/dark', 'meadow/light']) {
     const [theme, flavour] = look.split('/');
     await page.evaluate(([t, f]) => { document.documentElement.dataset.theme = t; document.documentElement.dataset.appearance = f; }, [theme, flavour]);
     const [board, ownBoard] = await share('--glass-board'), [list, ownList] = await share('--glass-list');
@@ -276,8 +285,8 @@ test('each background brings its own glass, and the board and the words take the
       list: a(getComputedStyle((document.querySelector('#side') as Element)).backgroundImage), tokens: [pct('--glass-board'), pct('--glass-list')] };
   });
   await openPage(page);
-  for (const look of ['plum/dark', 'plum/light']) {
-    await page.locator(`#theme-tiles input[value="${look}"]`).evaluate(el => (el as HTMLInputElement).click());
+  for (const look of ['lagoon/dark', 'lagoon/light']) {
+    await wearLook(page, look);
     const flavour = (look.split('/')[1] as 'dark' | 'light');
     for (const id of [calm, busy]) {
       await pickBackground(page, id);
@@ -302,17 +311,17 @@ test('a background wears its own ground for the theme\'s flavour', async ({ page
   await pickBackground(page, 'koi');
   const ground = () => page.locator('#bg').evaluate(el => getComputedStyle(el).backgroundImage);
   const wear = async (look: string) => {
-    await page.locator(`#theme-tiles input[value="${look}"]`).evaluate(el => (el as HTMLInputElement).click());
+    await wearLook(page, look);
     await expect(page.locator('html')).toHaveAttribute('data-appearance', look.split('/')[1]);
     return ground();
   };
-  const dark = await wear('phosphor/dark');
+  const dark = await wear('tangerine/dark');
   expect(dark).toContain('gradient');
-  expect(await wear('grove/dark')).toBe(dark);
-  const light = await wear('grove/light');
+  expect(await wear('meadow/dark')).toBe(dark);
+  const light = await wear('meadow/light');
   expect(light).toContain('gradient');
   expect(light).not.toBe(dark);
-  expect(await wear('broadsheet/light')).toBe(light);
+  expect(await wear('sunny/light')).toBe(light);
 });
 
 test('the choice is remembered, and a new deal keeps the background running', async ({ page }) => {
@@ -503,7 +512,7 @@ test('the Settings row shows the background in use and how it was chosen', async
   await setMode(page, 'theme');
   await page.locator('#bg-back').click();
   await page.locator('#settings-theme').click();
-  await page.locator('.looktile[data-look="graphite/dark"]').click();
+  await wearLook(page, 'slate/dark');
   await page.locator('#theme-back').click();
   await expect(row.locator('.bgname')).toHaveText('Constellation');
   expect(await row.locator('.bgname').evaluate(n => n.scrollWidth <= n.clientWidth)).toBe(true);

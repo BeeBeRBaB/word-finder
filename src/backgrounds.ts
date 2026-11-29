@@ -466,10 +466,11 @@ export function findBackground(id: unknown, list: readonly Background[] = BACKGR
   return list.find(b => b.id === id) ?? list[0];
 }
 
-/** Each theme's own background, the same in both flavours: what the Theme mode shows. */
+/** Each theme's own background, the same in both flavours: what the Theme mode shows. Each is
+ * the one its retired predecessor had (appearance.ts RETIRED_THEMES), so none was lost. */
 export const THEME_BACKGROUNDS: Readonly<Record<string,string>> = Object.freeze({
-  phosphor: 'galaxy', graphite: 'constellation', broadsheet: 'halftone', drafting: 'blueprint',
-  sticker: 'motion', plum: 'truchet', grove: 'leaves',
+  tangerine: 'galaxy', slate: 'constellation', sunny: 'halftone', cobalt: 'blueprint',
+  berry: 'motion', lagoon: 'truchet', meadow: 'leaves',
 });
 
 /** What Random picks from: every background. */

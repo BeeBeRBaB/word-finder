@@ -13,7 +13,8 @@ const bgOf = (page: Page): Promise<string> => page.evaluate(() => getComputedSty
 async function pickLook(page: Page, theme: string, mode: 'light'|'dark' = 'dark') {
   if (!(await page.locator('#settings').isVisible())) await page.locator('#appearance').click();
   if (!(await page.locator('#settings-themepage').isVisible())) await page.locator('#settings-theme').click();
-  await page.locator(`.looktile[data-look="${theme}/${mode}"]`).click();
+  await page.locator('#theme-dark').setChecked(mode === 'dark');
+  await page.locator(`.swatch[data-swatch="${theme}"]`).click();
   await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
   await expect(page.locator('html')).toHaveAttribute('data-appearance', mode);
 }
@@ -56,7 +57,7 @@ test('the header button opens Settings, and Escape closes it with focus returned
 test('every theme repaints in both flavours, and no two looks share a background', async ({ page }) => {
   await page.goto('/?seed=1&subject=nature/birds');
   await page.locator('#appearance').click();
-  const themes = await page.locator('.lookgroup').evaluateAll(gs => gs.map(g => g.getAttribute('aria-labelledby')?.slice(5)));
+  const themes = await page.locator('.swatch').evaluateAll(gs => gs.map(g => (g as HTMLElement).dataset.swatch));
   expect(themes.length).toBeGreaterThanOrEqual(7);
   const seen: Set<string> = new Set();
   for (const mode of (['dark', 'light'] as const)) {
@@ -71,21 +72,21 @@ test('every theme repaints in both flavours, and no two looks share a background
 
 test('a chosen theme is applied at first paint, before any module runs', async ({ page }) => {
   await page.goto('/?seed=1&subject=nature/birds');
-  await pickLook(page, 'grove');
-  const groveBg = await bgOf(page);
+  await pickLook(page, 'meadow');
+  const meadowBg = await bgOf(page);
   await page.route(ENTRY, route => route.abort());
   await page.reload();
   await expect(page.locator('.cell')).toHaveCount(0);   // the module really did not run
-  await expect(page.locator('html')).toHaveAttribute('data-theme', 'grove');
-  expect(await bgOf(page)).toBe(groveBg);
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'meadow');
+  expect(await bgOf(page)).toBe(meadowBg);
 });
 
 test('an unknown stored theme falls back to the default at first paint', async ({ page }) => {
   await page.addInitScript(() => { window.localStorage.setItem('wordfinder-theme', 'banana'); });
   await page.route(ENTRY, route => route.abort());
   await page.goto('/?seed=1&subject=nature/birds');
-  await expect(page.locator('html')).toHaveAttribute('data-theme', 'phosphor');
-  expect(await bgOf(page)).toBe('#100a05');
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'tangerine');
+  expect(await bgOf(page)).toBe('#1c120b');
 });
 
 test('a win counts down and deals the next puzzle on its own', async ({ page }) => {

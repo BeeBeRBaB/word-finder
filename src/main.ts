@@ -10,7 +10,7 @@ import { renderGrid, renderList, renderPills, renderFoundCells, renderSolvedShap
 import { burst, pop } from './effects.js';
 import { makeStorage } from './storage.js';
 import { makeProgress, chooseSubject } from './progress.js';
-import { makeAppearance } from './appearance.js';
+import { makeAppearance, THEMES } from './appearance.js';
 import { makeSettings, pickStyle, STYLES } from './settings.js';
 import { makePicker } from './picker.js';
 import { makeBackdrop, resolveBackground, lookOf, RANDOM_POOL } from './backgrounds.js';
@@ -18,7 +18,7 @@ import { glassVars } from './glass-shares.js';
 import { manualMarkup, dropMarkup, modeNote, summaryMarkup } from './bgpicker.js';
 import { makeSubpage } from './subpage.js';
 import { makePane } from './pane.js';
-import { tilesMarkup as lookTilesMarkup, summaryMarkup as lookSummaryMarkup, readLooks, varsOf, lookId } from './lookpicker.js';
+import { tilesMarkup as lookTilesMarkup, summaryMarkup as lookSummaryMarkup, readLooks } from './lookpicker.js';
 import { makeCloud } from './cloud.js';
 // The lazy modules' URL map rides in this chunk, so lazy.ts's import of it never touches the
 // network and cannot fail on its own.
@@ -874,24 +874,34 @@ function showBackdrop(): void {
   });
 }
 globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').addEventListener?.('change', showBackdrop);
-// The Theme page: every theme in both flavours, each one choice. The stylesheet never changes
-// under a running page, so the previews are read once, on the first open.
+// The Theme page: a swatch per theme, each showing both flavours, and the Dark mode switch,
+// which the Settings card carries too. The stylesheet never changes under a running page, so
+// a theme's colours are read once: the row's on first need, the rest on the page's first open.
 const lookTiles = must('theme-tiles'), lookNow = must('settings-theme-now');
+const darkBoxes = [...settings.querySelectorAll('input.darkswitch')] as HTMLInputElement[];
 lookTiles.innerHTML = lookTilesMarkup();
-let previewsFilled = false;
-function fillPreviews(): void {
-  if (previewsFilled) return;
-  previewsFilled = true;
-  const vars = readLooks(document.documentElement, getComputedStyle);
-  for (const tile of lookTiles.querySelectorAll('[data-look]')) {
-    tile.querySelector('.lookprev')?.setAttribute('style', vars.get((tile as HTMLElement).dataset.look ?? '') ?? '');
+const swatchVars = new Map<string,string>();
+/** A theme's swatch colours, kept once the stylesheet has given them (WebKit holds it back at boot). */
+function swatchOf(...themes: string[]): void {
+  const want = themes.filter(t => !swatchVars.has(t));
+  if (!want.length) return;
+  for (const [t, v] of readLooks(document.documentElement, getComputedStyle, want)) {
+    if (/--look-light-bg:[^;]/.test(v)) swatchVars.set(t, v);
   }
 }
-/** The Theme row's summary and the checked tile. */
+function fillPreviews(): void {
+  swatchOf(...THEMES);
+  for (const tile of lookTiles.querySelectorAll('[data-swatch]')) {
+    tile.querySelector('.swatchchip')?.setAttribute('style', swatchVars.get((tile as HTMLElement).dataset.swatch ?? '') ?? '');
+  }
+}
+/** The Theme row's summary, the checked swatch and both Dark mode switches. */
 function syncLook(theme: string, pref: string): void {
-  lookNow.innerHTML = lookSummaryMarkup(theme, pref, varsOf(getComputedStyle(document.documentElement)));
-  const on = (lookTiles.querySelector(`input[value="${lookId(theme, pref)}"]`) as HTMLInputElement|null);
+  swatchOf(theme);
+  lookNow.innerHTML = lookSummaryMarkup(theme, swatchVars.get(theme) ?? '');
+  const on = (lookTiles.querySelector(`input[value="${theme}"]`) as HTMLInputElement|null);
   if (on) on.checked = true;
+  for (const box of darkBoxes) box.checked = pref === 'dark';
 }
 // The Background page: the mode, and under Manual a dropdown of every background.
 const bgManual = must('bg-manual'), bgNow = must('settings-bg-now'), bgNote = must('bgmode-note');
@@ -966,7 +976,8 @@ const bgPage = makeSubpage({
 });
 const lookPage = makeSubpage({
   card: must('settingscard'), page: must('settings-themepage'), row: must('settings-theme'), back: must('theme-back'), name: 'theme',
-  onOpen: fillPreviews,
+  // The checked swatch, never the Dark mode switch above it.
+  onOpen: fillPreviews, focus: () => lookTiles.querySelector('input:checked'),
 });
 // ---- The account ----
 const accountHost = must('settings-account'), signInHost = must('signin-form');
@@ -1120,7 +1131,8 @@ settings.addEventListener('click', (e) => {
 settings.addEventListener('change', (e) => {
   const el = e.target;
   if (el === leastBox) { progress.setFavourLeastSeen(leastBox.checked); return; }
-  if (el instanceof HTMLInputElement && el.name === 'look') { const [t, p] = el.value.split('/'); appearance.setLook(t, p); return; }
+  if (el instanceof HTMLInputElement && el.name === 'theme') { appearance.setTheme(el.value); return; }
+  if (el instanceof HTMLInputElement && el.classList.contains('darkswitch')) { appearance.setDark(el.checked); return; }
   if (el instanceof HTMLInputElement && el.name === 'bg') { pickBg(el.value); return; }
   if (!(el instanceof HTMLInputElement || el instanceof HTMLSelectElement) || !el.dataset.setting) return;
   const value = el instanceof HTMLSelectElement ? el.value
