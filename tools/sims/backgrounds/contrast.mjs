@@ -10,7 +10,7 @@
 // plates, only the board's letters see the background; tools/palettes/check.mjs bounds those
 // exactly, in a second, over black and white.
 //   npx tsx tools/sims/backgrounds/contrast.mjs        (this tree's Vite build)
-//   ONLY=snow,galaxy MODES=dark SHAPES=phone LOOKS=berry/dark npx tsx tools/sims/backgrounds/contrast.mjs
+//   ONLY=snow,galaxy MODES=dark SHAPES=phone LOOKS=sticker/dark npx tsx tools/sims/backgrounds/contrast.mjs
 //   NOHALO=1 strips text-shadow, to see what a halo is buying; CSS='...' adds a rule, to try one;
 //   RING=3 widens the ring; DEBUG=<dir> saves the masks and prints each box; SUBJECT=nature/fish deals it.
 import { chromium } from '@playwright/test';
@@ -112,14 +112,11 @@ async function run(job, math) {
     if (process.env.DEBUG) console.log('look', bg.id, shape, look, new Date().toISOString().slice(11, 19));
     // Through the app's own controls, so the background restarts in the look's colours.
     const moved = await page.evaluate(([look, layer]) => {
-      const [t, f] = look.split('/');
-      const r = /** @type {HTMLInputElement} */ (document.querySelector(`input[name="theme"][value="${t}"]`));
-      const d = /** @type {HTMLInputElement} */ (document.getElementById('theme-dark'));
-      if (r.checked && d.checked === (f === 'dark')) return false;
+      // The look's half of its theme's swatch, which picks the theme and the flavour at once.
+      const r = /** @type {HTMLInputElement} */ (document.querySelector(`input[name="look"][value="${look}"]`));
+      if (r.checked) return false;
       document.querySelector(layer)?.setAttribute('data-old', '');
-      // The theme's swatch, then the Dark mode switch: the later restart overtakes the first.
-      if (!r.checked) { r.checked = true; r.dispatchEvent(new Event('change', { bubbles: true })); }
-      if (d.checked !== (f === 'dark')) { d.checked = f === 'dark'; d.dispatchEvent(new Event('change', { bubbles: true })); }
+      r.checked = true; r.dispatchEvent(new Event('change', { bubbles: true }));
       return true;
     }, [look, layer]);
     if (moved && bg.file) await page.waitForSelector(`${layer}:not([data-old])`, { timeout: 5000 }).catch(() => {});

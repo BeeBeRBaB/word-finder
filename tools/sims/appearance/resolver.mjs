@@ -16,8 +16,8 @@ let failed = 0;
 const hostile = [null, '', 'neon', 'system', 'classic', 'undefined', 'null', 'toString', 'constructor', '__proto__', '"><img src=x onerror=alert(1)>'];
 // Each key's fuzz: its own valid values, near misses of them, and the shared hostile ones.
 const FUZZ = {
-  'wordfinder-theme': { fixed: ['wordfinder-appearance', 'light'], inputs: [...THEMES, ...Object.keys(RETIRED_THEMES), 'Meadow', ' lagoon', 'slate ', 'Grove', ' grove', 'grove ', 'plum\n', ...hostile] },
-  'wordfinder-appearance': { fixed: ['wordfinder-theme', 'meadow'], inputs: ['light', 'dark', 'Light', 'LIGHT', ' light', 'light ', ...hostile] },
+  'wordfinder-theme': { fixed: ['wordfinder-appearance', 'light'], inputs: [...THEMES, ...Object.keys(RETIRED_THEMES), 'Tangerine', ' lagoon', 'slate ', 'Grove', ' grove', 'grove ', 'plum\n', 'Card table', 'card-table', ...hostile] },
+  'wordfinder-appearance': { fixed: ['wordfinder-theme', 'grove'], inputs: ['light', 'dark', 'Light', 'LIGHT', ' light', 'light ', ...hostile] },
 };
 for (const bt of [chromium, webkit].filter(e => (process.env.ENGINES || 'chromium,webkit').split(',').includes(e.name()))) {
   const b = await bt.launch();
@@ -53,27 +53,26 @@ for (const bt of [chromium, webkit].filter(e => (process.env.ENGINES || 'chromiu
     await ctx.close();
   }
   // 3. theme-color meta at boot and after look changes (full app), each through the Theme page's
-  // Dark mode switch and a swatch. A retired stored theme boots as its successor.
-  for (const [stored, pref] of [['meadow', 'dark'], ['tangerine', 'light'], ['sticker', 'light'], ['plum', 'dark']]) {
+  // Dark mode switch and a swatch's half. A retired stored theme boots as its successor.
+  for (const [stored, pref] of [['meadow', 'dark'], ['tangerine', 'light'], ['sticker', 'light'], ['plum', 'dark'], ['cardtable', 'light']]) {
     const theme = RETIRED_THEMES[stored] ?? stored;
     const ctx = await b.newContext({ serviceWorkers: 'block', viewport: { width: 1440, height: 900 } });
     const page = await ctx.newPage();
     await page.addInitScript(([t, p]) => { localStorage.setItem('wordfinder-theme', t); localStorage.setItem('wordfinder-appearance', p); }, [stored, pref]);
     await page.goto(URL_);
     await page.waitForSelector('.cell');
-    const snap = () => page.evaluate(() => ({ meta: document.querySelector('meta[name="theme-color"]').getAttribute('content'), bg: getComputedStyle(document.documentElement).getPropertyValue('--bg').trim(), sel: `${document.querySelector('input[name="theme"]:checked')?.value}/${document.getElementById('theme-dark').checked ? 'dark' : 'light'}`, look: `${document.documentElement.dataset.theme}/${document.documentElement.dataset.appearance}` }));
-    const check = async (when, look) => { const s = await snap(); if (s.meta !== s.bg || s.sel !== look || s.look !== look) bad.push(`${when}: ${JSON.stringify(s)}`); return s; };
+    const snap = () => page.evaluate(() => ({ meta: document.querySelector('meta[name="theme-color"]').getAttribute('content'), bg: getComputedStyle(document.documentElement).getPropertyValue('--bg').trim(), sel: `${document.querySelector('input[name="look"]:checked')?.value}|${document.getElementById('theme-dark').checked ? 'dark' : 'light'}`, look: `${document.documentElement.dataset.theme}/${document.documentElement.dataset.appearance}` }));
+    const check = async (when, look) => { const s = await snap(); if (s.meta !== s.bg || s.sel !== `${look}|${look.split('/')[1]}` || s.look !== look) bad.push(`${when}: ${JSON.stringify(s)}`); return s; };
     await check(`boot ${theme}/${pref}`, `${theme}/${pref}`);
     await page.locator('#appearance').click();
     await page.locator('#settings-theme').click();
     const other = pref === 'dark' ? 'light' : 'dark';
     await page.locator('#theme-dark').setChecked(other === 'dark');
     await check(`after Dark mode change to ${theme}/${other}`, `${theme}/${other}`);
-    await page.locator('#theme-dark').setChecked(pref === 'dark');
-    await page.locator('.swatch[data-swatch="slate"]').click();
-    const s = await check(`after theme change to slate/${pref}`, `slate/${pref}`);
+    await page.locator(`.half[data-look="graphite/${pref}"]`).click();
+    const s = await check(`after a half picks graphite/${pref}`, `graphite/${pref}`);
     const kept = await page.evaluate(() => `${localStorage.getItem('wordfinder-theme')}/${localStorage.getItem('wordfinder-appearance')}`);
-    if (kept !== `slate/${pref}`) bad.push(`not stored: ${kept}`);
+    if (kept !== `graphite/${pref}`) bad.push(`not stored: ${kept}`);
     console.log(bt.name(), theme, pref, '->', JSON.stringify(s));
     await ctx.close();
   }

@@ -466,11 +466,14 @@ export function findBackground(id: unknown, list: readonly Background[] = BACKGR
   return list.find(b => b.id === id) ?? list[0];
 }
 
-/** Each theme's own background, the same in both flavours: what the Theme mode shows. Each is
- * the one its retired predecessor had (appearance.ts RETIRED_THEMES), so none was lost. */
+/** Each theme's own background, the same in both flavours: what the Theme mode shows. The six
+ * restored themes have the ones they had before 2026-11-29; every background stays in the
+ * registry for Manual and Random whether or not a theme claims it. */
 export const THEME_BACKGROUNDS: Readonly<Record<string,string>> = Object.freeze({
-  tangerine: 'galaxy', slate: 'constellation', sunny: 'halftone', cobalt: 'blueprint',
-  berry: 'motion', lagoon: 'truchet', meadow: 'leaves',
+  phosphor: 'galaxy', graphite: 'constellation', broadsheet: 'halftone', drafting: 'blueprint',
+  sticker: 'motion', grove: 'leaves',
+  arcade: 'invaders', scratchpad: 'paper-planes', poster: 'tangram', atlas: 'contours',
+  comic: 'fireworks', papercraft: 'hills', chalkboard: 'chalkboard', cardtable: 'card-cascade',
 });
 
 /** What Random picks from: every background. */

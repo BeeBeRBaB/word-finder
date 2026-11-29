@@ -127,17 +127,21 @@ test('every theme has its own background, a real one, the same in both flavours'
     assert.equal(resolveBackground('theme', 'rain', t, 2, id), id, t);
   }
   assert.deepEqual(THEMES.map(t => resolveBackground('theme', '', t, 0)),
-    ['galaxy', 'truchet', 'leaves', 'motion', 'blueprint', 'halftone', 'constellation']);
+    ['galaxy', 'invaders', 'paper-planes', 'constellation', 'halftone', 'tangram', 'blueprint', 'contours',
+      'motion', 'fireworks', 'hills', 'leaves', 'chalkboard', 'card-cascade']);
   assert.equal(resolveBackground('theme', '', 'retired', 0), 'galaxy', 'an unknown theme is the default one');
-  // A theme retired on 2026-11-29 keeps the background it had, through its successor.
-  assert.deepEqual(['phosphor', 'graphite', 'broadsheet', 'drafting', 'sticker', 'plum', 'grove'].map(t => resolveBackground('theme', '', t, 0)),
-    ['galaxy', 'constellation', 'halftone', 'blueprint', 'motion', 'truchet', 'leaves']);
+  // The six themes restored after 2026-11-29 have the backgrounds they had before it, and the
+  // colour-named ones that stood in for them come back to them, backgrounds and all.
+  assert.deepEqual(['phosphor', 'graphite', 'broadsheet', 'drafting', 'sticker', 'grove'].map(t => resolveBackground('theme', '', t, 0)),
+    ['galaxy', 'constellation', 'halftone', 'blueprint', 'motion', 'leaves']);
+  assert.deepEqual(['tangerine', 'slate', 'sunny', 'cobalt', 'berry', 'meadow'].map(t => resolveBackground('theme', '', t, 0)),
+    ['galaxy', 'constellation', 'halftone', 'blueprint', 'motion', 'leaves']);
   assert.equal(new Set(Object.values(THEME_BACKGROUNDS)).size, THEMES.length, 'no two themes share one');
 });
 
 test('Manual shows the pick, and an unknown pick the default', () => {
-  assert.equal(resolveBackground('manual', 'koi', 'lagoon', 5, 'koi'), 'koi');
-  assert.equal(resolveBackground('manual', 'gone', 'meadow', 5), BACKGROUNDS[0].id);
+  assert.equal(resolveBackground('manual', 'koi', 'arcade', 5, 'koi'), 'koi');
+  assert.equal(resolveBackground('manual', 'gone', 'grove', 5), BACKGROUNDS[0].id);
 });
 
 test('Random picks by the seed from every background, and never the last pick', () => {
@@ -146,9 +150,9 @@ test('Random picks by the seed from every background, and never the last pick', 
   let prev = '';
   const deals = 100 * RANDOM_POOL.length;
   for (let seed = 0; seed < deals; seed++) {
-    const id = resolveBackground('random', 'rain', 'lagoon', seed, prev);
+    const id = resolveBackground('random', 'rain', 'arcade', seed, prev);
     assert.notEqual(id, prev, `seed ${seed} repeated ${prev}`);
-    assert.equal(resolveBackground('random', 'koi', 'meadow', seed, prev), id, 'the seed and last pick decide it, nothing else');
+    assert.equal(resolveBackground('random', 'koi', 'grove', seed, prev), id, 'the seed and last pick decide it, nothing else');
     count[id]++;
     prev = id;
   }
