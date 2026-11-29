@@ -83,7 +83,7 @@ function must(id: string): HTMLElement {
 }
 const els: Els = {
   app: must('app'), hdr: must('hdr'), gridbox: must('gridbox'), pills: must('pills'), letters: must('letters'), fx: must('fx'),
-  list: must('list'), side: must('side'), count: must('count'),
+  list: must('list'), side: must('side'), count: must('count'), pips: must('pips'),
   subject: must('subject'), category: must('category'), win: must('win'), winmsg: must('winmsg'),
   winstats: must('winstats'),
   picker: must('picker'), winclose: must('winclose'), appearance: must('appearance'),
@@ -183,6 +183,7 @@ function showBoard(b: Snapshot): void {
   state.sel = null; state.miss = null; state.drag = null; justFound = null;
   els.subject.textContent = cap(b.puzzle.name);
   showCategory();
+  showBadge();
   // Or a stale timer drops the win overlay over the fresh grid, swallowing every tap.
   if (state.winTimer) { clearTimeout(state.winTimer); state.winTimer = null; }
   hideWin();
@@ -217,7 +218,24 @@ function persist(): void {
   });
 }
 
-/** The header's label line: the level's number on a level, else the subject's category. */
+/** The title card's badge: the subject's hero icon, from its category's drawings file (a lazy chunk,
+ * as the subject backgrounds load it). It never holds up the deal: it shows when the file lands, and
+ * stays empty while the file cannot load (offline), to try again on the next deal or once online. */
+const badge = must('badge');
+let badgeFor = '';
+function showBadge(): void {
+  const want = subjectId;
+  if (badgeFor === want) return;
+  badgeFor = want;
+  badge.replaceChildren();
+  import('./backgrounds/icon-scene.js').then(async ({ iconsFor, drawingsFor }) => {
+    const markup = (await drawingsFor(want))[iconsFor(want)[0]];
+    if (badgeFor === want && markup) badge.innerHTML = `<svg viewBox="0 0 64 64">${markup}</svg>`;
+  }).catch(() => { if (badgeFor === want) badgeFor = ''; });
+}
+addEventListener('online', () => { if (!badge.firstChild) { badgeFor = ''; showBadge(); } });
+
+/** The title card's label line: the level's number on a level, else the subject's category. */
 function showCategory(): void {
   els.category.textContent = levelBoard ? `Level ${levelBoard.level}` : categoryName;
 }
@@ -275,6 +293,10 @@ function render(): void {
   if (!state.puzzle) return;
   els.app.style.setProperty('--n', String(state.size));
   els.app.style.setProperty('--min-cell', String(state.minCell));
+  // The word band's rows, two columns of them, and its longest word, which sizes its type to fit.
+  const words = state.puzzle.words;
+  els.app.style.setProperty('--rows', String(Math.ceil(words.length / 2)));
+  els.app.style.setProperty('--longest', String(Math.max(...words.map(w => w.length))));
   renderGrid(els, state.puzzle, state.size);
   // renderGrid rebuilds every cell, so found-ness has to be reapplied after it.
   renderFoundCells(els, state, state.size);
@@ -551,16 +573,16 @@ const picker = makePicker({
 });
 // Where Settings is a full-screen page rather than a card. Must match styles.css.
 const SETTINGS_PAGE = '(max-width:599px), (max-height:420px)';
-/** On a wide screen a pane opens from its key, which in landscape sits at the end of the rail
- * rather than the window's edge: Settings drops from under the gear, New game from the keys' bar,
- * rising above it where the bar is low on the screen. Phones keep the CSS sheets, and a short
- * landscape screen keeps its CSS top offset. */
+/** On a wide screen a pane opens beside the dock's column, which in landscape is the rail rather
+ * than the window's edge: Settings drops from under the title card, New game from the dock, rising
+ * above it where the dock is low on the screen. Phones keep the CSS sheets, and a short landscape
+ * screen keeps its CSS top offset. */
 function anchorPane(pane: HTMLElement): void {
   pane.style.paddingRight = pane.style.paddingTop = pane.style.paddingBottom = '';
   delete pane.dataset.rise;
   // Queried fresh: WebKit reports a stored MediaQueryList's previous state inside resize.
   if (innerWidth < 600 || (pane.id === 'settings' && matchMedia(SETTINGS_PAGE).matches)) return;
-  const r = must(pane.id === 'settings' ? 'actions' : 'bar').getBoundingClientRect();
+  const r = must(pane.id === 'settings' ? 'hdr' : 'bar').getBoundingClientRect();
   pane.style.paddingRight = Math.max(8, innerWidth - r.right) + 'px';
   if (innerHeight > 420) {
     if (r.top < innerHeight / 2) pane.style.paddingTop = (r.bottom + 8) + 'px';

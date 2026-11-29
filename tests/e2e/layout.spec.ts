@@ -23,7 +23,10 @@ for (const d of DEVICES) {
       // to -- a centring change once put a board's whole first column out there and
       // every one of these tests still passed.
       expect(m.offscreenCells, 'grid cells off screen').toBe(0);
-      expect(m.overlap, 'the board runs over the header, the words or the keys').toBe(0);
+      expect(m.overlap, 'the board runs over the title card, the words or the dock').toBe(0);
+      expect(m.cardOverlap, 'the title card, the words and the dock run into one another').toBe(0);
+      expect(m.offscreenKeys, `off screen: ${m.offscreenKeys.join(', ')}`).toHaveLength(0);
+      expect(m.wordsOutside, `words out of their band: ${m.wordsOutside.join(', ')}`).toHaveLength(0);
       expect(m.gridOverflowY, 'grid extends below the viewport').toBeLessThanOrEqual(0);
       expect(m.gridOverflowX, 'grid extends past the right edge').toBeLessThanOrEqual(0);
       expect(m.clippedY, 'content clipped vertically by #app').toBe(0);

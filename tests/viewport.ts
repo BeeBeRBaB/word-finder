@@ -35,7 +35,8 @@ export function device(name: string): Device {
  * Everything either consumer needs to decide "does the board fit here". */
 export function measure(page: Page): Promise<{
 gridOverflowY: number; gridOverflowX: number; clippedY: number; clippedX: number;
-offscreenWords: (string|null)[]; offscreenCells: number; overlap: number; cell: number; grid: number; list: number;
+offscreenWords: (string|null)[]; offscreenCells: number; offscreenKeys: string[]; overlap: number; cardOverlap: number;
+wordsOutside: (string|null)[]; cell: number; grid: number; list: number;
 }> {
   return page.evaluate(() => {
     const q = (id: string): HTMLElement => {
@@ -57,8 +58,13 @@ offscreenWords: (string|null)[]; offscreenCells: number; overlap: number; cell: 
     // The deepest the board runs into one, in px.
     const cards = ['hdr', 'side', 'bar'].map((id) => document.getElementById(id)).filter((e) => e)
       .map((e) => (e as HTMLElement).getBoundingClientRect());
-    const into = (r: DOMRect) => Math.min(Math.min(gb.right, r.right) - Math.max(gb.left, r.left),
-      Math.min(gb.bottom, r.bottom) - Math.max(gb.top, r.top));
+    const depth = (a: DOMRect, r: DOMRect) => Math.min(Math.min(a.right, r.right) - Math.max(a.left, r.left),
+      Math.min(a.bottom, r.bottom) - Math.max(a.top, r.top));
+    const into = (r: DOMRect) => depth(gb, r);
+    // The floating pieces run into one another just as silently: the deepest any two meet, in px.
+    // The dock's bar includes the room its raised New game key takes above the dock.
+    const meets = cards.flatMap((a, i) => cards.slice(i + 1).map((b) => depth(a, b)));
+    const side = document.getElementById('side')?.getBoundingClientRect();
     return {
       gridOverflowY: Math.round(gb.bottom - innerHeight),
       gridOverflowX: Math.round(gb.right - innerWidth),
@@ -68,7 +74,17 @@ offscreenWords: (string|null)[]; offscreenCells: number; overlap: number; cell: 
         .filter((e) => past(e.getBoundingClientRect())).map((e) => e.textContent),
       offscreenCells: [...document.querySelectorAll('.cell')]
         .filter((e) => anyEdge(e.getBoundingClientRect())).length,
+      // Every key in the dock and the title card, on screen on every edge.
+      offscreenKeys: [...document.querySelectorAll('#dock > button, #hdr')]
+        .filter((e) => (e as HTMLElement).offsetParent && anyEdge(e.getBoundingClientRect()))
+        .map((e) => e.id),
       overlap: Math.round(Math.max(0, ...cards.map(into))),
+      cardOverlap: Math.round(Math.max(0, ...meets)),
+      // A word wider than its column runs out of the band, over the background or the next column.
+      wordsOutside: side ? [...document.querySelectorAll('.w')].filter((e) => {
+        const r = e.getBoundingClientRect();
+        return r.right > side.right + 0.5 || r.bottom > side.bottom + 0.5 || r.left < side.left - 0.5;
+      }).map((e) => e.textContent) : [],
       cell: Math.round(document.querySelector('.cell')?.getBoundingClientRect().width ?? 0),
       grid: Math.round(gb.width),
       list: Math.round(q('list').getBoundingClientRect().width),
