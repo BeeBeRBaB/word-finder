@@ -307,7 +307,7 @@ test('the Settings button is a gear, and Settings has Account, Look, Game and Fe
   await page.waitForSelector('#letters .cell');
   await expect(page.locator('#appearance svg')).toBeVisible();
   await page.locator('#appearance').click();
-  await expect(page.locator('#settings .panesection')).toHaveText(['Account', 'Look', 'Game', 'Feedback']);
+  await expect(page.locator('#settings .panesection:visible')).toHaveText(['Account', 'Look', 'Game', 'Feedback']);
 });
 
 test('Settings fits a laptop without scrolling, and is a full-screen page with Back on a phone', async ({ page }) => {
@@ -332,4 +332,19 @@ test('Settings fits a laptop without scrolling, and is a full-screen page with B
   await page.locator('#settings-back').click();
   await expect(page.locator('#settings')).toBeHidden();
   await expect(page.locator('#appearance')).toBeFocused();
+});
+
+// Safari on iPhone and iPad defines navigator.standalone (false in the browser, true once
+// installed); elsewhere it is undefined and the browser offers installing itself.
+test('Settings says how to install only in Safari on iPhone and iPad, and only before it is installed', async ({ browser }) => {
+  for (const [standalone, shown] of [[undefined, false], [false, true], [true, false]] as const) {
+    const page = await browser.newPage();
+    if (standalone !== undefined) await page.addInitScript((s) => Object.defineProperty(navigator, 'standalone', { value: s, configurable: true }), standalone);
+    await openBoard(page, '/?subject=sports/golf');
+    await page.locator('#appearance').click();
+    await expect(page.locator('#settings-look')).toBeVisible();
+    await expect(page.locator('#settings-install'), `standalone ${standalone}`).toBeVisible({ visible: shown });
+    if (shown) await expect(page.locator('#settings-install')).toContainText('Add to Home Screen');
+    await page.close();
+  }
 });

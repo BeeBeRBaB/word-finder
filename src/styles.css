@@ -32,7 +32,7 @@
   --found-text:#2b1508; --glow:rgba(255,140,58,.42);
   --pill-1:#ffb74d; --pill-2:#78cdc8;
   --pill-3:#ff828c; --pill-4:#c89bff;
-  --pill-sel:rgba(255,140,58,.30); --pill-miss:rgba(255,80,70,.5);
+  --pill-sel:rgba(255,140,58,.30); --pill-miss:rgba(255,80,70,.5); --miss-bar:#ff8a7d; --win-bar:var(--accent);
   --pill-edge:rgba(255,255,255,.25);
   --confetti-1:#ff8c3a; --confetti-2:#ffc14d; --confetti-3:#78cdc8;
   --confetti-4:#ff828c; --confetti-5:#c89bff; --confetti-6:#fdf4ea;
@@ -57,7 +57,7 @@
   --found-text:#3d1c06; --glow:rgba(184,78,13,.28);
   --pill-1:#efc782; --pill-2:#a0d0cb;
   --pill-3:#f2b3b8; --pill-4:#d3b9eb;
-  --pill-sel:rgba(184,78,13,.26); --pill-miss:rgba(210,45,40,.36);
+  --pill-sel:rgba(184,78,13,.26); --pill-miss:rgba(210,45,40,.36); --miss-bar:#a51d16; --win-bar:var(--accent);
   --pill-edge:rgba(60,35,20,.16);
   --confetti-1:#b84e0d; --confetti-2:#e0a014; --confetti-3:#1e9691;
   --confetti-4:#e1506e; --confetti-5:#965fdc; --confetti-6:#8a6a55;
@@ -78,7 +78,7 @@
   --found-text:#1f1d08; --glow:rgba(241,236,211,0.4);
   --pill-1:#fad71e; --pill-2:#3cbeeb; --pill-3:#f564a5;
   --pill-4:#78d250; --pill-sel:rgba(241,236,211,.16);
-  --pill-miss:rgba(255,80,70,.5); --pill-edge:rgba(255,255,255,.22); --confetti-1:#f1ecd3;
+  --pill-miss:rgba(255,80,70,.5); --miss-bar:#ff8a7d; --win-bar:var(--accent); --pill-edge:rgba(255,255,255,.22); --confetti-1:#f1ecd3;
   --confetti-2:#fad71e; --confetti-3:#3cbeeb; --confetti-4:#f564a5; --confetti-5:#78d250;
   --confetti-6:#fffbea; --radius-board:2px; --radius-ctl:2px; --radius-pill:3px;
   --board-outline:1px solid var(--border); --board-outline-offset:4px; --board-texture:none;
@@ -93,7 +93,7 @@
   --scrim:rgba(28,26,16,0.4); --card-shadow:0 10px 40px rgba(28,26,22,0.22);
   --found-text:#0d0c06; --glow:rgba(28,26,16,0.26);
   --pill-1:#ffbf76; --pill-2:#8fd9e8; --pill-3:#faabc5;
-  --pill-4:#abe18b; --pill-sel:rgba(28,26,16,.14); --pill-miss:rgba(210,45,40,.36);
+  --pill-4:#abe18b; --pill-sel:rgba(28,26,16,.14); --pill-miss:rgba(210,45,40,.36); --miss-bar:#a51d16; --win-bar:var(--accent);
   --pill-edge:rgba(0,0,0,.14); --confetti-1:#1c1a10; --confetti-2:#ff9628; --confetti-3:#28b9e6;
   --confetti-4:#f55aa0; --confetti-5:#6ecd46; --confetti-6:#0d0c06; --radius-board:2px;
   --radius-ctl:2px; --radius-pill:3px; --board-outline:1px solid var(--border);
@@ -109,7 +109,7 @@
   --scrim:rgba(0,0,0,.62);
   --card-shadow:6px 6px 0 #07040f; --found-text:#1b1240;
   --glow:rgba(255,199,94,0.4); --pill-1:#ffb547; --pill-2:#5fd4b4; --pill-3:#ff86ab;
-  --pill-4:#8fadff; --pill-sel:rgba(255,199,94,.26); --pill-miss:rgba(255,80,70,.5);
+  --pill-4:#8fadff; --pill-sel:rgba(255,199,94,.26); --pill-miss:rgba(255,80,70,.5); --miss-bar:#ff8a7d; --win-bar:var(--accent);
   --pill-edge:rgba(255,255,255,.22); --confetti-1:#ffc75e; --confetti-2:#ffb547;
   --confetti-3:#5fd4b4; --confetti-4:#ff86ab; --confetti-5:#8fadff; --confetti-6:#ffffff;
   --radius-board:22px; --radius-ctl:12px; --radius-pill:999px; --board-outline:none;
@@ -125,7 +125,7 @@
   --scrim:rgba(29,22,56,0.4);
   --card-shadow:6px 6px 0 #1d1638; --found-text:#120c28;
   --glow:rgba(91,50,214,0.26); --pill-1:#ffc54d; --pill-2:#6fe0c0; --pill-3:#ff8fb5;
-  --pill-4:#b39cff; --pill-sel:rgba(91,50,214,.22); --pill-miss:rgba(210,45,40,.36);
+  --pill-4:#b39cff; --pill-sel:rgba(91,50,214,.22); --pill-miss:rgba(210,45,40,.36); --miss-bar:#a51d16; --win-bar:var(--accent);
   --pill-edge:rgba(0,0,0,.14); --confetti-1:#5b32d6; --confetti-2:#ffc54d; --confetti-3:#6fe0c0;
   --confetti-4:#ff8fb5; --confetti-5:#b39cff; --confetti-6:#120c28; --radius-board:22px;
   --radius-ctl:12px; --radius-pill:999px; --board-outline:none;
@@ -142,7 +142,7 @@
   --found-text:#03172c; --glow:rgba(255,154,95,0.4);
   --pill-1:#db9400; --pill-2:#00b9cf; --pill-3:#fd7562;
   --pill-4:#83b83f; --pill-sel:rgba(255,154,95,0.26);
-  --pill-miss:rgba(255,80,70,.5); --pill-edge:rgba(255,255,255,.22); --confetti-1:#ff9a5f;
+  --pill-miss:rgba(255,80,70,.5); --miss-bar:#ff8a7d; --win-bar:var(--accent); --pill-edge:rgba(255,255,255,.22); --confetti-1:#ff9a5f;
   --confetti-2:#db9400; --confetti-3:#00b9cf; --confetti-4:#fd7562; --confetti-5:#83b83f;
   --confetti-6:#f6fbff; --radius-board:4px; --radius-ctl:4px; --radius-pill:5px;
   --board-outline:none; --board-outline-offset:0px;
@@ -159,7 +159,7 @@
   --found-text:#01141f; --glow:rgba(198,74,20,0.26);
   --pill-1:#ffc166; --pill-2:#77e0f2; --pill-3:#ffbaae;
   --pill-4:#b2df82; --pill-sel:rgba(198,74,20,0.24);
-  --pill-miss:rgba(210,45,40,.36); --pill-edge:rgba(0,0,0,.14); --confetti-1:#c64a14;
+  --pill-miss:rgba(210,45,40,.36); --miss-bar:#a51d16; --win-bar:var(--accent); --pill-edge:rgba(0,0,0,.14); --confetti-1:#c64a14;
   --confetti-2:#ffc166; --confetti-3:#77e0f2; --confetti-4:#ffbaae; --confetti-5:#b2df82;
   --confetti-6:#00121c; --radius-board:4px; --radius-ctl:4px; --radius-pill:5px;
   --board-outline:none; --board-outline-offset:0px;
@@ -176,7 +176,7 @@
   --card-shadow:0 10px 40px rgba(0,0,0,.5); --found-text:#1b120c;
   --glow:rgba(224,130,90,0.4); --pill-1:#96d26e;
   --pill-2:#e6825a; --pill-3:#e6c85a; --pill-4:#6ec8be; --pill-sel:rgba(224,130,90,.30);
-  --pill-miss:rgba(255,80,70,.5); --pill-edge:rgba(255,255,255,.22); --confetti-1:#e0825a;
+  --pill-miss:rgba(255,80,70,.5); --miss-bar:#ff8a7d; --pill-edge:rgba(255,255,255,.22); --confetti-1:#e0825a; --win-bar:var(--accent-text);
   --confetti-2:#96d26e; --confetti-3:#e6825a; --confetti-4:#e6c85a; --confetti-5:#6ec8be;
   --confetti-6:#f5f3e4; --radius-board:18px; --radius-ctl:10px; --radius-pill:14px 4px 14px 4px;
   --board-outline:none; --board-outline-offset:0px; --board-texture:none;
@@ -192,7 +192,7 @@
   --card-shadow:0 10px 40px rgba(37,48,34,0.22); --found-text:#132111;
   --glow:rgba(169,77,44,0.26); --pill-1:#9fd47e;
   --pill-2:#f2b48f; --pill-3:#efd06a; --pill-4:#9ed2c8; --pill-sel:rgba(169,77,44,.22);
-  --pill-miss:rgba(210,45,40,.36); --pill-edge:rgba(0,0,0,.14); --confetti-1:#a94d2c;
+  --pill-miss:rgba(210,45,40,.36); --miss-bar:#a51d16; --pill-edge:rgba(0,0,0,.14); --confetti-1:#a94d2c; --win-bar:var(--accent);
   --confetti-2:#9fd47e; --confetti-3:#f2b48f; --confetti-4:#efd06a; --confetti-5:#9ed2c8;
   --confetti-6:#132111; --radius-board:18px; --radius-ctl:10px; --radius-pill:14px 4px 14px 4px;
   --board-outline:none; --board-outline-offset:0px; --board-texture:none;
@@ -209,7 +209,7 @@
   --glow:rgba(255,143,120,0.4);
   --pill-1:#ff8c73; --pill-2:#e664aa; --pill-3:#a082f0;
   --pill-4:#f0c36e; --pill-sel:rgba(255,165,145,.24);
-  --pill-miss:rgba(255,80,70,.5); --pill-edge:rgba(255,255,255,.22); --confetti-1:#ff8f78;
+  --pill-miss:rgba(255,80,70,.5); --miss-bar:#ff8a7d; --win-bar:var(--accent); --pill-edge:rgba(255,255,255,.22); --confetti-1:#ff8f78;
   --confetti-2:#ff8c73; --confetti-3:#e664aa; --confetti-4:#a082f0; --confetti-5:#f0c36e;
   --confetti-6:#fff3f8; --radius-board:18px; --radius-ctl:12px; --radius-pill:999px;
   --board-outline:none; --board-outline-offset:0px; --board-texture:none;
@@ -226,7 +226,7 @@
   --glow:rgba(176,58,90,0.26); --pill-1:#f5b7ab;
   --pill-2:#e9a6ca; --pill-3:#c5ace8;
   --pill-4:#efcf96; --pill-sel:rgba(176,58,90,.18);
-  --pill-miss:rgba(210,45,40,.36); --pill-edge:rgba(0,0,0,.14); --confetti-1:#b03a5a;
+  --pill-miss:rgba(210,45,40,.36); --miss-bar:#a51d16; --win-bar:var(--accent); --pill-edge:rgba(0,0,0,.14); --confetti-1:#b03a5a;
   --confetti-2:#f08c73; --confetti-3:#d75fa0; --confetti-4:#8c64d7; --confetti-5:#e6b95a;
   --confetti-6:#1f0c22; --radius-board:18px; --radius-ctl:12px; --radius-pill:999px;
   --board-outline:none; --board-outline-offset:0px; --board-texture:none;
@@ -242,7 +242,7 @@
   --card-shadow:0 10px 40px rgba(0,0,0,.5); --found-text:#13161b;
   --glow:rgba(255,152,120,0.4); --pill-1:#afce00;
   --pill-2:#ffa747; --pill-3:#91c1ff; --pill-4:#ffa098; --pill-sel:rgba(255,152,120,0.26);
-  --pill-miss:rgba(255,80,70,.5); --pill-edge:rgba(255,255,255,.22); --confetti-1:#ff9878;
+  --pill-miss:rgba(255,80,70,.5); --miss-bar:#ff8a7d; --win-bar:var(--accent); --pill-edge:rgba(255,255,255,.22); --confetti-1:#ff9878;
   --confetti-2:#afce00; --confetti-3:#ffa747; --confetti-4:#91c1ff; --confetti-5:#ffa098;
   --confetti-6:#f9fafc; --radius-board:4px; --radius-ctl:4px; --radius-pill:3px;
   --board-outline:none; --board-outline-offset:0px; --board-texture:none;
@@ -258,7 +258,7 @@
   --card-shadow:0 10px 40px rgba(27,27,28,0.22); --found-text:#0f1215;
   --glow:rgba(214,54,0,0.26); --pill-1:#c2e233;
   --pill-2:#ffc392; --pill-3:#b3d4ff; --pill-4:#ffbeb8; --pill-sel:rgba(214,54,0,0.24);
-  --pill-miss:rgba(210,45,40,.36); --pill-edge:rgba(0,0,0,.14); --confetti-1:#d63600;
+  --pill-miss:rgba(210,45,40,.36); --miss-bar:#a51d16; --win-bar:var(--accent); --pill-edge:rgba(0,0,0,.14); --confetti-1:#d63600;
   --confetti-2:#c2e233; --confetti-3:#ffc392; --confetti-4:#b3d4ff; --confetti-5:#ffbeb8;
   --confetti-6:#0d1013; --radius-board:4px; --radius-ctl:4px; --radius-pill:3px;
   --board-outline:none; --board-outline-offset:0px; --board-texture:none;
@@ -754,7 +754,10 @@ body{position:fixed;inset:0;width:100%;height:100%;container:page/size}
 /* A container, so a row stacks its label over the control when its column is too narrow
    for a three-way switch, whatever made it narrow. */
 .panegroup{display:flex;flex-direction:column;gap:6px;min-width:0;container-type:inline-size}
-.panegroup + .panegroup{padding-top:12px;border-top:1px solid var(--border)}
+/* display above would beat the hidden attribute (Install, and Account until account.ts draws it). */
+.panegroup[hidden]{display:none}
+/* A rule between groups shown: the first one shown has none under the header. */
+.panegroup:not([hidden]) ~ .panegroup{padding-top:12px;border-top:1px solid var(--border)}
 .panesection,.lookhead{margin:0 0 2px;font-family:var(--display);font-size:17px;font-weight:700;color:var(--text-strong)}
 .row{display:grid;grid-template-columns:92px minmax(0,1fr);align-items:center;column-gap:10px}
 @container (max-width:335px){.row{grid-template-columns:minmax(0,1fr);row-gap:4px}}
@@ -994,10 +997,13 @@ label[for="picker-select"]{display:block;font-family:var(--display);font-weight:
   #settingscard{width:760px}
 }
 @media (min-width:820px), (min-width:600px) and (max-height:420px){
-  /* The Account section heads both columns; Look under it starts without a rule. */
+  /* Install (Safari, when shown) and Account head both columns, each ruled off below; Look and
+     Game under them start without a rule. */
   #settings-body{grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-areas:"account account" "look game" "feedback game"}
+  #settings-body:has(> #settings-install:not([hidden])){grid-template-areas:"install install" "account account" "look game" "feedback game"}
   #theme-tiles{grid-template-columns:repeat(4,minmax(0,1fr));column-gap:20px}
-  #settings-account{grid-area:account;padding-bottom:12px;border-bottom:1px solid var(--border)}
+  #settings-install{grid-area:install;padding-bottom:12px;border-bottom:1px solid var(--border)}
+  #settings-account{grid-area:account;padding-top:0;border-top:none;padding-bottom:12px;border-bottom:1px solid var(--border)}
   #settings-look{grid-area:look;padding-top:0;border-top:none}
   #settings-game{grid-area:game;padding-top:0;border-top:none}
   #settings-feedback{grid-area:feedback}
@@ -1066,8 +1072,9 @@ label[for="picker-select"]{display:block;font-family:var(--display);font-weight:
 .sc-stay{margin-right:-14px}
 .sc-skip{justify-self:center;align-self:end}
 .sc-bar{height:6px;border-radius:999px;background:var(--hairline);overflow:hidden}
-.sc-bar i{display:block;height:100%;background:var(--accent);transform:scaleX(0);transform-origin:left center}
-.sc-neg .sc-bar i{background:var(--pill-miss);transform-origin:right center}
+.sc-bar i{display:block;height:100%;background:var(--win-bar);transform:scaleX(0);transform-origin:left center}
+/* Solid, unlike --pill-miss: 3:1 against the track in every look (levels-contrast.mjs). */
+.sc-neg .sc-bar i{background:var(--miss-bar);transform-origin:right center}
 .sc-go{align-self:center;min-height:44px;margin-top:10px;padding:12px 22px;border-radius:var(--radius-ctl);font-size:15px}
 .sc-still .sc-bar{display:none}
 /* A landscape phone: wider and tighter, with the countdown, Stay and Next on one row, so the card
@@ -1154,11 +1161,6 @@ b.acct-name{color:var(--text-strong)}
 .acct-lvl-line{margin:2px 0 0;font-size:14.5px;color:var(--muted)}
 /* End account */
 /* Levels */
-/* main.ts's wiring of the above. The Account section heads Settings; a .panegroup sets display,
-   which would beat the hidden attribute. */
-#settings-account[hidden]{display:none}
-/* Hidden, it is still Look's previous sibling: no rule over Look under the header. */
-#settings-account[hidden] + .panegroup{padding-top:0;border-top:none}
 #picker-mode{margin:0 0 18px}
 #picker-level{margin:0 0 20px}
 #picker-level .acct-who{text-align:left}

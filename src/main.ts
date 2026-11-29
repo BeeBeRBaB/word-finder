@@ -48,9 +48,11 @@ const PAD = 10;
 // never changes it. Governs new games only; a restored board keeps the size it was
 // saved at.
 const PRESET = pickPreset({ screenW: screen.width, screenH: screen.height });
+/** Safari on iPhone and iPad only: true in a Home Screen app, false in the browser. */
+const STANDALONE = (navigator as {standalone?: boolean}).standalone;
 // An iPad Home Screen app: iPadOS scales the frame on screen while the app's window grows at
 // launch and lays the page out afresh only after, so a board shown first opens zoomed in.
-const IPAD_APP = (navigator as {standalone?: boolean}).standalone === true && PRESET === PRESETS.full;
+const IPAD_APP = STANDALONE === true && PRESET === PRESETS.full;
 // The player's preferences (settings.ts). Read at the moment each one matters.
 const cfg = makeSettings();
 /** The board the next deal uses: the device's own unless Settings picks a size. */
@@ -815,6 +817,8 @@ function catchUp(): void {
 // duplicated here, so a colour edit has exactly one home.
 const themeColorMeta = document.querySelector('meta[name="theme-color"]');
 const settings = must('settings');
+// Safari there never offers to install, so Settings says how until it is installed.
+must('settings-install').hidden = STANDALONE !== false;
 const settingsPane = makePane({ root: settings, heading: must('settings-title'), opener: els.appearance, behind: behindPanes, onClose: paneClosed });
 const leastBox = (must('settings-least-box') as HTMLInputElement);
 // Vibration is a no-op where unsupported (iOS Safari, most desktops); do not offer it there.
