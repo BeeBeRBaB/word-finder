@@ -115,3 +115,32 @@ export const ICONS: Readonly<Record<string,string>> = Object.freeze({
   'wrapped-gift': '<g transform="scale(2)"><g fill="none"><path fill="#fcd53f" d="M24.888 30H7.112A2.093 2.093 0 0 1 5 27.914V15l10.877-3.06L27 15v12.914C27 29.06 26.06 30 24.888 30"/><path fill="#f8312f" d="M27 5.847c0-3.384-4.045-5.106-6.466-2.763L16 7.479l-4.533-4.395C9.045.73 5 2.463 5 5.847C5 7.04 5.957 8 7.142 8L16 10.17L24.858 8A2.157 2.157 0 0 0 27 5.847"/><path fill="#ffb02e" d="M27.662 8H4.337C3.6 8 3 8.6 3 9.342v4.316C3 14.4 3.6 15 4.338 15h23.324C28.4 15 29 14.4 29 13.658V9.342C29 8.6 28.4 8 27.662 8"/><path fill="#ca0b4a" d="M16.005 3C14.345 3 13 4.37 13 6.06V30h6V6.06C19.01 4.37 17.666 3 16.005 3"/></g></g>',
   'writing-hand': '<g transform="scale(2)"><g fill="none"><path fill="#d67d00" d="M9.995 15.583a2.5 2.5 0 0 1 5 0v8.42h6.95v-4h8.04v8.76c0 .68-.55 1.24-1.24 1.24h-9.24c-2.49 0-4.51-2.02-4.51-4.51v2.01a2.5 2.5 0 0 1-5 0z"/><path fill="#ffc83d" d="m13.045 9.653l15.85 6.88c.67.29 1.1.94 1.1 1.67v9.81h-6.81c-1.88 0-3.57-.86-4.62-2.3c-.49-.67-1.4-.85-2.12-.45l-3.26 1.82A3.005 3.005 0 0 1 9.095 26H8v-3.5l-1.325.013a2.52 2.52 0 0 1-2.17 1.25c-.43 0-.86-.11-1.25-.34c-1.2-.7-1.61-2.22-.92-3.42l5.2-8.68a4.42 4.42 0 0 1 5.51-1.67M8.125 20h4.125v.69l2.265-1.307q.228-.131.465-.218a3.487 3.487 0 0 0-3.475-3.162c-.67 0-1.29 1.36-1.62 1.95z"/><path fill="#f95725" d="m19.185 2.083l2.38 1.38c.3.17.4.55.23.85l-9.401 16.294l-2.21 1.276a3.005 3.005 0 0 0-.991 4.272l-.558.968c-.16.28-.39.53-.66.72l-2.75 2.08a.468.468 0 0 1-.73-.42l.38-3.44c.03-.34.13-.67.3-.96l13.16-22.79c.17-.3.55-.4.85-.23"/><path fill="#fbb8ab" d="m8.552 27.256l-3.43-2.058a2.3 2.3 0 0 0-.247.865L4.61 28.46l1.469.816l1.896-1.433c.226-.16.424-.361.577-.587"/><path fill="#000" d="m4.685 27.723l-.19 1.78c-.03.39.41.64.73.42l1.4-1.07z"/><path fill="#d3d3d3" d="m16.395 5.673l3.46 2l1.04-1.8l-3.46-2z"/></g></g>',
 });
+
+// Each subject's hero icon, and under '' the category's: the title card's badge.
+export const HEROES: Readonly<Record<string,string>> = Object.freeze({
+  '': 'books',
+  'books/book-clubs': 'handshake',
+  'books/book-covers': 'orange-book',
+  'books/bookbinding': 'notebook',
+  'books/bookshops': 'label',
+  'books/comic-books': 'right-anger-bubble',
+  'books/dictionaries': 'bookmark-tabs',
+  'books/encyclopedias': 'globe-showing-americas',
+  'books/fairy-tales': 'person-with-crown',
+  'books/grammar': 'spiral-notepad',
+  'books/graphic-novels': 'thought-balloon',
+  'books/handwriting': 'writing-hand',
+  'books/libraries': 'open-book',
+  'books/magazines': 'lipstick',
+  'books/memoirs': 'notebook-with-decorative-cover',
+  'books/mystery-novels': 'detective',
+  'books/newspapers': 'rolled-up-newspaper',
+  'books/novels': 'closed-book',
+  'books/picture-books': 'teddy-bear',
+  'books/poetry': 'feather',
+  'books/proofreading': 'magnifying-glass-tilted-right',
+  'books/publishing': 'fountain-pen',
+  'books/reading-aloud': 'speaking-head',
+  'books/short-stories': 'page-with-curl',
+  'books/storytelling': 'camping',
+});

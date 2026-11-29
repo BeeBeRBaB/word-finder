@@ -124,3 +124,32 @@ export const ICONS: Readonly<Record<string,string>> = Object.freeze({
   'watermelon': '<g transform="scale(2)"><g fill="none"><path fill="#008463" d="m29.41 21.61l-.58-.58c-5.681 5.681-17.94 0-17.94 0s-5.681-12.259 0-17.94l-.58-.58c-.68-.68-1.78-.68-2.46 0L6.47 3.89C.51 9.85.51 19.51 6.47 25.46c5.96 5.96 15.62 5.96 21.57 0l1.38-1.38c.67-.69.67-1.79-.01-2.47"/><path fill="#fff3d7" d="M8.14 23.785c4.95 4.95 13.094 4.946 18.044-.004l2.646-2.675v-.076l-1.19-1.19c-5.064 5.064-14.64 0-14.64 0S6.996 9.324 12.06 4.26l-1.17-1.168h-.09L8.133 5.746c-4.95 4.95-4.942 13.09.008 18.04"/><path fill="#f8312f" d="M9.164 22.742c4.3 4.3 11.364 4.316 15.664.016l2.812-2.832v-.086L12.057 4.264l-.116.021l-2.797 2.797c-4.3 4.3-4.28 11.36.02 15.66"/><path fill="#1c1c1c" d="M13.95 10.76a1.09 1.09 0 1 1-2.18 0a1.09 1.09 0 0 1 2.18 0m-2.43 6.64a1.09 1.09 0 1 0 0-2.18a1.09 1.09 0 0 0 0 2.18m4.08 4.08a1.09 1.09 0 1 0 0-2.18a1.09 1.09 0 0 0 0 2.18m1.35-5.54a1.09 1.09 0 1 0 0-2.18a1.09 1.09 0 0 0 0 2.18m5.28 3.11a1.09 1.09 0 1 1-2.18 0a1.09 1.09 0 0 1 2.18 0"/></g></g>',
   'wine-glass': '<g transform="scale(2)"><g fill="none"><path fill="#aeddff" d="m25.6 10.12l-3.29-7.66a.75.75 0 0 0-.69-.46H10.54c-.3 0-.58.18-.69.46l-3.29 7.66A6.89 6.89 0 0 0 9.81 19l4.92 2.46c.34.17.56.52.56.9v6.36H11.8c-.4 0-.75.31-.76.72s.32.74.73.74h8.58c.4 0 .75-.31.76-.72a.724.724 0 0 0-.73-.74h-3.55v-6.35c0-.38.22-.73.56-.9l4.95-2.48a6.873 6.873 0 0 0 3.26-8.87"/><path fill="#fff" d="M22.37 12.93c-.39 0-.76-.23-.92-.61l-3.29-7.66c-.22-.51.02-1.1.52-1.31a1 1 0 0 1 1.31.52l3.29 7.66c.22.51-.02 1.1-.52 1.31q-.195.09-.39.09"/><path fill="#bb1d80" d="M23.21 10h-.623l-.661.916l-1.48-.916H8.95c-.43 0-.83.26-1 .66a5.39 5.39 0 0 0 2.54 6.94l4.46 2.23c.71.35 1.54.35 2.25 0l4.47-2.23c2.55-1.28 3.67-4.32 2.54-6.94c-.17-.41-.56-.66-1-.66"/><path fill="#ff6dc6" d="m20.453 10l.997 2.32c.16.38.53.61.92.61q.195 0 .39-.09c.5-.21.74-.8.52-1.31L22.621 10z"/></g></g>',
 });
+
+// Each subject's hero icon, and under '' the category's: the title card's badge.
+export const HEROES: Readonly<Record<string,string>> = Object.freeze({
+  '': 'fork-and-knife-with-plate',
+  'food/baking': 'cupcake',
+  'food/bread': 'bread',
+  'food/breakfast': 'pancakes',
+  'food/candy': 'lollipop',
+  'food/cheese': 'cheese-wedge',
+  'food/chocolate': 'chocolate-bar',
+  'food/coffee': 'hot-beverage',
+  'food/cooking': 'cooking',
+  'food/desserts': 'shortcake',
+  'food/drinks': 'cocktail-glass',
+  'food/fruit': 'cherries',
+  'food/grilling': 'cut-of-meat',
+  'food/herbs': 'herb',
+  'food/kitchen': 'kitchen-knife',
+  'food/markets': 'balance-scale',
+  'food/pasta': 'spaghetti',
+  'food/picnics': 'basket',
+  'food/pizza': 'pizza',
+  'food/salad': 'green-salad',
+  'food/seafood': 'lobster',
+  'food/soup': 'steaming-bowl',
+  'food/spices': 'hot-pepper',
+  'food/tea': 'teapot',
+  'food/vegetables': 'broccoli',
+});

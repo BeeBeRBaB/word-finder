@@ -151,3 +151,32 @@ export const ICONS: Readonly<Record<string,string>> = Object.freeze({
   'wrench': '<g transform="scale(2)"><path fill="#b4acbc" d="m3.236 5.897l2.772 2.77a.634.634 0 0 0 .908 0l1.753-1.752a.633.633 0 0 0 0-.906l-2.773-2.77a.644.644 0 0 1 .296-1.08a5.51 5.51 0 0 1 5.137 1.385a5.51 5.51 0 0 1 1.395 5.684l9.997 10.063a5.51 5.51 0 0 1 7.124 6.527a.646.646 0 0 1-1.08.285l-2.773-2.77a.634.634 0 0 0-.908 0l-1.753 1.752a.633.633 0 0 0 0 .906l2.773 2.77a.644.644 0 0 1-.296 1.08a5.51 5.51 0 0 1-5.137-1.385a5.51 5.51 0 0 1-1.416-5.62L9.21 12.732a5.51 5.51 0 0 1-7.054-6.55a.646.646 0 0 1 1.08-.285"/></g>',
   'x-ray': '<g transform="scale(2)"><g fill="none"><path fill="#321b41" d="M26.5 30h-7.185l-1.045-.692l-1.044.692h-2.411l-.999-.692l-.999.692H5.5c-.168-.566-.462-.75-.788-.853c-.304-.097-.712 0-1.094.287C2.652 28.804 2 27.713 2 26.5v-21C2 3.6 3.6 2 5.5 2h21C28.4 2 30 3.6 30 5.5v21c0 1.183-.62 2.25-1.547 2.886c-.367-.308-.896-.412-1.194-.308c-.352.123-.55.308-.759.922"/><path fill="#b4f6fc" d="M26.58 30a3.4 3.4 0 0 0-.488-.324C25.519 29.359 24.536 29 23 29c-1.515 0-2.572.399-3.235.772q-.208.118-.367.228H17.12a1 1 0 0 1 .188-.81l.024-.03l.001-.002l.002-.002a2 2 0 0 1 .118-.129q.099-.104.278-.262a6.3 6.3 0 0 1 1.054-.737C19.722 27.501 21.115 27 23 27c1.864 0 3.181.44 4.058.924c.435.24.754.487.973.685q.163.15.253.253c.04.044.115.137.115.137L28.4 29a1 1 0 0 1 .158.311A3.46 3.46 0 0 1 26.58 30m-11.6 0a1 1 0 0 0-.212-.84l-.001-.002l-.002-.002a2 2 0 0 0-.118-.129a5 5 0 0 0-.278-.262a6.3 6.3 0 0 0-1.054-.737C12.378 27.501 10.985 27 9.1 27c-1.864 0-3.181.44-4.058.924c-.435.24-.754.487-.973.685q-.163.15-.253.253c-.04.044-.115.137-.115.137L3.7 29a1 1 0 0 0-.174.372A3.45 3.45 0 0 0 5.5 30h.019c.115-.093.276-.207.49-.324C6.58 29.359 7.563 29 9.1 29c1.515 0 2.572.399 3.235.772q.207.118.367.228zM25 13c0 3.139-1.588 4.307-4 4.742V20.5a1.5 1.5 0 0 1-3 0V19h-1v2a1 1 0 1 1-2 0v-2h-1v1.5a1.5 1.5 0 0 1-3 0v-2.758C8.588 17.307 7 16.14 7 13c0-5 4.03-9 9-9s9 4 9 9M15 23a1 1 0 1 0 0 2h2a1 1 0 1 0 0-2zm-1 4a1 1 0 0 1 1-1h2a1 1 0 1 1 0 2h-2a1 1 0 0 1-1-1"/><path fill="#00a6ed" d="M14.5 13.46c0 1.632-1.345 2.04-3 2.04s-3-.408-3-2.04c0-1.634 1.345-2.96 3-2.96s3 1.326 3 2.96m9 0c0 1.632-1.345 2.04-3 2.04s-3-.408-3-2.04c0-1.634 1.345-2.96 3-2.96s3 1.326 3 2.96m-8.2 3.44h1.3c.4 0 .6-.3.3-.6l-.2-.7c-.1-.4-.4-.6-.8-.6c-.3 0-.7.2-.8.6l-.2.7c-.1.3.1.6.4.6"/></g></g>',
 });
+
+// Each subject's hero icon, and under '' the category's: the title card's badge.
+export const HEROES: Readonly<Record<string,string>> = Object.freeze({
+  '': 'briefcase',
+  'jobs/artists': 'artist',
+  'jobs/bakers': 'baguette-bread',
+  'jobs/builders': 'construction-worker',
+  'jobs/chefs': 'cook',
+  'jobs/dentists': 'tooth',
+  'jobs/doctors': 'stethoscope',
+  'jobs/electricians': 'electric-plug',
+  'jobs/engineers': 'nut-and-bolt',
+  'jobs/farmers': 'farmer',
+  'jobs/firefighters': 'firefighter',
+  'jobs/hairdressers': 'person-getting-haircut',
+  'jobs/librarians': 'card-file-box',
+  'jobs/mechanics': 'mechanic',
+  'jobs/nurses': 'health-worker',
+  'jobs/office-workers': 'office-worker',
+  'jobs/photographers': 'camera',
+  'jobs/pilots': 'pilot',
+  'jobs/plumbers': 'plunger',
+  'jobs/police-officers': 'police-officer',
+  'jobs/postal-workers': 'postbox',
+  'jobs/scientists': 'scientist',
+  'jobs/shopkeepers': 'convenience-store',
+  'jobs/teachers': 'teacher',
+  'jobs/veterinarians': 'paw-prints',
+});

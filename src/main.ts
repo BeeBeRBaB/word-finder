@@ -20,6 +20,8 @@ import { makeSubpage } from './subpage.js';
 import { makePane } from './pane.js';
 import { tilesMarkup as lookTilesMarkup, summaryMarkup as lookSummaryMarkup, readLooks } from './lookpicker.js';
 import { makeCloud } from './cloud.js';
+import { importLazy } from './lazy.js';
+import { retryingImport } from './importer.js';
 // The lazy modules' URL map rides in this chunk, so lazy.ts's import of it never touches the
 // network and cannot fail on its own.
 import 'virtual:lazy-chunks';
@@ -223,13 +225,16 @@ function persist(): void {
  * stays empty while the file cannot load (offline), to try again on the next deal or once online. */
 const badge = must('badge');
 let badgeFor = '';
+/** A category's drawings file, through the lazy route rather than a shell chunk loaded on demand,
+ * which a page an update took over could no longer fetch by its old name. */
+const importBadge = retryingImport((file, query) => importLazy<{ ICONS: Readonly<Record<string,string>>; HEROES: Readonly<Record<string,string>>; }>('icons', file, query));
 function showBadge(): void {
   const want = subjectId;
   if (badgeFor === want) return;
   badgeFor = want;
   badge.replaceChildren();
-  import('./backgrounds/icon-scene.js').then(async ({ iconsFor, drawingsFor }) => {
-    const markup = (await drawingsFor(want))[iconsFor(want)[0]];
+  importBadge(categoryOf(want)).then(({ ICONS, HEROES }) => {
+    const markup = ICONS[HEROES[want] ?? HEROES['']];
     if (badgeFor === want && markup) badge.innerHTML = `<svg viewBox="0 0 64 64">${markup}</svg>`;
   }).catch(() => { if (badgeFor === want) badgeFor = ''; });
 }

@@ -101,3 +101,32 @@ export const ICONS: Readonly<Record<string,string>> = Object.freeze({
   'wireless': '<g transform="scale(2)"><g fill="none"><path fill="#00a6ed" d="M2 6a4 4 0 0 1 4-4h20a4 4 0 0 1 4 4v20a4 4 0 0 1-4 4H6a4 4 0 0 1-4-4z"/><path fill="#fff" d="M27 14a1 1 0 0 1-.82-.427C26.05 13.39 22.851 9 16 9C9.148 9 5.95 13.39 5.817 13.576a.999.999 0 0 1-1.637-1.15C4.335 12.207 8.07 7 16 7s11.664 5.205 11.819 5.427A1 1 0 0 1 27 14"/><path fill="#fff" d="M23.152 16.53a.999.999 0 1 0 1.695-1.06C24.734 15.288 21.985 11 16 11c-5.986 0-8.735 4.288-8.848 4.47a1 1 0 0 0 .315 1.374a1.004 1.004 0 0 0 1.378-.31C8.937 16.39 11.155 13 16 13c4.844 0 7.062 3.39 7.152 3.53M19 22a3 3 0 1 1-6 0a3 3 0 0 1 6 0"/><path fill="#fff" d="M20.105 19.447a1 1 0 1 0 1.79-.894C21.821 18.408 20.07 15 16 15c-4.072 0-5.823 3.408-5.895 3.553a1 1 0 0 0 .443 1.336c.49.248 1.09.053 1.343-.437C11.943 19.352 13.186 17 16 17s4.057 2.352 4.106 2.447"/></g></g>',
   'zzz': '<g transform="scale(2)"><g fill="none"><path fill="#00a6ed" d="M27.662 8.552a1.5 1.5 0 0 1 .159 1.66l-5.446 10.113l5.8-1.29a1.5 1.5 0 0 1 .65 2.93l-9 2a1.5 1.5 0 0 1-1.646-2.176l5.283-9.812l-6.531 1.96a1.5 1.5 0 1 1-.862-2.874l10-3a1.5 1.5 0 0 1 1.593.489"/><path fill="#83cbff" d="M9 19a1 1 0 0 1 1-1h7a1 1 0 0 1 .753 1.659L12.203 26H17a1 1 0 1 1 0 2h-7a1 1 0 0 1-.753-1.658L14.797 20H10a1 1 0 0 1-1-1"/><path fill="#aeddff" d="M3.042 21.713a1 1 0 0 1 1.245-.67l5 1.5A1 1 0 0 1 9.6 24.3l-4.21 3.158l2.806.561a1 1 0 0 1-.392 1.962l-5-1A1 1 0 0 1 2.4 27.2l4.415-3.311l-3.102-.931a1 1 0 0 1-.67-1.245"/></g></g>',
 });
+
+// Each subject's hero icon, and under '' the category's: the title card's badge.
+export const HEROES: Readonly<Record<string,string>> = Object.freeze({
+  '': 'laptop',
+  'tech/artificial-intelligence': 'robot',
+  'tech/batteries': 'battery',
+  'tech/cameras': 'camera-with-flash',
+  'tech/coding': 'technologist',
+  'tech/computers': 'desktop-computer',
+  'tech/cybersecurity': 'locked-with-key',
+  'tech/drones': 'helicopter',
+  'tech/hardware': 'computer-disk',
+  'tech/headphones': 'headphone',
+  'tech/internet': 'globe-with-meridians',
+  'tech/keyboards': 'keyboard',
+  'tech/laptops': 'laptop',
+  'tech/networking': 'wireless',
+  'tech/printers': 'printer',
+  'tech/robots': 'mechanical-arm',
+  'tech/screens': 'television',
+  'tech/smart-home': 'house',
+  'tech/smartphones': 'mobile-phone',
+  'tech/social-media': 'thumbs-up',
+  'tech/software': 'optical-disk',
+  'tech/streaming': 'cinema',
+  'tech/video-games': 'video-game',
+  'tech/virtual-reality': 'goggles',
+  'tech/wearables': 'watch',
+});

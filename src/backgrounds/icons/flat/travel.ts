@@ -131,3 +131,32 @@ export const ICONS: Readonly<Record<string,string>> = Object.freeze({
   'wrapped-gift': '<g transform="scale(2)"><g fill="none"><path fill="#fcd53f" d="M24.888 30H7.112A2.093 2.093 0 0 1 5 27.914V15l10.877-3.06L27 15v12.914C27 29.06 26.06 30 24.888 30"/><path fill="#f8312f" d="M27 5.847c0-3.384-4.045-5.106-6.466-2.763L16 7.479l-4.533-4.395C9.045.73 5 2.463 5 5.847C5 7.04 5.957 8 7.142 8L16 10.17L24.858 8A2.157 2.157 0 0 0 27 5.847"/><path fill="#ffb02e" d="M27.662 8H4.337C3.6 8 3 8.6 3 9.342v4.316C3 14.4 3.6 15 4.338 15h23.324C28.4 15 29 14.4 29 13.658V9.342C29 8.6 28.4 8 27.662 8"/><path fill="#ca0b4a" d="M16.005 3C14.345 3 13 4.37 13 6.06V30h6V6.06C19.01 4.37 17.666 3 16.005 3"/></g></g>',
   'yen-banknote': '<g transform="scale(2)"><g fill="none"><path fill="#f3c07b" d="M2 10a2 2 0 0 1 2-2h10.528a2 2 0 0 1 .894.211l.684.342a2 2 0 0 0 1.788 0l.684-.342A2 2 0 0 1 19.472 8H28a2 2 0 0 1 2 2v14.5a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2z"/><path fill="#b97028" d="M26 17a4.5 4.5 0 1 1-9 0a4.5 4.5 0 0 1 9 0"/><path fill="#b97028" d="M3 11a2 2 0 0 1 2-2h22a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zm2-1a1 1 0 0 0-1 1v12a1 1 0 0 0 1 1h22a1 1 0 0 0 1-1V11a1 1 0 0 0-1-1z"/><path fill="#b97028" d="M2 28a2 2 0 0 0 2 2h11l2-1l2 1h9a2 2 0 0 0 2-2v-4a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2z"/><path fill="#fff478" d="M19 8h-4v19h4z"/><path fill="#f3ad61" d="M19 26h-4v4h4z"/><path fill="#f4f4f4" d="M7.437 12.257a.5.5 0 0 0-.874.486L8.928 17H7a.5.5 0 1 0 0 1h2v1H7a.5.5 0 1 0 0 1h2v1.5a.5.5 0 0 0 1 0V20h2a.5.5 0 0 0 0-1h-2v-1h2a.5.5 0 0 0 0-1h-1.928l2.365-4.257a.5.5 0 1 0-.874-.486L9.5 15.97z"/></g></g>',
 });
+
+// Each subject's hero icon, and under '' the category's: the title card's badge.
+export const HEROES: Readonly<Record<string,string>> = Object.freeze({
+  '': 'luggage',
+  'travel/airplanes': 'airplane',
+  'travel/airports': 'airplane-departure',
+  'travel/backpacking': 'backpack',
+  'travel/beaches': 'beach-with-umbrella',
+  'travel/bicycles': 'bicycle',
+  'travel/buses': 'bus',
+  'travel/cruises': 'passenger-ship',
+  'travel/currency': 'euro-banknote',
+  'travel/ferries': 'ferry',
+  'travel/hotels': 'hotel',
+  'travel/islands': 'desert-island',
+  'travel/landmarks': 'tokyo-tower',
+  'travel/luggage': 'luggage',
+  'travel/maps': 'world-map',
+  'travel/museums': 't-rex',
+  'travel/national-parks': 'national-park',
+  'travel/passports': 'passport-control',
+  'travel/resorts': 'tropical-drink',
+  'travel/road-signs': 'stop-sign',
+  'travel/road-trips': 'sport-utility-vehicle',
+  'travel/sightseeing': 'statue-of-liberty',
+  'travel/souvenirs': 'nesting-dolls',
+  'travel/taxis': 'taxi',
+  'travel/trains': 'bullet-train',
+});
