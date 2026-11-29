@@ -865,10 +865,13 @@ label[for="picker-select"]{display:block;font-family:var(--display);font-weight:
   #settingscard{width:760px}
 }
 @media (min-width:820px), (min-width:600px) and (max-height:420px){
-  /* The Account section heads both columns; Look under it starts without a rule. */
+  /* Install (Safari, when shown) and Account head both columns, each ruled off below; Look and
+     Game under them start without a rule. */
   #settings-body{grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-areas:"account account" "look game" "feedback game"}
+  #settings-body:has(> #settings-install:not([hidden])){grid-template-areas:"install install" "account account" "look game" "feedback game"}
   #theme-tiles{grid-template-columns:repeat(4,minmax(0,1fr));column-gap:20px}
-  #settings-account{grid-area:account;padding-bottom:12px;border-bottom:1px solid var(--border)}
+  #settings-install{grid-area:install;padding-bottom:12px;border-bottom:1px solid var(--border)}
+  #settings-account{grid-area:account;padding-top:0;border-top:none;padding-bottom:12px;border-bottom:1px solid var(--border)}
   #settings-look{grid-area:look;padding-top:0;border-top:none}
   #settings-game{grid-area:game;padding-top:0;border-top:none}
   #settings-feedback{grid-area:feedback}
