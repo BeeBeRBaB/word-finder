@@ -78,6 +78,9 @@
     <h2 id="settings-title" tabindex="-1">Settings</h2>
     <button id="settings-close" class="paneclose" type="button" aria-label="Close">&times;</button></div>
   <div id="settings-body">
+  <!-- Safari on iPhone and iPad never offers to install; main.ts shows this there until it is. -->
+  <section id="settings-install" class="panegroup" aria-labelledby="sec-install" hidden><h3 class="panesection" id="sec-install">Install</h3>
+    <p class="panenote">Play full screen and offline: tap <b>Share</b>, then <b>Add to Home Screen</b>.</p></section>
   <!-- account.ts draws it: Sign in, or the account and Sign out. Hidden until it has. -->
   <section id="settings-account" class="panegroup" aria-label="Account" hidden></section>
   <section id="settings-look" class="panegroup" aria-labelledby="sec-look"><h3 class="panesection" id="sec-look">Look</h3>

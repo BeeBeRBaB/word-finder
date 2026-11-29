@@ -462,7 +462,7 @@ test('the bar and the colour follow the sign of the total', () => {
   const pos = /\.sc-bar i\{[^}]*background:(var\(--[\w-]+\))/.exec(css);
   const neg = /\.sc-neg \.sc-bar i\{[^}]*background:(var\(--[\w-]+\))/.exec(css);
   assert.ok(pos && neg);
-  assert.equal(pos[1], 'var(--accent)');
+  assert.equal(pos[1], 'var(--win-bar)');
   assert.notEqual(neg[1], pos[1]);
 });
 
