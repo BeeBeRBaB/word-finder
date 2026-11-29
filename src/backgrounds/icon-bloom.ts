@@ -169,9 +169,15 @@ export function start(host: HTMLElement, opts: BackgroundOptions): () => void {
     W = w; H = h; dpr = d;
     cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
     n = Math.max(7, Math.min(13, Math.round(5 + W * H / 110000)));
+    const was = big;
     big = Math.max(52, Math.min(80, Math.min(W, H) * 0.18));
+    // Sizes follow the host's as places do (28 is every size's floor).
+    if (was) for (const b of blooms) b.size = 28 + (b.size - 28) * (big - 28) / (was - 28);
     if (layout === 2) makeGrid();
     if (first) fill();
+    // Reduced motion opens no more after the first picture, so a host that grew is topped up to
+    // the count a start at its size has, rather than keeping the launch size's sparser spread.
+    else if (reduced) for (let i = blooms.length, tries = 0; i < n + 2 && tries < 2 * n; tries++) if (open(1, true)) i++;
     if (remake) makeSprites(); else draw();
   }
 
