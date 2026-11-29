@@ -113,7 +113,7 @@ export const GLASS_SHARES: Readonly<Record<string,{ dark: readonly number[]; lig
   'neon': { dark: [15, 10], light: [10, 10] },
   'interference': { dark: [10, 10], light: [10, 10] },
   'iron-filings': { dark: [70, 40], light: [30, 10] },
-  'double-pendulum': { dark: [75, 40], light: [30, 10] },
+  'double-pendulum': { dark: [75, 55], light: [30, 10] },
   'equalizer': { dark: [50, 20], light: [30, 10] },
   'meteors': { dark: [10, 10], light: [10, 10] },
   'marbling': { dark: [10, 10], light: [10, 10] },
