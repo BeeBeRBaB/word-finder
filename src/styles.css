@@ -910,24 +910,10 @@ label[for="picker-select"]{display:block;font-family:var(--display);font-weight:
 }
 #picker[data-rise]{align-items:flex-end;padding-top:0}
 #picker[data-rise] #pickercard{animation-name:riseIn}
-/* Settings grows past the picker: two columns where the window is wide enough, one card
-   width below that. After the shared pane rules above, which set the same properties. */
+/* Settings is one column everywhere: a card a little wider than the picker's, after the shared pane
+   rules above, which set the same properties. */
 @media (min-width:600px){
   #settingscard{width:420px}
-}
-@media (min-width:820px){
-  #settingscard{width:760px}
-}
-@media (min-width:820px), (min-width:600px) and (max-height:420px){
-  /* Install (Safari, when shown) and Account head both columns, each ruled off below; Look and
-     Game under them start without a rule. */
-  #settings-body{grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-areas:"account account" "look game" "feedback game"}
-  #settings-body:has(> #settings-install:not([hidden])){grid-template-areas:"install install" "account account" "look game" "feedback game"}
-  #settings-install{grid-area:install;padding-bottom:12px;border-bottom:1px solid var(--border)}
-  #settings-account{grid-area:account;padding-top:0;border-top:none;padding-bottom:12px;border-bottom:1px solid var(--border)}
-  #settings-look{grid-area:look;padding-top:0;border-top:none}
-  #settings-game{grid-area:game;padding-top:0;border-top:none}
-  #settings-feedback{grid-area:feedback}
 }
 /* A phone, or any screen too short for a card, gets a full-screen page with Back instead: the
    card scrolled there. The header stays put while the page scrolls under it. */
@@ -946,6 +932,8 @@ label[for="picker-select"]{display:block;font-family:var(--display);font-weight:
   #settings-close,.subpage .paneclose{display:none}
   /* Balances Back so the title sits in the middle. */
   #settingscard .panehead::after{content:"";width:74px}
+  /* One column on a landscape phone's full-screen page too: a row stays a readable length. */
+  #settings-body,#settingscard > .subpage{width:100%;max-width:460px;margin-inline:auto}
 }
 @media (prefers-reduced-motion: reduce){
   #wincard{animation:none}
