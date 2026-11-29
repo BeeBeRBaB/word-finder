@@ -107,7 +107,7 @@ test('the numbers shared between a module and the stylesheet agree', () => {
   // 600 at the rail's 26px is 284px beside 210px of buttons and the card's padding.
   assert.ok(
     num(css, /@container hdr \(max-width:(\d+)px\)\{\s*#subject\{white-space:normal/, "the header's wrap breakpoint")
-      >= num(css, /minmax\(var\(--rail\),(\d+)px\)/, "the rail's cap"),
+      >= num(css, /--rail-max:(\d+)px/, "the rail's cap"),
     'a rail at its cap cuts a long subject name rather than wrapping it');
   const main = read('../../src/main.ts');
   assert.equal(

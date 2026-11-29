@@ -39,9 +39,6 @@
         <!-- A gear: the button opens Settings, so it shows no look of its own. -->
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.33 9.63L21.88 10.45L21.88 13.55L19.33 14.37L18.86 15.51L20.08 17.89L17.89 20.08L15.51 18.86L14.37 19.33L13.55 21.88L10.45 21.88L9.63 19.33L8.49 18.86L6.11 20.08L3.92 17.89L5.14 15.51L4.67 14.37L2.12 13.55L2.12 10.45L4.67 9.63L5.14 8.49L3.92 6.11L6.11 3.92L8.49 5.14L9.63 4.67L10.45 2.12L13.55 2.12L14.37 4.67L15.51 5.14L17.89 3.92L20.08 6.11L18.86 8.49Z"/><circle cx="12" cy="12" r="3.4"/></svg>
       </button>
-      <!-- One control in two parts: the label deals a random game in one click, the chevron
-           opens the category pane. -->
-      <div id="newgroup"><button id="newbtn" type="button" aria-label="New game">&#8635;<span class="when-wide"> New game</span></button><button id="catbtn" type="button" aria-label="Choose a category" aria-haspopup="dialog" aria-controls="picker" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9.5l6 6 6-6"/></svg></button></div>
     </div>
   </div>
   <!-- The board's grid area, a size container: the board is the largest square it holds. -->
@@ -50,6 +47,8 @@
     <div id="listhdr"><span id="count"></span><button id="reveal" type="button" aria-label="Reveal a word">Reveal<span class="when-wide"> a word</span></button></div>
     <div id="list"></div>
   </div>
+  <!-- The game's two keys: New game deals a random game at once, Category opens the New game pane. -->
+  <div id="bar"><div id="newgroup"><button id="newbtn" type="button" aria-label="New game"><span aria-hidden="true">&#8635;</span><span class="keylabel">New game</span></button><button id="catbtn" type="button" aria-label="Choose a category" aria-haspopup="dialog" aria-controls="picker" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.5"/></svg><span class="keylabel">Category</span></button></div></div>
 </div>
 <div id="win"><div id="wincard">
   <button id="winclose" type="button" aria-label="Close">&times;</button>

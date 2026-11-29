@@ -187,6 +187,8 @@ function showBoard(b: Snapshot): void {
   // A toast is about the board this replaces, and its Undo would restore over this one.
   hideToast();
   render();
+  // A window too small for the board scrolls, and the keys that deal are at its end: show the board.
+  els.app.scrollTo(0, 0);
   showBackdrop();
   list();
   persist();
@@ -547,16 +549,21 @@ const picker = makePicker({
 });
 // Where Settings is a full-screen page rather than a card. Must match styles.css.
 const SETTINGS_PAGE = '(max-width:599px), (max-height:420px)';
-/** On a wide screen a pane drops from under the header's buttons, which in landscape sit
- * at the end of the rail rather than the window's edge. Phones keep the CSS full-width
- * sheet, and a short landscape screen keeps its CSS top offset. */
+/** On a wide screen a pane opens from its key, which in landscape sits at the end of the rail
+ * rather than the window's edge: Settings drops from under the gear, New game from the keys' bar,
+ * rising above it where the bar is low on the screen. Phones keep the CSS sheets, and a short
+ * landscape screen keeps its CSS top offset. */
 function anchorPane(pane: HTMLElement): void {
-  pane.style.paddingRight = pane.style.paddingTop = '';
+  pane.style.paddingRight = pane.style.paddingTop = pane.style.paddingBottom = '';
+  delete pane.dataset.rise;
   // Queried fresh: WebKit reports a stored MediaQueryList's previous state inside resize.
   if (innerWidth < 600 || (pane.id === 'settings' && matchMedia(SETTINGS_PAGE).matches)) return;
-  const r = must('actions').getBoundingClientRect();
+  const r = must(pane.id === 'settings' ? 'actions' : 'bar').getBoundingClientRect();
   pane.style.paddingRight = Math.max(8, innerWidth - r.right) + 'px';
-  if (innerHeight > 420) pane.style.paddingTop = (r.bottom + 8) + 'px';
+  if (innerHeight > 420) {
+    if (r.top < innerHeight / 2) pane.style.paddingTop = (r.bottom + 8) + 'px';
+    else { pane.dataset.rise = ''; pane.style.paddingBottom = (innerHeight - r.top + 8) + 'px'; }
+  }
 }
 function openPicker(): void {
   hideToast();   // an Undo must never restore over a board dealt from the pane

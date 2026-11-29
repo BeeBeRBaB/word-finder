@@ -289,38 +289,54 @@ body{position:fixed;inset:0;width:100%;height:100%;container:page/size}
 #app{--min-board:calc(var(--n,10) * var(--min-cell,16) * 1px + 22px);
   /* The largest cell: a big monitor would otherwise deal letters the size of the rail's headings. */
   --max-board:calc(var(--n,10) * 96px + 22px);
+  --pad-x:calc(20px + env(safe-area-inset-left) + env(safe-area-inset-right));
+  --pad-y:calc(20px + env(safe-area-inset-top) + env(safe-area-inset-bottom));
   height:100%;display:grid;box-sizing:border-box;overflow:auto;
   padding:calc(10px + env(safe-area-inset-top)) calc(10px + env(safe-area-inset-right)) calc(10px + env(safe-area-inset-bottom)) calc(10px + env(safe-area-inset-left));
-  grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(var(--min-board),1fr) auto;
-  grid-template-areas:"hdr" "stage" "side";align-content:start;gap:10px}
-/* Landscape from 27:25. The rail keeps a floor of two columns of the widest word list (352px: the
-   12 longest words of all 600 subjects peak at 312px, plus the card's padding) and a 500px cap,
-   past which a wider rail only widens the card around the same words. The board takes the
-   height, or what the rail's floor leaves of the width. The pair is centred: `safe center`, never
-   bare `center`, which splits an overflow across both edges where the start half is unreachable;
-   `safe` falls back to start, and the end is scrollable. */
+  grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(var(--min-board),1fr) auto auto;
+  grid-template-areas:"hdr" "stage" "side" "bar";align-content:start;gap:10px}
+/* Landscape from 27:25: the board beside a rail of the header, the words and the keys. The rail keeps
+   a floor of two columns of the widest word list (352px: the 12 longest words of all 600 subjects
+   peak at 312px, plus the card's padding) and a 500px cap, past which a wider rail only widens the
+   card around the same words. The board (--board) takes the height, or what the rail's floor leaves
+   of the width. Width past the pair (--spare) pads either side, so the pair sits centred; a board at
+   its floor overflows to the end, which scrolls. The keys end the rail level with the board's bottom
+   edge: a board shorter than the height takes the top, and the last row is what it leaves below
+   (--below), as much of it as the rail does not need. */
 @media (min-aspect-ratio:27/25){
-  #app{--rail:352px;grid-template-areas:"stage hdr" "stage side";grid-template-rows:min-content 1fr;
-    grid-template-columns:max(var(--min-board),min(var(--max-board),100cqh - 20px - env(safe-area-inset-top) - env(safe-area-inset-bottom),100% - 20px - var(--rail))) minmax(var(--rail),500px);
-    justify-content:safe center;column-gap:20px;row-gap:0}
+  #app{--rail:352px;--rail-max:500px;
+    --board:max(var(--min-board),min(var(--max-board),100cqh - var(--pad-y),100cqw - var(--pad-x) - 20px - var(--rail)));
+    --spare:max(0px,100cqw - var(--pad-x) - var(--board) - 20px - var(--rail-max));
+    --below:max(0px,100cqh - var(--pad-y) - var(--board));
+    padding-left:calc(10px + env(safe-area-inset-left) + var(--spare) / 2);
+    padding-right:calc(10px + env(safe-area-inset-right) + var(--spare) / 2);
+    grid-template-areas:"stage hdr" "stage side" "stage bar" "stage .";grid-template-rows:min-content 1fr auto minmax(0,var(--below));
+    grid-template-columns:var(--board) minmax(var(--rail),1fr);column-gap:20px;row-gap:0}
+}
+/* A landscape phone has no height to spare for a row of keys: they sit beside the header, as one
+   card across the top of the rail, the words under both. The board's column carries the gap, so the
+   header and the keys meet. From 8:3, where the rail (the width less the height, less 20px) is about
+   500px from a 300px height up: the keys' 272px and a header that keeps a name's words whole. A
+   squarer phone has the height for the keys under the words. */
+@media (min-aspect-ratio:8/3) and (max-height:420px){
+  #app{grid-template-areas:"stage hdr bar" "stage side side";grid-template-rows:min-content 1fr;
+    grid-template-columns:calc(var(--board) + 20px) minmax(0,1fr) auto;column-gap:0}
+  #stage{margin-right:20px}
 }
 /* The board's area. A size container, so the board can be the largest square in it. The board takes
    its top, so a tall phone's spare height sits between it and the words (where a background's hero
    is placed: icon-swim.ts), centred across, `safe` so a board at its floor overflows to the end. */
 #stage{grid-area:stage;container:stage/size;min-width:0;min-height:0;display:grid;place-items:start safe center}
-/* The header stays on one line in BOTH orientations and the title truncates instead.
-   Wrapping dropped the buttons to a second row, doubling the header to ~105px and pushing
-   words off the bottom; vertical space is the scarce axis here. Portrait used to be
-   exempt, and wrapped for every long subject name on a phone — 43px of clipped list on a
-   390x664 iPhone. flex:none keeps the buttons from being the item that absorbs the
-   squeeze, and min-width:0 is what lets the ellipsis engage at all — a flex item's
-   default min-width:auto refuses to shrink. */
+/* The header stays on one line where it can and the title wraps, then truncates, instead: the
+   gear is the header's only key, so the name has nearly the whole width. flex:none keeps the gear
+   from being the item that absorbs the squeeze, and min-width:0 is what lets the ellipsis engage at
+   all — a flex item's default min-width:auto refuses to shrink. */
 /* min-width:0 too, or the portrait 1fr track grows to the header's no-wrap width and
-   pushes New game off a 320px screen. */
+   pushes the gear off a 320px screen. */
 #hdr{flex-wrap:nowrap;min-width:0}
-/* At the top, so a name on two lines grows the header below the keys and New game stays put. */
+/* At the top, so a name on two lines grows the header below the gear and the gear stays put. */
 #actions{flex:none;align-self:flex-start}
-/* The title block fills whatever the buttons leave. */
+/* The title block fills whatever the gear leaves. */
 #titles{min-width:0;flex:1 1 auto}
 /* The category yields before the name, and the name keeps a floor: letting both
    collapse freely rendered #subject at zero width, invisible rather than truncated. */
@@ -328,51 +344,39 @@ body{position:fixed;inset:0;width:100%;height:100%;container:page/size}
 /* overflow clips at the padding box, so 4px of padding keeps the name's descenders; the margin
    gives the height back. */
 #subject{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1 1 auto;min-width:5ch;padding-bottom:4px;margin-bottom:-4px}
-/* A 320px phone has 300px for two content-sized columns of 19px words, which peak at 316px
-   (tests/viewport.ts "iPhone SE portrait" clipped 26px). Smaller type and padding there only. */
-@media (max-width:359px){
-  #list .w{font-size:16px}
-  #list{column-gap:8px}
-}
-/* A phone has ~190px beside the buttons. */
-@media (max-width:479px){
-  #app #subject{font-size:20px}
-  #app #newbtn{padding:9px 13px}
-}
 /* The header's own width, so a laptop window whose rail is at its floor narrows it too, not
    just a phone. A name that does not fit takes a second line rather than an ellipsis. */
 #hdr{container:hdr/inline-size}
-/* Up to where every name fits on one line: the widest, 284px at the rail's 26px, beside 210px of
-   buttons and Glass's 46px of padding. In portrait the board gives up what the second line adds;
-   in landscape the rail holds it. */
+/* Up to where every name fits on one line: the widest, 284px at the rail's 26px, beside the gear and
+   Glass's padding. In portrait the board gives up what the second line adds; in landscape the rail
+   holds it. */
 @container hdr (max-width:559px){
   #subject{white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}
 }
-/* New game's label left the title block 83px at 320px; its icon alone lets every name and
-   category fit. A phone held upright fits the label from 341px, but the rail's larger type
-   still cut names below 385px, so a laptop window with a narrow rail drops it sooner. */
-@container hdr (max-width:340px){
-  #newbtn .when-wide{display:none}
-  #app #newbtn{width:44px;padding:0;font-size:18px}
-}
 @media (min-aspect-ratio:27/25){
-  @container hdr (max-width:384px){
-    #app #newbtn .when-wide{display:none}
-    #app #newbtn{width:44px;padding:0;font-size:18px}
-  }
-  #app #list{gap:4px 14px}
-  /* Words keep their size and give up vertical padding: 2px off each of 6 rows is 24px,
-     the difference between fitting an iPhone landscape and overflowing it. */
+  #app #list{gap:4px 18px}
+  /* Words keep their size and give up vertical padding: 2px off each row is the difference
+     between fitting a landscape phone and overflowing it. */
   #app .w{padding-top:2px;padding-bottom:2px}
 }
-/* A rail tall enough for twelve words in one column (its header card, the list's header and a
-   40px row a word) sets them larger, to match the board beside it. */
-@media (min-aspect-ratio:27/25) and (min-height:650px){
-  #app #list{grid-template-columns:minmax(0,1fr);gap:2px}
+/* A tall rail sets the words larger, to match the board beside it, and one beside a board tall enough
+   for twelve in one column (about 690px: the header, the list's header, a 40px row a word and the keys)
+   stacks them. The board is the height less 20px, or the width less 392px, whichever is smaller. */
+@media (min-aspect-ratio:27/25) and (min-height:600px){
   #app .w{font-size:23px;padding:5px 0 5px 24px}
   #app .w::before{width:12px;height:12px;top:calc(50% - 6px)}
   #app .w.done::after{left:24px}
   #app #subject{font-size:26px}
+  #app :is(#newbtn,#catbtn){font-size:18px}
+}
+@media (min-aspect-ratio:27/25) and (min-height:720px) and (min-width:1100px){
+  #app #list{flex-direction:column;flex-wrap:nowrap;gap:2px}
+}
+/* A short phone held upright: the keys and the words give up height the board can use. */
+@media (max-height:600px) and (max-aspect-ratio:27/25){
+  #app .w{padding-top:2px;padding-bottom:2px}
+  #app #list{row-gap:4px}
+  #app :is(#newbtn,#catbtn){min-height:44px}
 }
 #hdr{grid-area:hdr;width:100%;display:flex;align-items:center;justify-content:space-between;gap:10px}
 /* The category (or "Level N") is a small word in the label colour above the name, so the subject
@@ -386,9 +390,9 @@ body{position:fixed;inset:0;width:100%;height:100%;container:page/size}
 #subject{font-family:var(--display);font-weight:700;font-size:22px;line-height:1.15;color:var(--text-strong);letter-spacing:-.015em}
 /* Keys: flat, with no ring or lip. The accent keys carry the actions; the surface keys the rest, on a
    wash of the text colour. A press shrinks a key a touch. */
-:is(#newbtn,#catbtn,#winbtn,#picker-start,#toast-undo,.sc-go,.acct-submit,.seg button[aria-pressed="true"]){
+:is(#newbtn,#winbtn,#picker-start,#toast-undo,.sc-go,.acct-submit,.seg button[aria-pressed="true"]){
   border:none;background:var(--accent);color:var(--accent-ink)}
-:is(#appearance,#picker-cancel,.seg button:not([aria-pressed="true"])){
+:is(#appearance,#catbtn,#picker-cancel,.seg button:not([aria-pressed="true"])){
   border:none;background:var(--key);color:var(--text-strong)}
 :is(#newbtn,#catbtn,#winbtn,#picker-start,#toast-undo,.sc-go,.acct-submit,#appearance,#picker-cancel,.seg button){
   font-family:var(--display);font-weight:700;transition:transform .08s ease-out}
@@ -396,14 +400,27 @@ body{position:fixed;inset:0;width:100%;height:100%;container:page/size}
 :where(#newbtn,#catbtn,#winbtn,#picker-start,#toast-undo,.sc-go,.acct-submit,#appearance,#picker-cancel,.seg button){cursor:pointer}
 :is(#newbtn,#catbtn,#winbtn,#picker-start,#toast-undo,.sc-go,.acct-submit,#appearance,#picker-cancel,.seg button):active:not(:disabled,[aria-disabled="true"]){
   transform:scale(.96)}
-#newbtn{border-radius:var(--radius-ctl);padding:9px 16px;font-size:15px;min-height:44px}
-/* New game and its chevron read as one key: outer corners only, and a faint line between.
-   The chevron is a full 44px target of its own. */
-#newgroup{display:flex;border-radius:var(--radius-ctl)}
-#newgroup #newbtn{border-top-right-radius:0;border-bottom-right-radius:0}
-#catbtn{width:44px;min-height:44px;padding:0;display:flex;align-items:center;justify-content:center;
-  border-left:1px solid color-mix(in srgb,var(--accent-ink) 25%,transparent);border-radius:0 var(--radius-ctl) var(--radius-ctl) 0}
-#catbtn svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+/* The game's keys, in a bar of their own: at the bottom in portrait and of a tall rail, within a
+   thumb's reach, and beside the header on a landscape phone. New game deals at once and takes the
+   larger share; Category, a surface key like the gear's, opens the New game pane. Each says what it
+   does in words beside its glyph. The keys are opaque, so the bar needs no card behind it. */
+#bar{grid-area:bar;display:flex;min-width:0}
+#newgroup{display:flex;gap:10px;flex:1;min-width:0}
+:is(#newbtn,#catbtn){display:flex;align-items:center;justify-content:center;gap:8px;min-width:0;min-height:48px;
+  padding:0 16px;border-radius:var(--radius-ctl);font-size:16px;white-space:nowrap}
+#newbtn{flex:1 1 auto}
+#catbtn{flex:none;padding:0 20px}
+#newbtn > [aria-hidden]{font-size:19px;line-height:1}
+#catbtn svg{flex:none;width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linejoin:round}
+.keylabel{overflow:hidden;text-overflow:ellipsis}
+/* Beside the header on a landscape phone: the keys take their labels' width, at the header's top so
+   a name on two lines leaves them where they were, and the bar wears the header's card. */
+@media (min-aspect-ratio:8/3) and (max-height:420px){
+  #bar{padding:16px 12px 6px 0;align-items:flex-start;background-color:var(--surface);
+    border-radius:0 var(--radius-board) 0 0}
+  #newgroup{gap:8px}
+  :is(#newbtn,#catbtn){flex:none;min-height:44px;padding:0 14px;font-size:15px}
+}
 #actions{display:flex;align-items:center;gap:8px}
 #appearance{flex:none;width:44px;height:44px;padding:0;display:flex;align-items:center;justify-content:center;border-radius:50%}
 #appearance svg{display:block;width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
@@ -438,6 +455,9 @@ body{position:fixed;inset:0;width:100%;height:100%;container:page/size}
   #app #hdr{border-radius:var(--radius-board) var(--radius-board) 0 0;padding:16px 12px 6px 20px}
   #app #side{border-radius:0 0 var(--radius-board) var(--radius-board);padding:2px 20px 18px}
 }
+@media (min-aspect-ratio:8/3) and (max-height:420px){
+  #app #hdr{border-top-right-radius:0}
+}
 /* The board and the words are clear glass: a light blur keeps the background's shapes, under the
    surface at the look's own share (--glass-board, --glass-list), the least that keeps their letters
    at AA over every background (tools/sims/backgrounds/glass.mjs). The header and the list's count
@@ -452,6 +472,11 @@ body{position:fixed;inset:0;width:100%;height:100%;container:page/size}
   #app #gridbox{background-color:color-mix(in srgb,var(--surface) var(--glass-board),transparent)}
   #app #side{background-color:transparent;background-image:linear-gradient(
     color-mix(in srgb,var(--surface) 90%,transparent) 44px,color-mix(in srgb,var(--surface) var(--glass-list),transparent) 56px)}
+  /* Beside the header on a landscape phone, the keys' bar is frosted as the header is. */
+  @media (min-aspect-ratio:8/3) and (max-height:420px){
+    #app #bar{-webkit-backdrop-filter:blur(18px) saturate(1.6);backdrop-filter:blur(18px) saturate(1.6);
+      background-color:color-mix(in srgb,var(--surface) 88%,transparent)}
+  }
 }
 /* Most backgrounds need far less than the worst one: main.ts sets each background's own shares in
    its flavour (--clear-board, --clear-list, from src/glass-shares.ts), and the glass takes the
@@ -537,9 +562,9 @@ body{position:fixed;inset:0;width:100%;height:100%;container:page/size}
    the board (view.ts tags it p1-p4). The ink is the strongest, and a found word keeps it, because
    the list is clear glass: dimmer words need more surface behind them over every background
    (tools/sims/backgrounds/glass.mjs). The board's letters and the count are inked the same way.
-   Content-sized columns, not `1fr 1fr`: a fr split puts the second column wherever the card ends. */
-#list{display:grid;grid-template-columns:max-content max-content;gap:6px 14px}
-.w{position:relative;justify-self:start;font-weight:700;font-size:19px;line-height:1.2;padding:4px 0 4px 20px;cursor:default;color:var(--text-strong)}
+   The words flow in rows across the card's whole width, each as wide as its word. */
+#list{display:flex;flex-wrap:wrap;align-items:flex-start;gap:6px 18px}
+.w{position:relative;font-weight:700;font-size:19px;line-height:1.2;padding:4px 0 4px 20px;cursor:default;color:var(--text-strong)}
 .w::before{content:'';position:absolute;left:1px;top:calc(50% - 5px);width:10px;height:10px;border-radius:var(--radius-pill);background:var(--hairline)}
 .w.p1{--chip:var(--pill-1)}
 .w.p2{--chip:var(--pill-2)}
@@ -557,26 +582,63 @@ body{position:fixed;inset:0;width:100%;height:100%;container:page/size}
    up from the bottom on a phone, one sidebar down the right edge in landscape. Each bar's negative
    margins take it over #app's padding to the edge, and its own padding gives that back, so what is in
    it stays where it was. Found words are solid bars. */
-:root[data-style="glass"] #app :is(#hdr,#side){border-radius:0;width:auto;justify-self:stretch}
-/* Portrait: a bar across the top and a sheet up from the bottom. */
+:root[data-style="glass"] #app :is(#hdr,#side,#bar){border-radius:0;width:auto;justify-self:stretch}
+/* Portrait: a bar across the top and a sheet up from the bottom: the words, then the keys. */
 :root[data-style="glass"] #app #hdr{
   margin:calc(-10px - env(safe-area-inset-top)) calc(-10px - env(safe-area-inset-right)) 0 calc(-10px - env(safe-area-inset-left));
   padding:calc(18px + env(safe-area-inset-top)) calc(18px + env(safe-area-inset-right)) 8px calc(24px + env(safe-area-inset-left));
   box-shadow:inset 0 -1px 0 var(--hairline)}
 :root[data-style="glass"] #app #side{align-self:stretch;
-  margin:0 calc(-10px - env(safe-area-inset-right)) calc(-10px - env(safe-area-inset-bottom)) calc(-10px - env(safe-area-inset-left));
-  padding:2px calc(24px + env(safe-area-inset-right)) calc(22px + env(safe-area-inset-bottom)) calc(24px + env(safe-area-inset-left));
+  margin:0 calc(-10px - env(safe-area-inset-right)) 0 calc(-10px - env(safe-area-inset-left));
+  padding:2px calc(24px + env(safe-area-inset-right)) 8px calc(24px + env(safe-area-inset-left));
   border-radius:var(--radius-board) var(--radius-board) 0 0;box-shadow:inset 0 1px 0 var(--hairline)}
-/* Landscape: one sidebar down the right edge, the board centred in the height beside it. `safe end`,
-   as `safe center` above: a rail wider than the window overflows to the scrollable side. */
+/* The keys close the sheet: their bar takes the sheet's glass from the words down to the bottom edge,
+   over the gap above it, so the words and the keys read as one sheet. */
+:root[data-style="glass"] #app #bar{background-color:var(--surface);
+  margin:-10px calc(-10px - env(safe-area-inset-right)) calc(-10px - env(safe-area-inset-bottom)) calc(-10px - env(safe-area-inset-left));
+  padding:10px calc(24px + env(safe-area-inset-right)) calc(16px + env(safe-area-inset-bottom)) calc(24px + env(safe-area-inset-left))}
+/* Landscape: one sidebar down the right edge, top to bottom, the board centred in the height beside
+   it; the spare width goes to the left, so the sidebar keeps the edge. The keys sit level with the
+   board's bottom edge, half the height the board leaves below them, and their bar runs on over it. */
 @media (min-aspect-ratio:27/25){
-  :root[data-style="glass"] #app{justify-content:safe end}
+  :root[data-style="glass"] #app{padding-left:calc(10px + env(safe-area-inset-left) + var(--spare));padding-right:calc(10px + env(safe-area-inset-right));
+    grid-template-areas:"stage hdr" "stage side" "stage bar" "stage bar";grid-template-rows:min-content 1fr auto minmax(0,calc(var(--below) / 2))}
   :root[data-style="glass"] #stage{align-items:center}
-  :root[data-style="glass"] #app :is(#hdr,#side){box-shadow:inset 1px 0 0 var(--hairline)}
+  :root[data-style="glass"] #app :is(#hdr,#side,#bar){box-shadow:inset 1px 0 0 var(--hairline)}
   :root[data-style="glass"] #app #hdr{margin:calc(-10px - env(safe-area-inset-top)) calc(-10px - env(safe-area-inset-right)) 0 0;
     padding:calc(26px + env(safe-area-inset-top)) calc(22px + env(safe-area-inset-right)) 6px 24px}
+  :root[data-style="glass"] #app #side{margin:0 calc(-10px - env(safe-area-inset-right)) 0 0;
+    padding:2px calc(22px + env(safe-area-inset-right)) 12px 24px;border-radius:0}
+  :root[data-style="glass"] #app #bar{align-items:flex-start;margin:0 calc(-10px - env(safe-area-inset-right)) calc(-10px - env(safe-area-inset-bottom)) 0;
+    padding:8px calc(22px + env(safe-area-inset-right)) calc(10px + env(safe-area-inset-bottom)) 24px}
+}
+/* A landscape phone: the header and the keys across the sidebar's top, frosted alike, the words
+   down the rest. */
+@media (min-aspect-ratio:8/3) and (max-height:420px){
+  :root[data-style="glass"] #app{grid-template-areas:"stage hdr bar" "stage side side";grid-template-rows:min-content 1fr}
+  :root[data-style="glass"] #app #hdr{margin:calc(-10px - env(safe-area-inset-top)) 0 0 0;
+    padding:calc(26px + env(safe-area-inset-top)) 12px 6px 24px}
+  :root[data-style="glass"] #app #bar{margin:calc(-10px - env(safe-area-inset-top)) calc(-10px - env(safe-area-inset-right)) 0 0;
+    padding:calc(26px + env(safe-area-inset-top)) calc(22px + env(safe-area-inset-right)) 6px 0;box-shadow:none}
   :root[data-style="glass"] #app #side{margin:0 calc(-10px - env(safe-area-inset-right)) calc(-10px - env(safe-area-inset-bottom)) 0;
-    padding:2px calc(22px + env(safe-area-inset-right)) calc(28px + env(safe-area-inset-bottom)) 24px;border-radius:0}
+    padding:2px calc(22px + env(safe-area-inset-right)) calc(20px + env(safe-area-inset-bottom)) 24px}
+}
+/* The sheet's glass, as #side's below its count row (the rules above it, by the glass's share);
+   beside the header, the header's frost. */
+@supports (background-color:color-mix(in srgb,red 50%,transparent)){
+  @media not all and (min-aspect-ratio:8/3) and (max-height:420px){
+    :root[data-style="glass"] #app #bar{-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px);
+      background-color:color-mix(in srgb,var(--surface) var(--glass-list),transparent)}
+  }
+  @media (min-aspect-ratio:8/3) and (max-height:420px){
+    :root[data-style="glass"] #app #bar{-webkit-backdrop-filter:blur(18px) saturate(1.6);backdrop-filter:blur(18px) saturate(1.6);
+      background-color:color-mix(in srgb,var(--surface) 88%,transparent)}
+  }
+}
+@supports (background-color:color-mix(in srgb,red min(50%,60%),transparent)){
+  @media not all and (min-aspect-ratio:8/3) and (max-height:420px){
+    :root[data-style="glass"] #app #bar{background-color:color-mix(in srgb,var(--surface) min(var(--glass-list),var(--clear-list,100%)),transparent)}
+  }
 }
 /* Its words' marks are rings until found. */
 :root[data-style="glass"] .w:not(.done,.glow)::before{background:none;box-shadow:inset 0 0 0 1.5px var(--edge)}
@@ -621,16 +683,20 @@ body{position:fixed;inset:0;width:100%;height:100%;container:page/size}
 #wincard p#winstats{margin:-12px 0 20px;font-size:13.5px}
 #winstats:empty{display:none}
 /* The Undo offer after a one-click deal. Above the board, below every overlay. */
-#toast{position:fixed;left:50%;bottom:calc(16px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:40;
+#toast{position:fixed;left:50%;bottom:calc(74px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:40;
   display:flex;align-items:center;gap:8px;padding:6px 6px 8px 16px;background:var(--surface);color:var(--text);
   border-radius:var(--radius-ctl);box-shadow:var(--card-shadow);font-size:15px;white-space:nowrap}
 #toast[hidden],#toast-undo[hidden]{display:none}
 /* Only the button takes input, so a cell or word under the toast is still reachable. */
 #toast{pointer-events:none}
 #toast-undo{pointer-events:auto}
-/* In landscape, over the rail's empty space rather than the middle of the board. */
+/* Above the keys (48px and 10px off the bottom); in landscape, over the rail's empty space rather
+   than the middle of the board, and on a landscape phone, whose keys are at the top, at the bottom. */
 @media (min-aspect-ratio:27/25){
   #toast{left:auto;right:calc(10px + env(safe-area-inset-right));transform:none}
+}
+@media (min-aspect-ratio:8/3) and (max-height:420px){
+  #toast{bottom:calc(16px + env(safe-area-inset-bottom))}
 }
 #toast-undo{min-height:44px;padding:0 16px;border-radius:var(--radius-ctl);font-size:15px}
 /* Read by a screen reader, not shown. */
@@ -903,6 +969,19 @@ label[for="picker-select"]{display:block;font-family:var(--display);font-weight:
     max-height:calc(100vh - 16px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
     max-height:calc(100dvh - 16px - env(safe-area-inset-top) - env(safe-area-inset-bottom))}
 }
+/* New game opens from the keys. On a phone held upright they are at the bottom, so it is a sheet up
+   from the bottom edge, in reach of the thumb that pressed Category; wider, main.ts sets data-rise
+   and lifts the card above the keys where they sit low on the screen. */
+@keyframes riseIn{from{transform:translateY(24px);opacity:0}to{transform:none;opacity:1}}
+@media (max-width:599px) and (max-aspect-ratio:27/25){
+  #picker{align-items:flex-end}
+  #pickercard{border-radius:20px 20px 0 0;animation-name:riseIn;padding-top:26px;padding-bottom:calc(30px + env(safe-area-inset-bottom))}
+}
+@media (max-width:599px) and (max-aspect-ratio:27/25) and (max-height:420px){
+  #pickercard{padding-top:16px;padding-bottom:calc(16px + env(safe-area-inset-bottom))}
+}
+#picker[data-rise]{align-items:flex-end;padding-top:0}
+#picker[data-rise] #pickercard{animation-name:riseIn}
 /* Settings grows past the picker: two columns where the window is wide enough, one card
    width below that. After the shared pane rules above, which set the same properties. */
 @media (min-width:600px){
