@@ -153,11 +153,11 @@ test('Tiles is gone: a stored or saved tiles is drawn as Beads, and there are ei
   assert.equal(savedStyle(undefined), undefined);
 });
 
-test('the retired line styles are gone: stored or saved, each is drawn as Beads', () => {
-  for (const s of ['outline', 'stamp', 'brackets', 'chain', 'dots', 'underline']) {
+test('the retired line and bar styles are gone: stored or saved, each is drawn as Beads', () => {
+  for (const s of ['outline', 'stamp', 'brackets', 'chain', 'dots', 'underline', 'highlighter', 'tape', 'gradient', 'glow']) {
     assert.ok(RETIRED_STYLES.includes(s) && !STYLES.includes(s), s);
     assert.equal(normalizeSettings({ style: s }).style, 'beads', s);
     assert.equal(savedStyle(s), 'beads', s);
   }
-  for (const s of ['neon', 'brush', 'tape', 'gradient', 'glow', 'arrow']) assert.ok(STYLES.includes(s), s);
+  for (const s of ['blocks', 'hexes', 'diamonds', 'stars', 'wave', 'cloud', 'neon', 'brush', 'arrow', 'ribbon']) assert.ok(STYLES.includes(s), s);
 });

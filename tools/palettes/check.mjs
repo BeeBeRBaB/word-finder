@@ -52,12 +52,9 @@ for (const t of THEMES) for (const m of ['light', 'dark']) {
     // A surface key is a 10% wash of the text over the surface (--key).
     ['strong on a surface key', parse(p.strong), over(`rgba(${parse(p.text).slice(0, 3).join(',')},.1)`, p.surface), 4.5],
     ...p.pills.map((c, i) => [`foundText on pill${i + 1}`, parse(p.foundText), over(c, p.surface), 4.5]),
-    // The Style setting's fills (src/styles.css, after "Styles (settings.ts STYLES"): Tape's paler
-    // stripe, the pill 72% with white, and every step of Gradient's blend of a pill into the next, in
-    // OKLab as the browser draws it.
-    ...p.pills.map((c, i) => [`foundText on Tape's stripe on pill${i + 1}`, parse(p.foundText), mix(parse(c), .72, [255, 255, 255, 1]), 4.5]),
-    ...p.pills.flatMap((c, i) => [...Array(11).keys()].map(k => [`foundText on Gradient pill${i + 1}->${(i + 1) % 4 + 1} at ${k * 10}%`,
-      parse(p.foundText), mixLab(parse(c), parse(p.pills[(i + 1) % 4]), k / 10), 4.5])),
+    // The Style setting's fills (src/styles.css, after "Styles (settings.ts STYLES"): every style that
+    // sets the letters on a fill fills it with the pill colour itself, so the four checks above cover
+    // them; Ribbon's deeper tails carry no letter.
     // Neon's tube is a line on the board (non-text, 3:1): pale on a dark ground, the pill 62% with
     // white; deep on a light one, the pill 52% with black in OKLCh, which keeps
     // the pill's hue (OKLab gives the same colour, black being at its origin).

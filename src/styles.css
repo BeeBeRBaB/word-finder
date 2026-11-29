@@ -32,7 +32,7 @@
      --board-texture, --tex     the board's texture, a tile --tex cells wide set at the cells' corner
      --board-margin             a vertical line down the board's left inset (Scratchpad's margin)
      --band-texture, --col-rule the word band's texture, a tile a row tall, and a rule between its columns
-     --thread, --bead-round     Beads: the thread's height between beads, and round (1) or square (0) beads
+     --thread                   Beads: the thread's height between the round beads
      --fab-r, --fab-shadow      the raised New game key's shape and its ring */
 :root, :root[data-appearance="dark"]{
   color-scheme:dark; --bg:#100a05; --surface:#241a15; --border:#3d2b21;
@@ -47,7 +47,7 @@
   --line:rgba(255,140,58,.34); --line-2:rgba(255,140,58,.16); --tint:rgba(255,170,90,.05);
   --float-r:18px; --float-r2:18px; --radius-ctl:12px; --radius-pill:999px; --card-edge:1px solid var(--line);
   --board-outline:2px solid var(--line-2); --board-outline-offset:5px; --board-texture:repeating-linear-gradient(var(--tint) 0 1px,transparent 1px 3px); --tex:1; --board-margin:none;
-  --band-texture:repeating-linear-gradient(var(--tint) 0 1px,transparent 1px 3px); --col-rule:none; --thread:26%; --bead-round:1; --fab-r:50%; --fab-shadow:0 0 0 4px var(--surface),0 0 18px var(--glow);
+  --band-texture:repeating-linear-gradient(var(--tint) 0 1px,transparent 1px 3px); --col-rule:none; --thread:26%; --fab-r:50%; --fab-shadow:0 0 0 4px var(--surface),0 0 18px var(--glow);
   --edge:#7a695d;
   --hairline:color-mix(in srgb,var(--text) 16%,transparent); --key:color-mix(in srgb,var(--text) 10%,var(--surface));
   --glass-board:70%; --glass-list:75%;
@@ -65,7 +65,7 @@
   --line:rgba(184,78,13,.3); --line-2:rgba(184,78,13,.16); --tint:rgba(150,80,20,.05);
   --float-r:18px; --float-r2:18px; --radius-ctl:12px; --radius-pill:999px; --card-edge:1px solid var(--line);
   --board-outline:2px solid var(--line-2); --board-outline-offset:5px; --board-texture:repeating-linear-gradient(var(--tint) 0 1px,transparent 1px 3px); --tex:1; --board-margin:none;
-  --band-texture:repeating-linear-gradient(var(--tint) 0 1px,transparent 1px 3px); --col-rule:none; --thread:26%; --bead-round:1; --fab-r:50%; --fab-shadow:0 0 0 4px var(--surface),0 0 18px var(--glow);
+  --band-texture:repeating-linear-gradient(var(--tint) 0 1px,transparent 1px 3px); --col-rule:none; --thread:26%; --fab-r:50%; --fab-shadow:0 0 0 4px var(--surface),0 0 18px var(--glow);
   --edge:#907a6a;
   --hairline:color-mix(in srgb,var(--text) 16%,transparent); --key:color-mix(in srgb,var(--text) 10%,var(--surface));
   --glass-board:55%; --glass-list:70%;
@@ -87,7 +87,7 @@
   --line:#3fe4ff; --line-2:rgba(63,228,255,.42); --tint:rgba(63,228,255,.06);
   --float-r:8px; --float-r2:8px; --radius-ctl:6px; --radius-pill:3px; --card-edge:2px solid var(--line);
   --board-outline:none; --board-outline-offset:0px; --board-texture:none; --tex:1; --board-margin:none;
-  --band-texture:none; --col-rule:none; --thread:26%; --bead-round:0; --fab-r:8px; --fab-shadow:0 0 0 2px var(--line),0 0 0 5px var(--surface);
+  --band-texture:none; --col-rule:none; --thread:26%; --fab-r:8px; --fab-shadow:0 0 0 2px var(--line),0 0 0 5px var(--surface);
   --edge:#6b76b0;
   --hairline:color-mix(in srgb,var(--text) 16%,transparent); --key:color-mix(in srgb,var(--text) 10%,var(--surface));
   --glass-board:80%; --glass-list:80%;
@@ -105,12 +105,12 @@
   --line:#0a8db3; --line-2:rgba(10,141,179,.34); --tint:rgba(10,141,179,.06);
   --float-r:8px; --float-r2:8px; --radius-ctl:6px; --radius-pill:3px; --card-edge:2px solid var(--line);
   --board-outline:none; --board-outline-offset:0px; --board-texture:none; --tex:1; --board-margin:none;
-  --band-texture:none; --col-rule:none; --thread:26%; --bead-round:0; --fab-r:8px; --fab-shadow:0 0 0 2px var(--line),0 0 0 5px var(--surface);
+  --band-texture:none; --col-rule:none; --thread:26%; --fab-r:8px; --fab-shadow:0 0 0 2px var(--line),0 0 0 5px var(--surface);
   --edge:#6f7b96;
   --hairline:color-mix(in srgb,var(--text) 16%,transparent); --key:color-mix(in srgb,var(--text) 10%,var(--surface));
   --glass-board:60%; --glass-list:65%;
 }
-/* Scratchpad: notebook paper, ruled under each row with a red double margin, dashed pencil edges, found words a highlighter stroke. */
+/* Scratchpad: notebook paper, ruled under each row with a red double margin, dashed pencil edges, found words beads on a thick pencil line. */
 :root[data-theme="scratchpad"], :root[data-theme="scratchpad"][data-appearance="dark"]{
   color-scheme:dark; --bg:#141c30; --surface:#1f2840; --border:#3a4560;
   --text:#e8eaf0; --text-strong:#fbfcff; --muted:#b3b9c7; --label:#8fb6ff; --hint:#b3b9c7;
@@ -124,7 +124,7 @@
   --line:rgba(200,208,224,.5); --line-2:rgba(255,120,120,.5); --tint:rgba(140,180,255,.16);
   --float-r:6px; --float-r2:6px; --radius-ctl:6px; --radius-pill:2px; --card-edge:1.5px dashed var(--line);
   --board-outline:none; --board-outline-offset:0px; --board-texture:linear-gradient(transparent calc(100% - 1px),var(--tint) 0); --tex:1; --board-margin:3px double var(--line-2);
-  --band-texture:linear-gradient(transparent calc(100% - 1px),var(--tint) 0); --col-rule:none; --thread:100%; --bead-round:0; --fab-r:12px; --fab-shadow:0 0 0 4px var(--surface);
+  --band-texture:linear-gradient(transparent calc(100% - 1px),var(--tint) 0); --col-rule:none; --thread:40%; --fab-r:12px; --fab-shadow:0 0 0 4px var(--surface);
   --edge:#7c8496;
   --hairline:color-mix(in srgb,var(--text) 16%,transparent); --key:color-mix(in srgb,var(--text) 10%,var(--surface));
   --glass-board:80%; --glass-list:80%;
@@ -142,7 +142,7 @@
   --line:rgba(60,70,90,.55); --line-2:rgba(220,70,70,.55); --tint:rgba(64,120,200,.24);
   --float-r:6px; --float-r2:6px; --radius-ctl:6px; --radius-pill:2px; --card-edge:1.5px dashed var(--line);
   --board-outline:none; --board-outline-offset:0px; --board-texture:linear-gradient(transparent calc(100% - 1px),var(--tint) 0); --tex:1; --board-margin:3px double var(--line-2);
-  --band-texture:linear-gradient(transparent calc(100% - 1px),var(--tint) 0); --col-rule:none; --thread:100%; --bead-round:0; --fab-r:12px; --fab-shadow:0 0 0 4px var(--surface);
+  --band-texture:linear-gradient(transparent calc(100% - 1px),var(--tint) 0); --col-rule:none; --thread:40%; --fab-r:12px; --fab-shadow:0 0 0 4px var(--surface);
   --edge:#7a8396;
   --hairline:color-mix(in srgb,var(--text) 16%,transparent); --key:color-mix(in srgb,var(--text) 10%,var(--surface));
   --glass-board:60%; --glass-list:65%;
@@ -161,7 +161,7 @@
   --line:#6a6e75; --line-2:#6a6e75; --tint:rgba(230,232,235,.22);
   --float-r:4px; --float-r2:4px; --radius-ctl:4px; --radius-pill:2px; --card-edge:1px solid var(--line);
   --board-outline:none; --board-outline-offset:0px; --board-texture:radial-gradient(circle at 0 0,var(--tint) 1.3px,transparent 1.8px); --tex:1; --board-margin:none;
-  --band-texture:none; --col-rule:none; --thread:18%; --bead-round:1; --fab-r:6px; --fab-shadow:0 0 0 1.5px var(--line),0 0 0 4px var(--surface);
+  --band-texture:none; --col-rule:none; --thread:18%; --fab-r:6px; --fab-shadow:0 0 0 1.5px var(--line),0 0 0 4px var(--surface);
   --edge:#7e8187;
   --hairline:color-mix(in srgb,var(--text) 16%,transparent); --key:color-mix(in srgb,var(--text) 10%,var(--surface));
   --glass-board:75%; --glass-list:80%;
@@ -179,7 +179,7 @@
   --line:#5b6065; --line-2:#5b6065; --tint:rgba(31,34,37,.28);
   --float-r:4px; --float-r2:4px; --radius-ctl:4px; --radius-pill:2px; --card-edge:1px solid var(--line);
   --board-outline:none; --board-outline-offset:0px; --board-texture:radial-gradient(circle at 0 0,var(--tint) 1.3px,transparent 1.8px); --tex:1; --board-margin:none;
-  --band-texture:none; --col-rule:none; --thread:18%; --bead-round:1; --fab-r:6px; --fab-shadow:0 0 0 1.5px var(--line),0 0 0 4px var(--surface);
+  --band-texture:none; --col-rule:none; --thread:18%; --fab-r:6px; --fab-shadow:0 0 0 1.5px var(--line),0 0 0 4px var(--surface);
   --edge:#5b6065;
   --hairline:color-mix(in srgb,var(--text) 16%,transparent); --key:color-mix(in srgb,var(--text) 10%,var(--surface));
   --glass-board:50%; --glass-list:60%;
@@ -198,7 +198,7 @@
   --line:#d9d2ae; --line-2:#d9d2ae; --tint:rgba(241,236,211,.11);
   --float-r:2px; --float-r2:2px; --radius-ctl:2px; --radius-pill:2px; --card-edge:1px solid var(--line);
   --board-outline:1px solid var(--line); --board-outline-offset:3px; --board-texture:radial-gradient(circle,var(--tint) 24%,transparent 30%); --tex:.25; --board-margin:none;
-  --band-texture:none; --col-rule:1px solid var(--line); --thread:26%; --bead-round:0; --fab-r:2px; --fab-shadow:0 0 0 1.5px var(--line),0 0 0 4px var(--surface);
+  --band-texture:none; --col-rule:1px solid var(--line); --thread:26%; --fab-r:2px; --fab-shadow:0 0 0 1.5px var(--line),0 0 0 4px var(--surface);
   --edge:#e0dab9;
   --hairline:color-mix(in srgb,var(--text) 16%,transparent); --key:color-mix(in srgb,var(--text) 10%,var(--surface));
   --glass-board:75%; --glass-list:80%;
@@ -216,7 +216,7 @@
   --line:#1c1a10; --line-2:#1c1a10; --tint:rgba(28,26,16,.1);
   --float-r:2px; --float-r2:2px; --radius-ctl:2px; --radius-pill:2px; --card-edge:1px solid var(--line);
   --board-outline:1px solid var(--line); --board-outline-offset:3px; --board-texture:radial-gradient(circle,var(--tint) 24%,transparent 30%); --tex:.25; --board-margin:none;
-  --band-texture:none; --col-rule:1px solid var(--line); --thread:26%; --bead-round:0; --fab-r:2px; --fab-shadow:0 0 0 1.5px var(--line),0 0 0 4px var(--surface);
+  --band-texture:none; --col-rule:1px solid var(--line); --thread:26%; --fab-r:2px; --fab-shadow:0 0 0 1.5px var(--line),0 0 0 4px var(--surface);
   --edge:#1c1a10;
   --hairline:color-mix(in srgb,var(--text) 16%,transparent); --key:color-mix(in srgb,var(--text) 10%,var(--surface));
   --glass-board:45%; --glass-list:55%;
@@ -235,7 +235,7 @@
   --line:#f2f2f2; --line-2:#ff4a3d; --tint:transparent;
   --float-r:0px; --float-r2:0px; --radius-ctl:0px; --radius-pill:0px; --card-edge:0 none;
   --board-outline:none; --board-outline-offset:0px; --board-texture:none; --tex:1; --board-margin:none;
-  --band-texture:none; --col-rule:3px solid var(--line); --thread:44%; --bead-round:0; --fab-r:0px; --fab-shadow:0 0 0 4px var(--surface);
+  --band-texture:none; --col-rule:3px solid var(--line); --thread:44%; --fab-r:0px; --fab-shadow:0 0 0 4px var(--surface);
   --edge:#8a8a8a;
   --hairline:color-mix(in srgb,var(--text) 16%,transparent); --key:color-mix(in srgb,var(--text) 10%,var(--surface));
   --glass-board:80%; --glass-list:80%;
@@ -253,7 +253,7 @@
   --line:#111111; --line-2:#d0211a; --tint:transparent;
   --float-r:0px; --float-r2:0px; --radius-ctl:0px; --radius-pill:0px; --card-edge:0 none;
   --board-outline:none; --board-outline-offset:0px; --board-texture:none; --tex:1; --board-margin:none;
-  --band-texture:none; --col-rule:3px solid var(--line); --thread:44%; --bead-round:0; --fab-r:0px; --fab-shadow:0 0 0 4px var(--surface);
+  --band-texture:none; --col-rule:3px solid var(--line); --thread:44%; --fab-r:0px; --fab-shadow:0 0 0 4px var(--surface);
   --edge:#6e6e6e;
   --hairline:color-mix(in srgb,var(--text) 16%,transparent); --key:color-mix(in srgb,var(--text) 10%,var(--surface));
   --glass-board:60%; --glass-list:65%;
@@ -272,7 +272,7 @@
   --line:#5a8fbc; --line-2:rgba(127,211,255,.5); --tint:rgba(127,211,255,.12);
   --float-r:3px; --float-r2:3px; --radius-ctl:4px; --radius-pill:4px; --card-edge:1px solid var(--line);
   --board-outline:1px dashed var(--line-2); --board-outline-offset:6px; --board-texture:linear-gradient(var(--tint) 1px,transparent 1px),linear-gradient(90deg,var(--tint) 1px,transparent 1px),linear-gradient(transparent calc(50% - .5px),color-mix(in srgb,var(--tint) 45%,transparent) 0 calc(50% + .5px),transparent 0),linear-gradient(90deg,transparent calc(50% - .5px),color-mix(in srgb,var(--tint) 45%,transparent) 0 calc(50% + .5px),transparent 0); --tex:1; --board-margin:none;
-  --band-texture:linear-gradient(transparent calc(100% - 1px),var(--tint) 0); --col-rule:1px dashed var(--line-2); --thread:18%; --bead-round:1; --fab-r:4px; --fab-shadow:0 0 0 1.5px var(--line),0 0 0 4px var(--surface);
+  --band-texture:linear-gradient(transparent calc(100% - 1px),var(--tint) 0); --col-rule:1px dashed var(--line-2); --thread:18%; --fab-r:4px; --fab-shadow:0 0 0 1.5px var(--line),0 0 0 4px var(--surface);
   --edge:#668fb1;
   --hairline:color-mix(in srgb,var(--text) 16%,transparent); --key:color-mix(in srgb,var(--text) 10%,var(--surface));
   --glass-board:85%; --glass-list:80%;
@@ -290,7 +290,7 @@
   --line:#4b81a5; --line-2:rgba(10,95,138,.55); --tint:rgba(10,95,138,.14);
   --float-r:3px; --float-r2:3px; --radius-ctl:4px; --radius-pill:4px; --card-edge:1px solid var(--line);
   --board-outline:1px dashed var(--line-2); --board-outline-offset:6px; --board-texture:linear-gradient(var(--tint) 1px,transparent 1px),linear-gradient(90deg,var(--tint) 1px,transparent 1px),linear-gradient(transparent calc(50% - .5px),color-mix(in srgb,var(--tint) 45%,transparent) 0 calc(50% + .5px),transparent 0),linear-gradient(90deg,transparent calc(50% - .5px),color-mix(in srgb,var(--tint) 45%,transparent) 0 calc(50% + .5px),transparent 0); --tex:1; --board-margin:none;
-  --band-texture:linear-gradient(transparent calc(100% - 1px),var(--tint) 0); --col-rule:1px dashed var(--line-2); --thread:18%; --bead-round:1; --fab-r:4px; --fab-shadow:0 0 0 1.5px var(--line),0 0 0 4px var(--surface);
+  --band-texture:linear-gradient(transparent calc(100% - 1px),var(--tint) 0); --col-rule:1px dashed var(--line-2); --thread:18%; --fab-r:4px; --fab-shadow:0 0 0 1.5px var(--line),0 0 0 4px var(--surface);
   --edge:#396582;
   --hairline:color-mix(in srgb,var(--text) 16%,transparent); --key:color-mix(in srgb,var(--text) 10%,var(--surface));
   --glass-board:55%; --glass-list:60%;
@@ -309,7 +309,7 @@
   --line:rgba(230,200,150,.55); --line-2:rgba(230,200,150,.4); --tint:rgba(230,200,150,.1);
   --float-r:10px; --float-r2:10px; --radius-ctl:8px; --radius-pill:999px; --card-edge:1.5px dashed var(--line);
   --board-outline:1px solid var(--line); --board-outline-offset:4px; --board-texture:linear-gradient(var(--tint) 1px,transparent 1px),linear-gradient(90deg,var(--tint) 1px,transparent 1px); --tex:3; --board-margin:none;
-  --band-texture:none; --col-rule:none; --thread:26%; --bead-round:1; --fab-r:50%; --fab-shadow:0 0 0 1.5px var(--line),0 0 0 4px var(--surface);
+  --band-texture:none; --col-rule:none; --thread:26%; --fab-r:50%; --fab-shadow:0 0 0 1.5px var(--line),0 0 0 4px var(--surface);
   --edge:#8c7556;
   --hairline:color-mix(in srgb,var(--text) 16%,transparent); --key:color-mix(in srgb,var(--text) 10%,var(--surface));
   --glass-board:80%; --glass-list:80%;
@@ -327,7 +327,7 @@
   --line:rgba(110,80,40,.6); --line-2:rgba(110,80,40,.45); --tint:rgba(110,80,40,.12);
   --float-r:10px; --float-r2:10px; --radius-ctl:8px; --radius-pill:999px; --card-edge:1.5px dashed var(--line);
   --board-outline:1px solid var(--line); --board-outline-offset:4px; --board-texture:linear-gradient(var(--tint) 1px,transparent 1px),linear-gradient(90deg,var(--tint) 1px,transparent 1px); --tex:3; --board-margin:none;
-  --band-texture:none; --col-rule:none; --thread:26%; --bead-round:1; --fab-r:50%; --fab-shadow:0 0 0 1.5px var(--line),0 0 0 4px var(--surface);
+  --band-texture:none; --col-rule:none; --thread:26%; --fab-r:50%; --fab-shadow:0 0 0 1.5px var(--line),0 0 0 4px var(--surface);
   --edge:#8a704a;
   --hairline:color-mix(in srgb,var(--text) 16%,transparent); --key:color-mix(in srgb,var(--text) 10%,var(--surface));
   --glass-board:60%; --glass-list:65%;
@@ -346,7 +346,7 @@
   --line:#f3efe6; --line-2:rgba(0,0,0,.6); --tint:transparent;
   --float-r:28px; --float-r2:28px; --radius-ctl:14px; --radius-pill:999px; --card-edge:3px solid var(--line);
   --board-outline:none; --board-outline-offset:0px; --board-texture:none; --tex:1; --board-margin:none;
-  --band-texture:none; --col-rule:none; --thread:40%; --bead-round:1; --fab-r:50%; --fab-shadow:0 0 0 3px var(--line),0 0 0 5px var(--surface);
+  --band-texture:none; --col-rule:none; --thread:40%; --fab-r:50%; --fab-shadow:0 0 0 3px var(--line),0 0 0 5px var(--surface);
   --edge:#8d98a6;
   --hairline:color-mix(in srgb,var(--text) 16%,transparent); --key:color-mix(in srgb,var(--text) 10%,var(--surface));
   --glass-board:80%; --glass-list:80%;
@@ -364,7 +364,7 @@
   --line:#1a1a24; --line-2:#1a1a24; --tint:transparent;
   --float-r:28px; --float-r2:28px; --radius-ctl:14px; --radius-pill:999px; --card-edge:3px solid var(--line);
   --board-outline:none; --board-outline-offset:0px; --board-texture:none; --tex:1; --board-margin:none;
-  --band-texture:none; --col-rule:none; --thread:40%; --bead-round:1; --fab-r:50%; --fab-shadow:0 0 0 3px var(--line),0 0 0 5px var(--surface);
+  --band-texture:none; --col-rule:none; --thread:40%; --fab-r:50%; --fab-shadow:0 0 0 3px var(--line),0 0 0 5px var(--surface);
   --edge:#1a1a24;
   --hairline:color-mix(in srgb,var(--text) 16%,transparent); --key:color-mix(in srgb,var(--text) 10%,var(--surface));
   --glass-board:55%; --glass-list:60%;
@@ -383,7 +383,7 @@
   --line:#ffd84d; --line-2:#03060c; --tint:rgba(77,195,255,.22);
   --float-r:6px; --float-r2:6px; --radius-ctl:6px; --radius-pill:6px; --card-edge:2.5px solid var(--line);
   --board-outline:none; --board-outline-offset:0px; --board-texture:radial-gradient(circle,var(--tint) 26%,transparent 30%); --tex:.34; --board-margin:none;
-  --band-texture:none; --col-rule:none; --thread:40%; --bead-round:1; --fab-r:12px; --fab-shadow:0 0 0 2.5px var(--line),0 0 0 5px var(--surface);
+  --band-texture:none; --col-rule:none; --thread:40%; --fab-r:12px; --fab-shadow:0 0 0 2.5px var(--line),0 0 0 5px var(--surface);
   --edge:#7d8fb0;
   --hairline:color-mix(in srgb,var(--text) 16%,transparent); --key:color-mix(in srgb,var(--text) 10%,var(--surface));
   --glass-board:80%; --glass-list:80%;
@@ -401,7 +401,7 @@
   --line:#111111; --line-2:#111111; --tint:rgba(230,40,60,.3);
   --float-r:6px; --float-r2:6px; --radius-ctl:6px; --radius-pill:6px; --card-edge:2.5px solid var(--line);
   --board-outline:none; --board-outline-offset:0px; --board-texture:radial-gradient(circle,var(--tint) 26%,transparent 30%); --tex:.34; --board-margin:none;
-  --band-texture:none; --col-rule:none; --thread:40%; --bead-round:1; --fab-r:12px; --fab-shadow:0 0 0 2.5px var(--line),0 0 0 5px var(--surface);
+  --band-texture:none; --col-rule:none; --thread:40%; --fab-r:12px; --fab-shadow:0 0 0 2.5px var(--line),0 0 0 5px var(--surface);
   --edge:#3d3d3d;
   --hairline:color-mix(in srgb,var(--text) 16%,transparent); --key:color-mix(in srgb,var(--text) 10%,var(--surface));
   --glass-board:55%; --glass-list:60%;
@@ -420,7 +420,7 @@
   --line:#523a3d; --line-2:#6a4d50; --tint:rgba(0,0,0,.4);
   --float-r:14px; --float-r2:14px; --radius-ctl:12px; --radius-pill:8px; --card-edge:0 none;
   --board-outline:none; --board-outline-offset:0px; --board-texture:none; --tex:1; --board-margin:none;
-  --band-texture:none; --col-rule:none; --thread:26%; --bead-round:1; --fab-r:50%; --fab-shadow:0 0 0 4px var(--surface),0 4px 10px var(--tint);
+  --band-texture:none; --col-rule:none; --thread:26%; --fab-r:50%; --fab-shadow:0 0 0 4px var(--surface),0 4px 10px var(--tint);
   --edge:#8f7276;
   --hairline:color-mix(in srgb,var(--text) 16%,transparent); --key:color-mix(in srgb,var(--text) 10%,var(--surface));
   --glass-board:80%; --glass-list:80%;
@@ -438,7 +438,7 @@
   --line:#f5c6b6; --line-2:#e8a491; --tint:rgba(120,60,40,.2);
   --float-r:14px; --float-r2:14px; --radius-ctl:12px; --radius-pill:8px; --card-edge:0 none;
   --board-outline:none; --board-outline-offset:0px; --board-texture:none; --tex:1; --board-margin:none;
-  --band-texture:none; --col-rule:none; --thread:26%; --bead-round:1; --fab-r:50%; --fab-shadow:0 0 0 4px var(--surface),0 4px 10px var(--tint);
+  --band-texture:none; --col-rule:none; --thread:26%; --fab-r:50%; --fab-shadow:0 0 0 4px var(--surface),0 4px 10px var(--tint);
   --edge:#8a685f;
   --hairline:color-mix(in srgb,var(--text) 16%,transparent); --key:color-mix(in srgb,var(--text) 10%,var(--surface));
   --glass-board:60%; --glass-list:65%;
@@ -457,7 +457,7 @@
   --line:transparent; --line-2:transparent; --tint:transparent;
   --float-r:34px; --float-r2:10px; --radius-ctl:18px; --radius-pill:14px 4px 14px 4px; --card-edge:0 none;
   --board-outline:none; --board-outline-offset:0px; --board-texture:none; --tex:1; --board-margin:none;
-  --band-texture:none; --col-rule:none; --thread:26%; --bead-round:1; --fab-r:50% 14%; --fab-shadow:0 0 0 4px var(--surface);
+  --band-texture:none; --col-rule:none; --thread:26%; --fab-r:50% 14%; --fab-shadow:0 0 0 4px var(--surface);
   --edge:#6d8770;
   --hairline:color-mix(in srgb,var(--text) 16%,transparent); --key:color-mix(in srgb,var(--text) 10%,var(--surface));
   --glass-board:75%; --glass-list:75%;
@@ -475,7 +475,7 @@
   --line:transparent; --line-2:transparent; --tint:transparent;
   --float-r:34px; --float-r2:10px; --radius-ctl:18px; --radius-pill:14px 4px 14px 4px; --card-edge:0 none;
   --board-outline:none; --board-outline-offset:0px; --board-texture:none; --tex:1; --board-margin:none;
-  --band-texture:none; --col-rule:none; --thread:26%; --bead-round:1; --fab-r:50% 14%; --fab-shadow:0 0 0 4px var(--surface);
+  --band-texture:none; --col-rule:none; --thread:26%; --fab-r:50% 14%; --fab-shadow:0 0 0 4px var(--surface);
   --edge:#627f5b;
   --hairline:color-mix(in srgb,var(--text) 16%,transparent); --key:color-mix(in srgb,var(--text) 10%,var(--surface));
   --glass-board:55%; --glass-list:60%;
@@ -494,7 +494,7 @@
   --line:rgba(240,240,228,.72); --line-2:#6e4b2e; --tint:transparent;
   --float-r:8px; --float-r2:8px; --radius-ctl:8px; --radius-pill:999px; --card-edge:2px dashed var(--line);
   --board-outline:7px solid var(--line-2); --board-outline-offset:0px; --board-texture:none; --tex:1; --board-margin:none;
-  --band-texture:none; --col-rule:none; --thread:26%; --bead-round:1; --fab-r:50%; --fab-shadow:0 0 0 4px var(--surface);
+  --band-texture:none; --col-rule:none; --thread:26%; --fab-r:50%; --fab-shadow:0 0 0 4px var(--surface);
   --edge:#7f8f88;
   --hairline:color-mix(in srgb,var(--text) 16%,transparent); --key:color-mix(in srgb,var(--text) 10%,var(--surface));
   --glass-board:80%; --glass-list:80%;
@@ -512,7 +512,7 @@
   --line:rgba(40,52,48,.7); --line-2:#b08356; --tint:transparent;
   --float-r:8px; --float-r2:8px; --radius-ctl:8px; --radius-pill:999px; --card-edge:2px dashed var(--line);
   --board-outline:7px solid var(--line-2); --board-outline-offset:0px; --board-texture:none; --tex:1; --board-margin:none;
-  --band-texture:none; --col-rule:none; --thread:26%; --bead-round:1; --fab-r:50%; --fab-shadow:0 0 0 4px var(--surface);
+  --band-texture:none; --col-rule:none; --thread:26%; --fab-r:50%; --fab-shadow:0 0 0 4px var(--surface);
   --edge:#5f6e67;
   --hairline:color-mix(in srgb,var(--text) 16%,transparent); --key:color-mix(in srgb,var(--text) 10%,var(--surface));
   --glass-board:60%; --glass-list:65%;
@@ -531,7 +531,7 @@
   --line:#f4efe1; --line-2:rgba(242,193,78,.55); --tint:rgba(255,255,255,.06);
   --float-r:12px; --float-r2:12px; --radius-ctl:10px; --radius-pill:999px; --card-edge:2.5px solid var(--line);
   --board-outline:1px solid var(--line-2); --board-outline-offset:-7px; --board-texture:linear-gradient(45deg,transparent calc(50% - .6px),var(--tint) 0 calc(50% + .6px),transparent 0),linear-gradient(-45deg,transparent calc(50% - .6px),var(--tint) 0 calc(50% + .6px),transparent 0); --tex:.5; --board-margin:none;
-  --band-texture:none; --col-rule:none; --thread:26%; --bead-round:1; --fab-r:12px; --fab-shadow:0 0 0 2px var(--line),0 0 0 4px var(--surface);
+  --band-texture:none; --col-rule:none; --thread:26%; --fab-r:12px; --fab-shadow:0 0 0 2px var(--line),0 0 0 4px var(--surface);
   --edge:#7fa892;
   --hairline:color-mix(in srgb,var(--text) 16%,transparent); --key:color-mix(in srgb,var(--text) 10%,var(--surface));
   --glass-board:80%; --glass-list:80%;
@@ -549,7 +549,7 @@
   --line:#ffffff; --line-2:rgba(180,40,30,.55); --tint:rgba(31,107,72,.07);
   --float-r:12px; --float-r2:12px; --radius-ctl:10px; --radius-pill:999px; --card-edge:2.5px solid var(--line);
   --board-outline:1px solid var(--line-2); --board-outline-offset:-7px; --board-texture:linear-gradient(45deg,transparent calc(50% - .6px),var(--tint) 0 calc(50% + .6px),transparent 0),linear-gradient(-45deg,transparent calc(50% - .6px),var(--tint) 0 calc(50% + .6px),transparent 0); --tex:.5; --board-margin:none;
-  --band-texture:none; --col-rule:none; --thread:26%; --bead-round:1; --fab-r:12px; --fab-shadow:0 0 0 2px var(--line),0 0 0 4px var(--surface);
+  --band-texture:none; --col-rule:none; --thread:26%; --fab-r:12px; --fab-shadow:0 0 0 2px var(--line),0 0 0 4px var(--surface);
   --edge:#4a6654;
   --hairline:color-mix(in srgb,var(--text) 16%,transparent); --key:color-mix(in srgb,var(--text) 10%,var(--surface));
   --glass-board:60%; --glass-list:65%;
@@ -866,13 +866,11 @@ body{position:fixed;inset:0;width:100%;height:100%;container:page/size}
 /* A found word is strung as beads, one per letter, on a thread between the first and the last.
    --step is the letter spacing along the pill and --bh its height; a bead is a circle
    of the pill's height, repeated every step from the first letter's centre. The colours are
-   opaque, so a later word's beads cover an earlier one's where they cross. The theme shapes them:
-   round beads or square ones (--bead-round, 1 or 0: the other layer is sized to nothing, which
-   draws nothing), on a thread --thread of the bead's height (Scratchpad's full height is a
-   highlighter stroke). */
+   opaque, so a later word's beads cover an earlier one's where they cross. The theme sets the
+   thread's height, --thread of the bead's; the beads are round in every theme, so Beads never
+   reads as Blocks or as a plain bar. */
 .pill:is(.p1,.p2,.p3,.p4){border-radius:0;box-shadow:none;background:
-  radial-gradient(circle closest-side,var(--bead,var(--pill-1)) calc(100% - 1px),transparent) calc(var(--bh,0px) / 2 - var(--step,0px) / 2) 0/calc(var(--step,100%) * var(--bead-round,1)) 100% repeat-x,
-  linear-gradient(90deg,transparent calc(50% - var(--bh,0px) * .41),var(--bead,var(--pill-1)) 0 calc(50% + var(--bh,0px) * .41),transparent 0) calc(var(--bh,0px) / 2 - var(--step,0px) / 2) 0/calc(var(--step,100%) * (1 - var(--bead-round,1))) 100% repeat-x,
+  radial-gradient(circle closest-side,var(--bead,var(--pill-1)) calc(100% - 1px),transparent) calc(var(--bh,0px) / 2 - var(--step,0px) / 2) 0/var(--step,100%) 100% repeat-x,
   linear-gradient(var(--bead,var(--pill-1)),var(--bead,var(--pill-1))) center/calc(100% - var(--bh,0px)) var(--thread,26%) no-repeat}
 .pill.p1{--bead:var(--pill-1)}
 .pill.p2{--bead:var(--pill-2)}
@@ -899,29 +897,47 @@ body{position:fixed;inset:0;width:100%;height:100%;container:page/size}
 #gridbox.sweep::after{animation:sweep .9s ease-out}
 @keyframes sweep{0%{opacity:0;background-position:100% 0}20%{opacity:1}80%{opacity:1}100%{opacity:0;background-position:-50% 0}}
 /* Styles (settings.ts STYLES, main.ts applyStyle sets the root's data-style): how a found word is
-   drawn on its pill. The layout is the same under all of them. What is above is Beads. Each style
-   takes the theme's own pill colours, corners (--radius-pill) and bead shape (--bead-round), so every
-   look keeps its character. Every style but Neon sets the letters on the word's colour, opaque, in
-   the found text colour (each colour a style puts under them is checked by tools/palettes/check.mjs);
-   Neon, the one line, leaves them on the board in the strongest ink, as an unfound letter is
-   (tools/sims/backgrounds/glass.mjs), and keeps its tube clear of the glyphs. --ink is the pill
-   colour pulled toward the strongest text: a deeper shade in Light, a paler one in Dark. --bead2 is
-   the next found colour round, which Gradient blends into. `white` and `black` below are only the
-   ends a pill colour is paled or deepened toward, never a colour of their own; a mask reads only
-   its alpha, so it takes --bead. */
+   drawn on its pill. The layout is the same under all of them; each is its own shape, told apart at
+   a glance and in greyscale, in the theme's own found colours. What is above is Beads, always round
+   beads on the theme's thread. Four more are one shape behind each letter, like Beads: Blocks,
+   Hexes, Diamonds and Stars, a mask (--shape, an SVG drawn in 100 units) tiled every --step from the
+   first letter's centre and fitted inside the bar's height, so the shape keeps its proportions on a
+   diagonal, where the letters sit further apart. The rest are whole-word shapes: Glass a capsule,
+   Arrow, Ribbon, Wave, Cloud, Brush and Neon. Every style but Neon sets the letters on the word's
+   colour, opaque, in the found text colour, and every fill a letter sits on is a pill colour itself
+   (tools/palettes/check.mjs checks the found text on each); Neon, the one line, leaves them on the
+   board in the strongest ink, as an unfound letter is (tools/sims/backgrounds/glass.mjs), and keeps
+   its tube clear of the glyphs. --ink is the pill colour pulled toward the strongest text: a deeper
+   shade in Light, a paler one in Dark, only ever drawn where no letter is. `white` and `black` below
+   are only the ends a pill colour is paled or deepened toward, never a colour of their own; a mask
+   reads only its alpha, so it takes --bead (or currentColor, on a word's mark). */
 .pill:is(.p1,.p2,.p3,.p4){box-sizing:border-box;--ink:color-mix(in srgb,var(--bead,var(--pill-1)) 68%,var(--text-strong))}
-.pill.p1{--bead2:var(--pill-2)}
-.pill.p2{--bead2:var(--pill-3)}
-.pill.p3{--bead2:var(--pill-4)}
-.pill.p4{--bead2:var(--pill-1)}
 :root[data-style="neon"] .cell.found{color:var(--text-strong)}
-/* Glass: a solid bar; its words' marks rings until found. */
-:root[data-style="glass"] .pill:is(.p1,.p2,.p3,.p4){border-radius:var(--radius-pill);background:var(--bead,var(--pill-1))}
+/* The per-letter shapes. Hexes, Diamonds and Stars are a full cell tall, so on a straight word they
+   meet their neighbours edge to edge and tip to tip; Blocks leave a small gap. */
+:root[data-style="blocks"]{--shape:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect x='5' y='5' width='90' height='90' rx='13'/%3E%3C/svg%3E")}
+:root[data-style="hexes"]{--shape:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cpath d='M50 1 98 26v48L50 99 2 74V26z'/%3E%3C/svg%3E")}
+:root[data-style="diamonds"]{--shape:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cpath d='M50 0 100 50 50 100 0 50z'/%3E%3C/svg%3E")}
+:root[data-style="stars"]{--shape:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cpath d='M50 11 64.7 33.8 90.9 40.7 73.8 61.7 75.3 88.8 50 79 24.7 88.8 26.2 61.7 9.1 40.7 35.3 33.8z' stroke='black' stroke-width='12' stroke-linejoin='round'/%3E%3C/svg%3E")}
+:root:is([data-style="blocks"],[data-style="hexes"],[data-style="diamonds"],[data-style="stars"]) .pill:is(.p1,.p2,.p3,.p4){--thick:1;background:var(--bead);
+  -webkit-mask:var(--shape) calc(var(--h) / 2 - var(--step) / 2) 0/var(--step) 100% repeat-x;
+  mask:var(--shape) calc(var(--h) / 2 - var(--step) / 2) 0/var(--step) 100% repeat-x}
+:root[data-style="blocks"] .pill:is(.p1,.p2,.p3,.p4){--thick:.92}
+:root[data-style="blocks"] .w::before{border-radius:2px}
+:root[data-style="hexes"] .w::before{border-radius:0;width:11px;height:12px;top:calc(50% - 6px);clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%)}
+:root[data-style="diamonds"] .w::before{border-radius:0;width:12px;height:12px;top:calc(50% - 6px);clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%)}
+:root[data-style="stars"] .w::before{border-radius:0;width:13px;height:13px;top:calc(50% - 6.5px);
+  clip-path:polygon(50% 5%,66% 33%,98% 40%,76% 63%,79% 95%,50% 82%,21% 95%,24% 63%,2% 40%,34% 33%)}
+/* Glass: a solid capsule, round-ended in every theme; its words' marks rings until found. */
+:root[data-style="glass"] .pill:is(.p1,.p2,.p3,.p4){border-radius:999px;background:var(--bead,var(--pill-1))}
+:root[data-style="glass"] .w::before{border-radius:999px;width:15px;height:9px;top:calc(50% - 4.5px)}
 :root:is([data-style="glass"],[data-style="neon"]) .w:not(.done,.glow)::before{background:none;box-shadow:inset 0 0 0 1.5px var(--edge)}
-/* Highlighter: a flat marker stroke with hard chisel-cut ends, thinner than a bar. */
-:root[data-style="highlighter"] .pill:is(.p1,.p2,.p3,.p4){--thick:.66;border-radius:0;background:var(--bead);
-  clip-path:polygon(calc(var(--h) * .26) 0,100% 0,calc(100% - var(--h) * .26) 100%,0 100%)}
-:root[data-style="highlighter"] .w::before{border-radius:0;clip-path:polygon(35% 0,100% 0,65% 100%,0 100%);width:14px;height:8px;top:calc(50% - 4px)}
+/* Arrow: a bar cut as a chevron, notched in at the first letter and pointed past the last, so it
+   reads in the direction the word runs. */
+:root[data-style="arrow"] .pill:is(.p1,.p2,.p3,.p4){--thick:.8;border-radius:0;background:var(--bead);
+  width:calc(var(--len,0) * var(--cell) + var(--h) * 1.3);
+  clip-path:polygon(0 0,calc(100% - var(--h) * .5) 0,100% 50%,calc(100% - var(--h) * .5) 100%,0 100%,calc(var(--h) * .22) 50%)}
+:root[data-style="arrow"] .w::before{border-radius:0;width:15px;height:10px;top:calc(50% - 5px);clip-path:polygon(0 0,62% 0,100% 50%,62% 100%,0 100%,22% 50%)}
 /* Ribbon: a square-cut band with a forked tail folded out behind each end, in a deeper shade. The
    tails reach a fifth of a cell past the word, short of the next letter. */
 :root[data-style="ribbon"] .pill:is(.p1,.p2,.p3,.p4){--thick:.7;border-radius:0;background:var(--bead)}
@@ -930,6 +946,46 @@ body{position:fixed;inset:0;width:100%;height:100%;container:page/size}
 :root[data-style="ribbon"] .pill:is(.p1,.p2,.p3,.p4)::before{right:100%;clip-path:polygon(0 0,100% 0,100% 100%,0 100%,45% 50%)}
 :root[data-style="ribbon"] .pill:is(.p1,.p2,.p3,.p4)::after{left:100%;clip-path:polygon(0 0,100% 0,55% 50%,100% 100%,0 100%)}
 :root[data-style="ribbon"] .w::before{border-radius:0;width:13px;clip-path:polygon(0 0,100% 0,72% 50%,100% 100%,0 100%,28% 50%)}
+/* Wave: a band whose top and bottom edges undulate together, one swell per letter, each letter on a
+   crossing where the band is level. The tile stretches to the letter pitch. */
+:root[data-style="wave"]{--shape:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none'%3E%3Cpath d='M0 20C17 2 33 2 50 20S83 38 100 20V80C83 98 67 98 50 80S17 62 0 80z'/%3E%3C/svg%3E")}
+:root[data-style="wave"] .pill:is(.p1,.p2,.p3,.p4){--thick:.96;border-radius:0;background:var(--bead);
+  -webkit-mask:var(--shape) calc(var(--h) / 2 - var(--step) / 2) 0/var(--step) 100% repeat-x;
+  mask:var(--shape) calc(var(--h) / 2 - var(--step) / 2) 0/var(--step) 100% repeat-x}
+:root[data-style="wave"] .w::before{border-radius:0;width:16px;height:10px;top:calc(50% - 5px);
+  -webkit-mask:var(--shape) 0 0/8px 100% repeat-x;mask:var(--shape) 0 0/8px 100% repeat-x}
+/* Cloud: a puffed outline of overlapping circles, a row of bumps along each side, the bottom row
+   half a bump along from the top, on a full-height round end at each side. */
+:root[data-style="cloud"] .pill:is(.p1,.p2,.p3,.p4){--thick:1;--puff:calc(var(--h) * .58);border-radius:0;background:var(--bead);
+  --cloud:radial-gradient(circle calc(var(--h) * .34),var(--bead) calc(100% - 1px),transparent) calc(var(--h) * .2) 0/var(--puff) 68% repeat-x,
+    radial-gradient(circle calc(var(--h) * .34),var(--bead) calc(100% - 1px),transparent) calc(var(--h) * .2 + var(--puff) / 2) 100%/var(--puff) 68% repeat-x,
+    radial-gradient(circle closest-side,var(--bead) calc(100% - 1px),transparent) 0 50%/calc(var(--h) * .8) 80% no-repeat,
+    radial-gradient(circle closest-side,var(--bead) calc(100% - 1px),transparent) 100% 50%/calc(var(--h) * .8) 80% no-repeat,
+    linear-gradient(var(--bead),var(--bead)) 50% 50%/calc(100% - var(--h) * .6) 50% no-repeat;
+  -webkit-mask:var(--cloud);mask:var(--cloud)}
+:root[data-style="cloud"] .w::before{border-radius:0;width:16px;height:11px;top:calc(50% - 5.5px);
+  -webkit-mask:radial-gradient(circle 3.6px at 4px 6.9px,currentColor 98%,transparent),radial-gradient(circle 4.6px at 8px 5px,currentColor 98%,transparent),
+    radial-gradient(circle 3.6px at 12px 6.9px,currentColor 98%,transparent),linear-gradient(currentColor,currentColor) 4px 6.9px/8px 3.6px no-repeat;
+  mask:radial-gradient(circle 3.6px at 4px 6.9px,currentColor 98%,transparent),radial-gradient(circle 4.6px at 8px 5px,currentColor 98%,transparent),
+    radial-gradient(circle 3.6px at 12px 6.9px,currentColor 98%,transparent),linear-gradient(currentColor,currentColor) 4px 6.9px/8px 3.6px no-repeat}
+/* Brush: one dry swash with torn, uneven edges split by dry streaks along them, its ends breaking into
+   bristle streaks that fade a third of a cell past the word, short of the next letter. The pill
+   itself is that much longer, so its edge mask reaches the streaks. The letters sit on the solid
+   paint between the notches. */
+:root[data-style="brush"]{--shape:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 100' preserveAspectRatio='none'%3E%3Cpath fill-rule='evenodd' d='M0 8 22 3 40 10 58 4 70 16 76 6 104 2 128 12 150 5 164 14 172 3 200 8V92L178 97 160 88 140 98 118 90 96 99 84 86 78 95 52 90 30 98 12 89 0 92zM6 17 60 13 58 18zM90 15 150 19 92 21zM120 83 190 80 188 85zM20 82 70 84 22 86zM154 24 196 19 196 22z'/%3E%3C/svg%3E")}
+:root[data-style="brush"] .pill:is(.p1,.p2,.p3,.p4){--thick:.86;border-radius:0;background:none;
+  width:calc(var(--len,0) * var(--cell) + var(--h) * 1.84);left:calc(var(--pad) + (var(--x0,0) + .5) * var(--cell) - var(--h) * .92);
+  transform-origin:calc(var(--h) * .92) center;
+  -webkit-mask:var(--shape) 0 0/calc(var(--h) * 4) 100% repeat-x;mask:var(--shape) 0 0/calc(var(--h) * 4) 100% repeat-x}
+:root[data-style="brush"] .pill:is(.p1,.p2,.p3,.p4)::before{content:'';position:absolute;inset:0;
+  background:linear-gradient(var(--bead),var(--bead)) center/calc(100% - var(--h) * .84) 100% no-repeat,
+    repeating-linear-gradient(var(--bead) 0 calc(var(--h) * .11),transparent 0 calc(var(--h) * .16)),
+    repeating-linear-gradient(transparent 0 calc(var(--h) * .05),var(--bead) 0 calc(var(--h) * .13),transparent 0 calc(var(--h) * .23));
+  -webkit-mask:linear-gradient(90deg,transparent,var(--bead) calc(var(--h) * .5),var(--bead) calc(100% - var(--h) * .5),transparent);
+  mask:linear-gradient(90deg,transparent,var(--bead) calc(var(--h) * .5),var(--bead) calc(100% - var(--h) * .5),transparent);
+  clip-path:polygon(0 14%,30% 5%,62% 0,100% 9%,100% 91%,70% 100%,36% 94%,0 88%)}
+:root[data-style="brush"] .w::before{border-radius:0;width:16px;height:9px;top:calc(50% - 4.5px);
+  clip-path:polygon(0 30%,12% 8%,24% 22%,38% 0,52% 26%,66% 4%,80% 18%,100% 6%,94% 50%,100% 92%,82% 76%,66% 100%,50% 74%,34% 96%,20% 78%,6% 100%,4% 60%)}
 /* Neon: a lit tube round the word, always round as bent glass is: a thick pale core on a dark
    ground, a deep one on a light ground, each in a wide glow of the word's colour. The tube stays
    clear of the glyphs (tools/palettes/check.mjs checks it against the ground). */
@@ -940,49 +996,8 @@ body{position:fixed;inset:0;width:100%;height:100%;container:page/size}
 :root[data-appearance="light"][data-style="neon"] .pill:is(.p1,.p2,.p3,.p4){--tube:color-mix(in oklch,var(--bead) 52%,black);
   box-shadow:0 0 calc(var(--cell) * .32) calc(var(--cell) * .1) var(--bead),
     inset 0 0 calc(var(--cell) * .08) color-mix(in srgb,var(--bead) 80%,transparent)}
+:root[data-style="neon"] .w::before{border-radius:999px;width:15px;height:9px;top:calc(50% - 4.5px)}
 :root[data-style="neon"] .w:is(.done,.glow)::before{box-shadow:0 0 7px 1px var(--chip)}
-/* Brush: one painted swash, a little uneven along its edges, its ends breaking into dry bristle
-   streaks that fade a third of a cell past the word, short of the next letter. The letters sit on
-   the solid paint between. */
-:root[data-style="brush"] .pill:is(.p1,.p2,.p3,.p4){--thick:.76;border-radius:0;background:none}
-:root[data-style="brush"] .pill:is(.p1,.p2,.p3,.p4)::before{content:'';position:absolute;top:0;bottom:0;left:calc(var(--h) * -.42);right:calc(var(--h) * -.42);
-  background:linear-gradient(var(--bead),var(--bead)) center/calc(100% - var(--h) * .84) 100% no-repeat,
-    repeating-linear-gradient(var(--bead) 0 calc(var(--h) * .11),transparent 0 calc(var(--h) * .16)),
-    repeating-linear-gradient(transparent 0 calc(var(--h) * .05),var(--bead) 0 calc(var(--h) * .13),transparent 0 calc(var(--h) * .23));
-  -webkit-mask:linear-gradient(90deg,transparent,var(--bead) calc(var(--h) * .5),var(--bead) calc(100% - var(--h) * .5),transparent);
-  mask:linear-gradient(90deg,transparent,var(--bead) calc(var(--h) * .5),var(--bead) calc(100% - var(--h) * .5),transparent);
-  clip-path:polygon(0 12%,30% 4%,62% 0,100% 7%,100% 93%,70% 100%,36% 95%,0 90%)}
-:root[data-style="brush"] .w::before{border-radius:1px;width:15px;height:8px;top:calc(50% - 4px);clip-path:polygon(0 25%,55% 0,100% 15%,92% 100%,40% 90%,4% 100%)}
-/* Tape: a strip of washi tape, square and a touch longer than the word, with paler diagonal stripes
-   and torn, ragged ends. */
-:root[data-style="tape"] .pill:is(.p1,.p2,.p3,.p4){--thick:.74;--h2:calc(var(--h) * .09);border-radius:0;
-  width:calc(var(--len,0) * var(--cell) + var(--h) * 1.2);left:calc(var(--pad) + (var(--x0,0) + .5) * var(--cell) - var(--h) * .6);transform-origin:calc(var(--h) * .6) center;
-  background:repeating-linear-gradient(-55deg,color-mix(in srgb,var(--bead) 72%,white) 0 calc(var(--h) * .14),transparent 0 calc(var(--h) * .34)) var(--bead);
-  clip-path:polygon(var(--h2) 0,calc(100% - var(--h2) * .4) 0,100% 14%,calc(100% - var(--h2)) 30%,calc(100% - var(--h2) * .2) 47%,calc(100% - var(--h2) * 1.1) 63%,calc(100% - var(--h2) * .3) 80%,calc(100% - var(--h2)) 100%,
-    calc(var(--h2) * .5) 100%,var(--h2) 86%,0 71%,calc(var(--h2) * .9) 55%,calc(var(--h2) * .1) 39%,calc(var(--h2) * 1.1) 22%,0 9%)}
-:root[data-style="tape"] .w::before{border-radius:0;width:15px;height:9px;top:calc(50% - 4.5px);
-  clip-path:polygon(8% 0,100% 0,92% 30%,100% 55%,93% 80%,100% 100%,0 100%,8% 72%,0 46%,8% 20%)}
-/* Gradient: a bar that blends the word's colour into the next found colour round, in OKLab so the
-   middle stays clean. */
-:root[data-style="gradient"] .pill:is(.p1,.p2,.p3,.p4){--thick:.78;border-radius:var(--radius-pill);background:linear-gradient(90deg in oklab,var(--bead),var(--bead2))}
-:root[data-style="gradient"] .w::before{width:15px;height:9px;top:calc(50% - 4.5px)}
-:root[data-style="gradient"] .w.p1{--chip2:var(--pill-2)}
-:root[data-style="gradient"] .w.p2{--chip2:var(--pill-3)}
-:root[data-style="gradient"] .w.p3{--chip2:var(--pill-4)}
-:root[data-style="gradient"] .w.p4{--chip2:var(--pill-1)}
-:root[data-style="gradient"] .w:is(.done,.glow)::before{background:linear-gradient(90deg in oklab,var(--chip),var(--chip2))}
-/* Glow: a soft blurred blob of colour, solid behind the letters and melting into the board at its
-   edges, a little longer than the word. */
-:root[data-style="glow"] .pill:is(.p1,.p2,.p3,.p4){--thick:.84;border-radius:999px;background:none}
-:root[data-style="glow"] .pill:is(.p1,.p2,.p3,.p4)::before{content:'';position:absolute;inset:0 calc(var(--h) * -.1);border-radius:999px;background:var(--bead);
-  filter:blur(calc(var(--cell) * .09))}
-:root[data-style="glow"] .w::before{border-radius:50%;filter:blur(.8px)}
-/* Arrow: a bar cut as a chevron, notched in at the first letter and pointed past the last, so it
-   reads in the direction the word runs. */
-:root[data-style="arrow"] .pill:is(.p1,.p2,.p3,.p4){--thick:.8;border-radius:0;background:var(--bead);
-  width:calc(var(--len,0) * var(--cell) + var(--h) * 1.3);
-  clip-path:polygon(0 0,calc(100% - var(--h) * .5) 0,100% 50%,calc(100% - var(--h) * .5) 100%,0 100%,calc(var(--h) * .22) 50%)}
-:root[data-style="arrow"] .w::before{border-radius:0;width:15px;height:10px;top:calc(50% - 5px);clip-path:polygon(0 0,62% 0,100% 50%,62% 100%,0 100%,22% 50%)}
 /* The solved mark keeps its fine strokes whatever thickness a style gives the board's. */
 :root[data-style] #solved .pill:is(.p1,.p2,.p3,.p4){--thick:.62}
 :root[data-style="neon"] #solved .pill:is(.p1,.p2,.p3,.p4){border-width:1.5px}

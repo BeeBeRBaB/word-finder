@@ -16,7 +16,7 @@ export type Settings = {bgmode:'theme'|'random'|'manual', art:string, board:'aut
   sound:boolean, vibrate:boolean, reveal:boolean, autoNext:boolean,
   style:Style|'random'};
 /** The styles a board can be drawn in, Beads first (the default). */
-export type Style = 'beads'|'glass'|'highlighter'|'ribbon'|'neon'|'brush'|'tape'|'gradient'|'glow'|'arrow';
+export type Style = 'beads'|'blocks'|'hexes'|'diamonds'|'stars'|'glass'|'arrow'|'ribbon'|'wave'|'cloud'|'brush'|'neon';
 export type SettingsStore = Pick<Storage,'getItem'|'setItem'>;
 
 export const DEFAULTS: Readonly<Settings> = Object.freeze({
@@ -29,16 +29,17 @@ export const CHOICES = Object.freeze({
   bgmode: ['theme', 'random', 'manual'], art: BACKGROUNDS.map(b => b.id),
   board: ['auto', 'compact', 'full'],
   difficulty: ['normal', 'easy', 'hard'], letters: ['normal', 'large'], motion: ['system', 'reduce'],
-  style: ['beads', 'glass', 'highlighter', 'ribbon', 'neon', 'brush', 'tape', 'gradient', 'glow', 'arrow', 'random'],
+  style: ['beads', 'blocks', 'hexes', 'diamonds', 'stars', 'glass', 'arrow', 'ribbon', 'wave', 'cloud', 'brush', 'neon', 'random'],
 });
 const FLAGS = ['sound', 'vibrate', 'reveal', 'autoNext'];
 
 /** The styles a board can be drawn in: #app's data-style in styles.css. */
 export const STYLES: readonly string[] = Object.freeze(CHOICES.style.filter(s => s !== 'random'));
 
-/** Styles there were once, each drawn as Beads now: Tiles, and the line styles the owner found
- * alike or no use (2026-11-29). */
-export const RETIRED_STYLES: readonly string[] = Object.freeze(['tiles', 'outline', 'stamp', 'brackets', 'chain', 'dots', 'underline']);
+/** Styles there were once, each drawn as Beads now: Tiles, the line styles the owner found alike or
+ * no use, and the bars that read as one another (Highlighter, Tape, Gradient, Glow; 2026-11-29). */
+export const RETIRED_STYLES: readonly string[] = Object.freeze(['tiles', 'outline', 'stamp', 'brackets', 'chain', 'dots', 'underline',
+  'highlighter', 'tape', 'gradient', 'glow']);
 
 /** A board's saved style, when it is one there still is: a retired one is drawn as Beads. */
 export function savedStyle(s: unknown): string|undefined {
