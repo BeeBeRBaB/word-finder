@@ -53,11 +53,12 @@ export const hostSize = (host: HTMLElement): [number,number] => [host.clientWidt
  * @returns stop: ends the loop and removes the observer and the listener
  */
 export function frameLoop(host: HTMLElement, resize: () => void, tick: (dt: number) => void, still: boolean): () => void {
-  let raf = 0, last = 0, due = 0, first = true, live = true;
+  let raf = 0, last = 0, due = 0, first = true, live = true, down = false;
 
   function frame(now: number): void {
     raf = requestAnimationFrame(frame);
     if (now < due - 2) return;
+    if (down) { first = true; return; } // a drag's frames come first; resync on release
     // Exactly 30fps at any refresh rate: each draw books the next 1/30s slot; a pause resyncs.
     due = (now - due > STEP ? now : due) + STEP;
     const dt = first ? 0 : Math.min(0.1, (now - last) / 1000);
@@ -68,14 +69,20 @@ export function frameLoop(host: HTMLElement, resize: () => void, tick: (dt: numb
   function play(): void {
     if (still || raf || !live || document.hidden) return;
     first = true;
+    down = false;
     raf = requestAnimationFrame(frame);
   }
   function pause(): void { cancelAnimationFrame(raf); raf = 0; }
 
+  const onDown = (e: PointerEvent) => { if (e.isPrimary) down = true; };
+  const onUp = (e: PointerEvent) => { if (e.isPrimary) down = false; };
   const onVis = () => (document.hidden ? pause() : play());
   const ro = new ResizeObserver(resize);
   ro.observe(host);
   document.addEventListener('visibilitychange', onVis);
+  document.addEventListener('pointerdown', onDown, true);
+  document.addEventListener('pointerup', onUp, true);
+  document.addEventListener('pointercancel', onUp, true);
   play();
 
   return function stop() {
@@ -83,5 +90,8 @@ export function frameLoop(host: HTMLElement, resize: () => void, tick: (dt: numb
     pause();
     ro.disconnect();
     document.removeEventListener('visibilitychange', onVis);
+    document.removeEventListener('pointerdown', onDown, true);
+    document.removeEventListener('pointerup', onUp, true);
+    document.removeEventListener('pointercancel', onUp, true);
   };
 }
