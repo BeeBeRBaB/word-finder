@@ -556,8 +556,7 @@
 }
 
 /* Theme character: where the shape tokens above meet the pieces. Prefixed with #app so they hold over
-   the pieces' own rules further down, whose order they need not know. The Tiles style's rule for the
-   board (further down) still clears its edge, texture and shadow. */
+   the pieces' own rules further down, whose order they need not know. */
 #app :is(#hdr,#side,#dock,#gridbox){border:var(--card-edge);border-radius:var(--float-r) var(--float-r2)}
 /* The board's texture is a tile --tex cells wide, set at the first cell's corner, so ruled lines and
    grids fall between the letters. The cells sit --pad inside the padding box, n to a side. */
@@ -635,7 +634,9 @@ body{position:fixed;inset:0;width:100%;height:100%;container:page/size}
   grid-template-areas:"hdr" "stage" "side" "bar";align-content:start;gap:var(--gap)}
 /* A short phone held upright (an iPhone SE): everything tighter, so the board keeps the column. */
 @media (max-height:600px) and (aspect-ratio < 27/25){
-  #app{--gap:8px;--hdr-h:54px;--bar-h:69px;--row-h:24px;--col-gap:10px;--band-px:12px;--band-pt:6px}
+  #app{--gap:8px;--hdr-h:54px;--bar-h:69px;--row-h:24px;--col-gap:10px;--band-pt:6px;
+    /* 12px less the widest theme edge: at 320px wide --col is capped, so the 6px it allows for edges is gone. */
+    --band-px:9px}
 }
 /* A tablet held upright: the words and the title as large as a tall rail's. */
 @media (min-width:600px) and (aspect-ratio < 27/25){
@@ -845,6 +846,8 @@ body{position:fixed;inset:0;width:100%;height:100%;container:page/size}
    home indicator (owner 2026-11-29: "the menu should have been flush"). It reaches out over #app's
    padding and past the column: the keys keep their height, 10px lower than a floating dock's. #app #dock matches the Theme character rule's weight. */
 @media (max-width:599px) and (aspect-ratio < 27/25){
+  /* A classic scrollbar (a narrow desktop window) makes 100vw wider than #app: clip, never scroll sideways. */
+  #app{overflow-x:clip}
   #bar{justify-self:center;width:100vw;margin-bottom:calc(-10px - env(safe-area-inset-bottom));
     height:calc(var(--bar-h) + env(safe-area-inset-bottom))}
   #app #dock{border-radius:var(--float-r) var(--float-r2) 0 0;border-bottom:none;border-left:none;border-right:none;
