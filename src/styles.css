@@ -834,7 +834,8 @@ body{position:fixed;inset:0;width:100%;height:100%;container:page/size}
 .swatchdots i:nth-child(4){background:var(--look-dark-pill-4,var(--pill-4))}
 .swatch input:checked + .swatchchip{box-shadow:0 0 0 3px var(--surface),0 0 0 6px var(--accent),0 4px 14px color-mix(in srgb,var(--scrim) 30%,transparent)}
 .swatch input:focus-visible + .swatchchip{outline:2px solid var(--accent);outline-offset:9px}
-.swatch:hover input:not(:checked) + .swatchchip{box-shadow:0 0 0 3px var(--surface),0 0 0 4.5px var(--edge)}
+/* Hover only where there is a pointer to hover: a tap would leave the ring on a neighbour. */
+@media (hover:hover){.swatch:hover input:not(:checked) + .swatchchip{box-shadow:0 0 0 3px var(--surface),0 0 0 4.5px var(--edge)}}
 .swatchname{font-family:var(--display);font-weight:700;font-size:14px;line-height:1.2;color:var(--text-strong);text-align:center}
 /* The Theme row's small copy. */
 .navnow .swatchchip{width:30px;height:30px;border-radius:10px}
