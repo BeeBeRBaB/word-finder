@@ -568,9 +568,8 @@
 /* The band's texture is a tile a row tall, from its first row; a rule between its two columns. */
 #app #side{background-image:var(--band-texture);background-size:100% var(--row-h);background-position:0 var(--band-pt)}
 #app #list{column-rule:var(--col-rule)}
-/* The badge takes the pieces' corners (a disc until they are square), the pips the found words' shape. */
+/* The badge takes the pieces' corners (a disc until they are square). */
 #app #badge{border-radius:min(50%,var(--float-r))}
-#app #pips i{border-radius:var(--radius-pill)}
 /* The raised New game key: its shape and ring. Level with the rest on a landscape phone, ringless. */
 #app #dock #newbtn .ico{border-radius:var(--fab-r);box-shadow:var(--fab-shadow)}
 @media (min-aspect-ratio:8/3) and (max-height:420px){
