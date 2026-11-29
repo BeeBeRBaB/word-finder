@@ -927,17 +927,23 @@ body{position:fixed;inset:0;width:100%;height:100%;container:page/size}
 /* Styles (settings.ts STYLES, main.ts applyStyle sets the root's data-style): how a found word is
    drawn on its pill. The layout is the same under all of them. What is above is Beads. Each style
    takes the theme's own pill colours, corners (--radius-pill) and bead shape (--bead-round), so every
-   look keeps its character. --ink is the pill colour pulled toward the strongest text, a line that
-   reads on the board in both flavours; --sw is a line's weight, from the cell so the solved mark's
-   is finer. Styles that put the letters on opaque pill colour keep the found text colour (checked by
-   tools/palettes/check.mjs); the line styles leave the letters on the board in the strongest ink, as
-   an unfound letter is (tools/sims/backgrounds/glass.mjs). */
-.pill:is(.p1,.p2,.p3,.p4){box-sizing:border-box;--ink:color-mix(in srgb,var(--bead,var(--pill-1)) 68%,var(--text-strong));
-  --sw:max(1.5px,calc(var(--cell) * .075))}
-:root:is([data-style="outline"],[data-style="neon"],[data-style="stamp"],[data-style="brackets"],[data-style="chain"],[data-style="dots"],[data-style="underline"]) .cell.found{color:var(--text-strong)}
+   look keeps its character. Every style but Neon sets the letters on the word's colour, opaque, in
+   the found text colour (each colour a style puts under them is checked by tools/palettes/check.mjs);
+   Neon, the one line, leaves them on the board in the strongest ink, as an unfound letter is
+   (tools/sims/backgrounds/glass.mjs), and keeps its tube clear of the glyphs. --ink is the pill
+   colour pulled toward the strongest text: a deeper shade in Light, a paler one in Dark. --bead2 is
+   the next found colour round, which Gradient blends into. `white` and `black` below are only the
+   ends a pill colour is paled or deepened toward, never a colour of their own; a mask reads only
+   its alpha, so it takes --bead. */
+.pill:is(.p1,.p2,.p3,.p4){box-sizing:border-box;--ink:color-mix(in srgb,var(--bead,var(--pill-1)) 68%,var(--text-strong))}
+.pill.p1{--bead2:var(--pill-2)}
+.pill.p2{--bead2:var(--pill-3)}
+.pill.p3{--bead2:var(--pill-4)}
+.pill.p4{--bead2:var(--pill-1)}
+:root[data-style="neon"] .cell.found{color:var(--text-strong)}
 /* Glass: a solid bar; its words' marks rings until found. */
 :root[data-style="glass"] .pill:is(.p1,.p2,.p3,.p4){border-radius:var(--radius-pill);background:var(--bead,var(--pill-1))}
-:root:is([data-style="glass"],[data-style="outline"],[data-style="neon"],[data-style="chain"]) .w:not(.done,.glow)::before{background:none;box-shadow:inset 0 0 0 1.5px var(--edge)}
+:root:is([data-style="glass"],[data-style="neon"]) .w:not(.done,.glow)::before{background:none;box-shadow:inset 0 0 0 1.5px var(--edge)}
 /* Highlighter: a flat marker stroke with hard chisel-cut ends, thinner than a bar. */
 :root[data-style="highlighter"] .pill:is(.p1,.p2,.p3,.p4){--thick:.66;border-radius:0;background:var(--bead);
   clip-path:polygon(calc(var(--h) * .26) 0,100% 0,calc(100% - var(--h) * .26) 100%,0 100%)}
@@ -950,43 +956,59 @@ body{position:fixed;inset:0;width:100%;height:100%;container:page/size}
 :root[data-style="ribbon"] .pill:is(.p1,.p2,.p3,.p4)::before{right:100%;clip-path:polygon(0 0,100% 0,100% 100%,0 100%,45% 50%)}
 :root[data-style="ribbon"] .pill:is(.p1,.p2,.p3,.p4)::after{left:100%;clip-path:polygon(0 0,100% 0,55% 50%,100% 100%,0 100%)}
 :root[data-style="ribbon"] .w::before{border-radius:0;width:13px;clip-path:polygon(0 0,100% 0,72% 50%,100% 100%,0 100%,28% 50%)}
-/* Outline: a loop of ink round the word, drawn a touch unevenly, as by hand. */
-:root[data-style="outline"] .pill:is(.p1,.p2,.p3,.p4){--thick:.9;background:none;border:var(--sw) solid var(--ink);
-  border-radius:min(var(--radius-pill),calc(var(--h) * .5)) min(var(--radius-pill),calc(var(--h) * .62)) min(var(--radius-pill),calc(var(--h) * .46)) min(var(--radius-pill),calc(var(--h) * .58))
-    / min(var(--radius-pill),calc(var(--h) * .56)) min(var(--radius-pill),calc(var(--h) * .44)) min(var(--radius-pill),calc(var(--h) * .5)) min(var(--radius-pill),calc(var(--h) * .4))}
-/* Neon: a thin lit tube round the word, glowing in its colour, always round as bent glass is. */
-:root[data-style="neon"] .pill:is(.p1,.p2,.p3,.p4){--thick:.86;background:none;border:max(1.5px,calc(var(--cell) * .06)) solid var(--ink);border-radius:999px;
-  box-shadow:0 0 calc(var(--cell) * .2) color-mix(in srgb,var(--bead) 75%,transparent),inset 0 0 calc(var(--cell) * .1) color-mix(in srgb,var(--bead) 55%,transparent)}
-:root[data-style="neon"] .w:is(.done,.glow)::before{box-shadow:0 0 6px var(--chip)}
-/* Stamp: a square frame of double rule, like a rubber stamp's border. */
-:root[data-style="stamp"] .pill:is(.p1,.p2,.p3,.p4){--thick:.88;background:none;border:max(3px,calc(var(--cell) * .12)) double var(--ink);border-radius:min(var(--radius-pill),3px)}
-:root:is([data-style="stamp"],[data-style="brackets"]) .w::before{border-radius:min(var(--radius-pill),2px)}
-/* Brackets: a bracket at each end of the word and nothing between. */
-:root[data-style="brackets"] .pill:is(.p1,.p2,.p3,.p4){--thick:.88;background:none}
-:root[data-style="brackets"] .pill:is(.p1,.p2,.p3,.p4)::before,:root[data-style="brackets"] .pill:is(.p1,.p2,.p3,.p4)::after{content:'';position:absolute;top:0;bottom:0;
-  width:calc(var(--h) * .3);box-sizing:border-box;border:calc(var(--sw) * 1.25) solid var(--ink);--r:min(var(--radius-pill),calc(var(--h) * .14))}
-:root[data-style="brackets"] .pill:is(.p1,.p2,.p3,.p4)::before{left:calc(var(--h) * .04);border-right:0;border-radius:var(--r) 0 0 var(--r)}
-:root[data-style="brackets"] .pill:is(.p1,.p2,.p3,.p4)::after{right:calc(var(--h) * .04);border-left:0;border-radius:0 var(--r) var(--r) 0}
-/* Chain: a ring round each letter, linked to the next by a short bar; round rings, or square ones
-   where the theme's beads are square. */
-:root[data-style="chain"] .pill:is(.p1,.p2,.p3,.p4){--thick:.84;--o:calc(var(--bh) / 2 - var(--step) / 2);--sq:calc(var(--h) * .74);background:
-  radial-gradient(circle closest-side,transparent calc(100% - var(--sw) - .5px),var(--ink) calc(100% - var(--sw)) calc(100% - .5px),transparent) var(--o) 0/calc(var(--step) * var(--bead-round,1)) 100% repeat-x,
-  linear-gradient(90deg,transparent calc(50% - var(--sq) / 2),var(--ink) 0 calc(50% - var(--sq) / 2 + var(--sw)),transparent 0 calc(50% + var(--sq) / 2 - var(--sw)),var(--ink) 0 calc(50% + var(--sq) / 2),transparent 0) var(--o) 50%/calc(var(--step) * (1 - var(--bead-round,1))) var(--sq) repeat-x,
-  linear-gradient(90deg,transparent calc(50% - var(--sq) / 2),var(--ink) 0 calc(50% + var(--sq) / 2),transparent 0) var(--o) calc(50% - var(--sq) / 2 + var(--sw) / 2)/calc(var(--step) * (1 - var(--bead-round,1))) var(--sw) repeat-x,
-  linear-gradient(90deg,transparent calc(50% - var(--sq) / 2),var(--ink) 0 calc(50% + var(--sq) / 2),transparent 0) var(--o) calc(50% + var(--sq) / 2 - var(--sw) / 2)/calc(var(--step) * (1 - var(--bead-round,1))) var(--sw) repeat-x,
-  linear-gradient(90deg,var(--ink) calc(50% - var(--h) * .45),transparent 0 calc(50% + var(--h) * .45),var(--ink) 0) var(--o) 50%/var(--step) var(--sw) repeat-x}
-/* Dots: a dot between each two letters, round or square as the theme's beads are. */
-:root[data-style="dots"] .pill:is(.p1,.p2,.p3,.p4){background:none}
-:root[data-style="dots"] .pill:is(.p1,.p2,.p3,.p4)::before{content:'';position:absolute;left:calc(var(--bh) / 2);right:calc(var(--bh) / 2);top:calc(50% - var(--d) / 2);height:var(--d);
-  --d:max(4px,calc(var(--cell) * .26));background:
-  radial-gradient(circle closest-side,var(--ink) calc(100% - .5px),transparent) 0 0/calc(var(--step) * var(--bead-round,1)) 100% repeat-x,
-  linear-gradient(90deg,transparent calc(50% - var(--d) / 2),var(--ink) 0 calc(50% + var(--d) / 2),transparent 0) 0 0/calc(var(--step) * (1 - var(--bead-round,1))) 100% repeat-x}
-:root[data-style="dots"] .w::before{width:7px;height:7px;top:calc(50% - 3.5px);left:3px}
-/* Underline: one round-ended stroke under the letters. */
-:root[data-style="underline"] .pill:is(.p1,.p2,.p3,.p4){--thick:.9;background:none}
-:root[data-style="underline"] .pill:is(.p1,.p2,.p3,.p4)::after{content:'';position:absolute;left:calc(var(--h) * .2);right:calc(var(--h) * .2);bottom:2%;
-  height:max(2px,calc(var(--cell) * .1));border-radius:var(--radius-pill);background:var(--ink)}
-:root[data-style="underline"] .w::before{height:4px;top:calc(50% + 3px);width:12px}
+/* Neon: a lit tube round the word, always round as bent glass is: a thick pale core on a dark
+   ground, a deep one on a light ground, each in a wide glow of the word's colour. The tube stays
+   clear of the glyphs (tools/palettes/check.mjs checks it against the ground). */
+:root[data-style="neon"] .pill:is(.p1,.p2,.p3,.p4){--thick:.88;--tube:color-mix(in srgb,var(--bead) 62%,white);background:none;border-radius:999px;
+  border:max(3px,calc(var(--cell) * .12)) solid var(--tube);
+  box-shadow:0 0 calc(var(--cell) * .08) calc(var(--cell) * .02) var(--bead),0 0 calc(var(--cell) * .42) calc(var(--cell) * .04) color-mix(in srgb,var(--bead) 70%,transparent),
+    inset 0 0 calc(var(--cell) * .1) var(--bead)}
+:root[data-appearance="light"][data-style="neon"] .pill:is(.p1,.p2,.p3,.p4){--tube:color-mix(in oklch,var(--bead) 52%,black);
+  box-shadow:0 0 calc(var(--cell) * .32) calc(var(--cell) * .1) var(--bead),
+    inset 0 0 calc(var(--cell) * .08) color-mix(in srgb,var(--bead) 80%,transparent)}
+:root[data-style="neon"] .w:is(.done,.glow)::before{box-shadow:0 0 7px 1px var(--chip)}
+/* Brush: one painted swash, a little uneven along its edges, its ends breaking into dry bristle
+   streaks that fade a third of a cell past the word, short of the next letter. The letters sit on
+   the solid paint between. */
+:root[data-style="brush"] .pill:is(.p1,.p2,.p3,.p4){--thick:.76;border-radius:0;background:none}
+:root[data-style="brush"] .pill:is(.p1,.p2,.p3,.p4)::before{content:'';position:absolute;top:0;bottom:0;left:calc(var(--h) * -.42);right:calc(var(--h) * -.42);
+  background:linear-gradient(var(--bead),var(--bead)) center/calc(100% - var(--h) * .84) 100% no-repeat,
+    repeating-linear-gradient(var(--bead) 0 calc(var(--h) * .11),transparent 0 calc(var(--h) * .16)),
+    repeating-linear-gradient(transparent 0 calc(var(--h) * .05),var(--bead) 0 calc(var(--h) * .13),transparent 0 calc(var(--h) * .23));
+  -webkit-mask:linear-gradient(90deg,transparent,var(--bead) calc(var(--h) * .5),var(--bead) calc(100% - var(--h) * .5),transparent);
+  mask:linear-gradient(90deg,transparent,var(--bead) calc(var(--h) * .5),var(--bead) calc(100% - var(--h) * .5),transparent);
+  clip-path:polygon(0 12%,30% 4%,62% 0,100% 7%,100% 93%,70% 100%,36% 95%,0 90%)}
+:root[data-style="brush"] .w::before{border-radius:1px;width:15px;height:8px;top:calc(50% - 4px);clip-path:polygon(0 25%,55% 0,100% 15%,92% 100%,40% 90%,4% 100%)}
+/* Tape: a strip of washi tape, square and a touch longer than the word, with paler diagonal stripes
+   and torn, ragged ends. */
+:root[data-style="tape"] .pill:is(.p1,.p2,.p3,.p4){--thick:.74;--h2:calc(var(--h) * .09);border-radius:0;
+  width:calc(var(--len,0) * var(--cell) + var(--h) * 1.2);left:calc(var(--pad) + (var(--x0,0) + .5) * var(--cell) - var(--h) * .6);transform-origin:calc(var(--h) * .6) center;
+  background:repeating-linear-gradient(-55deg,color-mix(in srgb,var(--bead) 72%,white) 0 calc(var(--h) * .14),transparent 0 calc(var(--h) * .34)) var(--bead);
+  clip-path:polygon(var(--h2) 0,calc(100% - var(--h2) * .4) 0,100% 14%,calc(100% - var(--h2)) 30%,calc(100% - var(--h2) * .2) 47%,calc(100% - var(--h2) * 1.1) 63%,calc(100% - var(--h2) * .3) 80%,calc(100% - var(--h2)) 100%,
+    calc(var(--h2) * .5) 100%,var(--h2) 86%,0 71%,calc(var(--h2) * .9) 55%,calc(var(--h2) * .1) 39%,calc(var(--h2) * 1.1) 22%,0 9%)}
+:root[data-style="tape"] .w::before{border-radius:0;width:15px;height:9px;top:calc(50% - 4.5px);
+  clip-path:polygon(8% 0,100% 0,92% 30%,100% 55%,93% 80%,100% 100%,0 100%,8% 72%,0 46%,8% 20%)}
+/* Gradient: a bar that blends the word's colour into the next found colour round, in OKLab so the
+   middle stays clean. */
+:root[data-style="gradient"] .pill:is(.p1,.p2,.p3,.p4){--thick:.78;border-radius:var(--radius-pill);background:linear-gradient(90deg in oklab,var(--bead),var(--bead2))}
+:root[data-style="gradient"] .w::before{width:15px;height:9px;top:calc(50% - 4.5px)}
+:root[data-style="gradient"] .w.p1{--chip2:var(--pill-2)}
+:root[data-style="gradient"] .w.p2{--chip2:var(--pill-3)}
+:root[data-style="gradient"] .w.p3{--chip2:var(--pill-4)}
+:root[data-style="gradient"] .w.p4{--chip2:var(--pill-1)}
+:root[data-style="gradient"] .w:is(.done,.glow)::before{background:linear-gradient(90deg in oklab,var(--chip),var(--chip2))}
+/* Glow: a soft blurred blob of colour, solid behind the letters and melting into the board at its
+   edges, a little longer than the word. */
+:root[data-style="glow"] .pill:is(.p1,.p2,.p3,.p4){--thick:.84;border-radius:999px;background:none}
+:root[data-style="glow"] .pill:is(.p1,.p2,.p3,.p4)::before{content:'';position:absolute;inset:0 calc(var(--h) * -.1);border-radius:999px;background:var(--bead);
+  filter:blur(calc(var(--cell) * .09))}
+:root[data-style="glow"] .w::before{border-radius:50%;filter:blur(.8px)}
+/* Arrow: a bar cut as a chevron, notched in at the first letter and pointed past the last, so it
+   reads in the direction the word runs. */
+:root[data-style="arrow"] .pill:is(.p1,.p2,.p3,.p4){--thick:.8;border-radius:0;background:var(--bead);
+  width:calc(var(--len,0) * var(--cell) + var(--h) * 1.3);
+  clip-path:polygon(0 0,calc(100% - var(--h) * .5) 0,100% 50%,calc(100% - var(--h) * .5) 100%,0 100%,calc(var(--h) * .22) 50%)}
+:root[data-style="arrow"] .w::before{border-radius:0;width:15px;height:10px;top:calc(50% - 5px);clip-path:polygon(0 0,62% 0,100% 50%,62% 100%,0 100%,22% 50%)}
 /* The solved mark keeps its fine strokes whatever thickness a style gives the board's. */
 :root[data-style] #solved .pill:is(.p1,.p2,.p3,.p4){--thick:.62}
 #hint{margin:0;padding-top:8px;border-top:1px solid var(--border);font-size:13.5px;line-height:1.4;color:var(--hint)}

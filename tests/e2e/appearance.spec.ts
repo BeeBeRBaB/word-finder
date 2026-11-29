@@ -25,9 +25,9 @@ async function switchMode(page: Page, to?: 'light'|'dark'): Promise<void> {
 // The pill colours moved out of view.ts's PAL and into the palette. A found word that paints
 // nothing means the class/variable wiring broke, which no other test would notice: they all
 // assert on the word list, not the grid. Each style paints it its own way: Beads as a gradient of
-// beads, Glass as a solid bar, the others as their own strokes, each drawn differently from every
+// beads, Glass as a solid bar, the others as their own fills, each drawn differently from every
 // other. The styles that set the letters on the word's colour ink them in the found text colour;
-// the line styles leave them in the strongest ink, on the board.
+// Neon, the one line, leaves them in the strongest ink, on the board.
 test('a found word paints its colour from the stylesheet, in every style', async ({ page }) => {
   await page.goto('/?seed=1&subject=nature/birds');
   const first = (await page.locator('.w').first().textContent() as string).toUpperCase();
@@ -43,7 +43,7 @@ test('a found word paints its colour from the stylesheet, in every style', async
     probe.remove();
     const el = (document.querySelector('#pills .pill.p1') as Element);
     const parts = [getComputedStyle(el), getComputedStyle(el, '::before'), getComputedStyle(el, '::after')];
-    const look = parts.map(p => [p.content, p.backgroundImage, p.backgroundColor, p.borderTopStyle, p.borderTopWidth, p.borderTopColor, p.boxShadow, p.clipPath, p.borderTopLeftRadius].join('|')).join('/');
+    const look = parts.map(p => [p.content, p.backgroundImage, p.backgroundColor, p.borderTopStyle, p.borderTopWidth, p.borderTopColor, p.boxShadow, p.clipPath, p.borderTopLeftRadius, p.filter, p.width].join('|')).join('/');
     const painted = parts.some(p => p.backgroundImage !== 'none' || p.backgroundColor !== 'rgba(0, 0, 0, 0)' || (p.borderTopStyle !== 'none' && parseFloat(p.borderTopWidth) > 0));
     const letter = getComputedStyle((document.querySelector('#letters .cell.found') as Element)).color;
     return { want, look, painted, letter, found, strong, image: parts[0].backgroundImage, bg: parts[0].backgroundColor };
@@ -56,11 +56,10 @@ test('a found word paints its colour from the stylesheet, in every style', async
   expect(glass.bg).toBe(glass.want);
   expect(glass.image).toBe('none');
   const looks = new Set<string>();
-  const onColour = ['beads', 'glass', 'highlighter', 'ribbon'];
   for (const style of STYLES) {
     const p = await paint(style);
     expect(p.painted, style).toBe(true);
-    expect(p.letter, style).toBe(onColour.includes(style) ? p.found : p.strong);
+    expect(p.letter, style).toBe(style === 'neon' ? p.strong : p.found);
     looks.add(p.look);
   }
   expect(looks.size, 'every style draws a found word its own way').toBe(STYLES.length);

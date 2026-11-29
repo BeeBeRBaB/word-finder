@@ -16,7 +16,7 @@ export type Settings = {bgmode:'theme'|'random'|'manual', art:string, board:'aut
   sound:boolean, vibrate:boolean, reveal:boolean, autoNext:boolean,
   style:Style|'random'};
 /** The styles a board can be drawn in, Beads first (the default). */
-export type Style = 'beads'|'glass'|'highlighter'|'ribbon'|'outline'|'neon'|'stamp'|'brackets'|'chain'|'dots'|'underline';
+export type Style = 'beads'|'glass'|'highlighter'|'ribbon'|'neon'|'brush'|'tape'|'gradient'|'glow'|'arrow';
 export type SettingsStore = Pick<Storage,'getItem'|'setItem'>;
 
 export const DEFAULTS: Readonly<Settings> = Object.freeze({
@@ -29,16 +29,20 @@ export const CHOICES = Object.freeze({
   bgmode: ['theme', 'random', 'manual'], art: BACKGROUNDS.map(b => b.id),
   board: ['auto', 'compact', 'full'],
   difficulty: ['normal', 'easy', 'hard'], letters: ['normal', 'large'], motion: ['system', 'reduce'],
-  style: ['beads', 'glass', 'highlighter', 'ribbon', 'outline', 'neon', 'stamp', 'brackets', 'chain', 'dots', 'underline', 'random'],
+  style: ['beads', 'glass', 'highlighter', 'ribbon', 'neon', 'brush', 'tape', 'gradient', 'glow', 'arrow', 'random'],
 });
 const FLAGS = ['sound', 'vibrate', 'reveal', 'autoNext'];
 
 /** The styles a board can be drawn in: #app's data-style in styles.css. */
 export const STYLES: readonly string[] = Object.freeze(CHOICES.style.filter(s => s !== 'random'));
 
-/** A board's saved style, when it is one there still is: Tiles (gone 2026-11-29) is drawn as Beads. */
+/** Styles there were once, each drawn as Beads now: Tiles, and the line styles the owner found
+ * alike or no use (2026-11-29). */
+export const RETIRED_STYLES: readonly string[] = Object.freeze(['tiles', 'outline', 'stamp', 'brackets', 'chain', 'dots', 'underline']);
+
+/** A board's saved style, when it is one there still is: a retired one is drawn as Beads. */
 export function savedStyle(s: unknown): string|undefined {
-  if (s === 'tiles') return STYLES[0];
+  if (typeof s === 'string' && RETIRED_STYLES.includes(s)) return STYLES[0];
   return typeof s === 'string' && STYLES.includes(s) ? s : undefined;
 }
 
