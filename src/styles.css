@@ -752,14 +752,14 @@ body{position:fixed;inset:0;width:100%;height:100%;container:page/size}
 @media (min-aspect-ratio:27/25) and (min-height:860px){
   #list{columns:1}
 }
-/* The words are plain text in the look's strongest ink, each after a mark in the theme's pill
-   shape. A found word is struck through in the same ink, and its mark takes its beads' colour on
+/* The words are plain text in the look's strongest ink, each after a mark in the style's shape
+   (a round bead by default). A found word is struck through in the same ink, and its mark takes its beads' colour on
    the board (view.ts tags it p1-p4). The ink is the strongest, and a found word keeps it, because
    the list is clear glass: dimmer words need more surface behind them over every background
    (tools/sims/backgrounds/glass.mjs). The board's letters are inked the same way. */
 .w{position:relative;display:block;width:fit-content;break-inside:avoid;font-weight:700;line-height:var(--row-h);
   padding:0 0 0 var(--mark);white-space:nowrap;cursor:default;color:var(--text-strong)}
-.w::before{content:'';position:absolute;left:1px;top:calc(50% - 5px);width:10px;height:10px;border-radius:var(--radius-pill);background:var(--hairline)}
+.w::before{content:'';position:absolute;left:1px;top:calc(50% - 5px);width:10px;height:10px;border-radius:50%;background:var(--hairline)}
 .w.p1{--chip:var(--pill-1)}
 .w.p2{--chip:var(--pill-2)}
 .w.p3{--chip:var(--pill-3)}
@@ -946,9 +946,10 @@ body{position:fixed;inset:0;width:100%;height:100%;container:page/size}
 :root[data-style="ribbon"] .pill:is(.p1,.p2,.p3,.p4)::before{right:100%;clip-path:polygon(0 0,100% 0,100% 100%,0 100%,45% 50%)}
 :root[data-style="ribbon"] .pill:is(.p1,.p2,.p3,.p4)::after{left:100%;clip-path:polygon(0 0,100% 0,55% 50%,100% 100%,0 100%)}
 :root[data-style="ribbon"] .w::before{border-radius:0;width:13px;clip-path:polygon(0 0,100% 0,72% 50%,100% 100%,0 100%,28% 50%)}
-/* Wave: a band whose top and bottom edges undulate together, one swell per letter, each letter on a
-   crossing where the band is level. The tile stretches to the letter pitch. */
-:root[data-style="wave"]{--shape:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none'%3E%3Cpath d='M0 20C17 2 33 2 50 20S83 38 100 20V80C83 98 67 98 50 80S17 62 0 80z'/%3E%3C/svg%3E")}
+/* Wave: a band whose top and bottom edges undulate together, one swell per letter, each letter where
+   the band is centred on it. The band is deep and the swell shallow enough that a wide letter's
+   corners stay on it at the steepest point. The tile stretches to the letter pitch. */
+:root[data-style="wave"]{--shape:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none'%3E%3Cpath d='M0 13C17 -3 33 -3 50 13S83 29 100 13V87C83 103 67 103 50 87S17 71 0 87z'/%3E%3C/svg%3E")}
 :root[data-style="wave"] .pill:is(.p1,.p2,.p3,.p4){--thick:.96;border-radius:0;background:var(--bead);
   -webkit-mask:var(--shape) calc(var(--h) / 2 - var(--step) / 2) 0/var(--step) 100% repeat-x;
   mask:var(--shape) calc(var(--h) / 2 - var(--step) / 2) 0/var(--step) 100% repeat-x}
