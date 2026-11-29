@@ -462,6 +462,21 @@ test('icons that failed to load offline draw once the device is back online', as
   await expect.poll(() => painted(page, '#bg > canvas')).toBe(true);
 });
 
+// The title card's badge is the subject's hero icon, from the same drawings file: it never holds up
+// the deal, shows nothing while the file cannot load, and lands once the device is back online.
+test('the title card shows the subject\'s icon once its drawings load, and nothing while offline', async ({ page }) => {
+  await page.route(lazyChunk('icons'), (route) => route.abort());
+  await page.goto('/?seed=1&subject=animals/dogs');
+  await page.locator('.cell').first().waitFor();
+  await page.waitForTimeout(500);
+  await expect(page.locator('#badge')).toBeEmpty();
+  await expect(page.locator('#badge')).toBeHidden();
+  await page.unroute(lazyChunk('icons'));
+  await page.evaluate(() => window.dispatchEvent(new Event('online')));
+  await expect(page.locator('#badge svg')).toBeVisible();
+  expect(await page.locator('#badge svg').innerHTML()).not.toBe('');
+});
+
 test('Subject motion runs the motion its subject is mapped to, and a new subject can change it', async ({ page }) => {
   await handPickedBackground(page, 'motion');
   await page.setViewportSize({ width: 1280, height: 800 });
