@@ -4,12 +4,12 @@
 import { stage, TAU, clamp, byArea } from './stage.js';
 import { softDot } from './paint.js';
 
-export type Fly = {x:number, y:number, a:number, turn:number, v:number, ph:number, f:number, c:number, r:number};
+type Fly = Record<'x' | 'y' | 'a' | 'turn' | 'v' | 'ph' | 'f' | 'c' | 'r', number>;
 
 export function start(host: HTMLElement, opts: import('./stage.js').StageOptions): () => void {
   return stage(host, opts, (s) => {
     const { rng } = s;
-    let flies: Fly[] = [];
+    const flies: Fly[] = [];
     const glows = s.colors.map((c) => softDot(c, 64, [[0, 1], [0.18, 0.9], [0.5, 0.25], [1, 0]]));
 
     return {
