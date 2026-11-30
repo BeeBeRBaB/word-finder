@@ -1,11 +1,8 @@
-// Cracks: a crack network spreads over the screen, each crack running until it meets another, so
-// the surface breaks up into cells; then it fades and a fresh one starts. The seed picks the
-// variant: drying mud, a few wide cracks first and ever finer ones splitting the plates between
-// them at right angles; old glaze, fine curved crazing spreading out from one spot in a growing
-// patch of small cells; or a split wall, a few long jagged fractures running in from the edges and
-// forking as they go.
+// Cracks: cracks run until they meet another, breaking the surface into cells. Layouts: drying mud
+// split finer at right angles; glaze crazing spreading from a spot; jagged forking wall fractures.
 
 import { stage, TAU, clamp, smoothstep } from './stage.js';
+import { offscreen } from './paint.js';
 
 const GROW = 38;   // seconds the network takes to grow
 const HOLD = 10;   // seconds it stays whole
@@ -25,10 +22,9 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
     let cracks: Crack[] = [];
     let m = 1, sp = 4, cell = 6, gw = 1, gh = 1, grid = new Int32Array(1), target = 1, nextId = 1;
     let speed = 100, acc = 0, lanes = 3, mode = 0, clock = 0, warmed = false, mains = 0;
-    // The network so far at device pixels, added to as it grows; cleared only when it starts again.
-    // It is painted opaque and shown translucent, so where one frame's strokes meet the next's no
-    // joint shows darker.
-    const pane = document.createElement('canvas');
+    // The network so far at device pixels, added to as it grows; painted opaque and shown
+    // translucent, so no joint between one frame's strokes and the next's shows darker.
+    const [pane, g] = offscreen(1);
 
     const cellAt = (x: number, y: number): number => clamp(Math.floor(y / cell), 0, gh - 1) * gw + clamp(Math.floor(x / cell), 0, gw - 1);
 
@@ -52,7 +48,6 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       segs = new Float32Array(cap * 4); gens = new Uint8Array(cap); ids = new Int32Array(cap);
       grid = new Int32Array(gw * gh);
       n = 0; drawn = 0; cracks = []; nextId = 1; mode = 0; clock = 0; acc = 0;
-      const g = pane.getContext('2d');
       g?.setTransform(1, 0, 0, 1, 0, 0);
       g?.clearRect(0, 0, pane.width, pane.height);
       if (layout === 1) {
@@ -152,7 +147,6 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
 
     /** Paints segments a..b into the pane. */
     function paint(a: number, b: number): void {
-      const g = pane.getContext('2d');
       drawn = b;
       if (!g || b <= a) return;
       g.setTransform(s.dpr, 0, 0, s.dpr, 0, 0);

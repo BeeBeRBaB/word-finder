@@ -1,9 +1,5 @@
-// Automaton: one-dimensional cellular automata, each new row worked out from the row above by a
-// fixed rule on every cell and its two neighbours, so triangles, chaos and gliders grow row by row
-// down the page. The seed picks the variant: elementary rules (90, 30, 150, 110...) from a single
-// cell filling the page, coloured by the neighbourhood that made each cell, then fading for the
-// next; a random row run on and on, the page scrolling up, the rule changing now and then and each
-// rule its own colour; or three-colour rules, a cell's next colour set by its neighbours' sum.
+// Automaton: 1D cellular automata grow row by row down the page. Layouts: elementary rules from one
+// cell, page by page; a random row scrolling up as the rule changes; three-colour totalistic rules.
 
 import { stage, clamp } from './stage.js';
 
@@ -117,8 +113,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       for (const c of list) { c.width = cols * cd; c.height = K * cd; }
     }
 
-    /**
-     * Draws rows a..b from their strips at their place on screen, alpha already set. */
+    /** Draws rows a..b from their strips at their place on screen, alpha already set. */
     function blit(list: HTMLCanvasElement[], a: number, b: number, off: number) {
       const { ctx } = s;
       const w = cols * cd;

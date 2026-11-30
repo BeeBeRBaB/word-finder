@@ -1,8 +1,5 @@
-// Breakout: a self-playing brick-breaker in the look's colours. The paddle steers the ball at the
-// bricks that are left, so the wall clears, then rebuilds brick by brick and play goes on. The
-// seed picks the variant: a classic wall across the top with one ball, a diamond of bricks in the
-// middle worked from above and below by two paddles and two balls, or a wall turned on its side
-// with the paddle at the left keeping three balls in play.
+// Breakout: a self-playing brick-breaker whose wall clears and rebuilds. Layouts: a classic wall and
+// one ball; a diamond worked by two paddles from above and below; a wall on its side, three balls.
 
 import { stage, clamp } from './stage.js';
 import { hash01 } from './paint.js';
@@ -66,19 +63,21 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       return at - p.aim;
     }
 
+    /** Brick i's centre. */
+    const centre = (i: number): [number,number] => [gx + (i % cols + 0.5) * bw, gy + (Math.floor(i / cols) + 0.5) * bh];
+
     /** A standing brick for paddle p to aim at, stable for a while. */
     function target(at: number, p: Paddle): [number,number] {
       const seed = Math.floor(s.t / 4) * 7 + (p.dir > 0 ? 0 : 3);
       let best = -1, score = -Infinity;
       for (let i = 0; i < on.length; i++) {
         if (!on[i]) continue;
-        const x = gx + (i % cols + 0.5) * bw, y = gy + (Math.floor(i / cols) + 0.5) * bh;
+        const [x, y] = centre(i);
         // Prefer near and reachable bricks, with a shuffle so the ball wanders.
         const k = -Math.abs(x - at) / w - Math.abs(y - p.y) / h * 0.3 + hash01(i + seed) * 0.6;
         if (k > score) { score = k; best = i; }
       }
-      if (best < 0) return [w / 2, h / 2];
-      return [gx + (best % cols + 0.5) * bw, gy + (Math.floor(best / cols) + 0.5) * bh];
+      return best < 0 ? [w / 2, h / 2] : centre(best);
     }
 
     /** The standing brick under the ball's box, or -1. */
@@ -156,7 +155,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         for (let i = 0; i < on.length; i++) {
           const row = Math.floor(i / cols);
           if (shape[i] && !on[i] && (pads.length > 1 ? Math.abs(row - (rows - 1) / 2) : rows - 1 - row) < upTo + 0.5) {
-            const x = gx + (i % cols + 0.5) * bw, y = gy + (row + 0.5) * bh;
+            const [x, y] = centre(i);
             if (!balls.some((b) => Math.abs(b.x - x) < bw && Math.abs(b.y - y) < bh * 1.5)) on[i] = 1;
           }
         }
