@@ -2,7 +2,7 @@
 // mixed working swept by a damp cloth; columns of algebra felt-erased in turn; scattered diagrams.
 
 import { stage, clamp, mix, byArea } from './stage.js';
-import { offscreen, roundRect } from './paint.js';
+import { offscreen, fillRoundRect } from './paint.js';
 
 // A hand-drawn stroke font, 6 wide and 10 tall (y down); the round digits are smoothed below.
 const FONT: Record<string, number[][]> = {
@@ -438,11 +438,6 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
     }
 
     s.onDpr = () => { for (const f of figs) render(f); };
-    const plate = (x: number, y: number, w: number, h: number, r: number) => {
-      ctx.beginPath();
-      roundRect(ctx, x, y, w, h, r);
-      ctx.fill();
-    };
 
     return {
       lay() {
@@ -480,17 +475,17 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
           ctx.rotate(-0.95);
           ctx.globalAlpha = s.dark ? 0.7 : 0.75;
           ctx.fillStyle = s.colors[task.f.c];
-          plate(0, -w / 2, gh * 1.1, w, w * 0.4);
+          fillRoundRect(ctx, 0, -w / 2, gh * 1.1, w, w * 0.4);
           ctx.setTransform(s.dpr, 0, 0, s.dpr, 0, 0);
         } else if (task?.kind === 'erase') {
           // The felt eraser, on its way.
           const [x, y] = along(task, task.d), w = eh * 1.9, h = eh * 0.85;
           ctx.globalAlpha = s.dark ? 0.3 : 0.26;
           ctx.fillStyle = s.ink;
-          plate(x - w / 2, y - h / 2, w, h, h * 0.25);
+          fillRoundRect(ctx, x - w / 2, y - h / 2, w, h, h * 0.25);
           ctx.globalAlpha = s.dark ? 0.4 : 0.36;
           ctx.fillStyle = s.colors[0];
-          plate(x - w / 2, y - h / 2, w, h * 0.42, h * 0.2);
+          fillRoundRect(ctx, x - w / 2, y - h / 2, w, h * 0.42, h * 0.2);
         }
       },
       stop() { for (const f of figs) free(f); },

@@ -2,13 +2,7 @@
 // moon; a giant rising from a corner under a cratered moon; rings edge-on, small moons shuttling.
 
 import { stage, TAU, clamp, mix, byArea } from './stage.js';
-import { rgbOf, offscreen, type RGB } from './paint.js';
-
-export type Box = {x:number, y:number, w:number, h:number};
-export type Tile = {cv:HTMLCanvasElement, x:number, y:number};
-/** An orbit's half axes A, B (CSS px) turned by g, angular speed w, angle a; r the moon's radius.
- * A line moon ignores the orbit and glides across in front, a from 0 to 1 and round again. */
-export type Moon = {A:number, B:number, g:number, w:number, a:number, r:number, c:number, line:boolean, sp?:HTMLCanvasElement};
+import { rgbOf, offscreen, disc, type RGB } from './paint.js';
 
 const TW = 640, TH = 320;
 /** Texture rows run over sin(latitude) from SPAN down to -SPAN, the caps beyond +-1. */
@@ -18,10 +12,8 @@ const BUDGET = 46000;
 
 export function start(host: HTMLElement, opts: import('./stage.js').StageOptions): () => void {
   return stage(host, opts, (s) => {
-    const { rng } = s;
-    const L = s.layout;
-    const cols = s.colors.map(rgbOf);
-    const nc = cols.length;
+    const { rng, ctx } = s;
+    const L = s.layout, cols = s.colors.map(rgbOf), nc = cols.length;
     const pA = rng.int(nc), pB = (pA + 1 + rng.int(Math.max(1, nc - 1))) % nc;
     const tex = bands(rng, cols[pA], cols[pB]);
     const TX = tex.getContext('2d')?.getImageData(0, 0, TW, TH).data ?? new Uint8ClampedArray(TW * TH * 4);
@@ -34,18 +26,19 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
     // toward the next row (/256) and alpha.
     let pix = new Int32Array(0), lon = new Float32Array(0), rowAt = new Int32Array(0), frac = new Uint8Array(0), alp = new Uint8Array(0);
     let cx = 0, cy = 0, R = 100, sinE = 0.3, cosE = 1, Ri = 1.3, Ro = 2.25, sc = 1, rot = rng.random() * TAU;
-    let V: Box = { x: 0, y: 0, w: 1, h: 1 };
-    let back: Tile[] = [];
-    let front: Tile[] = [];
-    let moons: Moon[] = [];
-    let stars: { x: number; y: number; r: number; f: number; p: number; }[] = [];
+    let V = { x: 0, y: 0, w: 1, h: 1 };
+    let back: ReturnType<typeof split> = [], front = back;
+    /** Moons: an orbit's half axes A, B (CSS px) turned by g, angular speed w, angle a; r the moon's
+     * radius. A line moon glides across in front instead, a from 0 to 1 and round again. */
+    const newMoons = (n: number) => Array.from({ length: n }, (_, i) =>
+      ({ A: 0, B: 0, g: 0, w: 0, a: rng.random() * TAU, r: 0, c: (pB + 1 + i) % nc, line: false, sp: null as HTMLCanvasElement|null }));
+    type Moon = ReturnType<typeof newMoons>[number];
+    let moons = newMoons(0);
+    const star = () => ({ x: rng.random(), y: rng.random(), r: 0.6 + rng.random() * 0.9, f: 0.08 + rng.random() * 0.12, p: rng.random() * TAU });
+    let stars: ReturnType<typeof star>[] = [];
 
     function makeMoons(n: number) {
-      if (moons.length === n) return;
-      moons = [];
-      for (let i = 0; i < n; i++) {
-        moons.push({ A: 0, B: 0, g: 0, w: 0, a: rng.random() * TAU, r: 0, c: (pB + 1 + i) % nc, line: false });
-      }
+      if (moons.length !== n) moons = newMoons(n);
     }
 
     return {
@@ -86,22 +79,13 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         mapSphere();
         bakeRing();
         const n = byArea(s, 9000, 30, 180);
-        if (stars.length !== n) {
-          stars = [];
-          for (let i = 0; i < n; i++) {
-            stars.push({ x: rng.random(), y: rng.random(), r: 0.6 + rng.random() * 0.9, f: 0.08 + rng.random() * 0.12, p: rng.random() * TAU });
-          }
-        }
+        if (stars.length !== n) stars = Array.from({ length: n }, star);
       },
       step(dt) {
         rot += dt * TAU / (L === 1 ? 240 : 150);
-        for (const mo of moons) {
-          if (mo.line) mo.a = (mo.a + mo.w * dt) % 1;
-          else mo.a += mo.w * dt;
-        }
+        for (const mo of moons) mo.a = mo.line ? (mo.a + mo.w * dt) % 1 : mo.a + mo.w * dt;
       },
       draw() {
-        const { ctx } = s;
         // Stars, off the planet's disc, each breathing on a slow beat.
         ctx.fillStyle = s.ink;
         for (const st of stars) {
@@ -139,25 +123,23 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       return { mo, x: cx + ox * Math.cos(mo.g) - oy * Math.sin(mo.g), y: cy + ox * Math.sin(mo.g) + oy * Math.cos(mo.g), z: sa, k: 1 + 0.08 * sa };
     }
 
-    function moon(p: { mo: Moon; x: number; y: number; z: number; k: number; }, behind: boolean) {
-      const { ctx } = s;
-      const sp = p.mo.sp;
-      if (!sp) return;
-      const d = p.mo.r * p.k * 1.1;
-      if (p.x < -d || p.x > s.W + d || p.y < -d || p.y > s.H + d) return;
+    type Pos = ReturnType<typeof place>;
+
+    function moon(p: Pos, behind: boolean) {
+      const sp = p.mo.sp, d = p.mo.r * p.k * 1.1;
+      if (!sp || p.x < -d || p.x > s.W + d || p.y < -d || p.y > s.H + d) return;
       ctx.globalAlpha = s.dark ? 0.62 : 0.66;
-      if (behind && Math.hypot(p.x - cx, p.y - cy) < R + d) {
-        // Hidden where the planet stands in front.
+      // Hidden where the planet stands in front.
+      const hide = behind && Math.hypot(p.x - cx, p.y - cy) < R + d;
+      if (hide) {
         ctx.save();
         ctx.beginPath();
         ctx.rect(p.x - d, p.y - d, d * 2, d * 2);
         ctx.arc(cx, cy, R, 0, TAU);
         ctx.clip('evenodd');
-        ctx.drawImage(sp, p.x - d, p.y - d, d * 2, d * 2);
-        ctx.restore();
-      } else {
-        ctx.drawImage(sp, p.x - d, p.y - d, d * 2, d * 2);
       }
+      ctx.drawImage(sp, p.x - d, p.y - d, d * 2, d * 2);
+      if (hide) ctx.restore();
     }
 
     /** Maps each layer pixel on the disc to the texture: latitude row and longitude seen from a
@@ -191,7 +173,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
 
     /** Paints the turning sphere into its layer from the texture, then takes out moons' discs
      * and their shadows. */
-    function globe(pos: { mo: Moon; x: number; y: number; z: number; k: number; }[]) {
+    function globe(pos: Pos[]) {
       if (!lg || !img) return;
       const D = img.data;
       const off = ((rot / TAU) % 1) * TW;
@@ -217,12 +199,12 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
           lg.globalCompositeOperation = 'source-atop';
           lg.globalAlpha = 0.6;
           lg.fillStyle = '#000';
-          lg.beginPath(); lg.arc(sxp, syp, r * 0.95, 0, TAU); lg.fill();
+          disc(lg, sxp, syp, r * 0.95);
         }
         if (Math.hypot(p.x - cx, p.y - cy) < R + r) {
           lg.globalCompositeOperation = 'destination-out';
           lg.globalAlpha = 1;
-          lg.beginPath(); lg.arc(p.x, p.y, r * 0.98, 0, TAU); lg.fill();
+          disc(lg, p.x, p.y, r * 0.98);
         }
       }
       lg.setTransform(1, 0, 0, 1, 0, 0);
@@ -231,8 +213,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
     }
 
     /** Draws baked tiles 1:1 at device pixels. */
-    function tiles(ts: Tile[]) {
-      const { ctx } = s;
+    function tiles(ts: typeof back) {
       ctx.setTransform(1, 0, 0, 1, 0, 0);
       for (const t of ts) ctx.drawImage(t.cv, t.x, t.y);
       ctx.setTransform(s.dpr, 0, 0, s.dpr, 0, 0);
@@ -258,7 +239,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       if (fg && far.cv) {
         fg.setTransform(d, 0, 0, d, -bx0, -far.y0);
         fg.globalCompositeOperation = 'destination-out';
-        fg.beginPath(); fg.arc(cx, cy, R * 0.998, 0, TAU); fg.fill();
+        disc(fg, cx, cy, R * 0.998);
         back = split(far.cv, bx0, far.y0);
       }
       const near = cut(tmp, by0, Math.max(by0, midY), by1);
@@ -275,8 +256,8 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
 
     /** Splits a baked half into 256px tiles, keeping those the ring's band crosses.
      * @param oy device px */
-    function split(src: HTMLCanvasElement, ox: number, oy: number): Tile[] {
-      const T = 256, d = s.dpr, out = [];
+    function split(src: HTMLCanvasElement, ox: number, oy: number) {
+      const T = 256, d = s.dpr, out: {cv:HTMLCanvasElement, x:number, y:number}[] = [];
       const rx = R * d, ryy = R * d * sinE, ccx = cx * d, ccy = cy * d;
       for (let ty = 0; ty < src.height; ty += T) {
         for (let tx = 0; tx < src.width; tx += T) {
@@ -318,14 +299,14 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
   });
 }
 
-function norm(v: number[]): [number,number,number] { const l = Math.hypot(v[0], v[1], v[2]); return [v[0] / l, v[1] / l, v[2] / l]; }
+function norm(v: number[]) { const l = Math.hypot(v[0], v[1], v[2]); return v.map((x) => x / l); }
 
 const mixc = (a: RGB, b: RGB, u: number): RGB => [mix(a[0], b[0], u), mix(a[1], b[1], u), mix(a[2], b[2], u)];
 const css = (c: RGB): string => `rgb(${Math.round(c[0])},${Math.round(c[1])},${Math.round(c[2])})`;
 
 /** An alpha mask (w x h px) of a sphere lit along lv, faint on the night side, darker to the limb;
  * `at` gives pixel i, j's unit sphere coordinates, rpx the radius in px. */
-function shade(w: number, h: number, at: (i: number,j: number) => [number,number], rpx: number, lv: [number,number,number]): HTMLCanvasElement {
+function shade(w: number, h: number, at: (i: number, j: number) => number[], rpx: number, lv: number[]) {
   const [c, g] = offscreen(w, h);
   if (!g) return c;
   const img = g.createImageData(w, h);
@@ -352,9 +333,7 @@ function bands(rng: import('../rng.js').Rng, A: RGB, B: RGB): HTMLCanvasElement 
   const [one, g] = offscreen(TW, TH);
   const [out, og] = offscreen(TW * 2, TH);
   if (!g) return out;
-  const W1: RGB = [255, 255, 255];
-  const K1: RGB = [40, 40, 50];
-  const cap: RGB = mixc(mixc(A, B, 0.6), K1, 0.25);
+  const W1: RGB = [255, 255, 255], K1: RGB = [40, 40, 50], cap = mixc(mixc(A, B, 0.6), K1, 0.25);
   g.fillStyle = css(cap);
   g.fillRect(0, 0, TW, TH);
   const row = (sv: number) => ((SPAN - sv) / (2 * SPAN)) * TH;
@@ -419,7 +398,7 @@ function bands(rng: import('../rng.js').Rng, A: RGB, B: RGB): HTMLCanvasElement 
 }
 
 /** A moon of radius r (CSS px) as a sprite at device pixels: a cratered disc lit along lv. */
-function moonSprite(c: RGB, r: number, dpr: number, lv: [number,number,number], rng: import('../rng.js').Rng): HTMLCanvasElement {
+function moonSprite(c: RGB, r: number, dpr: number, lv: number[], rng: import('../rng.js').Rng) {
   const n = Math.max(4, Math.ceil(r * 2.2 * dpr));
   const rp = n / 2.2;
   const lit = shade(n, n, (i, j) => [(i + 0.5 - n / 2) / rp, (j + 0.5 - n / 2) / rp], rp, lv);
@@ -430,7 +409,7 @@ function moonSprite(c: RGB, r: number, dpr: number, lv: [number,number,number], 
   g.fillStyle = css(mixc(c, [30, 30, 40], 0.35));
   for (let i = 0; i < 7; i++) {
     const a = rng.random() * TAU, d = Math.sqrt(rng.random()) * rp * 0.75;
-    g.beginPath(); g.arc(n / 2 + Math.cos(a) * d, n / 2 + Math.sin(a) * d, rp * (0.08 + rng.random() * 0.16), 0, TAU); g.fill();
+    disc(g, n / 2 + Math.cos(a) * d, n / 2 + Math.sin(a) * d, rp * (0.08 + rng.random() * 0.16));
   }
   g.globalCompositeOperation = 'destination-in';
   g.drawImage(lit, 0, 0);

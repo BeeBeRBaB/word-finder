@@ -3,14 +3,7 @@
 
 import { stage, clamp, TAU } from './stage.js';
 import { makeRng, type Rng } from '../rng.js';
-import { offscreen, roundRect } from './paint.js';
-
-/** A filled rounded rectangle, a path of its own. */
-function fillRound(g: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) {
-  g.beginPath();
-  roundRect(g, x, y, w, h, r);
-  g.fill();
-}
+import { offscreen, disc, fillRoundRect } from './paint.js';
 
 /** occ: the car that has the junction (stop signs). */
 type Junction = {x:number, y:number, off:number, occ:Car|null};
@@ -128,11 +121,11 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         if (!g) return c;
         g.setTransform(d, 0, 0, d, 1, 1);
         g.fillStyle = col;
-        fillRound(g, 0, 0, cl, cw, cw * 0.3);
+        fillRoundRect(g, 0, 0, cl, cw, cw * 0.3);
         // Windscreen and rear window, as darker bands.
         g.fillStyle = 'rgba(0,0,0,.35)';
-        fillRound(g, cl * 0.56, cw * 0.14, cl * 0.17, cw * 0.72, cw * 0.12);
-        fillRound(g, cl * 0.12, cw * 0.18, cl * 0.1, cw * 0.64, cw * 0.1);
+        fillRoundRect(g, cl * 0.56, cw * 0.14, cl * 0.17, cw * 0.72, cw * 0.12);
+        fillRoundRect(g, cl * 0.12, cw * 0.18, cl * 0.1, cw * 0.64, cw * 0.1);
         return c;
       });
     }
@@ -157,7 +150,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
           if (x1 - x0 < 8 || y1 - y0 < 8) continue;
           c.globalAlpha = s.dark ? 0.09 : 0.12;
           c.fillStyle = s.ink;
-          fillRound(c, x0, y0, x1 - x0, y1 - y0, R * 0.3);
+          fillRoundRect(c, x0, y0, x1 - x0, y1 - y0, R * 0.3);
           const pad = Math.max(5, R * 0.18);
           [blockBuildings, blockHouses, blockPlaza][mode](c, r, x0 + pad, y0 + pad, x1 - pad, y1 - pad);
         }
@@ -249,7 +242,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
           if (r.random() < 0.3) {
             c.globalAlpha = s.dark ? 0.18 : 0.2;
             c.fillStyle = s.colors[2 % s.colors.length];
-            c.beginPath(); c.arc(cx, cy, hs * (0.35 + r.random() * 0.2), 0, TAU); c.fill();
+            disc(c, cx, cy, hs * (0.35 + r.random() * 0.2));
             continue;
           }
           const w = hs * (0.8 + r.random() * 0.3), hh = hs * (0.6 + r.random() * 0.2);
@@ -452,7 +445,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
             ctx.globalAlpha = s.dark ? 0.7 : 0.75;
             for (const [dx, dy, hz] of [[-1, 1, 1], [1, -1, 1], [-1, -1, 0], [1, 1, 0]]) {
               ctx.fillStyle = cols[hz ? lh : lv];
-              ctx.beginPath(); ctx.arc(j.x + dx * h, j.y + dy * h, lr, 0, TAU); ctx.fill();
+              disc(ctx, j.x + dx * h, j.y + dy * h, lr);
             }
           }
         }
@@ -461,7 +454,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
           ctx.globalAlpha = s.dark ? 0.7 : 0.72;
           for (const w of walkers) {
             ctx.fillStyle = s.colors[w.col % s.colors.length];
-            ctx.beginPath(); ctx.arc(w.x, w.y, wr, 0, TAU); ctx.fill();
+            disc(ctx, w.x, w.y, wr);
           }
         }
       },
