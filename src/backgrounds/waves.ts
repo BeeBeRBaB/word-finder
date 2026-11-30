@@ -2,9 +2,7 @@
 // from a high horizon; the whole host ruled with stroked wave lines; a lower sea under a glinting moon.
 
 import { stage, TAU, clamp } from './stage.js';
-import { rgbOf, hash01, softDot, css } from './paint.js';
-
-export type Swell = {base:number, A:number, k:number, w:number, ph:number, c:number, depth:number, u:number, grad:CanvasGradient|string};
+import { rgbOf, hash01, softDot, css, disc } from './paint.js';
 
 export function start(host: HTMLElement, opts: import('./stage.js').StageOptions): () => void {
   return stage(host, opts, (s) => {
@@ -13,29 +11,41 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
     const rgb = s.colors.map(rgbOf);
     const dir = rng.random() < 0.5 ? 1 : -1;
     const seedPh = Array.from({ length: 64 }, () => rng.random() * TAU);
+    type Swell = ReturnType<typeof swellAt>;
     let swells: Swell[] = [];
     let horizon = 0, moonX = 0, moonY = 0, moonR = 0;
     const moon = softDot(s.colors[0], 64, [[0, 0.8], [0.35, 0.3], [1, 0]]);
     // Sample buffers, reused every frame.
-    let xs = new Float32Array(0), ys = new Float32Array(0), cr = new Float32Array(0);
+    let xs = new Float32Array(0), ys = xs, cr = xs;
+
+    /** Swell i of n, far to near; its depth and fill come once all are placed. */
+    function swellAt(i: number, n: number, m: number) {
+      const u = i / (n - 1);   // 0 far .. 1 near
+      const base = layout === 1 ? (i + 0.7) * s.H / n : horizon + (s.H * 1.02 - horizon) * Math.pow((i + 1) / n, 1.3);
+      const A = layout === 1 ? clamp(s.H / n * 0.32, 5, 16) : m * (0.006 + 0.03 * Math.pow(u, 1.4));
+      const L = layout === 1 ? m * (0.42 + 0.12 * Math.sin(i * 1.7)) : m * (0.18 + 0.5 * u);
+      // A near swell is longer and slower to cycle, so it travels faster, as deep water does.
+      const w = TAU / (layout === 1 ? 8 : 6 + 5 * u);
+      const ph = layout === 1 ? i * 0.9 + seedPh[i % 64] * 0.3 : seedPh[i % 64];
+      return { base, A, k: TAU / L, w, ph, c: i % rgb.length, u, depth: 0, grad: '' as CanvasGradient | string };
+    }
 
     let px = 0, py = 0, pc = 0;
     /** Sets px, py to the surface point that rests at x0, and pc to its crest-ness (1 at a crest). */
     function at(v: Swell, x0: number, t: number) {
-      const Q = 0.75;   // steepness: 1 would make the crests cusps
       const th = v.k * x0 * dir - v.w * t + v.ph;
       pc = Math.cos(th);
-      px = x0 - dir * (Q / v.k) * Math.sin(th);
+      // Steepness 0.75: 1 would make the crests cusps.
+      px = x0 - dir * (0.75 / v.k) * Math.sin(th);
       py = v.base - v.A * pc
         - v.A * 0.32 * Math.sin(v.k * 1.63 * x0 * dir - v.w * 1.28 * t + v.ph * 2.1)
         - v.A * 0.45 * Math.sin(v.k * 0.57 * x0 * dir - v.w * 0.75 * t + v.ph * 0.7);
     }
 
-    /** Fills xs, ys, cr with the swell's surface, from beyond the left edge to beyond the right
-     * (the crests lean, so a point can sit up to 0.75/k from where it rests).
-     * @returns the count of samples */
+    /** Fills xs, ys, cr with the swell's surface past both edges (a leaning crest's point can sit
+     * up to 0.75/k from where it rests). @returns the count of samples */
     function surface(v: Swell, t: number): number {
-      const o = Math.ceil(0.75 / v.k / STEP) + 1, n = Math.min(xs.length, Math.ceil(s.W / STEP) + 2 * o + 1);
+      const o = Math.ceil(0.75 / v.k / STEP) + 1, n = Math.ceil(s.W / STEP) + 2 * o + 1;
       for (let i = 0; i < n; i++) { at(v, (i - o) * STEP, t); xs[i] = px; ys[i] = py; cr[i] = pc; }
       return n;
     }
@@ -47,38 +57,19 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         horizon = layout === 2 ? s.H * 0.36 : layout === 0 ? s.H * 0.08 : 0;
         moonR = clamp(m * 0.06, 22, 60);
         moonX = s.W * 0.68; moonY = horizon * 0.48;
-        swells = [];
-        for (let i = 0; i < n; i++) {
-          const u = n > 1 ? i / (n - 1) : 1;   // 0 far .. 1 near
-          let base, A, L;
-          if (layout === 1) {
-            base = (i + 0.7) * s.H / n;
-            A = clamp(s.H / n * 0.32, 5, 16);
-            L = m * (0.42 + 0.12 * Math.sin(i * 1.7));
-          } else {
-            base = horizon + (s.H * 1.02 - horizon) * Math.pow((i + 1) / n, 1.3);
-            A = m * (0.006 + 0.03 * Math.pow(u, 1.4));
-            L = m * (0.18 + 0.5 * u);
-          }
-          const k = TAU / L;
-          // A near swell is longer and slower to cycle, so it travels faster, as deep water does.
-          const w = TAU / (layout === 1 ? 8 : 6 + 5 * u);
-          const ph = layout === 1 ? i * 0.9 + seedPh[i % 64] * 0.3 : seedPh[i % 64];
-          swells.push({ base, A, k, w, ph, c: i % rgb.length, u, depth: 0, grad: '' });
-        }
+        swells = Array.from({ length: n }, (_, i) => swellAt(i, n, m));
         // Each band fades out a little below the next one, so the alpha never piles up.
-        for (let i = 0; i < swells.length; i++) {
-          const v = swells[i];
-          const next = i + 1 < swells.length ? swells[i + 1].base : s.H + 40;
-          v.depth = Math.max(20, (next - v.base) * 1.6 + v.A);
-          if (layout === 1) { v.grad = ''; continue; }
+        swells.forEach((v, i) => {
+          v.depth = Math.max(20, ((swells[i + 1]?.base ?? s.H + 40) - v.base) * 1.6 + v.A);
+          if (layout === 1) return;
           const g = s.ctx.createLinearGradient(0, v.base - v.A * 1.7, 0, v.base + v.depth);
           const a = (s.dark ? 0.2 : 0.24) + v.u * 0.12;
-          for (const [o, f] of [[0, 1], [0.35, 0.7], [1, 0]]) g.addColorStop(o, rgba(rgb[v.c], a * f));
+          for (const [o, f] of [[0, 1], [0.35, 0.7], [1, 0]])
+            g.addColorStop(o, `rgba(${rgb[v.c]},${(a * f).toFixed(3)})`);
           v.grad = g;
-        }
+        });
         const n2 = Math.ceil(s.W / STEP) + 2 * Math.ceil(0.75 / Math.min(...swells.map((v) => v.k)) / STEP) + 6;
-        if (xs.length !== n2) { xs = new Float32Array(n2); ys = new Float32Array(n2); cr = new Float32Array(n2); }
+        [xs, ys, cr] = Array.from({ length: 3 }, () => new Float32Array(n2));
       },
       step() {},
       draw() {
@@ -91,12 +82,17 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
           ctx.globalCompositeOperation = 'source-over';
           ctx.globalAlpha = s.dark ? 0.38 : 0.42;
           ctx.fillStyle = s.colors[0];
-          ctx.beginPath(); ctx.arc(moonX, moonY, moonR, 0, TAU); ctx.fill();
+          disc(ctx, moonX, moonY, moonR);
           ctx.globalAlpha = 0.18;
           ctx.fillRect(0, horizon - 1, s.W, 1.5);
         }
         ctx.lineJoin = 'round'; ctx.lineCap = 'round';
-        const line = (n: number) => { ctx.beginPath(); ctx.moveTo(xs[0], ys[0]); for (let i = 1; i < n; i++) ctx.lineTo(xs[i], ys[i]); };
+        /** Starts a path along the first n samples. */
+        const line = (n: number) => {
+          ctx.beginPath();
+          ctx.moveTo(xs[0], ys[0]);
+          for (let i = 1; i < n; i++) ctx.lineTo(xs[i], ys[i]);
+        };
         for (const v of swells) {
           const n = surface(v, t);
           if (v.grad) {
@@ -126,8 +122,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
           ctx.fillStyle = ctx.strokeStyle;
           ctx.globalAlpha = s.dark ? 0.4 : 0.45;
           ctx.beginPath();
-          const r = 0.8 + v.u * 1.3;
-          const th0 = -v.w * t + v.ph, span = v.k * (s.W + 2 * STEP);
+          const r = 0.8 + v.u * 1.3, th0 = -v.w * t + v.ph, span = v.k * (s.W + 2 * STEP);
           const lo = Math.min(th0 - v.k * STEP, th0 + dir * span), hi = Math.max(th0 - v.k * STEP, th0 + dir * span);
           for (let m = Math.floor(lo / TAU); m <= Math.ceil(hi / TAU) + 1; m++) {
             for (let j = 0; j < 5; j++) {
@@ -140,14 +135,12 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
           ctx.fill();
           if (layout === 2) glint(v, n);
         }
-        ctx.globalAlpha = 1;
       },
     };
 
     /** The moon's path on the water: dashes under it on this swell's surface that shimmer slowly. */
     function glint(v: Swell, n: number) {
-      const { ctx } = s;
-      const half = moonR * (0.8 + v.u * 2.2);
+      const { ctx } = s, half = moonR * (0.8 + v.u * 2.2), len = 3 + v.u * 9;
       if (s.dark) ctx.globalCompositeOperation = 'lighter';
       ctx.strokeStyle = s.colors[0];
       ctx.lineWidth = 1.5 + v.u * 1.5;
@@ -157,12 +150,9 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         // About a third of a second per cycle at the fastest: a slow glitter, never a flash.
         const sh = 0.5 + 0.5 * Math.sin(s.t * (0.6 + (i % 5) * 0.12) + i * 1.3 + v.ph);
         ctx.globalAlpha = (0.12 + 0.4 * sh) * (1 - Math.abs(dx) / half);
-        const len = 3 + v.u * 9;
         ctx.beginPath(); ctx.moveTo(xs[i] - len, ys[i] + 1); ctx.lineTo(xs[i] + len, ys[i] + 1); ctx.stroke();
       }
       ctx.globalCompositeOperation = 'source-over';
     }
   });
 }
-
-function rgba(c: number[], a: number): string { return `rgba(${c[0]},${c[1]},${c[2]},${a.toFixed(3)})`; }

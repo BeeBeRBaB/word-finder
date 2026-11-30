@@ -4,26 +4,22 @@
 import { stage, TAU, clamp } from './stage.js';
 import { roundRect } from './paint.js';
 
-/** Centre x, y and angle a (CSS px, radians), half-length h, colour c; fx, fy, px, py, f, sp are
- * its own path's frequencies, phases and turn rate. */
-export type Magnet = {x:number, y:number, a:number, h:number, c:number, fx:number, fy:number, px:number, py:number, f:number, sp:number};
-
 const BUCKETS = 3;     // alpha steps, by how strongly a filing is held
 
 export function start(host: HTMLElement, opts: import('./stage.js').StageOptions): () => void {
   return stage(host, opts, (s) => {
     const { rng, layout } = s;
     const nc = s.colors.length;
-    let mags: Magnet[] = [];
+    let mags: ReturnType<typeof magnet>[] = [];
     let n = 0;
-    // Per filing: position, length, rest direction and current direction, the last two as
-    // doubled-angle unit vectors so a filing (which has no head) never turns more than 90deg.
-    let fx = new Float32Array(0), fy = new Float32Array(0), fl = new Float32Array(0);
-    let rc = new Float32Array(0), rs = new Float32Array(0), cc = new Float32Array(0), cs = new Float32Array(0);
-    let hold = new Float32Array(0), owner = new Uint8Array(0);
-    let laid = false;
+    // Per filing: position, length, rest direction and current direction (the last two as doubled-angle
+    // unit vectors, so a filing, which has no head, never turns more than 90deg), hold and owner.
+    let fx = new Float32Array(0), fy = fx, fl = fx, rc = fx, rs = fx, cc = fx, cs = fx, hold = fx;
+    let owner = new Uint8Array(0);
 
-    const magnet = (i: number): Magnet => ({ x: 0, y: 0, a: rng.random() * TAU, h: 0, c: i % nc,
+    /** Centre x, y and angle a (CSS px, radians), half-length h, colour c; fx, fy, px, py, f, sp are
+     * its own path's frequencies, phases and turn rate. */
+    const magnet = (i: number) => ({ x: 0, y: 0, a: rng.random() * TAU, h: 0, c: i % nc,
       fx: 0.018 + rng.random() * 0.02, fy: 0.014 + rng.random() * 0.02,
       px: rng.random() * TAU, py: rng.random() * TAU, f: 0.03 + rng.random() * 0.04,
       sp: rng.sign() * (0.06 + rng.random() * 0.06) });
@@ -59,8 +55,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         const dx = Math.cos(m.a) * m.h, dy = Math.sin(m.a) * m.h;
         poles.push(m.x + dx, m.y + dy, 1, m.x - dx, m.y - dy, -1);
       }
-      const np = poles.length / 3;
-      const soft = mags[0].h * mags[0].h * 0.08, scale = mags[0].h;
+      const np = poles.length / 3, soft = mags[0].h * mags[0].h * 0.08, scale = mags[0].h;
       for (let i = 0; i < n; i++) {
         let ex = 0, ey = 0, best = 0, who = 0;
         for (let j = 0; j < np; j++) {
@@ -87,9 +82,8 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         const sp = Math.max(clamp(Math.min(s.W, s.H) * 0.028, 11, 18), Math.sqrt(area / 2400));
         const cols = Math.ceil(s.W / sp) + 1, rows = Math.ceil(s.H / sp) + 1;
         n = cols * rows;
-        fx = new Float32Array(n); fy = new Float32Array(n); fl = new Float32Array(n);
-        rc = new Float32Array(n); rs = new Float32Array(n); cc = new Float32Array(n); cs = new Float32Array(n);
-        hold = new Float32Array(n); owner = new Uint8Array(n);
+        [fx, fy, fl, rc, rs, cc, cs, hold] = Array.from({ length: 8 }, () => new Float32Array(n));
+        owner = new Uint8Array(n);
         for (let r = 0, i = 0; r < rows; r++) {
           for (let q = 0; q < cols; q++, i++) {
             fx[i] = (q + (rng.random() - 0.5) * 0.9) * sp;
@@ -99,15 +93,15 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
             rc[i] = cc[i] = Math.cos(b); rs[i] = cs[i] = Math.sin(b);
           }
         }
-        const m0 = Math.min(s.W, s.H);
+        const fresh = !mags.length;
         const count = layout === 0 ? 2 : layout === 1 ? 3 : clamp(Math.round(area / 260000), 3, 5);
         while (mags.length < count) mags.push(magnet(mags.length));
         mags.length = count;
-        for (const m of mags) m.h = clamp(m0 * (layout === 2 ? 0.06 : 0.085), layout === 2 ? 20 : 26, layout === 2 ? 52 : 76);
+        const m0 = Math.min(s.W, s.H), small = layout === 2;
+        for (const m of mags) m.h = clamp(m0 * (small ? 0.06 : 0.085), small ? 20 : 26, small ? 52 : 76);
         move();
-        // Settled at once on a fresh field, so the first picture already shows the pattern.
-        align(1);
-        if (!laid) { laid = true; for (let i = 0; i < 4; i++) align(1); }
+        // Settled at once, the first time well settled, so the first picture already shows the pattern.
+        for (let i = 0; i < (fresh ? 5 : 1); i++) align(1);
       },
       step(dt) {
         move();
@@ -115,13 +109,11 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       },
       draw() {
         const { ctx } = s;
-        ctx.lineCap = 'butt';
         ctx.lineWidth = 1.8;
         const alpha = s.dark ? [0.2, 0.34, 0.52] : [0.22, 0.36, 0.55];
         for (let c = 0; c < nc; c++) {
           for (let b = 0; b < BUCKETS; b++) {
             ctx.beginPath();
-            let any = false;
             for (let i = 0; i < n; i++) {
               if (owner[i] !== c || Math.min(BUCKETS - 1, Math.floor(hold[i] * BUCKETS)) !== b) continue;
               // Half of the doubled angle: the filing's own direction.
@@ -129,9 +121,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
               const hy = (cs[i] < 0 ? -1 : 1) * Math.sqrt(Math.max(0, 1 - cc[i]) / 2) * fl[i] / 2;
               ctx.moveTo(fx[i] - hx, fy[i] - hy);
               ctx.lineTo(fx[i] + hx, fy[i] + hy);
-              any = true;
             }
-            if (!any) continue;
             ctx.globalAlpha = alpha[b];
             ctx.strokeStyle = s.colors[c];
             ctx.stroke();
@@ -153,9 +143,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
           half(s.dark ? 0.5 : 0.55, s.colors[m.c], 0);
           half(s.dark ? 0.3 : 0.35, s.ink, -L);
           ctx.restore();
-
         }
-        ctx.globalAlpha = 1;
       },
     };
   });

@@ -3,12 +3,6 @@
 
 import { stage, TAU, clamp } from './stage.js';
 
-/** a graticule, in CSS px, and its division size */
-export type Screen = {x:number, y:number, w:number, h:number, div:number};
-/** A Lissajous on screen scr: ratio a:b (pa:pb the one fading out, over fade 1 .. 0), phase d
- * drifting at dv rad/s, beam speed run (loops per second), colour c. */
-export type Scope = {scr:Screen, a:number, b:number, pa:number, pb:number, fade:number, d:number, dv:number, run:number, c:number};
-
 const RATIOS = [[1, 2], [2, 3], [3, 4], [1, 3], [3, 5], [2, 5], [4, 5], [5, 6]];
 const SEGS = 10;      // fade steps along the beam's tail
 const HOLD = 22;      // seconds a ratio is held before the next fades in
@@ -17,20 +11,22 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
   return stage(host, opts, (s) => {
     const { rng, layout } = s;
     const nc = s.colors.length;
-    let scopes: Scope[] = [];
-    let screens: Screen[] = [];
+    type Screen = ReturnType<typeof screen>;
+    let scopes: ReturnType<typeof scope>[] = [], screens: Screen[] = [];
     let swap = HOLD * (0.3 + 0.5 * rng.random());
     const c0 = rng.int(nc);
     const wav = [rng.random() * TAU, rng.random() * TAU, rng.random() * TAU];
 
-    /** A graticule filling x, y, w, h with square divisions near `div`. */
-    function screen(x: number, y: number, w: number, h: number, div: number): Screen {
+    /** A graticule filling x, y, w, h with square divisions near `div`, in CSS px. */
+    function screen(x: number, y: number, w: number, h: number, div: number) {
       const nx = Math.max(2, Math.round(w / div / 2) * 2), ny = Math.max(2, Math.round(h / div / 2) * 2);
       const d = Math.min(w / nx, h / ny);
       return { x: x + (w - nx * d) / 2, y: y + (h - ny * d) / 2, w: nx * d, h: ny * d, div: d };
     }
 
-    function scope(scr: Screen, c: number): Scope {
+    /** A Lissajous on screen scr: ratio a:b (pa:pb the one fading out, over fade 1 .. 0), phase d
+     * drifting at dv rad/s, beam speed run (loops per second), colour c. */
+    function scope(scr: Screen, c: number) {
       const [a, b] = RATIOS[rng.int(RATIOS.length)];
       return { scr, a, b, pa: a, pb: b, fade: 1, d: rng.random() * TAU, dv: (0.12 + rng.random() * 0.12) * rng.sign(),
         run: 0.22 + rng.random() * 0.12, c };
@@ -48,8 +44,8 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         const lvl = (1 - k / SEGS) ** 2;
         ctx.beginPath();
         for (let i = i0; i <= i1; i++) {
-          const j = ((i % n) + n) % n;
-          if (i === i0 || (!closed && j === 0)) ctx.moveTo(pts[j * 2], pts[j * 2 + 1]); else ctx.lineTo(pts[j * 2], pts[j * 2 + 1]);
+          const j = ((i % n) + n) % n, x = pts[j * 2], y = pts[j * 2 + 1];
+          if (i === i0 || (!closed && j === 0)) ctx.moveTo(x, y); else ctx.lineTo(x, y);
         }
         ctx.lineWidth = glowW;
         ctx.globalAlpha = alpha * (s.dark ? 0.07 + 0.12 * lvl : 0.05 + 0.08 * lvl);
@@ -75,26 +71,20 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
 
     return {
       lay() {
-        const { W, H } = s, m = Math.min(W, H);
-        const div = clamp(m / 7, 48, 120);
-        const old = scopes;
-        scopes = [];
+        const { W, H } = s, m = Math.min(W, H), div = clamp(m / 7, 48, 120);
         if (layout === 2) {
           const n = clamp(Math.round(W * H / 220000), 2, 6);
           const cols = clamp(Math.round(Math.sqrt(n * W / H)), 1, n), rows = Math.ceil(n / cols);
           const cw = W / cols, ch = H / rows, pad = Math.min(cw, ch) * 0.1;
-          screens = [];
-          for (let k = 0; k < cols * rows; k++) {
-            const scr = screen((k % cols) * cw + pad, Math.floor(k / cols) * ch + pad, cw - pad * 2, ch - pad * 2, div * 0.6);
-            screens.push(scr);
-            const o = old[k];
-            scopes.push(o ? { ...o, scr } : scope(scr, (c0 + k) % nc));
-          }
+          screens = Array.from({ length: cols * rows }, (_, k) =>
+            screen((k % cols) * cw + pad, Math.floor(k / cols) * ch + pad, cw - pad * 2, ch - pad * 2, div * 0.6));
         } else {
           const e = clamp(m * 0.05, 12, 48);
           screens = [screen(e, e, W - e * 2, H - e * 2, div)];
-          if (layout === 0) scopes = [old[0] ? { ...old[0], scr: screens[0] } : scope(screens[0], c0)];
         }
+        // A figure per screen (none on the time base), those there were kept as they were.
+        const old = scopes;
+        scopes = layout === 1 ? [] : screens.map((scr, k) => old[k] ? { ...old[k], scr } : scope(scr, (c0 + k) % nc));
       },
       step(dt) {
         swap -= dt;
@@ -108,26 +98,27 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
           const sc = scopes[rng.int(scopes.length)];
           let r = RATIOS[rng.int(RATIOS.length)];
           if (r[0] === sc.a && r[1] === sc.b) r = RATIOS[(RATIOS.indexOf(r) + 1) % RATIOS.length];
-          sc.pa = sc.a; sc.pb = sc.b; sc.a = r[0]; sc.b = r[1]; sc.fade = 0;
+          Object.assign(sc, { pa: sc.a, pb: sc.b, a: r[0], b: r[1], fade: 0 });
         }
       },
       draw() {
         const { ctx } = s;
         // Graticules: divisions, then centre axes with small ticks, then a bezel round each.
+        /** Lines across g every `step`: upright ones from y0 to y1, level ones from x0 to x1. */
+        const rule = (g: Screen, step: number, x0: number, x1: number, y0: number, y1: number) => {
+          for (let x = g.x; x <= g.x + g.w + 0.5; x += step) { ctx.moveTo(x, y0); ctx.lineTo(x, y1); }
+          for (let y = g.y; y <= g.y + g.h + 0.5; y += step) { ctx.moveTo(x0, y); ctx.lineTo(x1, y); }
+        };
         ctx.strokeStyle = s.ink;
         ctx.lineWidth = 1;
         ctx.beginPath();
-        for (const g of screens) {
-          for (let x = g.x; x <= g.x + g.w + 0.5; x += g.div) { ctx.moveTo(x, g.y); ctx.lineTo(x, g.y + g.h); }
-          for (let y = g.y; y <= g.y + g.h + 0.5; y += g.div) { ctx.moveTo(g.x, y); ctx.lineTo(g.x + g.w, y); }
-        }
+        for (const g of screens) rule(g, g.div, g.x, g.x + g.w, g.y, g.y + g.h);
         ctx.globalAlpha = s.dark ? 0.09 : 0.11;
         ctx.stroke();
         ctx.beginPath();
         for (const g of screens) {
           const cx = g.x + g.w / 2, cy = g.y + g.h / 2, t = g.div / 10;
-          for (let x = g.x; x <= g.x + g.w + 0.5; x += g.div / 5) { ctx.moveTo(x, cy - t); ctx.lineTo(x, cy + t); }
-          for (let y = g.y; y <= g.y + g.h + 0.5; y += g.div / 5) { ctx.moveTo(cx - t, y); ctx.lineTo(cx + t, y); }
+          rule(g, g.div / 5, cx - t, cx + t, cy - t, cy + t);
           ctx.rect(g.x, g.y, g.w, g.h);
         }
         ctx.globalAlpha = s.dark ? 0.16 : 0.2;
@@ -136,16 +127,17 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         ctx.lineJoin = 'round';
         if (layout === 1) {
           // Time base: each channel's waveform, the beam sweeping left to right.
-          const g = screens[0], n = clamp(Math.round(g.w / 4), 120, 480), ch = s.W * s.H > 500000 ? 3 : 2;
-          const head = Math.floor(((s.t * 0.16) % 1) * n);
+          const g = screens[0], n = clamp(Math.round(g.w / 4), 120, 480), ch = s.W * s.H > 500000 ? 3 : 2, t = s.t;
+          const head = Math.floor(((t * 0.16) % 1) * n);
           for (let k = 0; k < ch; k++) {
-            const pts = new Array(n * 2), mid = g.y + g.h * (k + 0.5) / ch, amp = g.h / ch * 0.32, t = s.t, p = wav[k];
+            const pts = new Array(n * 2), mid = g.y + g.h * (k + 0.5) / ch, amp = g.h / ch * 0.32, p = wav[k];
             for (let i = 0; i < n; i++) {
               const u = i / (n - 1), x = u * TAU;
               let v;
               if (k === 0) v = Math.sin(x * (3 + 0.8 * Math.sin(t * 0.05 + p)) + t * 0.4 + p);
               else if (k === 1) v = Math.sin(x * 9 + t * 0.9) * (0.55 + 0.45 * Math.sin(x * 1.5 - t * 0.3 + p));
-              else v = (Math.sin(x * 4 + t * 0.5 + p) + Math.sin(x * 12 + t * 1.5 + p * 3) / 3 + Math.sin(x * 20 + t * 2.5) / 5) * 0.8;
+              else v = (Math.sin(x * 4 + t * 0.5 + p) + Math.sin(x * 12 + t * 1.5 + p * 3) / 3
+                + Math.sin(x * 20 + t * 2.5) / 5) * 0.8;
               pts[i * 2] = g.x + u * g.w; pts[i * 2 + 1] = mid - v * amp;
             }
             trace(pts, head, false, s.colors[(c0 + k) % nc], 1);

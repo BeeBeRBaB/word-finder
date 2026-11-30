@@ -5,10 +5,6 @@ import { hostSize } from './frame-loop.js';
 import { iconBase, type IconOptions } from './icon-scene.js';
 import { clamp } from './stage.js';
 
-/** i, j is the lattice cell, jx, jy its jitter and f its edge, all in pitches; alpha its resting strength. */
-type Cell = {i:number, j:number, jx:number, jy:number, k:number, f:number, size:number,
-  cos:number, sin:number, alpha:number};
-
 const SPRITE = 80;   // largest drawn edge in CSS px
 const BIG = 70;      // largest resting edge, so a swollen or stretched icon stays within the sprite
 const SWELL = 0.12;  // extra size at a wave's crest
@@ -35,29 +31,32 @@ export function start(host: HTMLElement, opts: IconOptions): () => void {
   const hc = Math.cos(head), hs = Math.sin(head);
   const beat = 60 / (84 + rng.int(17)), bar0 = rng.int(8);
   const eq = layout === 1, s0 = seed | 0;
+  type Cell = ReturnType<typeof cell>;
   let cells: Cell[] = [];
   const lv: number[] = [];
   // pitch is the lattice spacing; v, D and P the wave's speed, reach and period; w its clock.
   let W = 0, H = 0, dpr = 1, t = 0, w = 0, pitch = 1, v = 1, D = 1, P = 1, half = 0;
 
   /** A cell's own icon, hero most often. */
-  const raw = (i: number, j: number): number => (n < 2 || hash(i, j, s0 ^ 7) < 0.3 ? 0 : 1 + Math.floor(hash(i, j, s0 ^ 8) * (n - 1)));
+  const raw = (i: number, j: number) =>
+    n < 2 || hash(i, j, s0 ^ 7) < 0.3 ? 0 : 1 + Math.floor(hash(i, j, s0 ^ 8) * (n - 1));
 
   /** Odd cells of the checkerboard steer clear of their four neighbours' icons, which are raw. */
   function pick(i: number, j: number): number {
     const k = raw(i, j);
     if (!((i + j) & 1) || n < 3) return k;
     const near = [raw(i - 1, j), raw(i + 1, j), raw(i, j - 1), raw(i, j + 1)];
-    for (const keep of [4, 2]) {
+    for (const keep of [4, 2])
       for (let c = 0; c < n; c++) if (!near.slice(0, keep).includes((k + c) % n)) return (k + c) % n;
-    }
     return k;
   }
 
-  function cell(i: number, j: number): Cell {
+  /** Lattice cell i, j: its jitter jx, jy and edge f in pitches, its icon k, its resting alpha. */
+  function cell(i: number, j: number) {
     const f = 0.3 + hash(i, j, s0 ^ 3) * 0.16, rot = (hash(i, j, s0 ^ 4) - 0.5) * (eq ? 10 : 24) * Math.PI / 180;
     return { i, j, jx: (hash(i, j, s0 ^ 1) - 0.5) * (eq ? 0.12 : 0.36), jy: (hash(i, j, s0 ^ 2) - 0.5) * 0.36,
-      k: pick(i, j), f, size: 0, cos: Math.cos(rot), sin: Math.sin(rot), alpha: 0.3 + (f - 0.3) * 1.1 };
+      k: pick(i, j), size: Math.max(28, Math.min(BIG, f * pitch)), cos: Math.cos(rot), sin: Math.sin(rot),
+      alpha: 0.3 + (f - 0.3) * 1.1 };
   }
 
   const cellX = (c: Cell): number => W / 2 + (c.i + 0.5 + c.jx) * pitch;
@@ -79,20 +78,16 @@ export function start(host: HTMLElement, opts: IconOptions): () => void {
     // bottom for the equaliser), so dragging an edge only adds or drops cells there.
     cells = [];
     for (let j = eq ? 0 : -ny; j < (eq ? 2 * ny : ny); j++) for (let i = -half; i < half; i++) {
-      const c = cell(i, j);
-      c.size = Math.max(28, Math.min(BIG, c.f * pitch));
-      const x = cellX(c), y = cellY(c), m = c.size * 0.3;
+      const c = cell(i, j), x = cellX(c), y = cellY(c), m = c.size * 0.3;
       if (x > -m && x < W + m && y > -m && y < H + m) cells.push(c);
     }
     cells.sort((a, b) => a.size - b.size);
-    if (layout === 0) {
-      const ox = ou * W, oy = ov * H;
-      D = Math.max(Math.hypot(ox, oy), Math.hypot(W - ox, oy), Math.hypot(ox, H - oy), Math.hypot(W - ox, H - oy));
-      v = clamp(D / 4.2, 110, 320); P = D / v + 2;
-    } else {
-      D = W * Math.abs(hc) + H * Math.abs(hs);
-      v = clamp(D / 3.4, 120, 380); P = D / v + 1.4;
-    }
+    // The ripple runs to the farthest corner; the other waves cross the host along their heading.
+    const ox = ou * W, oy = ov * H, rip = layout === 0;
+    D = rip ? Math.max(Math.hypot(ox, oy), Math.hypot(W - ox, oy), Math.hypot(ox, H - oy), Math.hypot(W - ox, H - oy))
+      : W * Math.abs(hc) + H * Math.abs(hs);
+    v = rip ? clamp(D / 4.2, 110, 320) : clamp(D / 3.4, 120, 380);
+    P = D / v + (rip ? 2 : 1.4);
     // Reduced motion freezes a wave part way across: the ripple's ring, a strong beat, a lub-dub.
     if (reduced) { w = (layout === 0 ? 0.38 : 0.2) * D / v; t = ((8 - bar0) % 8) * beat + 0.12; }
     w %= P;
@@ -100,13 +95,12 @@ export function start(host: HTMLElement, opts: IconOptions): () => void {
   }
 
   /** The ripple's swell: quick to rise, slow to settle. @param s seconds since the crest */
-  const swell = (s: number): number => (s < 0 ? Math.exp(-(s * s) / 0.06) : Math.exp(-(s * s) / 0.5));
+  const swell = (s: number) => (s < 0 ? Math.exp(-(s * s) / 0.06) : Math.exp(-(s * s) / 0.5));
   /** The heartbeat's lub and its softer dub. */
-  const lubdub = (s: number): number => Math.max(Math.exp(-(s * s) / 0.011), 0.62 * Math.exp(-((s - 0.3) ** 2) / 0.013));
+  const lubdub = (s: number) => Math.max(Math.exp(-(s * s) / 0.011), 0.62 * Math.exp(-((s - 0.3) ** 2) / 0.013));
 
-  /** One equaliser column's loudness: a beat kicks it to a new height that then falls away.
-   * Strong beats hit most columns and reach high, weak ones hit a few, low.
-   * @param i column @returns 0..1 of the host's height */
+  /** Column i's loudness, 0..1 of the host's height: a beat kicks it to a new height that then falls
+   * away. Strong beats hit most columns and reach high, weak ones hit a few, low. */
   function level(i: number): number {
     const b = Math.floor(t / beat), s = t - b * beat;
     let L = 0;
@@ -122,12 +116,6 @@ export function start(host: HTMLElement, opts: IconOptions): () => void {
     return L;
   }
 
-  /** @param dt seconds */
-  function step(dt: number): void {
-    t += dt;
-    w = (w + dt) % P;
-  }
-
   function draw(): void {
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.clearRect(0, 0, cv.width, cv.height);
@@ -141,9 +129,8 @@ export function start(host: HTMLElement, opts: IconOptions): () => void {
       if (layout === 0) {
         const d = Math.hypot(x - ox, y - oy);
         e = swell(w - d / v) * (1 - 0.3 * d / D);
-      } else if (layout === 2) {
-        e = lubdub(w - ((x - x0) * hc + (y - y0) * hs) / v);
-      } else {
+      } else if (layout === 2) e = lubdub(w - ((x - x0) * hc + (y - y0) * hs) / v);
+      else {
         // The column lights from the bottom up to its level, each lit icon stretched upright.
         e = clamp((lv[c.i + half] * H - (H - y)) / (0.45 * pitch) + 0.5, 0, 1);
         sx = 1 + 0.04 * e; sy = 1 + 0.15 * e;
@@ -153,14 +140,12 @@ export function start(host: HTMLElement, opts: IconOptions): () => void {
       ctx.globalAlpha = c.alpha + LIFT * e;
       ctx.drawImage(spr, -c.size / 2, -c.size / 2, c.size, c.size);
     }
-    ctx.setTransform(1, 0, 0, 1, 0, 0);
-    ctx.globalAlpha = 1;
   }
 
   resize();
   return kit.run(resize, (dt) => {
-    step(dt);
+    t += dt;
+    w = (w + dt) % P;
     draw();
   });
-
 }

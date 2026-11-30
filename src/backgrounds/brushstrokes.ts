@@ -3,27 +3,23 @@
 
 import { stage, TAU, clamp, byArea, smoothstep } from './stage.js';
 
-/** points along the spine with their normals and widths */
-export type Stroke = {xs:Float32Array, ys:Float32Array, nx:Float32Array, ny:Float32Array, w:Float32Array,
-  bristles:{v:number, end:number}[], at:number, sweep:number, hold:number, c:number,
-  cx:number, cy:number};
-
 const M = 40;      // points along a spine
 const FADE = 3;    // seconds a stroke takes to fade
 const BODY = 0.8;  // fraction of the stroke the solid paint reaches; bristles carry on past it
 
-const ease = (u: number): number => { const v = clamp(u, 0, 1); return smoothstep(v); };
+const ease = (u: number) => smoothstep(clamp(u, 0, 1));
 
 export function start(host: HTMLElement, opts: import('./stage.js').StageOptions): () => void {
   return stage(host, opts, (s) => {
     const { rng } = s;
-    const strokes: Stroke[] = [];
-    let band = 0, warmed = false, pw = 1, ph = 1;
+    type Stroke = ReturnType<typeof make>;
+    let strokes: Stroke[] = [];
+    // The host size the strokes were laid out at; 0 before the first lay.
+    let band = 0, pw = 0, ph = 0;
 
-    /** Turns a spine function into a stroke. */
-    function make(at: (u: number) => [number,number], width: number, t0: number): Stroke {
-      const xs = new Float32Array(M), ys = new Float32Array(M), nx = new Float32Array(M);
-      const ny = new Float32Array(M), w = new Float32Array(M);
+    /** Turns a spine function into a stroke: points along it with their normals and widths. */
+    function make(at: (u: number) => number[], width: number, t0: number) {
+      const [xs, ys, nx, ny, w] = Array.from({ length: 5 }, () => new Float32Array(M));
       const ph1 = rng.random() * TAU, ph2 = rng.random() * TAU;
       for (let i = 0; i < M; i++) {
         const u = i / (M - 1), [x, y] = at(u);
@@ -45,8 +41,8 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
     }
 
     /** A free spot, away from the strokes still showing. */
-    function spot(pad: number): [number,number] {
-      let best = ([s.W / 2, s.H / 2] as [number, number]), bestD = -1;
+    function spot(pad: number) {
+      let best = [s.W / 2, s.H / 2], bestD = -1;
       for (let j = 0; j < 10; j++) {
         const x = pad + rng.random() * Math.max(1, s.W - pad * 2), y = pad + rng.random() * Math.max(1, s.H - pad * 2);
         let d = Infinity;
@@ -57,7 +53,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
     }
 
     /** A new stroke of this variant, starting at t0. */
-    function next(t0: number): Stroke {
+    function next(t0: number) {
       const m = Math.min(s.W, s.H);
       if (s.layout === 1) {
         // A wash across the whole width, at the next of a few bands down the screen.
@@ -69,8 +65,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         const span = s.W * (0.75 + rng.random() * 0.35) * dir;
         const st = make((u) => [x0 + span * u, y0 + Math.sin(u * f * Math.PI + ph) * amp + u * amp * 0.5],
           clamp(s.H / bands * (0.55 + rng.random() * 0.3), 30, 130), t0);
-        st.sweep = clamp(Math.abs(span) / 600, 1.4, 3);
-        return st;
+        return Object.assign(st, { sweep: clamp(Math.abs(span) / 600, 1.4, 3) });
       }
       if (s.layout === 2) {
         // An ensō: most of a circle, closing anticlockwise or clockwise, lifted before it meets.
@@ -81,8 +76,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
           const a = a0 + dir * sweep * u, rr = r * (1 + 0.04 * Math.sin(u * 5 + wob));
           return [x + Math.cos(a) * rr, y + Math.sin(a) * rr];
         }, clamp(r * (0.22 + rng.random() * 0.1), 14, 60), t0);
-        st.cx = x; st.cy = y;
-        return st;
+        return Object.assign(st, { cx: x, cy: y });
       }
       const len = clamp(m * (0.35 + rng.random() * 0.35), 140, 620);
       const [x, y] = spot(len * 0.3), a = rng.random() * TAU, bend = (rng.random() - 0.5) * len * 0.7;
@@ -104,8 +98,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       if (fade <= 0) return;
       const col = s.colors[st.c];
       // The body: the outline up one side and back down the other, as far as the brush has got.
-      const reach = p * (M - 1), body = Math.min(reach, BODY * (M - 1));
-      const n = Math.floor(body);
+      const reach = p * (M - 1), n = Math.floor(Math.min(reach, BODY * (M - 1)));
       if (n >= 1) {
         ctx.beginPath();
         for (let i = 0; i <= n; i++) ctx.lineTo(st.xs[i] + st.nx[i] * st.w[i] / 2, st.ys[i] + st.ny[i] * st.w[i] / 2);
@@ -137,19 +130,14 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
 
     return {
       lay() {
-        if (warmed) {
-          // A resize keeps the strokes where they were in the frame; new ones take the new size.
-          const fx = s.W / pw, fy = s.H / ph;
-          for (const st of strokes) {
-            for (let i = 0; i < M; i++) { st.xs[i] *= fx; st.ys[i] *= fy; }
-            st.cx *= fx; st.cy *= fy;
-          }
-          pw = s.W; ph = s.H;
-          return;
+        // A resize keeps the strokes where they were in the frame; new ones take the new size.
+        const fx = s.W / pw, fy = s.H / ph, n = pw ? 0 : count();
+        for (const st of strokes) {
+          for (let i = 0; i < M; i++) { st.xs[i] *= fx; st.ys[i] *= fy; }
+          st.cx *= fx; st.cy *= fy;
         }
-        warmed = true; pw = s.W; ph = s.H;
-        // Begin with strokes at every stage, so the first frame is already a painting.
-        const n = count();
+        pw = s.W; ph = s.H;
+        // The first lay begins with strokes at every stage, so the first frame is already a painting.
         for (let i = 0; i < n; i++) {
           const st = next(0);
           st.at = s.t - (i / n) * (st.sweep + st.hold) - st.sweep * 0.9;
@@ -158,7 +146,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       },
       step() {
         const n = count();
-        for (let i = strokes.length - 1; i >= 0; i--) if (s.t - strokes[i].at > strokes[i].sweep + strokes[i].hold + FADE) strokes.splice(i, 1);
+        strokes = strokes.filter((st) => s.t - st.at <= st.sweep + st.hold + FADE);
         // Stagger new strokes a little, so they do not all start in the same frame.
         if (strokes.length < n && rng.random() < 0.05) strokes.push(next(s.t));
       },

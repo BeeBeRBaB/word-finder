@@ -4,13 +4,6 @@
 import { stage, TAU, clamp } from './stage.js';
 import { softDot } from './paint.js';
 
-/** Climbs from (x0, y0) to (x1, y1) in T seconds, then bursts as `kind` in colour c. */
-export type Rocket = {x0:number, y0:number, x1:number, y1:number, age:number, T:number, kind:number, c:number};
-/** Sparks as [x, y, vx, vy]; drag k (1/s), gravity g (px/s²), tail length in seconds of flight cut
- * into `segs` strokes of falling alpha, line width w. */
-export type Burst = {p:Float32Array, n:number, age:number, life:number, k:number, g:number, tail:number,
-  segs:number, w:number, c:number};
-
 /** Per kind: sparks per px of radius (or a count), drag, gravity, life, tail, tail strokes, width.
  * 0 peony, 1 chrysanthemum, 2 willow, 3 palm, 4 ring, 5 core. */
 const KIND = [
@@ -27,19 +20,19 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
     const { rng, layout } = s;
     const nc = s.colors.length;
     const dots = s.colors.map((c) => softDot(c, 16, [[0, 1], [0.45, 0.8], [1, 0]]));
-    const rockets: Rocket[] = [];
-    const bursts: Burst[] = [];
-    let wait = 0, warm = false;
+    const rockets: ReturnType<typeof rocket>[] = [];
+    let bursts: ReturnType<typeof burst>[] = [];
+    let wait = 0;
 
     /** Burst radius for this screen. */
     const size = (): number => clamp(Math.min(s.W, s.H) * 0.17, 55, 150);
     /** Seconds between launches: more sky, more fireworks. */
     const gap = (): number => 1 / clamp(s.W * s.H / 520000, 0.6, 1.6);
 
-    function fire(x0: number, x1: number, kind: number, c: number): void {
-      const y1 = s.H * (0.14 + rng.random() * 0.36);
-      rockets.push({ x0, y0: s.H + 8, x1, y1, age: 0, T: clamp(s.H / 620, 1.1, 1.9) * (0.9 + rng.random() * 0.2), kind, c });
-    }
+    /** Climbs from (x0, y0) to (x1, y1) in T seconds, then bursts as `kind` in colour c. */
+    const rocket = (x0: number, x1: number, kind: number, c: number) => ({ x0, y0: s.H + 8, x1,
+      y1: s.H * (0.14 + rng.random() * 0.36), age: 0, T: clamp(s.H / 620, 1.1, 1.9) * (0.9 + rng.random() * 0.2),
+      kind, c });
 
     function launch(): void {
       const c = rng.int(nc);
@@ -49,41 +42,35 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         const m = 5, first = rng.int(m - k + 1);
         for (let i = 0; i < k; i++) {
           const x0 = s.W * (0.1 + 0.8 * (first + i) / (m - 1));
-          fire(x0, x0 + (x0 - s.W / 2) * 0.25 + (rng.random() - 0.5) * 40, kind, (c + i) % nc);
+          rockets.push(rocket(x0, x0 + (x0 - s.W / 2) * 0.25 + (rng.random() - 0.5) * 40, kind, (c + i) % nc));
         }
         wait = gap() * k * (0.8 + rng.random() * 0.6);
         return;
       }
       const x0 = s.W * (0.12 + rng.random() * 0.76);
-      fire(x0, x0 + (rng.random() - 0.5) * s.W * 0.12, layout === 2 ? 4 : rng.int(2), c);
+      rockets.push(rocket(x0, x0 + (rng.random() - 0.5) * s.W * 0.12, layout === 2 ? 4 : rng.int(2), c));
       wait = gap() * (0.6 + rng.random() * 0.8);
     }
 
-    function burst(kind: number, x: number, y: number, c: number, R: number): void {
+    /** Sparks as p = [x, y, vx, vy]...; drag k (1/s), gravity g (px/s²), tail length in seconds of
+     * flight cut into `segs` strokes of falling alpha, line width w. */
+    function burst(kind: number, x: number, y: number, c: number, R: number) {
       const K = KIND[kind];
       const n = K.n < 0 ? -K.n + rng.int(5) : Math.round(clamp(R * K.n, 24, 90));
       const p = new Float32Array(n * 4);
       // Rings are a circle tilted away from the viewer, turned to a random angle.
       const tilt = rng.random() * TAU, flat = 0.22 + rng.random() * 0.5;
-      const ct = Math.cos(tilt), st = Math.sin(tilt);
-      const a0 = rng.random() * TAU;
+      const ct = Math.cos(tilt), st = Math.sin(tilt), a0 = rng.random() * TAU;
       for (let i = 0; i < n; i++) {
         const a = a0 + (i + (kind === 4 ? 0 : (rng.random() - 0.5) * 0.7)) / n * TAU;
         // Drag k stops a spark after v/k px, so speed = reach × k.
         const v = R * K.k * (kind === 4 || kind === 3 ? 0.95 + rng.random() * 0.05 : 0.72 + rng.random() * 0.28);
         let dx = Math.cos(a), dy = Math.sin(a);
-        if (kind === 4) { dy *= flat; const ex = dx * ct - dy * st; dy = dx * st + dy * ct; dx = ex; }
-        p[i * 4] = x; p[i * 4 + 1] = y; p[i * 4 + 2] = dx * v; p[i * 4 + 3] = dy * v - (kind === 3 ? R * 0.25 : 0);
+        if (kind === 4) [dx, dy] = [dx * ct - dy * flat * st, dx * st + dy * flat * ct];
+        p.set([x, y, dx * v, dy * v - (kind === 3 ? R * 0.25 : 0)], i * 4);
       }
-      const g = K.g * R / 110;
-      bursts.push({ p, n, age: 0, life: K.life * (0.9 + rng.random() * 0.2), k: K.k, g, tail: K.tail, segs: K.segs, w: K.w, c });
-    }
-
-    function explode(r: Rocket): void {
-      const R = size() * (0.75 + rng.random() * 0.5);
-      burst(r.kind, r.x1, r.y1, r.c, R);
-      // Half the peonies and every ring get a small core in another colour.
-      if (nc > 1 && (r.kind === 4 || (r.kind === 0 && rng.random() < 0.5))) burst(5, r.x1, r.y1, (r.c + 1 + rng.int(nc - 1)) % nc, R * 0.38);
+      return { p, n, age: 0, life: K.life * (0.9 + rng.random() * 0.2), k: K.k, g: K.g * R / 110, tail: K.tail,
+        segs: K.segs, w: K.w, c };
     }
 
     function step(dt: number): void {
@@ -92,12 +79,17 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       for (let i = rockets.length - 1; i >= 0; i--) {
         const r = rockets[i];
         r.age += dt;
-        if (r.age >= r.T) { explode(r); rockets.splice(i, 1); }
+        if (r.age < r.T) continue;
+        rockets.splice(i, 1);
+        const R = size() * (0.75 + rng.random() * 0.5);
+        bursts.push(burst(r.kind, r.x1, r.y1, r.c, R));
+        // Half the peonies and every ring get a small core in another colour.
+        if (nc > 1 && (r.kind === 4 || (r.kind === 0 && rng.random() < 0.5)))
+          bursts.push(burst(5, r.x1, r.y1, (r.c + 1 + rng.int(nc - 1)) % nc, R * 0.38));
       }
-      for (let i = bursts.length - 1; i >= 0; i--) {
-        const b = bursts[i];
+      bursts = bursts.filter((b) => b.age + dt < b.life);
+      for (const b of bursts) {
         b.age += dt;
-        if (b.age >= b.life) { bursts.splice(i, 1); continue; }
         const f = Math.exp(-b.k * dt), p = b.p, gv = b.g * dt;
         for (let j = 0; j < b.n * 4; j += 4) {
           p[j + 2] *= f;
@@ -108,17 +100,14 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       }
     }
 
+    // Run a few seconds before the first paint, so a still frame (reduced motion) has bursts in it.
+    for (let i = 0; i < 150; i++) step(1 / 30);
+
     return {
-      lay() {
-        // Run a few seconds on the first paint, so a still frame (reduced motion) has bursts in it.
-        if (warm) return;
-        warm = true;
-        for (let i = 0; i < 150; i++) step(1 / 30);
-      },
+      lay() {},
       step,
       draw() {
-        const { ctx } = s;
-        const base = s.dark ? 0.72 : 0.78;
+        const { ctx } = s, base = s.dark ? 0.72 : 0.78;
         if (s.dark) ctx.globalCompositeOperation = 'lighter';
         ctx.lineCap = 'round';
         for (const r of rockets) {
