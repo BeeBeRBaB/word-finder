@@ -1,8 +1,5 @@
-// Heart monitor: patient-monitor traces, heartbeat, pulse and breathing, drawn by a moving pen with
-// the older trace fading behind it. The seed picks the variant: a bedside monitor, three channels
-// swept left to right over the last sweep with heart rate, oxygen and breathing readouts beside
-// them; a paper rhythm strip, several leads inked by a fixed pen on gridded paper that feeds away
-// to the left; or a ward's wall of small monitors, each patient's heartbeat on its own rate.
+// Heart monitor: heartbeat, pulse and breathing traces fading behind a moving pen. Layouts: a
+// bedside monitor with readouts; a paper rhythm strip feeding left; a ward's wall of small monitors.
 
 import { stage, TAU, clamp } from './stage.js';
 import { roundRect, rgbOf, nearestHue } from './paint.js';
@@ -116,34 +113,30 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
           const x = pad + (i % cols) * (bw + gap), y = pad + Math.floor(i / cols) * (bh + gap);
           const p = patients[i];
           boxes.push([x, y, bw, bh]);
-          const t = trace(p, 0, s.colors[i % s.colors.length], x + bw * 0.05, y + bh * 0.32, bw * 0.9, bh * 0.56, `BED ${i + 1}`, () => String(p.shown), '');
-          traces.push(t);
+          traces.push(trace(p, 0, s.colors[i % s.colors.length], x + bw * 0.05, y + bh * 0.32, bw * 0.9, bh * 0.56, `BED ${i + 1}`, () => String(p.shown), ''));
         }
       }
     }
 
+    /** Steps the patients one column and samples every trace there, at the pen's pace. */
+    function column(): void {
+      live(colW / speed);
+      for (const t of traces) { t.buf[t.head] = sample(t); t.head = (t.head + 1) % t.n; }
+    }
+
     /** Writes the columns the pens have reached by now. */
     function write(dt: number): void {
-      const per = colW / speed;
-      acc += dt / per;
+      acc += dt / (colW / speed);
       let k = Math.floor(acc);
       acc -= k;
-      // Step the patients column by column so the waves are sampled at the pen's pace.
-      for (; k > 0; k--) {
-        live(per);
-        for (const t of traces) { t.buf[t.head] = sample(t); t.head = (t.head + 1) % t.n; }
-        scroll += colW;
-      }
+      for (; k > 0; k--) { column(); scroll += colW; }
     }
 
     /** Fills every trace's history, as if it had been running. */
     function warm(): void {
       const most = traces.reduce((a, t) => Math.max(a, t.n), 0);
       const lead = Math.floor(most * 0.6);
-      for (let i = 0; i < most + lead; i++) {
-        live(colW / speed);
-        for (const t of traces) { t.buf[t.head] = sample(t); t.head = (t.head + 1) % t.n; }
-      }
+      for (let i = 0; i < most + lead; i++) column();
     }
 
     /** Strokes trace t, newest bright, fading back to the oldest. */
