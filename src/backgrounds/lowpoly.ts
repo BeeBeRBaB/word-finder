@@ -1,8 +1,5 @@
-// Low poly: a mesh of flat triangles over the screen, each face shaded by how squarely it turns to
-// the light, so as the points move the facets catch it and dim. The seed picks the variant: a
-// loose irregular mesh whose points drift and bob on their own slow orbits; a regular mesh rolled
-// by long slow swells, like low-poly terrain, tinted by height; or a fixed cut-gem mesh with the
-// light circling slowly round it, a sheen travelling over the facets.
+// Low poly: flat triangles shaded by how squarely they face the light. Layouts: a loose drifting
+// mesh; low-poly terrain rolled by swells, tinted by height; a cut gem with the light circling it.
 
 import { stage, TAU, clamp } from './stage.js';
 
@@ -25,7 +22,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
     function build(): void {
       const m = Math.min(s.W, s.H);
       cell = clamp(m * (layout === 2 ? 0.17 : 0.135), 46, layout === 2 ? 190 : 160);
-      const tri = layout !== 0;           // the regular meshes are triangular lattices
+      const tri = layout !== 0, jit = tri ? 0.12 : 0.7;   // the regular meshes are triangular lattices
       const dy = tri ? cell * 0.866 : cell;
       cols = Math.ceil(s.W / cell) + 3; rows = Math.ceil(s.H / dy) + 3;
       np = cols * rows;
@@ -34,8 +31,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       for (let r = 0; r < rows; r++) {
         for (let c = 0; c < cols; c++) {
           const i = r * cols + c;
-          const jx = layout === 0 ? (rng.random() - 0.5) * 0.7 : (rng.random() - 0.5) * 0.12;
-          const jy = layout === 0 ? (rng.random() - 0.5) * 0.7 : (rng.random() - 0.5) * 0.12;
+          const jx = (rng.random() - 0.5) * jit, jy = (rng.random() - 0.5) * jit;
           hx[i] = (c - 1 + (tri && r % 2 ? 0.5 : 0) + jx) * cell;
           hy[i] = (r - 1 + jy) * dy;
           ph[i] = rng.random() * TAU; fq[i] = 0.35 + rng.random() * 0.4;
@@ -87,8 +83,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       lay() {
         build();
         move(s.t);
-        // Filling the whole screen with faces costs by the pixel, and flat faces lose little when
-        // the canvas is stretched, so the backing store is held to about 1.5 million pixels.
+        // Flat faces lose little when stretched, so the backing store is held to ~1.5 million pixels.
         const k = Math.min(1, Math.sqrt(1.5e6 / (s.cv.width * s.cv.height)));
         s.cv.width = Math.round(s.W * s.dpr * k); s.cv.height = Math.round(s.H * s.dpr * k);
       },

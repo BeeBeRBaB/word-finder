@@ -1,17 +1,14 @@
-// Molecules: ball-and-stick molecules (water, carbon dioxide, methane, ammonia, ethanol, a ring)
-// tumble slowly in 3D as they drift; two that meet hold together by a dotted bond for a while,
-// then part. The seed picks the variant: an assortment wandering every way; a slow current
-// across the page in three depths, near ones bigger and quicker; or loose atoms that wander,
-// snap together into small molecules and later break apart again.
+// Molecules: ball-and-stick molecules tumble and drift, pairs holding by dotted bonds a while.
+// Layouts: an assortment wandering; a current in three depths; loose atoms that bond and break.
 
 import { stage, TAU, clamp } from './stage.js';
+import { offscreen } from './paint.js';
 
 /** local position and element */
 export type Atom = {x:number, y:number, z:number, e:number};
 export type Shape = {atoms:Atom[], bonds:number[][]};
-/** Centre x, y and drift vx, vy (CSS px, px/s), scale sc px per unit; three turn angles and
- * rates; depth 0..1 (current layers); mate held by a dotted bond for hold s, bond its 0..1 grip;
- * cool s until it may bond again; px, py, pz the projected atoms. */
+/** sc px per bond length; ra..rc, wa..wc turn angles and rates; mate held by a dotted bond for hold s
+ * at grip bond 0..1, then cool s before the next; px, py, pz the projected atoms. */
 export type Mol = {x:number, y:number, vx:number, vy:number, sc:number, shape:Shape, ra:number, rb:number,
   rc:number, wa:number, wb:number, wc:number, depth:number, mate:Mol|null, hold:number, bond:number,
   cool:number, px:Float32Array, py:Float32Array, pz:Float32Array};
@@ -46,18 +43,9 @@ const SHAPES: Shape[] = [
 
 /** A six-carbon ring with a hydrogen on each. */
 function ring(): Shape {
-  const pts: number[][] = [], bonds = [];
-  for (let i = 0; i < 6; i++) {
-    const a = i * TAU / 6;
-    pts.push([Math.cos(a) * 1.1, Math.sin(a) * 1.1, 0, 1]);
-    bonds.push([i, (i + 1) % 6]);
-  }
-  for (let i = 0; i < 6; i++) {
-    const a = i * TAU / 6;
-    pts.push([Math.cos(a) * 2, Math.sin(a) * 2, 0, 0]);
-    bonds.push([i, i + 6]);
-  }
-  return shape(pts, bonds);
+  const six = <T>(f: (i: number, a: number) => T): T[] => Array.from({ length: 6 }, (_, i) => f(i, i * TAU / 6));
+  return shape([...six((_, a) => [Math.cos(a) * 1.1, Math.sin(a) * 1.1, 0, 1]), ...six((_, a) => [Math.cos(a) * 2, Math.sin(a) * 2, 0, 0])],
+    [...six((i) => [i, (i + 1) % 6]), ...six((i) => [i, i + 6])]);
 }
 
 export function start(host: HTMLElement, opts: import('./stage.js').StageOptions): () => void {
@@ -192,8 +180,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         l.a.vx -= dx / d * 6; l.a.vy -= dy / d * 6; l.b.vx += dx / d * 6; l.b.vy += dy / d * 6;
         return false;
       });
-      // Unbonded atoms keep apart, which opens a molecule out; ones with a bond to spare drift
-      // together and take hold when they touch.
+      // Atoms keep apart, opening a molecule out; ones with a bond to spare drift together and bond.
       for (let i = 0; i < free.length; i++) {
         const a = free[i];
         for (let j = i + 1; j < free.length; j++) {
@@ -322,9 +309,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
 
 /** A shaded ball with a soft highlight, as a sprite. */
 function sphere(color: string, dark: boolean): HTMLCanvasElement {
-  const c = document.createElement('canvas');
-  c.width = c.height = 64;
-  const g = c.getContext('2d');
+  const [c, g] = offscreen(64);
   if (!g) return c;
   g.fillStyle = color;
   g.beginPath(); g.arc(32, 32, 31, 0, TAU); g.fill();
