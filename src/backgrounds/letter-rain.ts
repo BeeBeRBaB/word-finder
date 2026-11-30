@@ -4,10 +4,6 @@
 import { stage, clamp, mix } from './stage.js';
 import { offscreen } from './paint.js';
 
-/** A column at x with letter size fs (CSS px); the head's row (fractional), speed in rows/s, trail
- * length in rows, colour, alpha scale for its depth, and the letter (0..25) held in each row. */
-export type Column = {x:number, fs:number, head:number, v:number, L:number, c:number, a:number, letters:Uint8Array};
-
 const S = 64;   // atlas cell in px
 const WORDS = ['FIND', 'SEEK', 'WORD', 'GRID', 'LETTER', 'SEARCH', 'PUZZLE', 'CLUE', 'SPELL', 'HIDDEN',
   'FOUND', 'QUEST', 'RIDDLE', 'ACROSS', 'DOWN', 'LOOK', 'SPOT', 'TRACE', 'MATCH', 'CIRCLE', 'SCAN', 'READ'];
@@ -16,10 +12,13 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
   return stage(host, opts, (s) => {
     const { rng, layout } = s;
     const atlas = s.colors.map(letters);
-    let cols: Column[] = [];
+    /** A column at x with letter size fs (CSS px); the head's row (fractional), speed in rows/s, trail
+     * length in rows, colour, alpha scale for its depth, and the letter (0..25) held in each row. */
+    const column = (p: ReturnType<typeof plan>[number]) => ({ ...p, head: 0, L: 0, c: 0, letters: new Uint8Array(0) });
+    let cols: ReturnType<typeof column>[] = [];
 
     /** Fills a column's rows with letters: random, or words with a gap after each. */
-    function fill(c: Column): void {
+    function fill(c: typeof cols[number]): void {
       const n = Math.ceil(s.H / c.fs) + 2;
       c.letters = new Uint8Array(n);
       if (layout === 2) {
@@ -34,7 +33,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
     }
 
     /** Sends a column back above the top. */
-    function launch(c: Column, anywhere: boolean): void {
+    function launch(c: typeof cols[number], anywhere: boolean): void {
       const n = c.letters.length;
       c.L = Math.round(mix(7, 18, rng.random()) * (layout === 2 ? 1.2 : 1));
       c.head = anywhere ? rng.random() * (n + c.L) : -rng.random() * n * 0.6;
@@ -42,36 +41,33 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
     }
 
     /** The column layout for this size: x, size, speed and depth alpha of each. */
-    function plan(): { x: number; fs: number; v: number; a: number; }[] {
-      const m = Math.min(s.W, s.H);
-      const base = clamp(m / 38, 13, 24);
-      const out: { x: number; fs: number; v: number; a: number; }[] = [];
+    function plan() {
+      const base = clamp(Math.min(s.W, s.H) / 38, 13, 24);
       if (layout === 1) {
         // Three depths, each its own scatter of columns, drawn far to near.
-        for (const [k, sc, v, a] of [[0, 0.62, 3.2, 0.5], [1, 0.85, 4.5, 0.72], [2, 1.15, 6, 1]]) {
+        return [[0, 0.62, 3.2, 0.5], [1, 0.85, 4.5, 0.72], [2, 1.15, 6, 1]].flatMap(([k, sc, v, a]) => {
           const fs = base * sc, n = Math.round(s.W / fs * (k === 2 ? 0.24 : 0.34));
-          for (let i = 0; i < n; i++) out.push({ x: rng.random() * (s.W - fs), fs, v: v * mix(0.8, 1.2, rng.random()), a });
-        }
-      } else if (layout === 2) {
-        const fs = base * 1.25, n = Math.floor(s.W / fs);
-        for (let i = 0; i < n; i++) if (rng.random() < 0.7) out.push({ x: i * fs, fs, v: mix(2.5, 4, rng.random()), a: 1 });
-      } else {
-        const gap = base * 1.2, n = Math.floor(s.W / gap);
-        for (let i = 0; i < n; i++) out.push({ x: i * gap + (s.W - n * gap + gap - base) / 2, fs: base, v: mix(3.5, 7, rng.random()), a: 1 });
+          return Array.from({ length: n }, () =>
+            ({ x: rng.random() * (s.W - fs), fs, v: v * mix(0.8, 1.2, rng.random()), a }));
+        });
       }
-      return out;
+      if (layout === 2) {
+        const fs = base * 1.25;
+        return Array.from({ length: Math.floor(s.W / fs) }, (_, i) => i)
+          .flatMap((i) => rng.random() < 0.7 ? [{ x: i * fs, fs, v: mix(2.5, 4, rng.random()), a: 1 }] : []);
+      }
+      const gap = base * 1.2, n = Math.floor(s.W / gap);
+      return Array.from({ length: n }, (_, i) =>
+        ({ x: i * gap + (s.W - n * gap + gap - base) / 2, fs: base, v: mix(3.5, 7, rng.random()), a: 1 }));
     }
 
     return {
       lay() {
-        const spec = plan();
         // Keep each existing column's motion and colour; only its place, size and letters follow the new size.
-        cols = spec.map((p, i) => {
-          const c = cols[i] ?? { x: 0, fs: 0, head: 0, v: 0, L: 0, c: 0, a: 1, letters: new Uint8Array(0) };
-          const fresh = !cols[i];
-          Object.assign(c, p);
+        cols = plan().map((p, i) => {
+          const old = cols[i], c = old ? Object.assign(old, p) : column(p);
           fill(c);
-          if (fresh) launch(c, true);
+          if (!old) launch(c, true);
           return c;
         });
       },
@@ -91,12 +87,9 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         const headA = s.dark ? 0.62 : 0.66, trailA = s.dark ? 0.4 : 0.44;
         for (const c of cols) {
           const img = atlas[c.c], top = Math.floor(c.head), fs = c.fs;
-          // The trail, snapped to rows, fading with distance from the head.
-          for (let k = 1; k <= c.L; k++) {
-            const r = top - k;
-            if (r < 0) break;
-            if (r >= c.letters.length) continue;
-            const ch = c.letters[r];
+          // The trail, snapped to the column's rows, fading with distance from the head.
+          for (let k = Math.max(1, top - c.letters.length + 1); k <= Math.min(c.L, top); k++) {
+            const r = top - k, ch = c.letters[r];
             if (ch > 25) continue;
             ctx.globalAlpha = trailA * c.a * (1 - k / (c.L + 1)) ** 1.4;
             ctx.drawImage(img, ch * S, 0, S, S, c.x, r * fs, fs, fs);
