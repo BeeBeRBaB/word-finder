@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { findWordInGrid, findAndDrag, dragCells, blockServiceWorker, openBoard, skipAhead, lazyChunk, DEV } from './helpers.js';
+import { findWordInGrid, findAndDrag, dragCells, blockServiceWorker, openBoard, skipAhead, winNext, lazyChunk, DEV } from './helpers.js';
 import { CATEGORIES } from '../../src/catalog.js';
 
 test('New game opens the picker, and Cancel leaves the board alone', async ({ page }) => {
@@ -162,11 +162,7 @@ test('Escape closes the picker', async ({ page }) => {
 // interrupted by a form.
 test('the win card deals a game without opening the picker', async ({ page }) => {
   await openBoard(page, '/?seed=1&subject=nature/birds');
-  for (const el of await page.locator('.w').all()) {
-    const w = (await el.textContent() as string).toUpperCase();
-    await dragCells(page, await findWordInGrid(page, w));
-  }
-  await expect(page.locator('#win')).toBeVisible();
+  await winNext(page);
   await page.locator('#winbtn').click();
   await expect(page.locator('#picker')).toBeHidden();
   await expect(page.locator('#win')).toBeHidden();

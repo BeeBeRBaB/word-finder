@@ -1,7 +1,8 @@
-import type { Page } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 import { readdirSync } from 'node:fs';
 import type { Selection } from '../../src/puzzle.js';
 import type { LazyGroup } from '../../src/lazy.js';
+import type { SaveData } from '../../src/storage.js';
 
 /** Waits for the board: the deal lands after `load`, so a navigation alone does not mean one. */
 const dealt = (page: Page): Promise<void> => page.locator('.cell').first().waitFor();
@@ -87,6 +88,38 @@ export async function findAndDrag(page: Page, word: string, drag: typeof dragCel
   throw new Error(`no run for ${word} registered as found — ${runs.length} tried`);
 }
 
+/** Put the board on screen back with every word but `left` already found, as a player who got
+ * that far would leave it, and return the words still hidden. The finds go into the save and the
+ * page reloads onto it at `/`, since a `?seed=` or `?subject=` URL deals over a save. A restored
+ * board is the board as dealt (a seeded deal and a restore both leave the coverage bag alone)
+ * and its finds count nothing: only a real find after it can be a solve.
+ *
+ * For tests about what follows a win rather than about finding words: a dozen real drags are
+ * most of a full solve's 12s. gameplay.spec.ts keeps the one solved by hand. */
+export async function leaveHidden(page: Page, left: number = 1): Promise<string[]> {
+  await dealt(page);
+  const hidden = await page.evaluate((left) => {
+    const key = 'wordfinder-save-v1';
+    const save = JSON.parse(localStorage.getItem(key) as string) as SaveData;
+    const placements = save.placements as NonNullable<SaveData['placements']>;
+    save.found = placements.slice(0, -left).map(({ word, x0, y0, dx, dy }) =>
+      ({ word, x0, y0, x1: x0 + dx * (word.length - 1), y1: y0 + dy * (word.length - 1) }));
+    localStorage.setItem(key, JSON.stringify(save));
+    return placements.slice(-left).map(p => p.word);
+  }, left);
+  await page.goto('/');
+  await dealt(page);
+  await expect(page.locator('.w.done')).toHaveCount(await page.locator('.w').count() - left);
+  return hidden;
+}
+
+/** Win the board on screen with one real find (see leaveHidden), and wait for the win card. */
+export async function winNext(page: Page): Promise<void> {
+  const [last] = await leaveHidden(page);
+  await findAndDrag(page, last);
+  await expect(page.locator('#win')).toBeVisible();
+}
+
 /** Same brute-force search, but only accepts a diagonally placed word. */
 export async function findDiagonalWord(page: Page): Promise<{ word: string; x0: number; y0: number; x1: number; y1: number; }> {
   await dealt(page);
@@ -113,6 +146,17 @@ export async function dragCells(page: Page, sel: Selection): Promise<void> {
   await page.mouse.move(a.x, a.y);
   await page.mouse.down();
   await page.mouse.move(b.x, b.y, { steps: 12 });
+  await page.mouse.up();
+}
+
+/** dragCells in one move: the same real pointer events, without the dozen steps between, each of
+ * which waits on a frame of the frosted board. For finds a test needs made rather than watched (a
+ * level played to its end, scored from real finds); gameplay.spec.ts drags the whole path. */
+export async function quickDrag(page: Page, sel: Selection): Promise<void> {
+  const a = await cellCentre(page, sel.x0, sel.y0), b = await cellCentre(page, sel.x1, sel.y1);
+  await page.mouse.move(a.x, a.y);
+  await page.mouse.down();
+  await page.mouse.move(b.x, b.y);
   await page.mouse.up();
 }
 
