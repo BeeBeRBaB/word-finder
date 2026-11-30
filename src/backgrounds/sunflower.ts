@@ -3,8 +3,6 @@
 
 import { stage, TAU, clamp, byArea, smoothstep } from './stage.js';
 
-export type Head = {x:number, y:number, R:number, n:number, c:number, t0:number, arms:number, col:number, petals:number, sway:number};
-
 const GOLD = Math.PI * (3 - Math.sqrt(5));  // the golden angle
 const SEED_T = 14;     // seconds a head takes to fill
 const PETAL_T = 2.5;   // seconds petals take to unfold
@@ -17,20 +15,22 @@ const ease = (u: number): number => smoothstep(clamp(u, 0, 1));
 
 export function start(host: HTMLElement, opts: import('./stage.js').StageOptions): () => void {
   return stage(host, opts, (s) => {
-    const { rng } = s;
+    const { rng, layout, ctx } = s;
     const nc = s.colors.length;
-    let heads: Head[] = [];
-    let warmed = false, pw = 1, ph = 1, lead = 0;
+    let pw = 0, ph = 1;   // the host size at the last lay (0: none yet)
 
-    function head(x: number, y: number, R: number, t0: number): Head {
+    function head(x: number, y: number, R: number, t0: number) {
       const n = clamp(Math.round((R / 8.5) ** 2), 160, 620);
       // The spiral family that shows at the rim: 21 arms in three colours or 34 in two.
       const arms = n < 350 ? 21 : 34;
-      return { x, y, R, n, c: rng.int(nc), t0, arms, col: arms === 21 ? 3 : 2, petals: rng.random() < 0.5 ? 21 : 34, sway: rng.random() * TAU };
+      return { x, y, R, n, c: rng.int(nc), t0, arms, col: arms === 21 ? 3 : 2, petals: rng.random() < 0.5 ? 21 : 34,
+        sway: rng.random() * TAU };
     }
+    type Head = ReturnType<typeof head>;
+    const heads: Head[] = [];
 
-    /** A flower on a stem at a free spot. */
-    function scatter(t0: number): Head {
+    /** A flower on a stem at a spot free of the others (but `gone`). */
+    function scatter(t0: number, gone?: Head): Head {
       const m = Math.min(s.W, s.H);
       const R = clamp(m * (0.12 + rng.random() * 0.08), 46, 170);
       let best = { x: s.W / 2, y: s.H / 2 }, bestD = -Infinity;
@@ -38,7 +38,9 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         const x = R * 1.2 + rng.random() * Math.max(1, s.W - R * 2.4);
         const y = R * 1.3 + rng.random() * Math.max(1, s.H * 0.72 - R * 1.3);
         let d = Infinity;
-        for (const o of heads) d = Math.min(d, Math.hypot(o.x - x, (o.y - y) * 1.6) - o.R * 1.5 - R * 1.5);
+        for (const o of heads) {
+          if (o !== gone) d = Math.min(d, Math.hypot(o.x - x, (o.y - y) * 1.6) - o.R * 1.5 - R * 1.5);
+        }
         if (d > bestD) { bestD = d; best = { x, y }; }
       }
       return head(best.x, best.y, R, t0);
@@ -47,7 +49,6 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
     /** Fills one head's seeds and petals. @param age seconds since t0
      * @param dx sway offset */
     function flower(h: Head, age: number, dx: number) {
-      const { ctx } = s;
       const fade = 1 - ease((age - (LIFE - FADE)) / FADE);
       if (fade <= 0) return;
       const sp = h.R / Math.sqrt(h.n), cx = h.x + dx, cy = h.y;
@@ -76,13 +77,12 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         }
       }
       // Seeds, one path a colour; each swells over its first second.
-      const born = (i: number) => SEED_T * (i / h.n) ** (1 / 1.15);
       for (let k = 0; k < h.col; k++) {
         ctx.beginPath();
         for (let i = k; i < shown; i++) {
           if (arm(h, i) !== k) continue;
           const r = sp * Math.sqrt(i + 0.5), a = i * GOLD;
-          const g = clamp((age - born(i)) / 0.9, 0, 1);
+          const g = clamp((age - SEED_T * (i / h.n) ** (1 / 1.15)) / 0.9, 0, 1);
           const d = sp * (0.3 + 0.14 * Math.min(1, i / 60)) * g;
           if (d < 0.4) continue;
           const x = cx + Math.cos(a) * r, y = cy + Math.sin(a) * r;
@@ -97,7 +97,6 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
 
     /** The endless head: seeds born at the centre push outward. */
     function flow(h: Head) {
-      const { ctx } = s;
       const born = (s.t + lead) * RATE, sp = h.R / Math.sqrt(h.n);
       const top = Math.floor(born);
       for (let k = 0; k < h.col; k++) {
@@ -128,55 +127,41 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       return (j * (h.arms === 21 ? 8 : 21)) % h.arms % h.col;
     }
 
-    /** @param t when new heads begin */
-    function place(t: number) {
-      if (s.layout === 0) {
-        heads = [head(s.W / 2, s.H / 2, clamp(Math.hypot(s.W, s.H) * 0.24, 120, 400), t)];
-      } else if (s.layout === 2) {
-        const h = head(s.W / 2, s.H / 2, Math.hypot(s.W, s.H) / 2 + 20, t);
-        h.n = byArea(s, 900, 400, 1500);
-        // Its rim shows 55 arms; neighbours differ by 21, its own inverse mod 55.
-        h.arms = 55; h.col = 5;
-        heads = [h];
-      } else {
-        const n = byArea(s, 200000, 2, 6);
-        heads = [];
-        for (let i = 0; i < n; i++) heads.push(scatter(t - (i / n) * LIFE));
-      }
+    if (layout === 0) heads.push(head(s.W / 2, s.H / 2, clamp(Math.hypot(s.W, s.H) * 0.24, 120, 400), s.t));
+    else if (layout === 2) {
+      // Its rim shows 55 arms; neighbours differ by 21, its own inverse mod 55.
+      heads.push({ ...head(s.W / 2, s.H / 2, Math.hypot(s.W, s.H) / 2 + 20, s.t), n: byArea(s, 900, 400, 1500),
+        arms: 55, col: 5 });
+    } else {
+      const n = byArea(s, 200000, 2, 6);
+      for (let i = 0; i < n; i++) heads.push(scatter(s.t - (i / n) * LIFE));
     }
+    // Start part-way, so the first frame already shows a head filling in.
+    for (const h of heads) h.t0 -= SEED_T * 0.75;
+    // The endless head starts already full.
+    const lead = layout === 2 ? heads[0].n / RATE : 0;
 
     return {
       lay() {
-        if (warmed) {
-          // A resize keeps each flower where it was in the frame.
-          for (const h of heads) { h.x = h.x * s.W / pw; h.y = h.y * s.H / ph; }
-          if (s.layout === 2 && heads[0]) heads[0].R = Math.hypot(s.W, s.H) / 2 + 20;
-        } else {
-          warmed = true;
-          place(s.t);
-          // Start part-way, so the first frame already shows a head filling in.
-          for (const h of heads) h.t0 -= SEED_T * 0.75;
-          // The endless head starts already full.
-          if (s.layout === 2) lead = heads[0].n / RATE;
-        }
+        // A resize keeps each flower where it was in the frame.
+        if (pw) for (const h of heads) { h.x = h.x * s.W / pw; h.y = h.y * s.H / ph; }
+        if (layout === 2) heads[0].R = Math.hypot(s.W, s.H) / 2 + 20;
         pw = s.W; ph = s.H;
       },
       step() {
-        if (s.layout === 2) return;
+        if (layout === 2) return;
         for (let i = 0; i < heads.length; i++) {
           const h = heads[i];
           if (s.t - h.t0 < LIFE) continue;
-          if (s.layout === 1) { heads.splice(i, 1); heads.splice(i, 0, scatter(s.t)); }
-          else heads[i] = head(h.x, h.y, h.R, s.t);
+          heads[i] = layout === 1 ? scatter(s.t, h) : head(h.x, h.y, h.R, s.t);
         }
       },
       draw() {
-        const { ctx } = s;
-        if (s.layout === 2) { flow(heads[0]); return; }
+        if (layout === 2) { flow(heads[0]); return; }
         for (const h of heads) {
           const age = s.t - h.t0;
           let dx = 0;
-          if (s.layout === 1) {
+          if (layout === 1) {
             // A stem down to the bottom edge with one leaf; the head sways on top of it.
             dx = Math.sin(s.t * 0.35 + h.sway) * h.R * 0.06;
             const fade = Math.min(ease(age / 2), 1 - ease((age - (LIFE - FADE)) / FADE));
