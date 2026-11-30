@@ -3,15 +3,11 @@
 
 import { stage, clamp } from './stage.js';
 
-export type Word = {x:number, y:number, across:boolean, text:string, num:number, c:number};
+/** Clue number num, colour c. */
+const word = (x: number, y: number, across: boolean, text: string, c: number) => ({ x, y, across, text, num: 0, c });
+type Word = ReturnType<typeof word>;
 /** a letter: its cell, its word, when it lands */
-export type Fill = {i:number, w:number, at:number};
-/** A puzzle over the region x, y, w, h; its gw x gh grid of char codes (0 empty) at ox, oy inside.
- * starts[k] is when order[k] begins; letters before `done`, boxes of the first `boxed` words, are on `layer`. */
-export type Puzzle = {x:number, y:number, w:number, h:number, cell:number, ox:number, oy:number, gw:number,
-  gh:number, grid:Uint8Array, words:Word[], order:number[], seq:Fill[], starts:number[], clock:number,
-  end:number, done:number, boxed:number, layer:HTMLCanvasElement,
-  lg:CanvasRenderingContext2D};
+type Fill = Record<'i' | 'w' | 'at', number>;
 
 const POOL = ('APPLE RIVER STONE CLOUD LIGHT MUSIC OCEAN PAPER GARDEN PLANET ORANGE PUZZLE LETTER '
   + 'WORD GRID CLUE ACROSS DOWN ANSWER PENCIL ERASER SEARCH FIND HIDDEN QUIET BRIGHT SUMMER WINTER '
@@ -37,14 +33,15 @@ const FADE = 2.2;   // then fades over this long
 
 export function start(host: HTMLElement, opts: import('./stage.js').StageOptions): () => void {
   return stage(host, opts, (s) => {
-    const { rng, layout } = s;
+    const { rng, layout, ctx } = s;
+    type Puzzle = ReturnType<typeof puzzle>;
     let puzzles: Puzzle[] = [];
     const LETTER = s.dark ? 0.52 : 0.6;
     const font = (px: number) => `600 ${Math.round(px)}px 'Space Grotesk',system-ui,sans-serif`;
 
     /** Words on a gw x gh grid, each crossing what is there, never touching it side on, leaning
      * outward (free, mini) or toward more crossings (ruled). */
-    function generate(gw: number, gh: number, most: number): { grid: Uint8Array; words: Word[]; } {
+    function generate(gw: number, gh: number, most: number) {
       const grid = new Uint8Array(gw * gh), useA = new Uint8Array(gw * gh), useD = new Uint8Array(gw * gh);
       const at: number[][] = Array.from({ length: 26 }, () => []);
       const words: Word[] = [];
@@ -53,22 +50,18 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
 
       /** @returns crossings, or -1 */
       function fits(w: string, x: number, y: number, a: boolean): number {
-        const dx = a ? 1 : 0, dy = a ? 0 : 1, n = w.length;
+        // An empty cell may not sit beside a letter across the word's direction: ps cells along, pos of lim.
+        const dx = a ? 1 : 0, dy = a ? 0 : 1, n = w.length, ps = a ? gw : 1, pos = a ? y : x, lim = a ? gh : gw;
         if (x < 0 || y < 0 || x + dx * (n - 1) >= gw || y + dy * (n - 1) >= gh) return -1;
         const bx = x - dx, by = y - dy, ex = x + dx * n, ey = y + dy * n;
         if (bx >= 0 && by >= 0 && grid[by * gw + bx]) return -1;
         if (ex < gw && ey < gh && grid[ey * gw + ex]) return -1;
         let cross = 0;
         for (let k = 0; k < n; k++) {
-          const cx2 = x + dx * k, cy2 = y + dy * k, i = cy2 * gw + cx2, c = grid[i];
-          if (c) {
-            if (c !== w.charCodeAt(k) || (a ? useA[i] : useD[i])) return -1;
-            cross++;
-          } else {
-            // An empty cell may not sit beside a letter across the word's direction.
-            if (a) { if ((cy2 > 0 && grid[i - gw]) || (cy2 < gh - 1 && grid[i + gw])) return -1; }
-            else if ((cx2 > 0 && grid[i - 1]) || (cx2 < gw - 1 && grid[i + 1])) return -1;
-          }
+          const i = (y + dy * k) * gw + x + dx * k, c = grid[i];
+          if (c && (c !== w.charCodeAt(k) || (a ? useA[i] : useD[i]))) return -1;
+          if (!c && ((pos > 0 && grid[i - ps]) || (pos < lim - 1 && grid[i + ps]))) return -1;
+          if (c) cross++;
         }
         return cross === n ? -1 : cross;
       }
@@ -77,9 +70,9 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
           const i = (y + (a ? 0 : k)) * gw + x + (a ? k : 0);
           if (!grid[i]) at[w.charCodeAt(k) - 65].push(i);
           grid[i] = w.charCodeAt(k);
-          if (a) useA[i] = 1; else useD[i] = 1;
+          (a ? useA : useD)[i] = 1;
         }
-        words.push({ x, y, across: a, text: w, num: 0, c: words.length % s.colors.length });
+        words.push(word(x, y, a, w, words.length % s.colors.length));
         used.add(w);
       }
 
@@ -98,11 +91,9 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
           for (const i of at[w.charCodeAt(k) - 65]) {
             const gx = i % gw, gy = (i - gx) / gw;
             for (const a of [true, false]) {
-              const x = a ? gx - k : gx, y = a ? gy : gy - k;
-              const cross = fits(w, x, y, a);
+              const x = a ? gx - k : gx, y = a ? gy : gy - k, cross = fits(w, x, y, a);
               if (cross < 0) continue;
-              const mx = x + (a ? w.length / 2 : 0), my = y + (a ? 0 : w.length / 2);
-              const out = Math.hypot((mx - cx) / gw, (my - cy) / gh);
+              const out = Math.hypot((x + (a ? w.length / 2 : 0) - cx) / gw, (y + (a ? 0 : w.length / 2) - cy) / gh);
               const score = rng.random() + (layout === 1 ? cross * 0.6 : out * 2.5);
               if (score > best) { best = score; bx = x; by = y; ba = a; }
             }
@@ -113,26 +104,24 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         place(w, bx, by, ba);
       }
       // Clue numbers in reading order, as a printed crossword has them.
-      let num = 0;
-      const nums: Map<number,number> = new Map();
-      const starts = new Set(words.map((w) => w.y * gw + w.x));
-      for (let i = 0; i < gw * gh; i++) if (starts.has(i)) nums.set(i, ++num);
-      for (const w of words) w.num = nums.get(w.y * gw + w.x) ?? 0;
+      const starts = [...new Set(words.map((w) => w.y * gw + w.x))].sort((a, b) => a - b);
+      for (const w of words) w.num = starts.indexOf(w.y * gw + w.x) + 1;
       return { grid, words };
     }
 
     /** @returns its cells */
-    const cellsOf = (w: Word, gw: number): number[] => Array.from(w.text, (_, k) => (w.y + (w.across ? 0 : k)) * gw + w.x + (w.across ? k : 0));
+    const cellsOf = (w: Word, gw: number) =>
+      Array.from(w.text, (_, k) => (w.y + (w.across ? 0 : k)) * gw + w.x + (w.across ? k : 0));
 
-    /** A new puzzle over a region, its clock `frac` through filling; reuses `old`'s layer. */
-    function puzzle(x: number, y: number, w: number, h: number, cell: number, most: number, frac: number, old?: Puzzle): Puzzle {
+    /** A new puzzle over the region x, y, w, h, its clock `frac` through filling, on `layer` when given; its gw x gh
+     * grid of char codes (0 empty) at ox, oy inside. starts[k] is when order[k] begins. */
+    function puzzle(x: number, y: number, w: number, h: number, cell: number, most: number, frac: number,
+      layer = document.createElement('canvas')) {
       const gw = Math.max(5, Math.floor(w / cell)), gh = Math.max(5, Math.floor(h / cell));
       const { grid, words } = generate(gw, gh, most);
       const order = words.map((_, k) => k);
       if (layout === 1) rng.shuffle(order);
-      const seq: Fill[] = [];
-      const starts = [];
-      const filled = new Set();
+      const seq: Fill[] = [], starts: number[] = [], filled = new Set();
       let t = 0.8;
       for (const k of order) {
         starts.push(t);
@@ -144,17 +133,16 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
           t += STEP;
         }
       }
-      const layer = old?.layer ?? document.createElement('canvas');
       layer.width = Math.max(1, Math.round(w * s.dpr)); layer.height = Math.max(1, Math.round(h * s.dpr));
-      const lg = (layer.getContext('2d') as CanvasRenderingContext2D);
-      const p: Puzzle = { x, y, w, h, cell, ox: (w - gw * cell) / 2, oy: (h - gh * cell) / 2, gw, gh, grid, words,
-        order, seq, starts, clock: frac * t, end: t, done: 0, boxed: 0, layer, lg };
+      // Letters before `done`, and boxes of the first `boxed` words, are on the layer.
+      const p = { x, y, w, h, cell, ox: (w - gw * cell) / 2, oy: (h - gh * cell) / 2, gw, gh, grid, words,
+        order, seq, starts, clock: frac * t, end: t, done: 0, boxed: 0, layer, lg: layer.getContext('2d')! };
       repaint(p);
       return p;
     }
 
     /** The cell's top-left in the puzzle's layer. */
-    const cellAt = (p: Puzzle, i: number): [number,number] => [p.ox + (i % p.gw) * p.cell, p.oy + Math.floor(i / p.gw) * p.cell];
+    const cellAt = (p: Puzzle, i: number) => [p.ox + (i % p.gw) * p.cell, p.oy + Math.floor(i / p.gw) * p.cell];
 
     function paintBoxes(p: Puzzle, w: Word): void {
       const { lg, cell } = p;
@@ -191,7 +179,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       lg.setTransform(1, 0, 0, 1, 0, 0);
       lg.clearRect(0, 0, p.layer.width, p.layer.height);
       lg.setTransform(s.dpr, 0, 0, s.dpr, 0, 0);
-      p.done = 0; p.boxed = 0;
+      p.done = p.boxed = 0;
       if (layout === 1) {
         // The ruled sheet: blocks shaded (on dark, the open cells lit instead), then the lines.
         lg.fillStyle = s.ink; lg.globalAlpha = 0.06;
@@ -202,8 +190,12 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         }
         lg.strokeStyle = s.ink; lg.lineWidth = 1; lg.globalAlpha = s.dark ? 0.17 : 0.18;
         lg.beginPath();
-        for (let x = 0; x <= gw; x++) { lg.moveTo(p.ox + x * cell, p.oy); lg.lineTo(p.ox + x * cell, p.oy + gh * cell); }
-        for (let y = 0; y <= gh; y++) { lg.moveTo(p.ox, p.oy + y * cell); lg.lineTo(p.ox + gw * cell, p.oy + y * cell); }
+        for (let x = 0; x <= gw; x++) {
+          lg.moveTo(p.ox + x * cell, p.oy); lg.lineTo(p.ox + x * cell, p.oy + gh * cell);
+        }
+        for (let y = 0; y <= gh; y++) {
+          lg.moveTo(p.ox, p.oy + y * cell); lg.lineTo(p.ox + gw * cell, p.oy + y * cell);
+        }
         lg.stroke();
         for (const w of p.words) paintNum(p, w);
         p.boxed = p.words.length;
@@ -223,46 +215,39 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       while (p.done < p.seq.length && p.seq[p.done].at <= p.clock - POP) paintLetter(p, p.seq[p.done++]);
     }
 
-    /** Lays the minis: one per slot of a loose grid, some slots left empty. */
-    function layMinis(warm: boolean): void {
-      const m = Math.min(s.W, s.H), cell = clamp(m / 17, 20, 34);
-      const side = cell * 7;
-      const cols = Math.max(1, Math.floor(s.W / (side * 1.25))), rows = Math.max(1, Math.floor(s.H / (side * 1.2)));
-      const sw = s.W / cols, sh = s.H / rows;
-      const keep = puzzles;
-      puzzles = [];
-      for (let r = 0; r < rows; r++) {
-        for (let c = 0; c < cols; c++) {
-          if (cols * rows > 3 && rng.random() < 0.25) continue;
-          const x = c * sw + rng.random() * Math.max(0, sw - side), y = r * sh + rng.random() * Math.max(0, sh - side);
-          puzzles.push(puzzle(x, y, side, side, cell, 7, warm ? 0.2 + rng.random() * 0.7 : 0, keep.pop()));
-        }
-      }
-    }
-
     return {
       lay() {
-        if (layout === 2) { layMinis(true); return; }
-        const m = Math.min(s.W, s.H), cell = clamp(m / 15, 24, 44);
+        const m = Math.min(s.W, s.H);
+        if (layout === 2) {
+          // The minis: one per slot of a loose grid, some slots left empty.
+          const cell = clamp(m / 17, 20, 34), side = cell * 7;
+          const cols = Math.max(1, Math.floor(s.W / (side * 1.25))), rows = Math.max(1, Math.floor(s.H / (side * 1.2)));
+          const sw = s.W / cols, sh = s.H / rows, keep = puzzles;
+          puzzles = [];
+          for (let r = 0; r < rows; r++) {
+            for (let c = 0; c < cols; c++) {
+              if (cols * rows > 3 && rng.random() < 0.25) continue;
+              const x = c * sw + rng.random() * Math.max(0, sw - side),
+                y = r * sh + rng.random() * Math.max(0, sh - side);
+              puzzles.push(puzzle(x, y, side, side, cell, 7, 0.2 + rng.random() * 0.7, keep.pop()?.layer));
+            }
+          }
+          return;
+        }
+        const cell = clamp(m / 15, 24, 44);
         const frac = puzzles.length ? clamp(puzzles[0].clock / puzzles[0].end, 0, 1) : 0.45 + rng.random() * 0.2;
         const most = clamp(Math.round(s.W * s.H / (cell * cell * (layout === 1 ? 7 : 9))), 8, 70);
-        puzzles = [puzzle(0, 0, s.W, s.H, cell, most, frac, puzzles[0])];
+        puzzles = [puzzle(0, 0, s.W, s.H, cell, most, frac, puzzles[0]?.layer)];
       },
       step(dt) {
-        for (let k = 0; k < puzzles.length; k++) {
-          const p = puzzles[k];
+        puzzles.forEach((p, k) => {
           p.clock += dt;
-          if (p.clock > p.end + HOLD + FADE) {
-            // Built anew where it was.
-            if (layout === 2) puzzles[k] = puzzle(p.x, p.y, p.w, p.h, p.cell, 7, 0, p);
-            else puzzles[k] = puzzle(0, 0, s.W, s.H, p.cell, p.words.length || 8, 0, p);
-            continue;
-          }
-          advance(p);
-        }
+          // Built anew where it was once faded.
+          if (p.clock <= p.end + HOLD + FADE) advance(p);
+          else puzzles[k] = puzzle(p.x, p.y, p.w, p.h, p.cell, layout === 2 ? 7 : p.words.length || 8, 0, p.layer);
+        });
       },
       draw() {
-        const { ctx } = s;
         for (const p of puzzles) {
           const fade = clamp(1 - (p.clock - p.end - HOLD) / FADE, 0, 1)
             * (layout === 0 ? 1 : clamp(p.clock / 0.8, 0, 1));

@@ -2,38 +2,48 @@
 // Layouts: a sampler of small motifs; bands of border pattern, a needle each; embroidery hoops.
 
 import { stage, TAU, clamp, mix, byArea } from './stage.js';
+import { offscreen } from './paint.js';
 
 // Motifs: rows of cells, '.' bare cloth, 1-3 the thread colour.
 const MOTIFS: string[][] = [
   ['.11...11.', '1111.1111', '111111111', '111111111', '.1111111.', '..11111..', '...111...', '....1....'],
-  ['....1....', '...111...', '..11111..', '...111...', '..11111..', '.1111111.', '..11111..', '.1111111.', '111111111', '....2....', '....2....'],
-  ['....1....', '...111...', '..11111..', '.1111111.', '111111111', '.2222222.', '.2332332.', '.2222222.', '.2223222.', '.2223222.'],
-  ['...111...', '..11111..', '.1122211.', '.1122211.', '..11111..', '...111...', '....3....', '.33.3....', '..333.33.', '....333..', '....3....'],
+  ['....1....', '...111...', '..11111..', '...111...', '..11111..', '.1111111.', '..11111..', '.1111111.', '111111111',
+    '....2....', '....2....'],
+  ['....1....', '...111...', '..11111..', '.1111111.', '111111111', '.2222222.', '.2332332.', '.2222222.', '.2223222.',
+    '.2223222.'],
+  ['...111...', '..11111..', '.1122211.', '.1122211.', '..11111..', '...111...', '....3....', '.33.3....', '..333.33.',
+    '....333..', '....3....'],
   ['..11......', '.1311.....', '11111...1.', '..1111.11.', '..111111..', '...1111...', '....2.....', '...22.....'],
   ['..11111..', '.1131311.', '113111311', '111111111', '...222...', '...222...', '..22222..'],
   ['....3....', '....3....', '...111...', '..1.1.1..', '.1111111.', '..2...2..', '.2.2.2.2.', '..2...2..'],
   ['....1....', '...121...', '..12221..', '.1223221.', '..12221..', '...121...', '....1....'],
 ];
 
-/** Cell (0,0) at x, y, cells cs px; seq the half stitches in order (cell * 2, + 1 crossing), k
- * done; fade when it began to fade (-1 not); hoop its radius (0: plain cloth). */
-export type Work = {x:number, y:number, cols:number, rows:number, cs:number, cell:Uint8Array, seq:number[],
-  k:number, c0:number, cv:HTMLCanvasElement, g:CanvasRenderingContext2D, fade:number, hoop:number,
-  slot:number};
-export type Needle = {w:Work|null, acc:number, rate:number};
+/** Strokes a straight thread from x0, y0 to x1, y1. */
+function line(g: CanvasRenderingContext2D, alpha: number, color: string, width: number, x0: number, y0: number,
+  x1: number, y1: number) {
+  g.globalAlpha = alpha;
+  g.strokeStyle = color;
+  g.lineWidth = width;
+  g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1); g.stroke();
+}
 
 export function start(host: HTMLElement, opts: import('./stage.js').StageOptions): () => void {
   return stage(host, opts, (s) => {
     const { rng, layout } = s;
-    const A = s.dark ? 0.66 : 0.7, nc = s.colors.length;
+    const A = s.dark ? 0.66 : 0.7, nc = s.colors.length, rate = layout === 1 ? 0.045 : 0.075;
+    /** A piece of work: seq its half stitches in order (cell * 2, + 1 crossing), k done; fade when it
+     * began to fade (-1 not); hoop its radius (0: plain cloth); cx, cy its middle. */
+    type Work = ReturnType<typeof work>;
+    const needle = () => ({ w: null as Work | null, acc: 0 });
     let works: Work[] = [];
-    let needles: Needle[] = [];
+    let needles: ReturnType<typeof needle>[] = [];
     let cs = 12, ox = 0, oy = 0, lastW = 0, lastH = 0, wait = 0;
     /** The weave as a tile one cell square at device pixels, filled across the screen. */
     let cloth: CanvasPattern|null = null;
-    const tile = document.createElement('canvas');
+    const [tile, tg] = offscreen(1) as [HTMLCanvasElement, CanvasRenderingContext2D];
     /** Sampler cells, band rows or hoop spots. */
-    let slots: { x: number; y: number; w: number; h: number; }[] = [];
+    let slots: Record<'x' | 'y' | 'w' | 'h', number>[] = [];
 
     /** The order a stitcher works: row by row, each run of one colour out and back. */
     function order(cell: Uint8Array, cols: number, rows: number): number[] {
@@ -41,11 +51,12 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       for (let r = 0; r < rows; r++) {
         for (let c = 0; c < cols;) {
           const v = cell[r * cols + c];
-          if (!v) { c++; continue; }
           let e = c;
           while (e < cols && cell[r * cols + e] === v) e++;
-          for (let i = c; i < e; i++) seq.push((r * cols + i) * 2);
-          for (let i = e - 1; i >= c; i--) seq.push((r * cols + i) * 2 + 1);
+          if (v) {
+            for (let i = c; i < e; i++) seq.push((r * cols + i) * 2);
+            for (let i = e - 1; i >= c; i--) seq.push((r * cols + i) * 2 + 1);
+          }
           c = e;
         }
       }
@@ -53,35 +64,40 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
     }
 
     /** A motif's cells, sometimes mirrored, or a random four-way symmetric one. */
-    function motif(): [Uint8Array,number,number] {
+    function motif(): [Uint8Array, number, number] {
       if (rng.random() < 0.25) {
         // A snowflake-like tile: one quarter at random, mirrored both ways.
         const h = 5, n = h * 2 - 1, cell = new Uint8Array(n * n);
         for (let r = 0; r < h; r++) {
           for (let c = 0; c < h; c++) {
             const v = rng.random() < (r === h - 1 || c === h - 1 ? 0.75 : 0.45) ? 1 + (Math.max(r, c) % 3) : 0;
-            for (const [rr, cc] of [[r, c], [n - 1 - r, c], [r, n - 1 - c], [n - 1 - r, n - 1 - c]]) cell[rr * n + cc] = v;
+            for (const [rr, cc] of [[r, c], [n - 1 - r, c], [r, n - 1 - c], [n - 1 - r, n - 1 - c]]) {
+              cell[rr * n + cc] = v;
+            }
           }
         }
         return [cell, n, n];
       }
       const m = MOTIFS[rng.int(MOTIFS.length)], flip = rng.random() < 0.5, rows = m.length, cols = m[0].length;
       const cell = new Uint8Array(rows * cols);
-      m.forEach((row, r) => { for (let c = 0; c < cols; c++) { const ch = row[flip ? cols - 1 - c : c]; cell[r * cols + c] = ch === '.' ? 0 : Number(ch); } });
+      m.forEach((row, r) => {
+        for (let c = 0; c < cols; c++) cell[r * cols + c] = Number(row[flip ? cols - 1 - c : c].replace('.', '0'));
+      });
       return [cell, cols, rows];
     }
 
     /** A border band's cells: a repeating figure between two edge lines. */
     function band(cols: number, rows: number): Uint8Array {
       const cell = new Uint8Array(cols * rows), kind = rng.int(4), p = 6 + 2 * rng.int(3), mid = (rows - 1) / 2;
+      const H = ['.1.1.', '11111', '.111.', '..1..'];
       for (let r = 0; r < rows; r++) {
         for (let c = 0; c < cols; c++) {
+          const alt = 1 + Math.floor(c / p) % 2;
           let v = 0;
           if (r === 0 || r === rows - 1) v = 3;
           else if (kind === 0) {
             // Zigzag.
-            const t = Math.abs((c % p) - p / 2) / (p / 2) * (rows - 3) + 1;
-            v = Math.abs(r - t) < 0.6 ? 1 : 0;
+            v = Math.abs(r - (Math.abs((c % p) - p / 2) / (p / 2) * (rows - 3) + 1)) < 0.6 ? 1 : 0;
           } else if (kind === 1) {
             // Diamonds with a dot inside.
             const d = Math.abs((c % p) - p / 2) + Math.abs(r - mid);
@@ -89,12 +105,11 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
           } else if (kind === 2) {
             // A row of small hearts.
             const hx = c % p - Math.floor((p - 5) / 2), hy = r - Math.round(mid - 1.5);
-            const H = ['.1.1.', '11111', '.111.', '..1..'];
-            v = hx >= 0 && hx < 5 && hy >= 0 && hy < 4 && H[hy][hx] === '1' ? 1 + Math.floor(c / p) % 2 : 0;
+            v = hx >= 0 && hx < 5 && hy >= 0 && hy < 4 && H[hy][hx] === '1' ? alt : 0;
           } else {
             // Crosses on a chequer.
             const cx = c % p - p / 2, cy = r - mid;
-            v = (cx === 0 && Math.abs(cy) <= 1.5) || (Math.abs(cy) < 0.6 && Math.abs(cx) <= 1.5) ? 1 + Math.floor(c / p) % 2 : 0;
+            v = (cx === 0 && Math.abs(cy) <= 1.5) || (Math.abs(cy) < 0.6 && Math.abs(cx) <= 1.5) ? alt : 0;
           }
           cell[r * cols + c] = v;
         }
@@ -102,30 +117,27 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       return cell;
     }
 
-    /** A piece of work over cells, with its canvas. */
-    function work(x: number, y: number, cell: Uint8Array, cols: number, rows: number, size: number, hoop = 0, slot = -1): Work {
+    /** A piece of work over cells z px square, with its canvas. */
+    function work(x: number, y: number, cell: Uint8Array, cols: number, rows: number, z: number, hoop = 0, slot = -1) {
       const cv = document.createElement('canvas');
-      const w: Work = { x, y, cols, rows, cs: size, cell, seq: order(cell, cols, rows), k: 0, c0: rng.int(nc), cv,
-        g: (cv.getContext('2d') as CanvasRenderingContext2D), fade: -1, hoop, slot };
+      const w = { x, y, cols, rows, cs: z, cell, seq: order(cell, cols, rows), k: 0, c0: rng.int(nc), cv,
+        g: cv.getContext('2d')!, fade: -1, hoop, slot, cx: x + cols * z / 2, cy: y + rows * z / 2 };
       render(w);
       return w;
     }
     /** The canvas's box about the work: room for the hoop, else a cell's margin. */
     function frame(w: Work): number[] {
-      if (w.hoop) {
-        const cx = w.x + w.cols * w.cs / 2, cy = w.y + w.rows * w.cs / 2, r = w.hoop + w.cs * 1.2;
-        return [cx - r, cy - r * 1.25, r * 2, r * 2.25];
-      }
-      return [w.x - w.cs, w.y - w.cs, (w.cols + 2) * w.cs, (w.rows + 2) * w.cs];
+      const r = w.hoop + w.cs * 1.2;
+      return w.hoop ? [w.cx - r, w.cy - r * 1.25, r * 2, r * 2.25]
+        : [w.x - w.cs, w.y - w.cs, (w.cols + 2) * w.cs, (w.rows + 2) * w.cs];
     }
     /** Redraws a work's canvas: its hoop and cloth, and the stitches done. */
     function render(w: Work) {
-      const [fx, fy, fw, fh] = frame(w), { g } = w;
+      const [fx, fy, fw, fh] = frame(w), { g, cx, cy, hoop: r } = w;
       w.cv.width = Math.ceil(fw * s.dpr); w.cv.height = Math.ceil(fh * s.dpr);
       g.setTransform(s.dpr, 0, 0, s.dpr, -fx * s.dpr, -fy * s.dpr);
       g.lineCap = 'round';
-      if (w.hoop) {
-        const cx = w.x + w.cols * w.cs / 2, cy = w.y + w.rows * w.cs / 2, r = w.hoop;
+      if (r) {
         // The cloth in the hoop, its weave, then the wooden rings and the clasp.
         g.save();
         g.beginPath(); g.arc(cx, cy, r, 0, TAU);
@@ -135,87 +147,88 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         g.globalAlpha = s.dark ? 0.12 : 0.13;
         g.strokeStyle = s.ink; g.lineWidth = 1;
         g.beginPath();
-        for (let x = w.x - Math.ceil(r / w.cs) * w.cs; x < cx + r; x += w.cs) { g.moveTo(x, cy - r); g.lineTo(x, cy + r); }
-        for (let y = w.y - Math.ceil(r / w.cs) * w.cs; y < cy + r; y += w.cs) { g.moveTo(cx - r, y); g.lineTo(cx + r, y); }
+        for (let x = w.x - Math.ceil(r / w.cs) * w.cs; x < cx + r; x += w.cs) {
+          g.moveTo(x, cy - r); g.lineTo(x, cy + r);
+        }
+        for (let y = w.y - Math.ceil(r / w.cs) * w.cs; y < cy + r; y += w.cs) {
+          g.moveTo(cx - r, y); g.lineTo(cx + r, y);
+        }
         g.stroke();
         g.restore();
         const wood = s.colors[(w.c0 + 2) % nc], t = clamp(r * 0.06, 4, 9);
-        g.globalAlpha = s.dark ? 0.45 : 0.5;
-        g.strokeStyle = wood; g.lineWidth = t;
-        g.beginPath(); g.arc(cx, cy, r + t * 0.5, 0, TAU); g.stroke();
-        g.globalAlpha = s.dark ? 0.3 : 0.35;
-        g.lineWidth = t * 0.6;
-        g.beginPath(); g.arc(cx, cy, r + t * 1.3, 0, TAU); g.stroke();
+        g.strokeStyle = wood;
+        const rings = [[s.dark ? 0.45 : 0.5, t, r + t * 0.5], [s.dark ? 0.3 : 0.35, t * 0.6, r + t * 1.3]];
+        for (const [alpha, width, ring] of rings) {
+          g.globalAlpha = alpha;
+          g.lineWidth = width;
+          g.beginPath(); g.arc(cx, cy, ring, 0, TAU); g.stroke();
+        }
         g.globalAlpha = s.dark ? 0.5 : 0.55;
         g.fillStyle = wood;
         g.fillRect(cx - t * 1.1, cy - r - t * 3.6, t * 2.2, t * 2.4);
       }
       for (let i = 0; i < w.k; i++) stitch(w, w.seq[i]);
     }
-    /** Sews half stitch q onto a work's canvas. */
+    /** Half stitch q's ends, inset e from its cell's corners. */
+    function ends(w: Work, q: number, e: number): number[] {
+      const i = q >> 1, c = i % w.cols, z = w.cs, x = w.x + c * z, y = w.y + (i - c) / w.cols * z;
+      return q & 1 ? [x + z - e, y + z - e, x + e, y + e] : [x + e, y + z - e, x + z - e, y + e];
+    }
+    const floss = (w: Work, q: number) => s.colors[(w.c0 + w.cell[q >> 1]) % nc];
+    /** Sews half stitch q onto a work's canvas, with the sheen of the floss along it. */
     function stitch(w: Work, q: number) {
-      const { g } = w, i = q >> 1, c = i % w.cols, r = (i - c) / w.cols, z = w.cs, x = w.x + c * z, y = w.y + r * z, e = z * 0.14;
-      const [x0, y0, x1, y1] = q & 1 ? [x + z - e, y + z - e, x + e, y + e] : [x + e, y + z - e, x + z - e, y + e];
-      g.globalAlpha = A;
-      g.strokeStyle = s.colors[(w.c0 + w.cell[i]) % nc];
-      g.lineWidth = z * 0.28;
-      g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1); g.stroke();
-      // The sheen of the floss along it.
+      const z = w.cs, [x0, y0, x1, y1] = ends(w, q, z * 0.14);
+      line(w.g, A, floss(w, q), z * 0.28, x0, y0, x1, y1);
       const nx = (y1 - y0) / z * 0.06 * z, ny = -(x1 - x0) / z * 0.06 * z;
-      g.globalAlpha = A * (s.dark ? 0.35 : 0.45);
-      g.strokeStyle = '#fff';
-      g.lineWidth = z * 0.07;
-      g.beginPath(); g.moveTo(x0 + nx, y0 + ny); g.lineTo(x1 + nx, y1 + ny); g.stroke();
+      line(w.g, A * (s.dark ? 0.35 : 0.45), '#fff', z * 0.07, x0 + nx, y0 + ny, x1 + nx, y1 + ny);
     }
 
     const hoops = () => byArea(s, 260000, 2, 6);
     /** Snaps a px position to the cloth's weave. */
     const snap = (v: number, o: number): number => o + Math.round((v - o) / cs) * cs;
 
-    /** A new piece for a slot (layouts 0, 1) or a clear spot (layout 2). */
+    /** A new piece for a slot (layouts 0, 1) or a clear spot (layout 2), or null where none is clear. */
     function make(si: number): Work|null {
+      const b = slots[si];
       if (layout === 1) {
-        const b = slots[si], cols = Math.ceil(s.W / cs) + 1, rows = Math.round(b.h / cs);
+        const cols = Math.ceil(s.W / cs) + 1, rows = Math.round(b.h / cs);
         return work(snap(0, ox) - cs, snap(b.y, oy), band(cols, rows), cols, rows, cs, 0, si);
       }
       const [cell, cols, rows] = motif();
       if (layout === 0) {
-        const b = slots[si];
-        return work(snap(b.x + (b.w - cols * cs) / 2, ox), snap(b.y + (b.h - rows * cs) / 2, oy), cell, cols, rows, cs, 0, si);
+        const x = snap(b.x + (b.w - cols * cs) / 2, ox), y = snap(b.y + (b.h - rows * cs) / 2, oy);
+        return work(x, y, cell, cols, rows, cs, 0, si);
       }
       // A hoop somewhere clear, away from the middle where it can be.
       const R = clamp(Math.min(s.W, s.H) * 0.17, 66, 170), z = Math.min(cs * 1.5, R * 1.45 / Math.max(cols, rows));
       let best = -Infinity, at = { x: 0, y: 0 };
       for (let t = 0; t < 14; t++) {
         const x = mix(R * 1.25, s.W - R * 1.25, rng.random()), y = mix(R * 1.55, s.H - R * 1.25, rng.random());
-        let far = s.W + s.H;
-        for (const o of works) if (o.fade < 0) far = Math.min(far, Math.hypot(o.x + o.cols * o.cs / 2 - x, o.y + o.rows * o.cs / 2 - y) - o.hoop - R * 1.25);
+        const far = Math.min(s.W + s.H,
+          ...works.filter((o) => o.fade < 0).map((o) => Math.hypot(o.cx - x, o.cy - y) - o.hoop - R * 1.25));
         const score = Math.min(far, R) * 3 + Math.hypot(x - s.W / 2, y - s.H / 2) * 0.3;
         if (score > best) { best = score; at = { x, y }; }
       }
-      if (best < 0 && works.length) return null;
-      return work(at.x - cols * z / 2, at.y - rows * z / 2, cell, cols, rows, z, R);
+      return best < 0 && works.length ? null : work(at.x - cols * z / 2, at.y - rows * z / 2, cell, cols, rows, z, R);
     }
 
     /** What a free needle takes on next. */
-    function assign(n: Needle, ni: number) {
+    function assign(n: ReturnType<typeof needle>, ni: number) {
       n.w = null;
       if (layout === 1) {
         // Each band has its own needle; a finished band holds, fades, and is worked anew.
         const old = works.find((w) => w.slot === ni && w.fade < 0);
         if (old && old.k >= old.seq.length) { old.fade = s.t + 6; n.acc = -8.5; }
-        if (!old || old.fade >= 0) { const w = make(ni); if (w) { works.push(w); n.w = w; } }
-        else n.w = old;
+        n.w = old && old.fade < 0 ? old : make(ni);
+        if (n.w && n.w !== old) works.push(n.w);
         return;
       }
       if (s.t < wait) return;
       const live = works.filter((w) => w.fade < 0);
-      const most = layout === 0 ? slots.length : hoops();
-      if (live.length < most) {
-        const used = new Set(live.map((w) => w.slot));
-        const free = slots.map((_, i) => i).filter((i) => !used.has(i));
-        const w = make(layout === 0 ? free[rng.int(free.length)] : -1);
-        if (w) { works.push(w); n.w = w; n.acc = -0.6; return; }
+      if (live.length < (layout === 0 ? slots.length : hoops())) {
+        const free = slots.map((_, i) => i).filter((i) => !live.some((w) => w.slot === i));
+        n.w = make(layout === 0 ? free[rng.int(free.length)] : -1);
+        if (n.w) { works.push(n.w); n.acc = -0.6; return; }
       }
       // Full: after a hold, the oldest is taken out and its place worked again.
       if (live.length) { live[0].fade = s.t + 3; wait = s.t + 5.2; }
@@ -223,25 +236,29 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
 
     /** Lays out fresh cloth and stitches much of it, so a still frame shows the idea. */
     function build() {
-      const m = Math.min(s.W, s.H);
-      cs = clamp(Math.round(m * 0.022), 8, 15);
+      lastW = s.W; lastH = s.H;
+      cs = clamp(Math.round(Math.min(s.W, s.H) * 0.022), 8, 15);
       ox = (s.W % cs) / 2; oy = (s.H % cs) / 2;
       works = []; slots = []; wait = 0;
       weave();
       if (layout === 0) {
         const cols = clamp(Math.round(s.W / (cs * 15)), 2, 8), rows = clamp(Math.round(s.H / (cs * 15)), 2, 6);
-        for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) slots.push({ x: c * s.W / cols, y: r * s.H / rows, w: s.W / cols, h: s.H / rows });
+        const w = s.W / cols, h = s.H / rows;
+        for (let r = 0; r < rows; r++) {
+          for (let c = 0; c < cols; c++) slots.push({ x: c * s.W / cols, y: r * s.H / rows, w, h });
+        }
       } else if (layout === 1) {
         const rows = 7 + 2 * rng.int(2), n = clamp(Math.floor(s.H / (cs * (rows + 4))), 2, 6), gap = s.H / n;
         for (let i = 0; i < n; i++) slots.push({ x: 0, y: gap * (i + 0.5) - rows * cs / 2, w: s.W, h: rows * cs });
       }
-      const nn = layout === 1 ? slots.length : 1;
-      needles = Array.from({ length: nn }, () => ({ w: null, acc: 0, rate: layout === 1 ? 0.045 : 0.075 }));
+      needles = Array.from({ length: layout === 1 ? slots.length : 1 }, needle);
       // Warm up: whole pieces done, and the one in hand part-way.
       if (layout === 1) {
         needles.forEach((n, i) => {
           assign(n, i);
-          if (n.w) { n.w.k = Math.floor(n.w.seq.length * (0.3 + rng.random() * 0.65)); render(n.w); }
+          const w = n.w!;
+          w.k = Math.floor(w.seq.length * (0.3 + rng.random() * 0.65));
+          render(w);
         });
         return;
       }
@@ -258,44 +275,30 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
 
     /** Paints the weave tile: one line down its left and one along its top. */
     function weave() {
-      cloth = null;
-      const g = tile.getContext('2d');
-      if (layout === 2 || !g) return;
+      if (layout === 2) return;
       tile.width = tile.height = Math.max(2, Math.round(cs * s.dpr));
-      g.globalAlpha = s.dark ? 0.07 : 0.09;
-      g.fillStyle = s.ink;
+      tg.globalAlpha = s.dark ? 0.07 : 0.09;
+      tg.fillStyle = s.ink;
       const t = Math.max(1, Math.round(s.dpr));
-      g.fillRect(0, 0, t, tile.height); g.fillRect(t, 0, tile.width - t, t);
+      tg.fillRect(0, 0, t, tile.height); tg.fillRect(t, 0, tile.width - t, t);
       cloth = s.ctx.createPattern(tile, 'repeat');
     }
 
     s.onDpr = () => { weave(); for (const w of works) render(w); };
 
-    /** Where a needle is: the corners of the half stitch it is making. */
-    function at(n: Needle): number[]|null {
-      const w = n.w;
-      if (!w || w.k >= w.seq.length || n.acc < 0) return null;
-      const q = w.seq[w.k], i = q >> 1, c = i % w.cols, r = (i - c) / w.cols, z = w.cs, x = w.x + c * z, y = w.y + r * z;
-      const u = clamp(n.acc / n.rate, 0, 1);
-      const [x0, y0, x1, y1] = q & 1 ? [x + z, y + z, x, y] : [x, y + z, x + z, y];
-      return [mix(x0, x1, u), mix(y0, y1, u), (w.c0 + w.cell[i]) % nc];
-    }
-
     return {
       lay() {
-        if (s.W === lastW && s.H === lastH) return;
-        lastW = s.W; lastH = s.H;
-        build();
+        if (s.W !== lastW || s.H !== lastH) build();
       },
       step(dt) {
         needles.forEach((n, i) => {
-          if (!n.w) { assign(n, i); return; }
+          if (!n.w) return assign(n, i);
           n.acc += dt;
-          while (n.w && n.acc >= n.rate) {
-            n.acc -= n.rate;
+          while (n.w && n.acc >= rate) {
+            n.acc -= rate;
             const w = n.w;
             stitch(w, w.seq[w.k]);
-            if (++w.k >= w.seq.length) { assign(n, i); if (n.acc > 0) n.acc = Math.min(n.acc, 0); }
+            if (++w.k >= w.seq.length) { assign(n, i); n.acc = Math.min(n.acc, 0); }
           }
         });
         works = works.filter((w) => w.fade < 0 || s.t - w.fade < 2);
@@ -305,10 +308,8 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         if (cloth) {
           // In device pixels, so the tile lines up with the stitches' cells.
           const d = s.dpr, q = tile.width;
-          ctx.setTransform(1, 0, 0, 1, 0, 0);
-          ctx.globalAlpha = 1;
+          ctx.setTransform(1, 0, 0, 1, Math.round(ox * d) % q, Math.round(oy * d) % q);
           ctx.fillStyle = cloth;
-          ctx.translate(Math.round(ox * d) % q, Math.round(oy * d) % q);
           ctx.fillRect(-q, -q, s.cv.width + q, s.cv.height + q);
           ctx.setTransform(d, 0, 0, d, 0, 0);
         }
@@ -317,20 +318,18 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
           ctx.globalAlpha = w.fade < 0 || s.t < w.fade ? 1 : clamp(1 - (s.t - w.fade) / 2, 0, 1);
           ctx.drawImage(w.cv, Math.round(fx * s.dpr) * k, Math.round(fy * s.dpr) * k, w.cv.width * k, w.cv.height * k);
         }
-        // Each needle, its point at the stitch, its thread trailing from the eye.
+        // Each needle, its point along the half stitch it is making, its thread trailing from the eye.
         ctx.lineCap = 'round';
-        for (const n of needles) {
-          const p = at(n);
-          if (!p || !n.w) continue;
-          const z = n.w.cs, ex = p[0] + z * 1.7, ey = p[1] - z * 1.7;
+        for (const { w, acc } of needles) {
+          if (!w || w.k >= w.seq.length || acc < 0) continue;
+          const [x0, y0, x1, y1] = ends(w, w.seq[w.k], 0), u = clamp(acc / rate, 0, 1);
+          const x = mix(x0, x1, u), y = mix(y0, y1, u), z = w.cs, ex = x + z * 1.7, ey = y - z * 1.7;
           ctx.globalAlpha = s.dark ? 0.5 : 0.55;
-          ctx.strokeStyle = s.colors[p[2]];
+          ctx.strokeStyle = floss(w, w.seq[w.k]);
           ctx.lineWidth = z * 0.16;
-          ctx.beginPath(); ctx.moveTo(ex, ey); ctx.quadraticCurveTo(ex + z * 2.5, ey + z * 0.5, ex + z * 3, ey + z * 2.5); ctx.stroke();
-          ctx.globalAlpha = s.dark ? 0.7 : 0.75;
-          ctx.strokeStyle = s.ink;
-          ctx.lineWidth = Math.max(1.2, z * 0.11);
-          ctx.beginPath(); ctx.moveTo(p[0], p[1]); ctx.lineTo(ex, ey); ctx.stroke();
+          ctx.beginPath(); ctx.moveTo(ex, ey);
+          ctx.quadraticCurveTo(ex + z * 2.5, ey + z * 0.5, ex + z * 3, ey + z * 2.5); ctx.stroke();
+          line(ctx, s.dark ? 0.7 : 0.75, s.ink, Math.max(1.2, z * 0.11), x, y, ex, ey);
         }
       },
     };

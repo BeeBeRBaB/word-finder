@@ -6,11 +6,7 @@ import { offscreen } from './paint.js';
 
 /** A falling piece: shape, turn, column, top row (fractional while falling), the column and turn
  * it is steering for, time to its next move and time resting before it locks. */
-export type Piece = {sh:number, rot:number, c:number, y:number, tc:number, tr:number, wait:number, lock:number};
-/** A well: grid (0 empty, else colour + 1), per-row clearing fade and settling offset, pieces in
- * flight, whether they slide in from the middle, gravity on screen (0 down, -1 left, 1 right). */
-export type Well = {cols:number, rows:number, g:Uint8Array, fade:Float32Array, off:Float32Array,
-  live:Piece[], max:number, slide:boolean, side:number, x0:number, y0:number, drain:number};
+type Piece = Record<'sh' | 'rot' | 'c' | 'y' | 'tc' | 'tr' | 'wait' | 'lock', number>;
 
 // Tetrominoes as four [column, row] cells; I O T S Z J L.
 const SHAPES = [
@@ -36,16 +32,22 @@ const CLEAR = 0.9;   // seconds a full row takes to fade
 
 export function start(host: HTMLElement, opts: import('./stage.js').StageOptions): () => void {
   return stage(host, opts, (s) => {
-    const { rng, layout } = s;
+    const { rng, layout, ctx } = s;
     const nc = s.colors.length;
-    let wells: Well[] = [];
+    let wells: ReturnType<typeof well>[] = [];
     let cell = 24;
     let sprites: HTMLCanvasElement[] = [];
 
-    function well(cols: number, rows: number, max: number, slide: boolean, side: number, x0: number, y0: number): Well {
+    /** A well: grid (0 empty, else colour + 1), per-row clearing fade and settling offset, pieces in
+     * flight, whether they slide in from the middle, gravity on screen (0 down, -1 left, 1 right). */
+    function well(cols: number, rows: number, max: number, slide: boolean, side: number, x0: number, y0: number) {
       return { cols, rows, g: new Uint8Array(cols * rows), fade: new Float32Array(rows), off: new Float32Array(rows),
-        live: [], max, slide, side, x0, y0, drain: 0 };
+        live: [] as Piece[], max, slide, side, x0, y0, drain: 0 };
     }
+    type Well = ReturnType<typeof well>;
+
+    /** How many of row r's cells are filled. */
+    const filled = (w: Well, r: number) => w.g.subarray(r * w.cols, (r + 1) * w.cols).filter((v) => v).length;
 
     /** Whether shape sh at turn rot, column c, top row r hits a wall, the floor or the stack. */
     function hits(w: Well, sh: number, rot: number, c: number, r: number): boolean {
@@ -57,26 +59,22 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       return false;
     }
 
-    /** The lowest top row the piece can fall to from row r. */
-    function rest(w: Well, sh: number, rot: number, c: number, r: number): number {
-      while (!hits(w, sh, rot, c, r + 1)) r++;
-      return r;
-    }
-
     /** Picks where a new piece of shape sh should go: rows cleared, holes, height and bumps,
      * scored over every turn and column, skipping columns another falling piece is bound for. */
-    function choose(w: Well, sh: number): { c: number; rot: number; }|null {
+    function choose(w: Well, sh: number) {
       const top = new Int16Array(w.cols).fill(w.rows);
       for (let x = 0; x < w.cols; x++) {
         for (let y = 0; y < w.rows; y++) if (w.g[y * w.cols + x]) { top[x] = y; break; }
       }
       const busy = new Uint8Array(w.cols);
       for (const p of w.live) {
-        for (const [x] of TURNS[p.sh][p.tr]) busy[clamp(p.tc + x - 1, 0, w.cols - 1)] = busy[clamp(p.tc + x + 1, 0, w.cols - 1)] = busy[p.tc + x] = 1;
+        for (const [x] of TURNS[p.sh][p.tr]) {
+          busy[clamp(p.tc + x - 1, 0, w.cols - 1)] = busy[clamp(p.tc + x + 1, 0, w.cols - 1)] = busy[p.tc + x] = 1;
+        }
         for (const [x] of TURNS[p.sh][p.rot]) busy[clamp(p.c + x, 0, w.cols - 1)] = 1;
       }
       let best = -Infinity;
-      let pick: { c: number; rot: number; }|null = null;
+      let pick: Record<'c' | 'rot', number> | null = null;
       for (let rot = 0; rot < 4; rot++) {
         const cells = TURNS[sh][rot], wid = Math.max(...cells.map((p) => p[0])) + 1;
         for (let c = 0; c + wid <= w.cols; c++) {
@@ -91,11 +89,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
           for (const [x, y] of low) holes += top[c + x] - 1 - (r + y);
           const rowsHit = new Map();
           for (const [, y] of cells) rowsHit.set(r + y, (rowsHit.get(r + y) ?? 0) + 1);
-          for (const [y, k] of rowsHit) {
-            let n = k;
-            for (let x = 0; x < w.cols; x++) if (w.g[y * w.cols + x]) n++;
-            if (n === w.cols) lines++;
-          }
+          for (const [y, k] of rowsHit) if (k + filled(w, y) === w.cols) lines++;
           const hi = new Map();
           for (const [x, y] of cells) hi.set(x, Math.min(hi.get(x) ?? 99, r + y));
           const h = (x: number) => (hi.has(x - c) ? Math.min(top[x], (hi.get(x - c) as number)) : top[x]);
@@ -111,16 +105,14 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
 
     /** Starts a new piece in well w if there is room for one. */
     function spawn(w: Well): void {
-      const sh = rng.int(SHAPES.length);
-      const at = choose(w, sh);
+      const sh = rng.int(SHAPES.length), at = choose(w, sh);
       if (!at) {
         // Nowhere left to put it: clear the well and start again.
         if (!w.live.length) w.drain = 1;
         return;
       }
       if (w.slide) {
-        const c = Math.floor(w.cols / 2) - 1;
-        w.live.push({ sh, rot: 0, c, y: -2, tc: at.c, tr: at.rot, wait: MOVE, lock: 0 });
+        w.live.push({ sh, rot: 0, c: Math.floor(w.cols / 2) - 1, y: -2, tc: at.c, tr: at.rot, wait: MOVE, lock: 0 });
       } else {
         // Dropped in place, turning into its final turn as it comes.
         const rot = (at.rot + 1 + rng.int(3)) % 4;
@@ -137,12 +129,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         if (r < 3) high = true;
         if (r >= 0) w.g[r * w.cols + p.c + x] = 1 + p.sh % nc;
       }
-      for (let r = 0; r < w.rows; r++) {
-        if (w.fade[r]) continue;
-        let n = 0;
-        for (let x = 0; x < w.cols; x++) if (w.g[r * w.cols + x]) n++;
-        if (n === w.cols) w.fade[r] = 1;
-      }
+      for (let r = 0; r < w.rows; r++) if (!w.fade[r] && filled(w, r) === w.cols) w.fade[r] = 1;
       // Stacked to the top: fade the whole well out and start again.
       if (high && !w.drain) w.drain = 1;
     }
@@ -174,18 +161,18 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         p.wait -= dt;
         if (p.wait <= 0) {
           p.wait = MOVE;
-          const y = Math.ceil(p.y);
-          const nr = (p.rot + 1) % 4;
+          const y = Math.ceil(p.y), nr = (p.rot + 1) % 4;
           if (p.rot !== p.tr && !hits(w, p.sh, nr, p.c, y)) p.rot = nr;
           else if (p.c !== p.tc) {
             const c = p.c + Math.sign(p.tc - p.c);
             if (!hits(w, p.sh, p.rot, c, y)) p.c = c;
           }
         }
-        const floor = rest(w, p.sh, p.rot, p.c, Math.max(-4, Math.floor(p.y)));
+        // The lowest top row it can fall to.
+        let floor = Math.max(-4, Math.floor(p.y));
+        while (!hits(w, p.sh, p.rot, p.c, floor + 1)) floor++;
         p.y = Math.min(floor, p.y + (w.slide ? 1.5 : 1) * FALL * dt);
-        if (p.y >= floor) p.lock += dt;
-        else p.lock = 0;
+        p.lock = p.y >= floor ? p.lock + dt : 0;
       }
       const done = w.live.filter((p) => p.lock > 0.12);
       w.live = w.live.filter((p) => p.lock <= 0.12);
@@ -221,13 +208,14 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       } else {
         cell = clamp(m / 26, 14, 34);
         const cols = Math.floor(s.W / cell), rows = Math.ceil(s.H / cell);
-        wells.push(well(cols, rows, clamp(Math.round(cols / 6), 3, 10), false, 0, (s.W - cols * cell) / 2, s.H - rows * cell));
+        const max = clamp(Math.round(cols / 6), 3, 10);
+        wells.push(well(cols, rows, max, false, 0, (s.W - cols * cell) / 2, s.H - rows * cell));
       }
       for (const w of wells) for (let k = 0; k < 300; k++) tick(w, 0.1);
     }
 
     /** Screen position of well cell (c, r). */
-    function at(w: Well, c: number, r: number): [number,number] {
+    function at(w: Well, c: number, r: number) {
       if (w.side < 0) return [w.x0 + (w.rows - 1 - r) * cell, w.y0 + c * cell];
       if (w.side > 0) return [w.x0 + r * cell, w.y0 + c * cell];
       return [w.x0 + c * cell, w.y0 + r * cell];
@@ -242,7 +230,6 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         for (const w of wells) tick(w, dt);
       },
       draw() {
-        const { ctx } = s;
         const A = s.dark ? 0.42 : 0.46;
         for (const w of wells) {
           if (layout === 1) {
@@ -285,22 +272,18 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
 /** A bevelled pixel block, lit from the top left, as a sprite. @param n size in device px */
 function block(color: string, n: number): HTMLCanvasElement {
   n = Math.max(4, n);
-  const [c, g] = offscreen(n);
-  if (!g) return c;
-
+  const [c, g] = offscreen(n) as [HTMLCanvasElement, CanvasRenderingContext2D];
   const gap = Math.max(1, Math.round(n * 0.06)), b = Math.max(2, Math.round(n * 0.16));
   g.fillStyle = color;
   g.fillRect(gap, gap, n - 2 * gap, n - 2 * gap);
-  // Light top and left edges, dark bottom and right.
-  g.fillStyle = 'rgba(255,255,255,.4)';
-  g.beginPath();
-  g.moveTo(gap, gap); g.lineTo(n - gap, gap); g.lineTo(n - gap - b, gap + b); g.lineTo(gap + b, gap + b);
-  g.lineTo(gap + b, n - gap - b); g.lineTo(gap, n - gap);
-  g.fill();
-  g.fillStyle = 'rgba(0,0,0,.28)';
-  g.beginPath();
-  g.moveTo(n - gap, n - gap); g.lineTo(gap, n - gap); g.lineTo(gap + b, n - gap - b); g.lineTo(n - gap - b, n - gap - b);
-  g.lineTo(n - gap - b, gap + b); g.lineTo(n - gap, gap);
-  g.fill();
+  // Light top and left edges, and the same bevel turned round dark on the bottom and right.
+  const lit = [[gap, gap], [n - gap, gap], [n - gap - b, gap + b], [gap + b, gap + b], [gap + b, n - gap - b],
+    [gap, n - gap]];
+  [lit, lit.map(([x, y]) => [n - x, n - y])].forEach((pts, k) => {
+    g.fillStyle = k ? 'rgba(0,0,0,.28)' : 'rgba(255,255,255,.4)';
+    g.beginPath();
+    for (const [x, y] of pts) g.lineTo(x, y);
+    g.fill();
+  });
   return c;
 }

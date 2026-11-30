@@ -1,44 +1,36 @@
 // Pipes: shaded 3D pipes grow cell by cell through a hidden lattice, then clear. Layouts: a box in
 // perspective with ball joints; isometric plumbing with bent elbows; a deep tunnel where old pipes fade.
 
-import { stage, clamp, mix, TAU } from './stage.js';
-import { rgbOf, css, offscreen } from './paint.js';
-
-/** A growing pipe: its leg runs from the middle of a..b, through b, to the middle of b..next
- * (only to b on its last leg, from a itself on its first); u 0..1 along it. */
-export type Pipe = {c:number, a:number, b:number, next:number, u:number, len:number, max:number, turn:boolean, first:boolean, end:boolean};
+import { stage, clamp, mix } from './stage.js';
+import { rgbOf, css, offscreen, disc } from './paint.js';
 
 const D6 = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]];
 
 export function start(host: HTMLElement, opts: import('./stage.js').StageOptions): () => void {
   return stage(host, opts, (s) => {
-    const { rng, layout } = s;
+    const { rng, layout, ctx } = s;
     const nc = s.colors.length;
     const iso = layout === 1, tunnel = layout === 2, balls = !iso;
     const RATE = iso ? 2.6 : 2.3; // legs a second
     const PIPES = tunnel ? 4 : iso ? 3 : 2;
     let NX = 0, NY = 0, NZ = 0, g = 60, clock = 0, fading = -1, since = 0, used = 0, valid = 0;
-    /** Per cell: screen x, y and pipe radius, 0 radius off screen. */
-    let px: Float32Array = new Float32Array(0), py = new Float32Array(0), pr = new Float32Array(0);
-    /** Per cell: fog alpha toward the back. */
-    let fog: Float32Array = new Float32Array(0);
-    /** Per cell: when a pipe took it, -1 while free. */
-    let taken: Float32Array = new Float32Array(0);
+    // Per cell: screen x, y and pipe radius (0 off screen), fog alpha toward the back, and when a pipe took it
+    // (-1 while free).
+    let px = new Float32Array(0), py = new Float32Array(0), pr = new Float32Array(0), fog = new Float32Array(0);
+    let taken = new Float32Array(0);
+    type Pipe = NonNullable<ReturnType<typeof spawn>>;
     let pipes: Pipe[] = [];
     let hue = rng.int(nc);
     /** Settled pipes, at device pixels. */
-    const cache: HTMLCanvasElement = document.createElement('canvas');
-    const cx = (cache.getContext('2d') as CanvasRenderingContext2D);
-    const FOGS = 6;
-    const rgb = s.colors.map(rgbOf);
-    const far = s.dark ? [0, 0, 0] : [255, 255, 255];
+    const [cache, cx] = offscreen(1) as [HTMLCanvasElement, CanvasRenderingContext2D];
+    const FOGS = 6, rgb = s.colors.map(rgbOf), far = s.dark ? [0, 0, 0] : [255, 255, 255];
     /** Opaque body, shadow and highlight colours per colour and fog level, so overlaps never build up. */
-    const shades: string[][][] = rgb.map((c) => Array.from({ length: FOGS }, (_, f) => {
+    const shades = rgb.map((c) => Array.from({ length: FOGS }, (_, f) => {
       const k = f / (FOGS - 1) * 0.5;
       const base = c.map((v, i) => mix(v, far[i], k));
       return [base, base.map((v) => v * 0.68), base.map((v) => mix(v, 255, 0.45))].map((m) => css(m.map(Math.round)));
     }));
-    const spheres: HTMLCanvasElement[][] = shades.map((c) => c.map((sh) => sphere(sh[0])));
+    const spheres = shades.map((c) => c.map((sh) => sphere(sh[0])));
     /** @param f 1 front .. 0 back */
     const level = (f: number): number => clamp(Math.round((1 - f) * (FOGS - 1)), 0, FOGS - 1);
 
@@ -56,13 +48,13 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
 
     function take(c: number) { taken[c] = clock; used++; }
 
-    /** Starts a pipe on a free cell. */
-    function spawn(): Pipe|null {
+    /** Starts a pipe on a free cell. Its leg runs from the middle of a..b, through b, to the middle of b..next
+     * (only to b on its last leg, from a itself on its first); u 0..1 along it. */
+    function spawn() {
       for (let k = 0; k < 60; k++) {
         const a = rng.int(NX * NY * NZ);
         if (!free(a) || pr[a] <= 0) continue;
-        const ds = rng.shuffle([0, 1, 2, 3, 4, 5]);
-        const d = ds.find((e) => free(step6(a, e)));
+        const d = rng.shuffle([0, 1, 2, 3, 4, 5]).find((e) => free(step6(a, e)));
         if (d === undefined) continue;
         const b = step6(a, d);
         take(a); take(b);
@@ -76,17 +68,13 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
 
     /** Chooses the cell after `p.b`: on ahead mostly, else a free turn. */
     function choose(p: Pipe) {
-      const dir = dirOf(p.a, p.b);
-      const ahead = step6(p.b, dir);
-      const turns: number[] = [];
-      for (let d = 0; d < 6; d++) if ((d >> 1) !== (dir >> 1) && free(step6(p.b, d))) turns.push(d);
+      const dir = dirOf(p.a, p.b), ahead = step6(p.b, dir);
+      const turns = [0, 1, 2, 3, 4, 5].filter((d) => (d >> 1) !== (dir >> 1) && free(step6(p.b, d)));
       let n = -1;
       if (free(ahead) && (rng.random() < 0.7 || !turns.length)) n = ahead;
       else if (turns.length) n = step6(p.b, turns[rng.int(turns.length)]);
       if (p.len >= p.max) n = -1;
-      p.next = n;
-      p.turn = n >= 0 && n !== ahead;
-      p.end = n < 0;
+      Object.assign(p, { next: n, turn: n >= 0 && n !== ahead, end: n < 0 });
       if (n >= 0) take(n);
     }
 
@@ -98,25 +86,23 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
 
     /** A point on `p`'s leg at u: [x, y, radius, fog]. */
     function leg(p: Pipe, u: number): number[] {
-      const { a, b } = p;
+      const { a, b } = p, n = p.end ? b : p.next, all = [px, py, pr, fog];
       // Start and end of the leg: middles of the cell pairs, or the cells themselves at the ends.
-      const s0 = p.first ? 1 : 0.5;
-      const ax = px[a] + (px[b] - px[a]) * (1 - s0), ay = py[a] + (py[b] - py[a]) * (1 - s0);
-      const ar = pr[a] + (pr[b] - pr[a]) * (1 - s0), af = fog[a] + (fog[b] - fog[a]) * (1 - s0);
-      const n = p.end ? b : p.next;
-      const e0 = p.end ? 0 : 0.5;
-      const ex = px[b] + (px[n] - px[b]) * e0, ey = py[b] + (py[n] - py[b]) * e0;
-      const er = pr[b] + (pr[n] - pr[b]) * e0, ef = fog[b] + (fog[n] - fog[b]) * e0;
+      const s0 = p.first ? 1 : 0.5, e0 = p.end ? 0 : 0.5;
+      const A = all.map((v) => v[a] + (v[b] - v[a]) * (1 - s0)), E = all.map((v) => v[b] + (v[n] - v[b]) * e0);
       if (!iso || !p.turn) {
         // Straight through b: a polyline, so ball joints sit on a sharp corner.
         const w = s0 / (s0 + e0 || 1);
-        if (u <= w) { const v = w ? u / w : 1; return [ax + (px[b] - ax) * v, ay + (py[b] - ay) * v, ar + (pr[b] - ar) * v, af + (fog[b] - af) * v]; }
+        if (u <= w) {
+          const v = w ? u / w : 1;
+          return all.map((c, k) => A[k] + (c[b] - A[k]) * v);
+        }
         const v = (u - w) / (1 - w || 1);
-        return [px[b] + (ex - px[b]) * v, py[b] + (ey - py[b]) * v, pr[b] + (er - pr[b]) * v, fog[b] + (ef - fog[b]) * v];
+        return all.map((c, k) => c[b] + (E[k] - c[b]) * v);
       }
       // An elbow: a quadratic bend with b as its control point.
       const m = 1 - u, k0 = m * m, k1 = 2 * m * u, k2 = u * u;
-      return [k0 * ax + k1 * px[b] + k2 * ex, k0 * ay + k1 * py[b] + k2 * ey, k0 * ar + k1 * pr[b] + k2 * er, k0 * af + k1 * fog[b] + k2 * ef];
+      return all.map((c, k) => k0 * A[k] + k1 * c[b] + k2 * E[k]);
     }
 
     /** One shaded piece of tube on the cache. */
@@ -131,8 +117,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       const b0 = Math.min(r * 0.12, 1.5), b1 = b0 * 2.2;
       const bx = p[0] - dx * b0, by = p[1] - dy * b0, sx = p[0] - dx * b1, sy = p[1] - dy * b1;
       // The normal on the side away from the light (upper left).
-      let nx = -dy, ny = dx;
-      if (nx + ny < 0) { nx = -nx; ny = -ny; }
+      const side = dx - dy < 0 ? -1 : 1, nx = -dy * side, ny = dx * side;
       const sh = shades[c][level((p[3] + q[3]) / 2)];
       cx.lineCap = 'butt';
       line(sh[0], r * 2, bx, by, q[0], q[1], 0, 0);
@@ -179,7 +164,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
             if (fresh) pipes[n] = fresh; else pipes.splice(n--, 1);
             break;
           }
-          p.a = p.b; p.b = p.next; p.next = -1; p.u = 0; p.len++; p.first = false; p.turn = false;
+          Object.assign(p, { a: p.b, b: p.next, next: -1, u: 0, len: p.len + 1, first: false, turn: false });
         }
       }
       while (pipes.length < PIPES) {
@@ -238,22 +223,14 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         NX = Math.ceil(s.W / g) + 1; NY = Math.ceil(s.H / g) + 1; NZ = tunnel ? 9 : 6;
       }
       const n = NX * NY * NZ;
-      px = new Float32Array(n); py = new Float32Array(n); pr = new Float32Array(n); fog = new Float32Array(n);
-      taken = new Float32Array(n);
+      [px, py, pr, fog, taken] = [0, 1, 2, 3, 4].map(() => new Float32Array(n));
       valid = 0;
       const kz = (tunnel ? 2.6 : 1.4) / (NZ - 1);
       for (let k = 0; k < NZ; k++) for (let j = 0; j < NY; j++) for (let i = 0; i < NX; i++) {
-        const c = at(i, j, k);
-        let x, y, sc;
-        if (iso) {
-          x = s.W / 2 + (i - k) * g * c30;
-          y = (i + k) * g * 0.5 - j * g - NX * g * 0.5 + s.H / 2 + NY * g * 0.5;
-          sc = 1;
-        } else {
-          sc = 1 / (1 + k * kz);
-          x = s.W / 2 + (i - (NX - 1) / 2) * g * sc;
-          y = s.H / 2 + (j - (NY - 1) / 2) * g * sc;
-        }
+        const c = at(i, j, k), sc = iso ? 1 : 1 / (1 + k * kz);
+        const x = iso ? s.W / 2 + (i - k) * g * c30 : s.W / 2 + (i - (NX - 1) / 2) * g * sc;
+        const y = iso ? (i + k) * g * 0.5 - j * g - NX * g * 0.5 + s.H / 2 + NY * g * 0.5
+          : s.H / 2 + (j - (NY - 1) / 2) * g * sc;
         px[c] = x; py[c] = y;
         const on = x > -g * 0.2 && x < s.W + g * 0.2 && y > -g * 0.2 && y < s.H + g * 0.2;
         pr[c] = on ? g * (iso ? 0.17 : 0.19) * sc : 0;
@@ -271,9 +248,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       lay: build,
       step: advance,
       draw() {
-        const { ctx } = s;
-        let a = s.dark ? 0.5 : 0.48;
-        if (fading >= 0) a *= clamp(1 - fading / 2.2, 0, 1);
+        const a = (s.dark ? 0.5 : 0.48) * (fading >= 0 ? clamp(1 - fading / 2.2, 0, 1) : 1);
         if (a <= 0) return;
         ctx.setTransform(1, 0, 0, 1, 0, 0);
         ctx.globalAlpha = a;
@@ -285,16 +260,15 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
 
 /** A shaded ball in `color`, lit from the upper left, as a sprite. */
 function sphere(color: string): HTMLCanvasElement {
-  const [c, g] = offscreen(64);
-  if (!g) return c;
+  const [c, g] = offscreen(64) as [HTMLCanvasElement, CanvasRenderingContext2D];
   g.fillStyle = color;
-  g.beginPath(); g.arc(32, 32, 31, 0, TAU); g.fill();
+  disc(g, 32, 32, 31);
   const shade = g.createRadialGradient(24, 22, 2, 32, 32, 32);
   shade.addColorStop(0, 'rgba(255,255,255,.55)');
   shade.addColorStop(0.25, 'rgba(255,255,255,.12)');
   shade.addColorStop(0.7, 'rgba(0,0,0,0)');
   shade.addColorStop(1, 'rgba(0,0,0,.35)');
   g.fillStyle = shade;
-  g.beginPath(); g.arc(32, 32, 31, 0, TAU); g.fill();
+  disc(g, 32, 32, 31);
   return c;
 }

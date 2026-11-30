@@ -2,42 +2,43 @@
 // Layouts: one nest with piles all round; two colonies from opposite sides; a nest, stones, its food.
 
 import { stage, TAU, clamp, byArea } from './stage.js';
-import { rgbOf, offscreen } from './paint.js';
+import { rgbOf, offscreen, disc } from './paint.js';
 
 const LUT = 64;
 const SENSE_A = 0.6;    // sensor angle either side, radians
-
-export type Ant = {x:number, y:number, a:number, wan:number, carry:boolean, t:number, col:number, ph:number};
-export type Pile = {fx:number, fy:number, left:number, full:number, crumbs:{dx:number, dy:number}[], gone:number, show:number};
-export type Stone = {fx:number, fy:number, fr:number};
+/** An ant's abdomen, thorax and head: [offset, radius] in ant lengths. */
+const BODY = [[-0.3, 0.26], [0.04, 0.14], [0.33, 0.17]];
 
 export function start(host: HTMLElement, opts: import('./stage.js').StageOptions): () => void {
   return stage(host, opts, (s) => {
-    const { layout, rng } = s;
+    const { layout, rng, ctx } = s;
     const cols = layout === 1 ? 2 : 1;
-    const [off, g0] = offscreen(1), g = g0 as CanvasRenderingContext2D;
-    let img: ImageData|null = null;
+    const [off, g] = offscreen(1) as [HTMLCanvasElement, CanvasRenderingContext2D];
+    let img = g.createImageData(1, 1);
     let cell = 6, gw = 0, gh = 0, L = 7, warmed = false;
     /** Per colony: scent leading to food (laid by ants coming home) and to the nest (laid going out). */
     let food: Float32Array[] = [];
     let home: Float32Array[] = [];
+    type Ant = ReturnType<typeof ant>;
     const ants: Ant[] = [];
     /** Nests as fractions of the host. */
     const nests = layout === 1
-      ? [{ fx: 0.12 + rng.random() * 0.06, fy: 0.25 + rng.random() * 0.5 }, { fx: 0.82 + rng.random() * 0.06, fy: 0.25 + rng.random() * 0.5 }]
-      : layout === 2 ? [{ fx: 0.14, fy: 0.3 + rng.random() * 0.4 }] : [{ fx: 0.42 + rng.random() * 0.16, fy: 0.42 + rng.random() * 0.16 }];
-    const piles: Pile[] = [];
-    const stones: Stone[] = [];
+      ? [{ fx: 0.12 + rng.random() * 0.06, fy: 0.25 + rng.random() * 0.5 },
+        { fx: 0.82 + rng.random() * 0.06, fy: 0.25 + rng.random() * 0.5 }]
+      : layout === 2 ? [{ fx: 0.14, fy: 0.3 + rng.random() * 0.4 }]
+        : [{ fx: 0.42 + rng.random() * 0.16, fy: 0.42 + rng.random() * 0.16 }];
+    const piles: ReturnType<typeof newPile>[] = [];
+    const nStones = layout === 2 ? byArea(s, 160000, 3, 7) : 0;
+    const stones = Array.from({ length: nStones }, (_, i) => ({ fx: 0.3 + 0.3 * (i + rng.random()) / nStones,
+      fy: 0.15 + rng.random() * 0.7, fr: 0.04 + rng.random() * 0.05 }));
 
     // Scent colours per colony: food trail strong, home trail faint.
-    const rgb = s.colors.map(rgbOf);
-    const tc = [rgb[0], rgb[1 % rgb.length]];
-    const antColor = [s.colors[0], s.colors[1 % s.colors.length]];
-    const crumbColor = s.colors[2 % s.colors.length], nestColor = s.colors[3 % s.colors.length];
+    const nc = s.colors.length, antColor = [0, 1].map((c) => s.colors[c % nc]), tc = antColor.map(rgbOf);
+    const crumbColor = s.colors[2 % nc], nestColor = s.colors[3 % nc];
     const FA = s.dark ? 0.42 : 0.4, HA = s.dark ? 0.12 : 0.1;
 
     /** Where a new pile may go, as fractions. */
-    function pileSpot(): { fx: number; fy: number; } {
+    function pileSpot() {
       for (let k = 0; k < 20; k++) {
         const p = layout === 2 ? { fx: 0.66 + rng.random() * 0.2, fy: 0.12 + rng.random() * 0.76 }
           : layout === 1 ? { fx: 0.3 + rng.random() * 0.4, fy: 0.1 + rng.random() * 0.8 }
@@ -51,18 +52,22 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       return { fx: 0.1 + rng.random() * 0.8, fy: 0.1 + rng.random() * 0.8 };
     }
 
-    /** A fresh pile of crumbs. @param p the empty pile to reuse */
-    function newPile(p?: Pile): Pile {
+    /** A fresh pile of crumbs. */
+    function newPile() {
       const spot = pileSpot(), full = 40 + rng.int(40);
       const crumbs = Array.from({ length: full }, () => {
         const a = rng.random() * TAU, r = Math.sqrt(rng.random());
         return { dx: Math.cos(a) * r, dy: Math.sin(a) * r };
       });
-      return Object.assign(p ?? ({} as Pile), { ...spot, left: full, full, crumbs, gone: 0, show: 0 });
+      return { ...spot, left: full, full, crumbs, gone: 0, show: 0 };
     }
 
-    /** The pile's radius in px. */
-    const pileR = (p: Pile): number => L * (1.1 + 1.6 * Math.sqrt(p.left / 80));
+    const ant = (col: number) => ({ x: nests[col].fx * s.W, y: nests[col].fy * s.H, a: rng.random() * TAU, wan: 0,
+      carry: false, t: rng.random() * 10, col, ph: rng.random() * TAU });
+    /** Turns an ant about, now carrying or not. */
+    const about = (n: Ant, carry: boolean) => { n.carry = carry; n.t = 0; n.a += Math.PI; };
+    /** Adds a circle to the path as its own subpath. */
+    const dot = (x: number, y: number, r: number) => { ctx.moveTo(x + r, y); ctx.arc(x, y, r, 0, TAU); };
 
     /** Moves an ant and lays scent. */
     function walk(n: Ant, dt: number): void {
@@ -72,17 +77,13 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       let goal: number|null = null;
       if (n.carry || lost) {
         const d = Math.hypot(nx - n.x, ny - n.y);
-        if (d < L * 2) {
-          n.carry = false; n.t = 0; n.a += Math.PI; return;
-        }
+        if (d < L * 2) return about(n, false);
         if (d < L * 9 || lost) goal = Math.atan2(ny - n.y, nx - n.x);
       } else {
         for (const p of piles) {
           if (p.left <= 0) continue;
           const px = p.fx * s.W, py = p.fy * s.H, d = Math.hypot(px - n.x, py - n.y);
-          if (d < pileR(p)) {
-            n.carry = true; n.t = 0; n.a += Math.PI; p.left--; return;
-          }
+          if (d < L * (1.1 + 1.6 * Math.sqrt(p.left / 80))) { p.left--; return about(n, true); }
           if (d < L * 9) goal = Math.atan2(py - n.y, px - n.x);
         }
       }
@@ -103,13 +104,13 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         if (n.carry) n.a += angleTo(n.a, Math.atan2(ny - n.y, nx - n.x)) * 0.35 * dt;
       }
       let x = n.x + Math.cos(n.a) * v * dt, y = n.y + Math.sin(n.a) * v * dt;
-      const pad = L;
-      if (x < pad || y < pad || x > s.W - pad || y > s.H - pad) {
+      if (x < L || y < L || x > s.W - L || y > s.H - L) {
         n.a = Math.atan2(s.H / 2 - n.y, s.W / 2 - n.x) + (rng.random() - 0.5) * 1.5;
-        x = clamp(x, pad, s.W - pad); y = clamp(y, pad, s.H - pad);
+        x = clamp(x, L, s.W - L); y = clamp(y, L, s.H - L);
       }
       for (const st of stones) {
-        const sx = st.fx * s.W, sy = st.fy * s.H, r = st.fr * m + L * 0.6, dx = x - sx, dy = y - sy, d = Math.hypot(dx, dy);
+        const sx = st.fx * s.W, sy = st.fy * s.H, r = st.fr * m + L * 0.6,
+          dx = x - sx, dy = y - sy, d = Math.hypot(dx, dy);
         if (d < r) {
           // Slide round the stone: out to its rim, heading along it.
           x = sx + dx / d * r; y = sy + dy / d * r;
@@ -154,11 +155,11 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       // Scent fades, and spreads a little to the four neighbours, which also softens the trails;
       // food and home scent take turns, a double step each.
       odd = !odd;
-      for (let c = 0; c < cols; c++) spread(odd ? food[c] : home[c], Math.exp(-2 * dt / (odd ? 22 : 26)), Math.min(0.1, dt));
-      for (const p of piles) {
+      for (const grid of odd ? food : home) spread(grid, Math.exp(-2 * dt / (odd ? 22 : 26)), Math.min(0.1, dt));
+      piles.forEach((p, i) => {
         p.show = Math.min(1, p.show + dt / 2);
-        if (p.left <= 0 && (p.gone += dt) > 5) newPile(p);
-      }
+        if (p.left <= 0 && (p.gone += dt) > 5) piles[i] = newPile();
+      });
     }
 
     return {
@@ -168,29 +169,20 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         cell = clamp(m / 110, 4, 9);
         while ((s.W / cell + 1) * (s.H / cell + 1) > 20000) cell += 0.5;
         gw = Math.ceil(s.W / cell) + 1; gh = Math.ceil(s.H / cell) + 1;
-        const resample = (a: Float32Array): Float32Array => {
-          const b = new Float32Array(gw * gh);
-          if (ow) for (let y = 0; y < gh; y++) for (let x = 0; x < gw; x++) b[y * gw + x] = a[Math.min(oh - 1, Math.floor(y * oh / gh)) * ow + Math.min(ow - 1, Math.floor(x * ow / gw))];
-          return b;
-        };
-        food = Array.from({ length: cols }, (_, c) => resample(food[c] ?? new Float32Array(0)));
-        home = Array.from({ length: cols }, (_, c) => resample(home[c] ?? new Float32Array(0)));
+        const resample = (a: Float32Array) => Float32Array.from({ length: gw * gh }, (_, i) => {
+          const x = i % gw, y = (i - x) / gw;
+          return ow ? a[Math.min(oh - 1, Math.floor(y * oh / gh)) * ow + Math.min(ow - 1, Math.floor(x * ow / gw))] : 0;
+        });
+        [food, home] = [food, home].map((was) =>
+          Array.from({ length: cols }, (_, c) => resample(was[c] ?? new Float32Array(0))));
         off.width = gw; off.height = gh;
         img = g.createImageData(gw, gh);
         if (!warmed) {
-          if (layout === 2) {
-            const k = byArea(s, 160000, 3, 7);
-            for (let i = 0; i < k; i++) stones.push({ fx: 0.3 + 0.3 * (i + rng.random()) / k, fy: 0.15 + rng.random() * 0.7, fr: 0.04 + rng.random() * 0.05 });
-          }
           const np = layout === 2 ? 2 : layout === 1 ? 3 : byArea(s, 200000, 3, 5);
           for (let i = 0; i < np; i++) piles.push(newPile());
         }
         const want = byArea(s, 5000, 50, 220);
-        while (ants.length < want) {
-          const col = ants.length % cols, nest = nests[col];
-          ants.push({ x: nest.fx * s.W, y: nest.fy * s.H, a: rng.random() * TAU, wan: 0, carry: false,
-            t: rng.random() * 10, col, ph: rng.random() * TAU });
-        }
+        while (ants.length < want) ants.push(ant(ants.length % cols));
         ants.length = want;
         if (!warmed) {
           warmed = true;
@@ -201,8 +193,6 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       },
       step(dt) { tick(Math.min(dt, 0.1)); },
       draw() {
-        if (!img) return;
-        const { ctx } = s;
         const d = img.data, n = gw * gh;
         // Scent: per colony, the food trail over the faint home trail, colonies blended by weight.
         for (let i = 0, o = 0; i < n; i++, o += 4) {
@@ -239,10 +229,10 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
           const x = ne.fx * s.W, y = ne.fy * s.H, r = L * 3;
           ctx.globalAlpha = 0.3;
           ctx.fillStyle = nestColor;
-          ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.fill();
+          disc(ctx, x, y, r);
           ctx.globalAlpha = 0.5;
           ctx.fillStyle = s.dark ? '#000' : s.ink;
-          ctx.beginPath(); ctx.arc(x, y, L * 0.8, 0, TAU); ctx.fill();
+          disc(ctx, x, y, L * 0.8);
         }
         // Piles: the crumbs still left.
         ctx.fillStyle = crumbColor;
@@ -251,11 +241,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
           const x = p.fx * s.W, y = p.fy * s.H, R = L * 2.4, cr = L * 0.22;
           ctx.globalAlpha = 0.6 * p.show;
           ctx.beginPath();
-          for (let i = 0; i < p.left; i++) {
-            const c = p.crumbs[i];
-            ctx.moveTo(x + c.dx * R + cr, y + c.dy * R);
-            ctx.arc(x + c.dx * R, y + c.dy * R, cr, 0, TAU);
-          }
+          for (const c of p.crumbs.slice(0, p.left)) dot(x + c.dx * R, y + c.dy * R, cr);
           ctx.fill();
         }
         // Ants: abdomen, thorax and head, three pairs of legs in a tripod gait, a crumb if carrying.
@@ -268,11 +254,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
           for (const n of ants) {
             if (n.col !== c) continue;
             const ux = Math.cos(n.a), uy = Math.sin(n.a);
-            for (const [o, r] of [[-0.3, 0.26], [0.04, 0.14], [0.33, 0.17]]) {
-              const x = n.x + ux * o * L, y = n.y + uy * o * L;
-              ctx.moveTo(x + r * L, y);
-              ctx.arc(x, y, r * L, 0, TAU);
-            }
+            for (const [o, r] of BODY) dot(n.x + ux * o * L, n.y + uy * o * L, r * L);
           }
           ctx.fill();
           ctx.beginPath();
@@ -293,12 +275,9 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         ctx.beginPath();
         for (const n of ants) {
           if (!n.carry) continue;
-          const x = n.x + Math.cos(n.a) * 0.55 * L, y = n.y + Math.sin(n.a) * 0.55 * L;
-          ctx.moveTo(x + L * 0.2, y);
-          ctx.arc(x, y, L * 0.2, 0, TAU);
+          dot(n.x + Math.cos(n.a) * 0.55 * L, n.y + Math.sin(n.a) * 0.55 * L, L * 0.2);
         }
         ctx.fill();
-        ctx.globalAlpha = 1;
       },
     };
   });
