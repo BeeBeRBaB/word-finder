@@ -8,23 +8,16 @@ const RUN = 40;     // s a sort aims to take, however many steps it needs
 const CHECK = 1.6;  // s for the check to run along a sorted row
 const MIX = 1.8;    // s to shuffle
 
-/** order: the value at each slot (0..n-1); px: each value's shown slot, easing to its place; hot:
- * each value's highlight; ops: the sort, as (0 compare | 1 swap, i, j) triples, k the next and
- * dt the time each takes; phase 0 sorting, 1 checking, 2 shuffling. x, y, w, h: the box (rows
- * and chart: left, baseline, width, tallest bar; ring: centre, outer and inner radius). */
-export type Row = {n:number, order:Int32Array, px:Float32Array, hot:Float32Array, ops:Int32Array,
-  k:number, dt:number, clock:number, algo:number, phase:number, pt:number,
-  x:number, y:number, w:number, h:number};
-
 /** Runs sort `algo` on a copy and records its steps. */
 function record(start: Int32Array, algo: number): Int32Array {
-  const a = Int32Array.from(start), n = a.length;
-  const out: number[] = [];
+  const a = Int32Array.from(start), n = a.length, out: number[] = [];
   const swap = (i: number, j: number) => { out.push(1, i, j); const t = a[i]; a[i] = a[j]; a[j] = t; };
   if (algo === 0) {
-    for (let i = 0; i < n - 1; i++) for (let j = 0; j < n - 1 - i; j++) { out.push(0, j, j + 1); if (a[j] > a[j + 1]) swap(j, j + 1); }
+    for (let i = 0; i < n - 1; i++)
+      for (let j = 0; j < n - 1 - i; j++) { out.push(0, j, j + 1); if (a[j] > a[j + 1]) swap(j, j + 1); }
   } else if (algo === 1) {
-    for (let i = 1; i < n; i++) for (let j = i; j > 0; j--) { out.push(0, j - 1, j); if (a[j - 1] > a[j]) swap(j - 1, j); else break; }
+    for (let i = 1; i < n; i++)
+      for (let j = i; j > 0; j--) { out.push(0, j - 1, j); if (a[j - 1] <= a[j]) break; swap(j - 1, j); }
   } else {
     const quick = (lo: number, hi: number) => {
       if (lo >= hi) return;
@@ -43,14 +36,23 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
     const { rng, layout } = s;
     const nc = s.colors.length;
     const FILL = s.dark ? 0.26 : 0.32, LIT = s.dark ? 0.42 : 0.4;
+    type Row = ReturnType<typeof row>;
     let rows: Row[] = [];
 
-    /** A row of n bars part way through sort algo. */
-    function row(n: number, algo: number): Row {
+    /** Sort `algo` of `order` about to begin: ops, the sort as (0 compare | 1 swap, i, j) triples, k the
+     * next and dt the time each takes; phase 0 sorting, 1 checking, 2 shuffling, pt its clock. */
+    function begun(order: Int32Array, algo: number) {
+      const ops = record(order, algo);
+      return { ops, k: 0, clock: 0, phase: 0, pt: 0, dt: clamp(RUN / Math.max(1, ops.length / 3), 1 / 90, 0.25) };
+    }
+
+    /** A row of n bars part way through sort algo. order is the value at each slot (0..n-1), px each
+     * value's shown slot, easing to its place, hot its highlight. x, y, w, h is the box (rows and
+     * chart: left, baseline, width, tallest bar; ring: centre, outer and inner radius). */
+    function row(n: number, algo: number) {
       const order = Int32Array.from(rng.shuffle([...Array(n).keys()]));
-      const r: Row = { n, order, px: new Float32Array(n), hot: new Float32Array(n), ops: new Int32Array(0), k: 0, dt: 0,
-        clock: 0, algo, phase: 0, pt: 0, x: 0, y: 0, w: 0, h: 0 };
-      begin(r);
+      const r = { n, order, px: new Float32Array(n), hot: new Float32Array(n), algo, x: 0, y: 0, w: 0, h: 0,
+        ...begun(order, algo) };
       const k = Math.floor(r.ops.length / 3 * (0.15 + rng.random() * 0.6));
       while (r.k < k) apply(r);
       for (let i = 0; i < n; i++) r.px[order[i]] = i;
@@ -63,16 +65,10 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       return r;
     }
 
-    function begin(r: Row) {
-      r.ops = record(r.order, r.algo);
-      r.k = 0; r.clock = 0; r.phase = 0; r.pt = 0;
-      r.dt = clamp(RUN / Math.max(1, r.ops.length / 3), 1 / 90, 0.25);
-    }
-
     /** Takes the next step. */
     function apply(r: Row) {
       const o = r.k * 3, i = r.ops[o + 1], j = r.ops[o + 2], { order } = r;
-      if (r.ops[o]) { const t = order[i]; order[i] = order[j]; order[j] = t; }
+      if (r.ops[o]) [order[i], order[j]] = [order[j], order[i]];
       r.hot[order[i]] = r.hot[order[j]] = 1;
       r.k++;
     }
@@ -82,17 +78,15 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       if (r.phase === 0) {
         r.clock += dt;
         while (r.clock >= r.dt && r.k * 3 < r.ops.length) { r.clock -= r.dt; apply(r); }
-        if (r.k * 3 >= r.ops.length) { r.phase = 1; r.pt = 0; }
+        if (r.k * 3 >= r.ops.length) Object.assign(r, { phase: 1, pt: 0 });
       } else if (r.phase === 1) {
         const i = Math.floor(r.pt / CHECK * r.n);
         if (i < r.n) r.hot[r.order[i]] = 1;
-        if (r.pt > CHECK + 0.8) {
-          r.order = Int32Array.from(rng.shuffle([...r.order]));
-          r.phase = 2; r.pt = 0;
-        }
+        if (r.pt > CHECK + 0.8) Object.assign(r, { order: Int32Array.from(rng.shuffle([...r.order])), phase: 2,
+          pt: 0 });
       } else if (r.pt > MIX) {
         r.algo = (r.algo + 1) % SORTS;
-        begin(r);
+        Object.assign(r, begun(r.order, r.algo));
       }
       // Bars glide to their slots, slower while shuffling; highlights fade.
       const ease = 1 - Math.exp(-dt * (r.phase === 2 ? 2.6 : 16)), fade = Math.exp(-dt * 3.5);
@@ -106,14 +100,15 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
     function paintRow(r: Row) {
       const { ctx } = s, n = r.n;
       if (layout === 2) {
-        ctx.lineCap = 'butt';
         ctx.lineWidth = Math.max(2, TAU * r.h / n * 0.72);
         for (let v = 0; v < n; v++) {
           const a = -Math.PI / 2 + (r.px[v] + 0.5) / n * TAU, len = r.h + (r.w - r.h) * (v + 1) / n;
           const c = Math.cos(a), sn = Math.sin(a);
           ctx.strokeStyle = s.colors[Math.floor(v * nc / n)];
           ctx.globalAlpha = FILL + LIT * r.hot[v];
-          ctx.beginPath(); ctx.moveTo(r.x + c * r.h, r.y + sn * r.h); ctx.lineTo(r.x + c * len, r.y + sn * len); ctx.stroke();
+          ctx.beginPath();
+          ctx.moveTo(r.x + c * r.h, r.y + sn * r.h); ctx.lineTo(r.x + c * len, r.y + sn * len);
+          ctx.stroke();
         }
         return;
       }
@@ -129,17 +124,17 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
     return {
       lay() {
         const { W, H } = s;
-        const m = Math.min(W, H);
-        const boxes: { n: number; x: number; y: number; w: number; h: number; }[] = [];
+        const boxes: Pick<Row, 'n' | 'x' | 'y' | 'w' | 'h'>[] = [];
         if (layout === 0) {
           const k = clamp(Math.round(H / 190), 2, 6), bh = H / k, n = clamp(Math.round(W / 24), 16, 48);
-          for (let i = 0; i < k; i++) boxes.push({ n, x: W * 0.04, y: (i + 1) * bh - bh * 0.14, w: W * 0.92, h: bh * 0.7 });
+          for (let i = 0; i < k; i++) boxes.push({ n, x: W * 0.04, y: (i + 1) * bh - bh * 0.14, w: W * 0.92,
+            h: bh * 0.7 });
         } else if (layout === 1) {
           boxes.push({ n: clamp(Math.round(W / 18), 24, 72), x: W * 0.03, y: H * 0.95, w: W * 0.94, h: H * 0.72 });
         } else {
           // A long page holds two rings along it.
           const tall = H > W * 1.4, wide = W > H * 1.65;
-          const R = tall ? Math.min(W * 0.47, H * 0.24) : wide ? Math.min(H * 0.47, W * 0.24) : m * 0.47;
+          const R = tall ? Math.min(W * 0.47, H * 0.24) : wide ? Math.min(H * 0.47, W * 0.24) : Math.min(W, H) * 0.47;
           const n = clamp(Math.round(R * 0.17), 28, 64);
           for (let i = 0; i < (tall || wide ? 2 : 1); i++) {
             const u = tall || wide ? (i ? 0.73 : 0.27) : 0.5;
