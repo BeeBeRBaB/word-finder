@@ -1,18 +1,16 @@
-// Growing tree: a branching tree grows level by level from the trunk out, leafs at its twig
-// ends, sways in a breeze, sheds its leaves to drift down and settle, then fades and regrows.
-// Layout 0: one broad tree in the middle, leaves falling gently. 1: a grove of smaller trees,
-// each at its own point in the cycle. 2: a windswept tree at one side, leaning, its leaves
-// carried across the screen on a steady wind.
+// Growing tree: a tree grows, leafs, sways, sheds its leaves, fades and regrows. Layouts: one broad
+// tree mid-screen; a grove at different stages; a windswept tree whose leaves blow across.
 
 import { stage, TAU, clamp, mix } from './stage.js';
 
+/** Lengths in trunk lengths; t0 and dur seconds of the tree's age. */
 export type Br = {len:number, ang:number, d:number, t0:number, dur:number, kids:Br[], leaves:Lf[]};
+/** shed: the age it lets go at; x, y, h where it was last posed. */
 export type Lf = {a:number, at:number, L:number, c:number, shed:number, x:number, y:number, h:number, on:boolean};
 export type Tree = {root:Br, bx:number, sc:number, age:number, end:number, hold:number, shedT:number, ph:number,
   c:number, maxD:number, lean:number, leaves:Lf[], paths:Path2D[], lp:Path2D[], a:number};
-/** Branch lengths are in trunk lengths; t0 and dur are seconds of the tree's age. A leaf's shed
- * is the age it lets go at; x, y, h are where it was last posed. */
-export type Fall = {x:number, y:number, vx:number, vy:number, r:number, vr:number, ph:number, L:number, c:number, a:number, rest:boolean};
+export type Fall
+ = {x:number, y:number, vx:number, vy:number, r:number, vr:number, ph:number, L:number, c:number, a:number, rest:boolean};
 
 export function start(host: HTMLElement, opts: import('./stage.js').StageOptions): () => void {
   return stage(host, opts, (s) => {

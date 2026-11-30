@@ -1,8 +1,5 @@
-// Windmills: windmills and wind turbines stand across the land, each turning its sails at its
-// own steady speed while clouds drift over, smaller and fainter the farther off. The seed picks
-// the variant: a polder, old lattice-sailed mills along flat land and a canal that ripples; a
-// wind farm, rows of three-bladed turbines along rolling ridges; or offshore, turbines standing
-// in the sea in rows that recede to the horizon, their reflections wavering among the swell.
+// Windmills: mills and turbines turn under drifting clouds, fainter the farther off. Layouts: a
+// polder of lattice-sailed mills by a canal; a wind farm on ridges; offshore rows in the swell.
 
 import { stage, TAU, clamp } from './stage.js';
 
@@ -187,8 +184,9 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         for (const m of mills) {
           // Hills draw just before the first mill nearer than them, so each mill stands on its own.
           while (hi < hills.length && layoutZ(hi) < m.z) drawHill(hills[hi++]);
-          ctx.globalAlpha = (0.2 + m.z * 0.32) * lift;
+          const al = ctx.globalAlpha = (0.2 + m.z * 0.32) * lift;
           if (layout === 2) {
+
             const h = S * 0.42 * m.z, b = h * 0.045;
             // The yellow-painted foundation, and a wavering reflection under it.
             ctx.fillStyle = col(m.c + 1);
@@ -197,7 +195,8 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
             ctx.fillStyle = col(m.c);
             const sw = Math.sin(s.t * 0.8 + m.x) * b * 0.4;
             ctx.fillRect(m.x - b * 0.5 + sw, m.y + h * 0.04, b, h * 0.25);
-            ctx.globalAlpha = (0.2 + m.z * 0.32) * lift;
+            ctx.globalAlpha = al;
+
           }
           if (m.mill) drawMill(m); else drawTurbine(m);
         }
