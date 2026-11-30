@@ -3,10 +3,6 @@
 
 import { stage, clamp, mix, byArea } from './stage.js';
 
-/** A streak: its foot at x, y, depth z (0 far .. 1 near), j a fixed jitter for where it lands. */
-export type Drop = {x:number, y:number, z:number, j:number, land:number, c:number};
-export type Ring = {x:number, y:number, z:number, age:number, c:number};
-
 const RING_LIFE = 1.1;   // seconds a splash ring takes to widen and fade
 const MAX_RINGS = 90;
 
@@ -14,31 +10,31 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
   return stage(host, opts, (s) => {
     const { rng, layout } = s;
     const nc = s.colors.length;
-    const drops: Drop[] = [];
-    let rings: Ring[] = [];
-    let unit = 1, horizon = 0, warm = true, lastW = 0;
-    // One list per colour and stroke bucket (3 depths x 3 sheet levels), refilled each frame.
-    const lists: Drop[][] = Array.from({ length: nc * 9 }, () => []);
+    let unit = 1, horizon = 0, warmed = 0, lastW = 0;
 
     /** Slant: horizontal travel per unit fall. */
     const lean = (): number => layout === 1 ? 0.07
       : layout === 2 ? 0.12 + 0.2 * Math.sin(s.t * 0.11) + 0.08 * Math.sin(s.t * 0.27 + 1) : 0.18;
     /** Fall speed in px/s. */
     const speed = (z: number): number => mix(230, 520, z) * unit;
-    function setLand(d: Drop): void {
-      d.land = layout === 1
-        ? horizon + (s.H - horizon) * clamp(0.04 + 0.92 * d.z + d.j * 0.08, 0, 1)
-        : s.H - (1 - d.z) * s.H * 0.09 - 4 - d.j * 6 * unit;
+    /** Where a drop of depth z and jitter j lands. */
+    const landOf = (z: number, j: number) => layout === 1
+      ? horizon + (s.H - horizon) * clamp(0.04 + 0.92 * z + j * 0.08, 0, 1)
+      : s.H - (1 - z) * s.H * 0.09 - 4 - j * 6 * unit;
+    /** A streak, or d made over as a new one: its foot at x, y, depth z (0 far .. 1 near), j a fixed jitter
+     * for where it lands. */
+    function launch(anywhere: boolean, d = {}) {
+      const z = rng.random() ** 1.3, j = rng.random() - 0.5, c = rng.int(nc), land = landOf(z, j);
+      const y = anywhere ? rng.random() * land : -rng.random() * 60 * unit;
+      return Object.assign(d, { z, j, c, land, y,
+        x: rng.random() * (s.W + 80 * unit) - 40 * unit - lean() * (land - y) * 0.5 });
     }
-    function launch(d: Drop, anywhere: boolean): Drop {
-      d.z = rng.random() ** 1.3;
-      d.j = rng.random() - 0.5;
-      d.c = rng.int(nc);
-      setLand(d);
-      d.y = anywhere ? rng.random() * d.land : -rng.random() * 60 * unit;
-      d.x = rng.random() * (s.W + 80 * unit) - 40 * unit - lean() * (d.land - d.y) * 0.5;
-      return d;
-    }
+    const drops: ReturnType<typeof launch>[] = [];
+    // One list per colour and stroke bucket (3 depths x 3 sheet levels), refilled each frame.
+    const lists = Array.from({ length: nc * 9 }, () => [] as typeof drops);
+    /** A splash ring where drop d landed, `age` seconds ago. */
+    const splash = (d: typeof drops[number]) => ({ x: d.x, y: d.land, z: d.z, age: 0, c: d.c });
+    let rings: ReturnType<typeof splash>[] = [];
     /** Sheet strength 0..1 at x, for the gusty variant's drifting bands. */
     const sheet = (x: number): number => layout === 2 ? 0.5 + 0.5 * Math.sin(x / (s.W * 0.22) - s.t * 0.35) : 1;
 
@@ -50,15 +46,15 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         // Keep the drops, stretched across the new width and landing on the new ground.
         for (const d of drops) {
           if (lastW) d.x *= s.W / lastW;
-          setLand(d);
+          d.land = landOf(d.z, d.j);
           if (d.y > d.land) d.y = rng.random() * d.land;
         }
-        while (drops.length < n) drops.push(launch({ x: 0, y: 0, z: 0, j: 0, land: 0, c: 0 }, true));
+        while (drops.length < n) drops.push(launch(true));
         drops.length = n;
         rings = rings.filter((r) => r.x < s.W && r.y < s.H);
         lastW = s.W;
         // Warm up once so the first (and, under reduced motion, only) frame has rings in it.
-        if (warm) { warm = false; for (let i = 0; i < 30; i++) this.step(0.05); }
+        for (; warmed < 30; warmed++) this.step(0.05);
       },
       step(dt) {
         const k = lean();
@@ -67,8 +63,8 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
           d.y += fall;
           d.x += fall * k;
           if (d.y >= d.land) {
-            if (d.z > 0.25 && rings.length < MAX_RINGS) rings.push({ x: d.x, y: d.land, z: d.z, age: 0, c: d.c });
-            launch(d, false);
+            if (d.z > 0.25 && rings.length < MAX_RINGS) rings.push(splash(d));
+            launch(false, d);
           }
           if (d.x > s.W + 60 * unit) d.x -= s.W + 120 * unit;
           else if (d.x < -60 * unit) d.x += s.W + 120 * unit;

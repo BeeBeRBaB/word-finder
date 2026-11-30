@@ -10,13 +10,16 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
     const { rng, layout } = s;
     const nc = s.colors.length;
     let cell = 80, cols = 1, rows = 1, np = 0, nf = 0;
-    let hx = new Float32Array(1), hy = new Float32Array(1), ph = new Float32Array(1), fq = new Float32Array(1), hz = new Float32Array(1);
-    let px = new Float32Array(1), py = new Float32Array(1), pz = new Float32Array(1);
+    // Per point: home x, y, phase, rate and height; and where move() last put it.
+    let [hx, hy, ph, fq, hz, px, py, pz] = Array.from({ length: 8 }, () => new Float32Array(1));
     let faces = new Int32Array(3), fcol = new Uint8Array(1);
     const p0 = rng.random() * TAU, p1 = rng.random() * TAU, swell = rng.random() * TAU;
     const lo = s.dark ? 0.05 : 0.07, hi = s.dark ? 0.36 : 0.4;
     // The terrain's height bands: up to three of the look's colours, in a run the seed picks.
     const bands = Array.from({ length: Math.min(3, nc) }, (_, i) => (i + rng.int(nc)) % nc);
+    /** The band for a face whose corners' heights sum to z: low faces take the first colour, peaks the last. */
+    const bandOf = (z: number) =>
+      bands[clamp(Math.floor((z / (3 * cell) * 0.6 + 0.5) * bands.length), 0, bands.length - 1)];
 
     /** Builds the mesh for the current size. */
     function build(): void {
@@ -26,30 +29,24 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       const dy = tri ? cell * 0.866 : cell;
       cols = Math.ceil(s.W / cell) + 3; rows = Math.ceil(s.H / dy) + 3;
       np = cols * rows;
-      hx = new Float32Array(np); hy = new Float32Array(np); ph = new Float32Array(np); fq = new Float32Array(np); hz = new Float32Array(np);
-      px = new Float32Array(np); py = new Float32Array(np); pz = new Float32Array(np);
-      for (let r = 0; r < rows; r++) {
-        for (let c = 0; c < cols; c++) {
-          const i = r * cols + c;
-          const jx = (rng.random() - 0.5) * jit, jy = (rng.random() - 0.5) * jit;
-          hx[i] = (c - 1 + (tri && r % 2 ? 0.5 : 0) + jx) * cell;
-          hy[i] = (r - 1 + jy) * dy;
-          ph[i] = rng.random() * TAU; fq[i] = 0.35 + rng.random() * 0.4;
-          hz[i] = (rng.random() - 0.5) * cell * 0.9;
-        }
+      [hx, hy, ph, fq, hz, px, py, pz] = Array.from({ length: 8 }, () => new Float32Array(np));
+      for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
+        const i = r * cols + c;
+        const jx = (rng.random() - 0.5) * jit, jy = (rng.random() - 0.5) * jit;
+        hx[i] = (c - 1 + (tri && r % 2 ? 0.5 : 0) + jx) * cell;
+        hy[i] = (r - 1 + jy) * dy;
+        ph[i] = rng.random() * TAU; fq[i] = 0.35 + rng.random() * 0.4;
+        hz[i] = (rng.random() - 0.5) * cell * 0.9;
       }
       nf = (cols - 1) * (rows - 1) * 2;
       faces = new Int32Array(nf * 3); fcol = new Uint8Array(nf);
       let f = 0;
-      for (let r = 0; r < rows - 1; r++) {
-        for (let c = 0; c < cols - 1; c++) {
-          const a = r * cols + c, b = a + 1, d = a + cols, e = d + 1;
-          // Triangular lattice: the diagonal follows the row offset; the loose mesh picks at random.
-          const flip = tri ? r % 2 === 1 : rng.random() < 0.5;
-          const t = flip ? [a, e, d, a, b, e] : [a, b, d, b, e, d];
-          faces.set(t, f * 3);
-          f += 2;
-        }
+      for (let r = 0; r < rows - 1; r++) for (let c = 0; c < cols - 1; c++) {
+        const a = r * cols + c, b = a + 1, d = a + cols, e = d + 1;
+        // Triangular lattice: the diagonal follows the row offset; the loose mesh picks at random.
+        const flip = tri ? r % 2 === 1 : rng.random() < 0.5;
+        faces.set(flip ? [a, e, d, a, b, e] : [a, b, d, b, e, d], f * 3);
+        f += 2;
       }
       // Each face keeps one colour: broad soft regions on the loose mesh, diagonal bands on the gem.
       for (let k = 0; k < nf; k++) {
@@ -68,13 +65,13 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
           const a = ph[i] + t * fq[i] * 0.5;
           px[i] = x + Math.cos(a) * cell * 0.2;
           py[i] = y + Math.sin(a * 1.3) * cell * 0.16;
-          pz[i] = hz[i] * 0.6 + Math.sin(x * 0.006 + y * 0.004 + t * 0.35) * cell * 0.45 + Math.sin(a * 0.7) * cell * 0.15;
-        } else if (layout === 1) {
-          px[i] = x; py[i] = y;
-          pz[i] = cell * (0.75 * Math.sin(x * 0.0055 + y * 0.002 - t * 0.4 + swell)
-            + 0.45 * Math.sin(y * 0.007 - x * 0.003 - t * 0.27) + hz[i] / cell * 0.35);
+          pz[i] = hz[i] * 0.6 + Math.sin(x * 0.006 + y * 0.004 + t * 0.35) * cell * 0.45
+            + Math.sin(a * 0.7) * cell * 0.15;
         } else {
-          px[i] = x; py[i] = y; pz[i] = hz[i] * 1.2;
+          px[i] = x; py[i] = y;
+          pz[i] = layout === 2 ? hz[i] * 1.2
+            : cell * (0.75 * Math.sin(x * 0.0055 + y * 0.002 - t * 0.4 + swell)
+              + 0.45 * Math.sin(y * 0.007 - x * 0.003 - t * 0.27) + hz[i] / cell * 0.35);
         }
       }
     }
@@ -98,18 +95,16 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         for (let k = 0; k < nf; k++) {
           const a = faces[k * 3], b = faces[k * 3 + 1], c = faces[k * 3 + 2];
           const ax = px[a], ay = py[a], bx = px[b], by = py[b], cx = px[c], cy = py[c];
-          if (Math.max(ax, bx, cx) < 0 || Math.min(ax, bx, cx) > s.W || Math.max(ay, by, cy) < 0 || Math.min(ay, by, cy) > s.H) continue;
+          if (Math.max(ax, bx, cx) < 0 || Math.min(ax, bx, cx) > s.W
+            || Math.max(ay, by, cy) < 0 || Math.min(ay, by, cy) > s.H) continue;
           const ux = bx - ax, uy = by - ay, uz = pz[b] - pz[a], vx = cx - ax, vy = cy - ay, vz = pz[c] - pz[a];
-          let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
-          if (nz < 0) { nx = -nx; ny = -ny; nz = -nz; }
-          const d = (nx * lx + ny * ly + nz * lz) / (Math.hypot(nx, ny, nz) || 1);
-          // Height tints the terrain: low faces take the first colour, peaks the last.
-          let col = fcol[k];
-          if (layout === 1) col = bands[clamp(Math.floor(((pz[a] + pz[b] + pz[c]) / (3 * cell) * 0.6 + 0.5) * bands.length), 0, bands.length - 1)];
+          const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+          // The light on the face, its normal turned toward the viewer.
+          const d = (nz < 0 ? -1 : 1) * (nx * lx + ny * ly + nz * lz) / (Math.hypot(nx, ny, nz) || 1);
+          const col = layout === 1 ? bandOf(pz[a] + pz[b] + pz[c]) : fcol[k];
           // Lit faces glow on dark; on light they pale, and the faces turned away deepen.
-          let lv = clamp(Math.floor(clamp((d - 0.35) / 0.65, 0, 1) ** 1.6 * LEVELS), 0, LEVELS - 1);
-          if (!s.dark) lv = LEVELS - 1 - lv;
-          const key = col * LEVELS + lv;
+          const lit = clamp(Math.floor(clamp((d - 0.35) / 0.65, 0, 1) ** 1.6 * LEVELS), 0, LEVELS - 1);
+          const key = col * LEVELS + (s.dark ? lit : LEVELS - 1 - lit);
           const p = fills[key] ?? (fills[key] = new Path2D());
           p.moveTo(ax, ay); p.lineTo(bx, by); p.lineTo(cx, cy); p.closePath();
         }
