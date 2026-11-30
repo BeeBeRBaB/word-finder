@@ -463,7 +463,7 @@ test('the bar and the colour follow the sign of the total', () => {
   const neg = /\.sc-neg \.sc-bar i\{[^}]*background:(var\(--[\w-]+\))/.exec(css);
   assert.ok(pos && neg);
   assert.equal(pos[1], 'var(--win-bar)');
-  assert.notEqual(neg[1], pos[1]);
+  assert.equal(neg[1], 'var(--miss-bar)');
 });
 
 test('the reveal pauses while hidden, too', () => {

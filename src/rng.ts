@@ -30,16 +30,7 @@ export function makeRng(seed: number): Rng {
   };
 }
 
-/** A string's hash, for a pick that follows the string rather than its place in a list, so
- * reordering the catalog does not reshuffle it (a subject's hue).
- * @returns unsigned 32-bit */
-export function stringHash(s: string): number {
-  let h = 0;
-  for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0;
-  return h;
-}
-
-/** FNV-1a over UTF-16 code units: better mixed than stringHash, for seeding an rng.
+/** FNV-1a over UTF-16 code units, for seeding an rng.
  * @returns unsigned 32-bit */
 export function fnv1a(s: string): number {
   let h = 0x811c9dc5;

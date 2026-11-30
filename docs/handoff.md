@@ -73,7 +73,7 @@ Each cloud thread needs two things before testing, and the `SessionStart` hook [
 ## Dev tools for this work (each folder's README says how to run them)
 - `tools/art-src/icons/` and `iconmap/`: the Fluent Emoji drawings, the subject maps and the scripts that turn them into modules.
 - `tools/art-src/prototypes/`: a gallery of the animated backgrounds and `check.mjs`, which checks painting, hidden-tab pause, resize, `stop()`, reduced motion and fps.
-- `tools/levels-review/`: planted-bug sets and runner, the scoring reference, the levels fuzz, deal and chi-square checks, and the scorecard harness with a contact sheet and open findings. `build-review-notes.md` has integration warnings that are not repeated here; read it before levels mode.
+- `tools/levels-review/`: planted-bug sets and runner, the scoring reference, the levels fuzz, deal and chi-square checks, and the scorecard harness.
 - `tools/sims/`: the million-board generator check, the adjacency check, the upgrade sim from the pre-Vite build, the theme cascade and resolver fuzz, and the Settings geometry, behaviour and contrast checks.
 
 ## Done, in order
@@ -102,7 +102,6 @@ The owner's targets are current iPhones, iPad and laptops (2026-10-03: not the i
 - **Signed out mid-level:** a level finished while signed out is banked on signing in again, with its clock where its last save left it.
 - **Service worker:** a background that failed to load is tried again when the device is back online, but only the module itself: if one of its imports was what failed, the page keeps that failure until the next launch.
 - **Score card countdown bar:** `npx tsx tools/levels-review/levels-contrast.mjs` exits 1: the miss bar over its track measures about 1.4 to 1.8:1 in every look, short of 3:1. A colour change waits for the owner's pick.
-- **Unused code:** `stringHash` in `src/rng.ts` is exported but nothing uses it.
 - **Real devices:** the sign-in fields were typed into and selected on Playwright's WebKit with the iPhone 15 profile (2026-10-06), and WebKit runs the layout suite, but no check ran on a real iPhone.
 
 ## How this project has been run (owner's standing preferences)
