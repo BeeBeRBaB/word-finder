@@ -6,7 +6,7 @@ import { TAU, clamp } from './stage.js';
 
 /** A place in the stands: where it sits, its icon's size, where it is along the wave's path (x
  * across the tiers, an angle round the bowl) and which icon sits in it. */
-export type Seat = {x:number, y:number, size:number, key:number, i:number};
+type Seat = {x:number, y:number, size:number, key:number, i:number};
 
 export function start(host: HTMLElement, opts: import('./stage.js').StageOptions): () => void {
   return iconStage(host, opts, (s) => {

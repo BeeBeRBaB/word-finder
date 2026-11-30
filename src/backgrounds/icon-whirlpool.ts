@@ -6,9 +6,9 @@ import { TAU, clamp } from './stage.js';
 
 /** An icon on its way in: the angle it came in at, where along its life it started (0 rim .. 1
  * centre) and which vortex it is in; last is its life a frame ago, to see it wrap. */
-export type Drop = {k:number, a0:number, u0:number, v:number, last:number};
+type Drop = {k:number, a0:number, u0:number, v:number, last:number};
 /** Its centre, its rim's half-width and half-height (an ellipse, to fill the host), which way it turns. */
-export type Vortex = {x:number, y:number, rx:number, ry:number, way:number};
+type Vortex = {x:number, y:number, rx:number, ry:number, way:number};
 
 const CURL = 3;      // turn per e-fold of radius: the spiral's tightness
 const SPIN = 0.03;   // rad/s the whole pattern turns

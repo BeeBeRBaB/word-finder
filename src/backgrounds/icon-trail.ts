@@ -6,7 +6,7 @@ import { TAU, clamp } from './stage.js';
 
 /** A wandering line: the head's past points (oldest first), the head and its heading, and the
  * icons from head to tail; lead scales the first icon; px, py phase the target it chases. */
-export type Line = {xs:number[], ys:number[], x:number, y:number, a:number, ph:number, px:number, py:number,
+type Line = {xs:number[], ys:number[], x:number, y:number, a:number, ph:number, px:number, py:number,
   ks:number[], lead:number};
 
 const STEP = 2;    // px between recorded points of a head's path

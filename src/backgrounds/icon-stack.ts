@@ -6,7 +6,7 @@ import { clamp } from './stage.js';
 
 /** An icon in a column, its slot its index there: y is where it is now in cells from the floor
  * (above its slot while it falls), v its speed in cells/s and land the seconds since it landed. */
-export type Cell = {k:number, y:number, v:number, land:number};
+type Cell = {k:number, y:number, v:number, land:number};
 
 const ACCEL = 9;     // cells/s²
 const VMAX = 4.5;    // cells/s

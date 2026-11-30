@@ -5,10 +5,10 @@ import { iconStage } from './icon-stage.js';
 import { TAU, clamp } from './stage.js';
 
 /** An icon or a droplet in flight, in CSS px and px/s; age in seconds since it left the nozzle. */
-export type Bit = {k:number, x:number, y:number, vx:number, vy:number, rot:number, spin:number, age:number, drop:boolean, c:number};
+type Bit = {k:number, x:number, y:number, vx:number, vy:number, rot:number, spin:number, age:number, drop:boolean, c:number};
 /** A nozzle at x on the pool line, aimed `aim` radians off upright with `spread` either side;
  * power scales its speed and ph is its place in the row's wave. */
-export type Jet = {x:number, aim:number, spread:number, power:number, ph:number};
+type Jet = {x:number, aim:number, spread:number, power:number, ph:number};
 
 const ALPHA = 0.58;
 const RISE = 1.6;     // seconds a jet's full-height spray takes to its top

@@ -7,7 +7,7 @@ import { TAU, clamp } from './stage.js';
 /** One pendulum: pivot px, py; length L px (layout 1: its reach on screen); period T s; swing amp
  * radians; ph its start in seconds; spread the half-width of its V string. x, y, sz, z are where
  * draw() last put it. */
-export type Bob = {k:number, px:number, py:number, L:number, T:number, amp:number, ph:number, spread:number,
+type Bob = {k:number, px:number, py:number, L:number, T:number, amp:number, ph:number, spread:number,
   x:number, y:number, sz:number, z:number};
 
 const TILT = 0.45;   // layout 0: how far the camera looks down, radians

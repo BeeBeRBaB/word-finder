@@ -8,7 +8,7 @@ import { softDot } from './paint.js';
 /** A planet, or a rock of the belt: orbit radius r (CSS px, along the long axis), angle a, rate w
  * rad/s, size px, and how many moons it has. x, y, z (depth, -1 behind .. 1 in front) are where
  * draw() last put it. */
-export type Body = {k:number, r:number, a:number, w:number, size:number, moons:number, x:number, y:number, z:number};
+type Body = {k:number, r:number, a:number, w:number, size:number, moons:number, x:number, y:number, z:number};
 
 const MOON_W = 0.7;   // rad/s a moon circles its planet
 

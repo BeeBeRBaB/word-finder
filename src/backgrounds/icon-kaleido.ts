@@ -6,8 +6,8 @@ import { TAU, clamp } from './stage.js';
 
 /** A seed icon: its radial band (0 inner .. 1 outer), the beats of its slide across the wedge and
  * in and out, and how long it shows before it fades and comes back as another icon. */
-export type Piece = {k:number, band:number, f:number, ph:number, g:number, ph2:number, life:number, age:number, spin:number};
-export type Rosette = {x:number, y:number, R:number, folds:number, turn:number, pieces:Piece[]};
+type Piece = {k:number, band:number, f:number, ph:number, g:number, ph2:number, life:number, age:number, spin:number};
+type Rosette = {x:number, y:number, R:number, folds:number, turn:number, pieces:Piece[]};
 
 const FADE = 2;   // seconds a piece takes to fade out or in when it changes icon
 

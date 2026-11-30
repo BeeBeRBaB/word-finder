@@ -6,10 +6,10 @@ import { TAU, clamp, mix } from './stage.js';
 
 /** An icon in a pattern: thrown from hand `from` on beat t0, caught by hand `to` DWELL before t1
  * and thrown again on t1; spin is its turns per throw. */
-export type Ball = {k:number, from:number, to:number, t0:number, t1:number, spin:number};
+type Ball = {k:number, from:number, to:number, t0:number, t1:number, spin:number};
 /** One pair of hands centred on x with its hands at y, w apart from the middle, a beat of `beat`
  * seconds and gravity g in px per beat²; clock is in beats and `next` the next beat to throw on. */
-export type Juggler = {x:number, y:number, w:number, size:number, beat:number, g:number, ss:number[],
+type Juggler = {x:number, y:number, w:number, size:number, beat:number, g:number, ss:number[],
   clock:number, next:number, land:Map<number, Ball>, balls:Ball[]};
 
 const DWELL = 0.55;   // beats a ball sits in the hand

@@ -6,10 +6,10 @@ import { clamp } from './stage.js';
 
 /** A floor: base height y0, the way its icons roll (dir), their size scale and speed at the top of
  * a rise (v, px/s); waves holds amplitude, angular frequency, phase triples summed on top of y0. */
-export type Track = {y0:number, dir:number, scale:number, v:number, waves:number[]};
+type Track = {y0:number, dir:number, scale:number, v:number, waves:number[]};
 /** An icon: on floor or ramp f at x; layout 1 also moves u px/s down its ramp, or falls at fall
  * px/s while off it, spinning w rad/s; on is false while it waits to be dropped in again. */
-export type Roller = {k:number, f:number, x:number, y:number, u:number, w:number, rot:number, fall:number, on:boolean};
+type Roller = {k:number, f:number, x:number, y:number, u:number, w:number, rot:number, fall:number, on:boolean};
 
 const CAP = 44;
 
