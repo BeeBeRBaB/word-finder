@@ -17,15 +17,9 @@ const BOARD_TRIES = 25, SWAP_TRIES = 100;
 /** Which of the four lines a direction runs along: a word and its reverse share one. */
 const axisOf = (d: number): number => d >> 1;
 
-/** Where a word goes: least-used directions first (ties random), any fitting position equally likely
- * except beside a parallel word on its line (`halo[axis]`). Dropped only when nothing fits at all. */
-function choosePlacement(g: (string|null)[][], w: string, size: number, used: number[], rng: Rng, halo: Uint8Array[]): { x0: number; y0: number; d: number; }|null {
-  return placeIn(g, w, size, used, rng, halo, true) ?? placeIn(g, w, size, used, rng, halo, false);
-}
-
 /** Lay every word. 'strict' fails (null) when a word has no legal spot; 'swap' first trades it for a same-length
  * spare; 'relaxed' lets it touch parallels. Levels need these unchanged (tests/unit/puzzle.test.ts). */
-export type Laid = {g:(string|null)[][], placements:Placement[]};
+type Laid = {g:(string|null)[][], placements:Placement[]};
 /** @param words swapped in place @param spare likewise */
 function lay(words: string[], spare: string[], size: number, rng: Rng, mode: 'strict'|'swap'|'relaxed', name: string): Laid|null {
   const strict = mode !== 'relaxed';
@@ -41,9 +35,10 @@ function lay(words: string[], spare: string[], size: number, rng: Rng, mode: 'st
   for (let i = 0; i < words.length; i++) {
     for (;;) {
       const w = words[i];
+      // Relaxed, a word goes beside a parallel one only when nothing else fits.
       const spot = strict
         ? placeIn(g, w, size, used, rng, halo, true, share, words.length - i - 1)
-        : choosePlacement(g, w, size, used, rng, halo);
+        : placeIn(g, w, size, used, rng, halo, true) ?? placeIn(g, w, size, used, rng, halo, false);
       if (spot) {
         const [dx, dy] = DIRS[spot.d], ring = halo[axisOf(spot.d)];
         for (let j = 0; j < w.length; j++) {
@@ -69,7 +64,9 @@ function lay(words: string[], spare: string[], size: number, rng: Rng, mode: 'st
   return { g, placements };
 }
 
-/** @param share strict only: no direction past this many words @param left strict only: words still
+/** Where a word goes: least-used directions first (ties random), any fitting position equally likely,
+ * with `apart` none beside a parallel word on its line (`halo[axis]`).
+ * @param share strict only: no direction past this many words @param left strict only: words still
  * to place; a used direction is allowed only while enough remain to reach every unused one. */
 function placeIn(g: (string|null)[][], w: string, size: number, used: number[], rng: Rng, halo: Uint8Array[], apart: boolean, share: number = Infinity, left: number = Infinity): { x0: number; y0: number; d: number; }|null {
   const unused = ALL_DIRS.filter(d => used[d] === 0).length;
@@ -91,9 +88,7 @@ function placeIn(g: (string|null)[][], w: string, size: number, used: number[], 
       }
       if (ok) fits.push({ x0, y0 });
     }
-    if (!fits.length) continue;
-    const pick = fits[rng.int(fits.length)];
-    return { x0: pick.x0, y0: pick.y0, d };
+    if (fits.length) return { ...fits[rng.int(fits.length)], d };
   }
   return null;
 }
@@ -105,9 +100,7 @@ export type Bucket = {min:number, max:number, take:number};
 
 /** How far a length sits outside a bucket's range; 0 when inside it. */
 function distanceTo(len: number, b: Bucket): number {
-  if (len < b.min) return b.min - len;
-  if (len > b.max) return len - b.max;
-  return 0;
+  return Math.max(b.min - len, len - b.max, 0);
 }
 
 /** Move words not seen this cycle to the front, keeping shuffled order within each half. Ordering, not
@@ -168,9 +161,8 @@ undrawn?: Set<string>;
   for (let t = 0; t < SWAP_TRIES && !laid; t++) laid = lay(words, spare, size, rng, 'swap', name);
   const { g, placements } = laid ?? (lay(words, spare, size, rng, 'relaxed', name) as Laid);
 
-  const cells: string[] = [];
-  for (let y = 0; y < size; y++)
-    for (let x = 0; x < size; x++) cells.push(g[y][x] || ALPHABET[rng.int(26)]);
+  // Row by row, the filler's letters drawn in reading order.
+  const cells = g.flat().map(c => c || ALPHABET[rng.int(26)]);
 
   return { name, cells, words: placements.map(p => p.word), placements };
 }
@@ -192,9 +184,7 @@ export function snap(sx: number, sy: number, fx: number, fy: number, size: numbe
 export function lineIndices(size: number, sel: Selection): number[] {
   const dx = Math.sign(sel.x1 - sel.x0), dy = Math.sign(sel.y1 - sel.y0);
   const len = Math.max(Math.abs(sel.x1 - sel.x0), Math.abs(sel.y1 - sel.y0)) + 1;
-  const out: number[] = [];
-  for (let i = 0; i < len; i++) out.push((sel.y0 + dy * i) * size + (sel.x0 + dx * i));
-  return out;
+  return Array.from({ length: len }, (_, i) => (sel.y0 + dy * i) * size + (sel.x0 + dx * i));
 }
 
 /** A cell run's key: its two endpoints, unordered, so a word dragged backwards keys the same. */
