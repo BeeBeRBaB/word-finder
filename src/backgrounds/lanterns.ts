@@ -1,10 +1,8 @@
-// Lanterns: paper sky lanterns rise slowly, swaying, each lit from its flame and breathing a soft
-// glow, nearer ones larger and quicker, in the look's colours. The seed picks the variant: a sky,
-// lanterns rising all over at many depths; a release, a stream of them lifting off from one spot
-// low down and fanning out as they climb and recede; or a lake, lanterns rising off a far shore,
-// their light laid on the water below as wavering streaks.
+// Lanterns: paper sky lanterns rise, sway and glow, nearer ones larger and quicker. Layouts: a sky
+// at many depths; a release fanning out from one spot; a lake with their light streaked on the water.
 
 import { stage, TAU, clamp, byArea } from './stage.js';
+import { softDot, offscreen } from './paint.js';
 
 const SW = 120, SH = 150;  // lantern sprite size
 
@@ -15,7 +13,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
     const { rng, layout } = s;
     const C = s.colors.length;
     const bodies = s.colors.map((c) => lantern(c, s.dark));
-    const halos = s.colors.map((c) => halo(c));
+    const halos = s.colors.map((c) => softDot(c, 64, [[0, 1], [0.3, 0.55], [0.65, 0.15], [1, 0]]));
     let lanterns: Lantern[] = [];
     let m = 1, size = 40, lastW = 0, lastH = 0;
     // Release: where they lift off, across; off to one side of the middle, where the board sits.
@@ -51,9 +49,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       lay() {
         m = Math.min(s.W, s.H);
         size = clamp(m / 13, 24, 64);
-        if (lastW && (lastW !== s.W || lastH !== s.H)) {
-          for (const p of lanterns) { p.x *= s.W / lastW; p.y *= s.H / lastH; }
-        }
+        if (lastW && (lastW !== s.W || lastH !== s.H)) for (const p of lanterns) { p.x *= s.W / lastW; p.y *= s.H / lastH; }
         lastW = s.W; lastH = s.H;
         const n = byArea(s, 26000, 14, 42);
         while (lanterns.length < n) {
@@ -71,8 +67,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
           const sc = scaleOf(p);
           p.y -= (6 + 16 * sc) * k * dt;
           p.x += (layout === 1 ? p.vx * 1.4 : p.vx * 0.3 + 3) * k * dt * sc;
-          const gone = p.y < -size * 1.5 || p.x < -size * 2 || p.x > s.W + size * 2;
-          if (gone) launch(p, false);
+          if (p.y < -size * 1.5 || p.x < -size * 2 || p.x > s.W + size * 2) launch(p, false);
         }
       },
       draw() {
@@ -132,9 +127,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
 
 /** A sky lantern in `color`, lit from the flame at its open foot; paler light on a dark page. */
 function lantern(color: string, dark: boolean): HTMLCanvasElement {
-  const c = document.createElement('canvas');
-  c.width = SW; c.height = SH;
-  const g = c.getContext('2d');
+  const [c, g] = offscreen(SW, SH);
   if (!g) return c;
   g.beginPath();
   g.moveTo(20, 24);
@@ -176,24 +169,5 @@ function lantern(color: string, dark: boolean): HTMLCanvasElement {
   g.beginPath();
   g.ellipse(60, 134, 3, 6, 0, 0, TAU);
   g.fill();
-  return c;
-}
-
-/** A soft round glow in `color`, as a sprite. */
-function halo(color: string): HTMLCanvasElement {
-  const c = document.createElement('canvas');
-  c.width = c.height = 64;
-  const g = c.getContext('2d');
-  if (!g) return c;
-  g.fillStyle = color;
-  g.fillRect(0, 0, 64, 64);
-  const grad = g.createRadialGradient(32, 32, 0, 32, 32, 32);
-  grad.addColorStop(0, 'rgba(0,0,0,1)');
-  grad.addColorStop(0.3, 'rgba(0,0,0,.55)');
-  grad.addColorStop(0.65, 'rgba(0,0,0,.15)');
-  grad.addColorStop(1, 'rgba(0,0,0,0)');
-  g.globalCompositeOperation = 'destination-in';
-  g.fillStyle = grad;
-  g.fillRect(0, 0, 64, 64);
   return c;
 }

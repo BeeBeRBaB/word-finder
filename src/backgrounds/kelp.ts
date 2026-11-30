@@ -1,13 +1,10 @@
-// Kelp forest: tall drawn kelp fronds rise from the floor, each stalk swaying in a wave that runs
-// up it, blades fluttering off both sides; small fish silhouettes weave between the front and back
-// stalks. The seed picks the variant: a forest swaying back and forth in the swell, schools of fish
-// crossing both ways; a steady current, fronds streaming downstream and fish holding against it in
-// drifting specks; or a deep forest in three layers of depth, drifting past slowly in parallax.
+// Kelp forest: swaying fronds with fluttering blades, fish weaving between them. Layouts: a swell
+// with schools crossing both ways; a steady current with fish holding against it; three parallax depths.
 
 import { stage, TAU, clamp, byArea } from './stage.js';
 
 export type Frond = {fx:number, h:number, n:number, c:number, ph:number, z:number, w:number};
-export type Fish = {x:number, y:number, dir:number, v:number, size:number, ph:number, f:number, c:number, back:boolean};
+export type Fish = {x:number, y:number, dir:number, v:number, size:number, ph:number, f:number, back:boolean};
 export type Speck = {x:number, y:number, r:number, v:number};
 
 export function start(host: HTMLElement, opts: import('./stage.js').StageOptions): () => void {
@@ -33,7 +30,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       const size = clamp(m / 48, 7, 17) * (0.75 + rng.random() * 0.5);
       return { x: enter ? (dir > 0 ? -size * 2 : s.W + size * 2) : rng.random() * s.W, y: s.H * (0.12 + rng.random() * 0.7),
         dir, v: layout === 1 ? 4 + rng.random() * 8 : 16 + rng.random() * 14, size, ph: rng.random() * TAU,
-        f: 0.15 + rng.random() * 0.2, c: 0, back: rng.random() < 0.45 };
+        f: 0.15 + rng.random() * 0.2, back: rng.random() < 0.45 };
     }
 
     /** Adds a school of k fish swimming together. */
@@ -48,6 +45,8 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
 
     /** Strip width for the parallax layers: wider than the host so wrapping is never seen. */
     const strip = () => s.W + 200;
+    /** How many fish the host holds. */
+    const shoal = (): number => clamp(Math.round(s.W * s.H / (layout === 0 ? 30000 : 70000)), layout === 0 ? 8 : 4, layout === 0 ? 36 : 14);
 
     /**
      * Draws one frond: the stalk as a stroke, blades and floats as one fill.
@@ -74,8 +73,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
           // Streaming downstream, with a flutter running up the stalk and slow gusts.
           bend = 0.12 * u + 0.05 * Math.sin(t * 1.1 - j * 0.6 + f.ph) * u + 0.03 * Math.sin(t * 0.21 + f.ph);
         } else if (layout === 0) {
-          // The swell: the whole forest leans one way then the other, the wave a little behind
-          // further along, and a ripple running up each stalk.
+          // The swell: the forest leans to and fro, the wave lagging along it, a ripple up each stalk.
           bend = (0.06 * Math.sin(t * 0.42 - x0 * 0.0016) + 0.035 * Math.sin(t * 0.9 - j * 0.45 + f.ph)) * (0.4 + u);
         } else {
           bend = (0.045 * Math.sin(t * 0.35 - x0 * 0.002 + f.ph * 0.3) + 0.03 * Math.sin(t * 0.8 - j * 0.4 + f.ph)) * (0.4 + u);
@@ -147,7 +145,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
             }
           }
         }
-        const nf = clamp(Math.round(s.W * s.H / (layout === 0 ? 30000 : 70000)), layout === 0 ? 8 : 4, layout === 0 ? 36 : 14);
+        const nf = shoal();
         while (fish.length < nf) school(false);
         fish.length = Math.max(nf, Math.min(fish.length, nf + 6));
         for (const f of fish) f.y = Math.min(f.y, s.H * 0.85);
@@ -164,12 +162,10 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
           // In the current, fish hold station and now and then lose ground.
           const v = layout === 1 ? f.v * (0.6 + Math.sin(s.t * 0.3 + f.ph)) : f.v;
           f.x += f.dir * v * dt;
-          const out = f.dir > 0 ? f.x > s.W + f.size * 3 : f.x < -f.size * 3;
-          const behind = layout === 1 && f.x > s.W + f.size * 3;
-          if (out || behind) fish.splice(i, 1);
+          // Gone off ahead, or (in the current) swept off behind.
+          if ((f.dir > 0 ? f.x > s.W + f.size * 3 : f.x < -f.size * 3) || (layout === 1 && f.x > s.W + f.size * 3)) fish.splice(i, 1);
         }
-        const nf = clamp(Math.round(s.W * s.H / (layout === 0 ? 30000 : 70000)), layout === 0 ? 8 : 4, layout === 0 ? 36 : 14);
-        if (fish.length < nf - (layout === 0 ? 4 : 0)) school(true);
+        if (fish.length < shoal() - (layout === 0 ? 4 : 0)) school(true);
         for (const p of specks) {
           p.x += p.v * 26 * dt; p.y += Math.sin(s.t * 0.7 + p.x * 0.01) * 4 * dt;
           if (p.x > s.W + 4) { p.x = -4; p.y = rng.random() * s.H; }

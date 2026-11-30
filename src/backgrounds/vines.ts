@@ -1,7 +1,5 @@
-// Vines: stems curl in from the edges, leaves unfurling along them as the tip passes, each stem
-// ending in a coiled tendril; a grown vine holds a while, fades, and grows again somewhere new.
-// Layout 0: vines creep in from all four edges. 1: a curtain of vines hangs from the top edge and
-// sways. 2: ivy climbs from the bottom edge, throwing side shoots that climb with it.
+// Vines: stems curl in, leaves unfurling behind the tip, ending in a tendril; grown vines fade and regrow.
+// Layouts: vines creeping in from all four edges; a swaying curtain hanging from the top; ivy climbing with side shoots.
 
 import { stage, TAU, clamp, mix, byArea } from './stage.js';
 
@@ -78,9 +76,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
           // Lean back toward the aim, harder near an edge it is heading out of.
           let aim = v.aim;
           const edge = 2.5 * u;
-          if (x < edge || x > s.W - edge || y < edge || y > s.H - edge) {
-            if (n > 6) aim = Math.atan2(s.H / 2 - y, s.W / 2 - x);
-          }
+          if ((x < edge || x > s.W - edge || y < edge || y > s.H - edge) && n > 6) aim = Math.atan2(s.H / 2 - y, s.W / 2 - x);
           let dh = aim - v.h;
           dh = Math.atan2(Math.sin(dh), Math.cos(dh));
           v.h += dh * (L === 1 ? 0.06 : 0.035);
@@ -117,18 +113,13 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       }
     }
 
-    /** Runs a new plant on by up to `t` seconds, so a first frame shows vines at every stage. */
-    function warm(i: number, t: number) {
-      for (let k = 0; k < t; k += 0.1) advance(plants[i], 0.1, i);
-    }
-
     function scale(v: Vine, sx: number, sy: number) {
       for (let i = 0; i < v.x.length; i++) { v.x[i] *= sx; v.y[i] *= sy; }
       for (const k of v.kids) scale(k, sx, sy);
     }
 
     /** Strokes one stem and its shoots, swayed, tapering toward the tip. */
-    function stem(v: Vine, ox: number, oy: number, D: number, leaves: Path2D, ribs: Path2D, age: number) {
+    function stem(v: Vine, ox: number, oy: number, D: number, leaves: Path2D, ribs: Path2D) {
       const { ctx } = s;
       const n = v.x.length;
       const seg = u * 0.5;
@@ -159,7 +150,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         const q = sw(i);
         leaf(leaves, ribs, v.x[i] + ox * q, v.y[i] + oy * q, ang, lf.L * g, lf.L * 0.42 * g * g);
       }
-      for (const k of v.kids) stem(k, ox, oy, D, leaves, ribs, age);
+      for (const k of v.kids) stem(k, ox, oy, D, leaves, ribs);
     }
 
     return {
@@ -172,8 +163,8 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         plants.length = Math.min(old, n);
         for (let i = plants.length; i < n; i++) {
           plants.push(plant(i));
-          // Staggered starts: some still growing, some grown, a few fading.
-          warm(i, rng.random() * 16);
+          // Staggered starts, up to 16 s on: some still growing, some grown, a few fading.
+          for (let k = 0, t = rng.random() * 16; k < t; k += 0.1) advance(plants[i], 0.1, i);
         }
       },
       step(dt) {
@@ -192,7 +183,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
           const leaves = new Path2D(), ribs = new Path2D();
           ctx.globalAlpha = p.a * (s.dark ? 0.5 : 0.58);
           ctx.strokeStyle = s.colors[p.c];
-          stem(p.root, ox, oy, D, leaves, ribs, s.t);
+          stem(p.root, ox, oy, D, leaves, ribs);
           ctx.globalAlpha = p.a * (s.dark ? 0.34 : 0.4);
           ctx.fillStyle = s.colors[p.lc];
           ctx.fill(leaves);

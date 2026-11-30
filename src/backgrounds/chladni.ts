@@ -1,11 +1,8 @@
-// Chladni: sand on a plate that sings in one mode. Grains jostle where the plate shakes and rest
-// where it is still, so they gather on the node lines; when the mode changes the lines scatter
-// and the sand finds the new ones. The seed picks the variant: a square plate whose figure
-// changes every so often; the whole page as one plate whose modes melt slowly into each other;
-// or a round plate of rings and spokes, the spokes turning slowly.
+// Chladni: sand on a singing plate gathers on its node lines. Layouts: a square plate changing
+// figure; the whole page melting between modes; a round plate of rings and slowly turning spokes.
 
 import { stage, TAU, clamp, smoothstep } from './stage.js';
-import { rgbOf } from './paint.js';
+import { rgbOf, offscreen } from './paint.js';
 
 const Q = 2;           // CSS px per sand pixel
 const HOLD = 16;       // s a figure holds
@@ -25,15 +22,14 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
     // Grain position in plate units (-1..1 across the plate) and colour.
     let gu = new Float32Array(0), gv = new Float32Array(0), gc = new Uint8Array(0);
     let gi = new Int32Array(0);         // each grain's sand pixel last frame
-    const buf = document.createElement('canvas');
-    const bctx = buf.getContext('2d');
+    const [buf, bctx] = offscreen(1);
     let img: ImageData|null = null;
     let px = new Uint32Array(0), cnt = new Uint8Array(0);
     // Colour per colour and stack height, as little-endian RGBA words.
     const tone: Uint32Array[] = s.colors.map((c) => {
       const [r, g, b] = rgbOf(c), out = new Uint32Array(5);
       for (let k = 1; k < 5; k++) {
-        const a = Math.round(255 * (s.dark ? 0.46 + k * 0.04 : 0.46 + k * 0.04));
+        const a = Math.round(255 * (0.46 + k * 0.04));
         out[k] = ((a << 24) | (b << 16) | (g << 8) | r) >>> 0;
       }
       return out;
@@ -103,6 +99,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
     }
 
     let part = 0, seedR = (s.seed ^ 0x9e3779b9) >>> 0;
+    const lcg = (r: number): number => (Math.imul(r, 1664525) + 1013904223) >>> 0;
     /** Shakes a third of the grains, in turn, for three times dt. */
     function shake(dt: number): void {
       const m0 = Math.min(hx, hy), e = Math.min(1, dt * 30) * 1.7, d3 = dt * 3;
@@ -114,10 +111,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         if (a < 0.004) continue;
         // Grains hop where the plate moves, and slide downhill to the still lines.
         const g = Math.hypot(f1[1] * m0 / hx, f1[2] * m0 / hy) || 1, sg = f1[0] > 0 ? a : -a;
-        r = (Math.imul(r, 1664525) + 1013904223) >>> 0;
-        const x = r / 4294967296 - 0.5;
-        r = (Math.imul(r, 1664525) + 1013904223) >>> 0;
-        const y = r / 4294967296 - 0.5;
+        const x = (r = lcg(r)) / 4294967296 - 0.5, y = (r = lcg(r)) / 4294967296 - 0.5;
         gu[i] += x * ju * a - sg * f1[1] / g * du;
         gv[i] += y * jv * a - sg * f1[2] / g * dv;
         hold(i);
@@ -143,9 +137,8 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
     return {
       lay() {
         const { W, H } = s, m0 = Math.min(W, H);
-        if (layout === 0) { cx = W / 2; cy = H / 2; hx = hy = m0 * 0.46; }
-        else if (layout === 2) { cx = W / 2; cy = H / 2; hx = hy = m0 * 0.47; }
-        else { cx = W / 2; cy = H / 2; hx = W / 2; hy = H / 2; }
+        cx = W / 2; cy = H / 2;
+        if (layout === 1) { hx = W / 2; hy = H / 2; } else hx = hy = m0 * (layout ? 0.47 : 0.46);
         const area = layout === 1 ? W * H : layout === 0 ? 4 * hx * hy : Math.PI * hx * hy;
         const want = clamp(Math.round(area / 45), 3000, 15000);
         if (want !== n) {

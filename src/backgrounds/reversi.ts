@@ -1,10 +1,7 @@
-// Reversi: discs in two of the look's colours are placed on a bare grid as a game plays itself;
-// each move flips the discs it traps, turning over one after another along their lines, and when
-// neither side can move the board clears in a wave from the middle and play starts again. The
-// seed picks the variant: one large 8x8 board; a grid the size of the page opened from several
-// starting squares at once; or a few small 6x6 boards, each its own pair of colours and pace.
+// Reversi: games play themselves, trapped discs flipping along their lines, a finished board clearing
+// in a wave. Layouts: one 8x8 board; a page-sized grid opened from several squares; a few 6x6 boards.
 
-import { stage, clamp } from './stage.js';
+import { stage, clamp, TAU } from './stage.js';
 
 const FLIP = 0.42;     // s for a disc to turn over
 const STEP = 0.11;     // s between flips along a line
@@ -196,7 +193,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
           g.beginPath();
           for (const [c, r] of [[2, 2], [6, 2], [2, 6], [6, 6]]) {
             g.moveTo(b.ox + c * b.sq + b.sq * 0.07, b.oy + r * b.sq);
-            g.arc(b.ox + c * b.sq, b.oy + r * b.sq, b.sq * 0.07, 0, Math.PI * 2);
+            g.arc(b.ox + c * b.sq, b.oy + r * b.sq, b.sq * 0.07, 0, TAU);
           }
           g.fill();
         }
@@ -232,10 +229,9 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
           for (let p = 1; p <= 2; p++) {
             ctx.beginPath();
             for (let i = 0; i < b.cell.length; i++) {
-              if (b.cell[i] !== p || (b.kind[i] && b.clock < b.at[i] + (b.kind[i] === 2 ? FLIP : DROP))) continue;
-              if (b.kind[i] === 3) continue;
+              if (b.cell[i] !== p || b.kind[i] === 3 || (b.kind[i] && b.clock < b.at[i] + (b.kind[i] === 2 ? FLIP : DROP))) continue;
               const x = b.ox + (i % b.cols + 0.5) * b.sq, y = b.oy + (Math.floor(i / b.cols) + 0.5) * b.sq;
-              ctx.moveTo(x + rad, y); ctx.arc(x, y, rad, 0, Math.PI * 2);
+              ctx.moveTo(x + rad, y); ctx.arc(x, y, rad, 0, TAU);
             }
             paint(b.cs[p - 1], p, A, rad);
           }
@@ -250,7 +246,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
             else if (kind === 2) { sx = Math.max(0.1, Math.abs(Math.cos(Math.PI * u))); if (u < 0.5) p = b.prev[i]; }
             else { sx = sy = 1 - u * 0.5; a = 1 - u; }
             if (a <= 0) continue;
-            ctx.beginPath(); ctx.ellipse(x, y, rad * sx, rad * sy, 0, 0, Math.PI * 2);
+            ctx.beginPath(); ctx.ellipse(x, y, rad * sx, rad * sy, 0, 0, TAU);
             paint(b.cs[p - 1], p, A * a, rad * Math.min(sx, sy));
           }
           // A ring marks the last disc placed.
@@ -258,7 +254,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
             const x = b.ox + (b.last % b.cols + 0.5) * b.sq, y = b.oy + (Math.floor(b.last / b.cols) + 0.5) * b.sq;
             ctx.globalAlpha = (s.dark ? 0.45 : 0.5) * clamp((b.clock - b.at[b.last]) / DROP, 0, 1);
             ctx.strokeStyle = s.ink; ctx.lineWidth = Math.max(1.5, b.sq * 0.04);
-            ctx.beginPath(); ctx.arc(x, y, rad * 0.55, 0, Math.PI * 2); ctx.stroke();
+            ctx.beginPath(); ctx.arc(x, y, rad * 0.55, 0, TAU); ctx.stroke();
           }
         }
       },
