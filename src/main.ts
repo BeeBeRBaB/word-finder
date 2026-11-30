@@ -5,7 +5,7 @@ import { CATEGORIES, categoryOf } from './catalog.js';
 import { loadCategory, loadSubject, SubjectLoadError } from './subjects.js';
 import { makeRng, resolveSeed, resolveTarget } from './rng.js';
 import { buildPuzzle, cap, matchWord, snap, spanOf } from './puzzle.js';
-import { fillsScreen, pickPreset, PRESETS, mixFor } from './layout.js';
+import { fillsScreen, largeScreen, DEAL, shapeOf, mixFor } from './layout.js';
 import { renderGrid, renderList, renderPills, renderFoundCells, renderSolvedShape } from './view.js';
 import { burst, pop } from './effects.js';
 import { makeStorage, makeBadgeMemory } from './storage.js';
@@ -45,28 +45,13 @@ export type State = {
   minCell: number,
 };
 
-// Which board THIS DEVICE deals, resolved once from `screen` so a resize or rotation
-// never changes it. Governs new games only; a restored board keeps the size it was
-// saved at.
-const PRESET = pickPreset({ screenW: screen.width, screenH: screen.height });
 /** Safari on iPhone and iPad only: true in a Home Screen app, false in the browser. */
 const STANDALONE = (navigator as {standalone?: boolean}).standalone;
 // An iPad Home Screen app: iPadOS scales the frame on screen while the app's window grows at
 // launch and lays the page out afresh only after, so a board shown first opens zoomed in.
-const IPAD_APP = STANDALONE === true && PRESET === PRESETS.full;
+const IPAD_APP = STANDALONE === true && largeScreen({ screenW: screen.width, screenH: screen.height });
 // The player's preferences (settings.ts). Read at the moment each one matters.
 const cfg = makeSettings();
-/** The board the next deal uses: the device's own unless Settings picks a size. */
-const shapeFor = (): Preset => {
-  const b = cfg.get().board;
-  // A phone never gets the 13x13 board: at its 30px floor it overflows the screen, and a long
-  // word then needs more finger travel than is on show. Large is disabled there too.
-  if (b === 'auto' || (b === 'full' && PRESET === PRESETS.compact)) return PRESET;
-  return PRESETS[b];
-};
-/** The board this device deals `size` wide, or null when it cannot, as a phone the large one. */
-const shapeOf = (size: number|undefined): Preset|null => (size === PRESETS.compact.size ? PRESETS.compact
-  : size === PRESETS.full.size && PRESET === PRESETS.full ? PRESETS.full : null);
 // How long a found word glows before it strikes through. Matches the `foundGlow`
 // animation duration in styles.css.
 const GLOW_MS = 900;
@@ -95,8 +80,8 @@ const els: Els = {
 // board's subject and seed, the level it is) is a module-level let beside the code that uses it.
 const state: State = {
   puzzle: null,
-  size: shapeFor().size,
-  minCell: shapeFor().minCell,
+  size: DEAL.size,
+  minCell: DEAL.minCell,
   found: {},
   foundOrder: [],
   sel: null,
@@ -139,8 +124,8 @@ function sweep(): void {
 }
 
 /** Every puzzle is built from its own fresh rng seeded by `seed`, so a `?seed=`
- * reproduces its grid. `shape` is an argument, not PRESET: a restored save may have been
- * dealt at a different size.
+ * reproduces its grid. `shape` is an argument, not DEAL: a restored save may have been
+ * dealt at a different size (a phone's 10x10, before 2026-11-30).
  * @param useBag false for a restored board and for a URL-pinned puzzle. Both
  *   must REPRODUCE a grid rather than consume coverage: a restored board was already
  *   dealt, so recording it again would advance the bag twice for one puzzle, and letting
@@ -600,7 +585,7 @@ async function newGame(categoryId?: string|null, stillWanted: () => boolean = ()
     progress.get().favourLeastSeen, Math.random);
   const subject = await loadSubject(pick);
   if (!stillWanted()) return false;
-  newPuzzle(Date.now() >>> 0, subject, shapeFor());
+  newPuzzle(Date.now() >>> 0, subject, DEAL);
   return true;
 }
 /** Deal the account's level: the one in progress, else the next. No coverage bag, so every
@@ -612,9 +597,9 @@ async function dealLevel(stillWanted: () => boolean = () => true): Promise<boole
   if (!deal) return null;
   const subject = await loadSubject(deal.subject);
   if (!stillWanted()) return false;
-  // A level already started goes back on its own board, whatever Board says now, unless this
-  // device cannot deal that one: then it starts over on this device's.
-  const shape = shapeOf(deal.size) ?? shapeFor();
+  // A level already started goes back on its own board: a 10x10 one a phone began before every
+  // device dealt 13x13 is played out at 10x10 on any device.
+  const shape = shapeOf(deal.size);
   newPuzzle(deal.seed, subject, shape, false, levelPuzzle(deal, subject, shape), deal);
   startLevel(deal);
   return true;
@@ -949,9 +934,6 @@ const settingsPane = makePane({ root: settings, heading: must('settings-title'),
 const leastBox = (must('settings-least-box') as HTMLInputElement);
 // Vibration is a no-op where unsupported (iOS Safari, most desktops); do not offer it there.
 if (!('vibrate' in navigator)) must('settings-vibrate').hidden = true;
-// This screen's own board is the compact one, so Board has no choice to offer: Large is never
-// dealt here, and Auto and Compact are the same board.
-if (PRESET === PRESETS.compact) for (const el of settings.querySelectorAll('.boardopt')) (el as HTMLElement).hidden = true;
 /** The browser chrome takes the ground colour. Skipped while no stylesheet applies (WebKit
  * holds it back at boot), when --bg reads empty; boot() calls it again once it is live. */
 function syncThemeColor(): void {
@@ -1253,25 +1235,6 @@ function applySetting(key: string): void {
   if (key === 'reveal') els.app.dataset.reveal = now.reveal ? 'on' : 'off';
   if (key === 'style') applyStyle();
   if (key === 'motion') document.documentElement.dataset.motion = now.motion;
-  if (key === 'board') redealAtSize();
-}
-/** Board changed: the subject on screen is dealt again at the new size at once, when that is a
- * different size from the board showing. Finds on it are kept for the toast's Undo, as New game
- * keeps them. A level keeps its own board. */
-function redealAtSize(): void {
-  const p = state.puzzle, shape = shapeFor(), id = subjectId;
-  if (!p || !id || levelBoard || shape.size === state.size) return;
-  const n = state.foundOrder.length;
-  const snap = n > 0 && n < p.words.length ? snapshot() : null;
-  hideToast();
-  cancelAutoNext();
-  dealGen++;   // a deal the win card started gives way to this one
-  const gen = ++quickGen;   // and so does a one-click one still loading
-  loadSubject(id).then((subject) => {
-    if (gen !== quickGen || subjectId !== id || levelBoard) return;
-    newPuzzle(Date.now() >>> 0, subject, shape);
-    if (snap) { undoSnap = snap; showToast('New board dealt.', true); }
-  }).catch(() => { if (gen === quickGen) showToast(LOAD_FAILED, false); });
 }
 /** Draw the board in the chosen style, or under Random in the board's own pick. */
 function applyStyle(): void {
@@ -1357,7 +1320,7 @@ async function boot(): Promise<void> {
       // ordinary play of that subject — bypassing them too would mean anyone who
       // bookmarks a subject link never accrues coverage at all.
       const subject = await loadSubject(id);
-      if (stillWanted()) newPuzzle(seed, subject, shapeFor(), !params.has('seed'));
+      if (stillWanted()) newPuzzle(seed, subject, DEAL, !params.has('seed'));
       return;
     }
     const saved = store.load();
@@ -1408,11 +1371,11 @@ function reveal(): void {
 
 /** Put back the exact board a save holds, then replay the found words on top. A save
  * written before boards were stored is regenerated from its seed instead, which is exact
- * only for a deal the bag did not steer. The saved shape wins over this device's preset —
- * a board is not something a resize gets to discard. A word the restored puzzle doesn't
+ * only for a deal the bag did not steer. The saved shape wins over DEAL — a phone's 10x10
+ * board saved before every device dealt 13x13 plays out at 10x10, and the next deal is 13x13. A word the restored puzzle doesn't
  * contain, or one already replayed, is skipped rather than crashing. */
 async function restore(saved: import('./storage.js').SaveData, stillWanted: () => boolean): Promise<void> {
-  const shape = saved.size === PRESETS.compact.size ? PRESETS.compact : PRESETS.full;
+  const shape = shapeOf(saved.size);
   const subject = await loadSubject(saved.subjectId);
   if (!stillWanted()) return;
   // The level in progress, when that is what this board is: the save does not say, the

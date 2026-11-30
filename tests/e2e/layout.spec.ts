@@ -3,7 +3,11 @@ import { test, expect } from '@playwright/test';
 import type { Page } from '@playwright/test';
 
 import { DEVICES, measure } from '../viewport.js';
-import { openBoard } from './helpers.js';
+import { openBoard, findAndDrag } from './helpers.js';
+import { buildPuzzle, spanOf } from '../../src/puzzle.js';
+import { makeRng } from '../../src/rng.js';
+import { PRESETS } from '../../src/layout.js';
+import { WORDS } from '../../src/subjects/nature.js';
 
 for (const d of DEVICES) {
   test.describe(`${d.name} (${d.w}x${d.h})`, () => {
@@ -67,11 +71,12 @@ for (const d of DEVICES) {
       }
     });
 
-    // min(viewport) under 480 is the compact board. Asserted per device because
+    // One 13x13 board of 12 words on every device (owner 2026-11-30). Asserted per device because
     // "the layout fits" passes just as well when the wrong board is on screen.
-    test('deals the board this device should get', async ({ page }) => {
+    test('deals the one board every device gets', async ({ page }) => {
       await page.goto('/?subject=nature/birds');   // pinned; see the note on the test above
-      await expect(page.locator('.cell')).toHaveCount(Math.min(d.w, d.h) < 480 ? 100 : 169);
+      await expect(page.locator('.cell')).toHaveCount(169);
+      await expect(page.locator('.w')).toHaveCount(12);
     });
   });
 }
@@ -81,7 +86,9 @@ for (const d of DEVICES) {
 test('a turn re-fits the board with no script', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 664 });
   await openBoard(page, '/?subject=nature/birds');
-  const before = (await page.locator('#gridbox').boundingBox())?.width ?? 0;
+  const before = await page.locator('#gridbox').boundingBox();
+  expect(before?.x, 'upright, the board is the full width').toBe(0);
+  expect(before?.width).toBe(390);
   await page.locator('.cell').first().evaluate(el => el.setAttribute('data-dealt', ''));
   await page.setViewportSize({ width: 844, height: 390 });
   const m = await measure(page);
@@ -89,11 +96,40 @@ test('a turn re-fits the board with no script', async ({ page }) => {
   expect(m.offscreenCells, 'grid cells off screen').toBe(0);
   expect(m.clippedY + m.clippedX, 'content clipped by #app').toBe(0);
   expect(m.overlap, 'the board runs over the rail').toBe(0);
-  // Landscape: the board fills the height (370 inside #app's padding) and sits beside the rail.
-  expect(m.grid).toBe(370);
-  expect(m.grid).not.toBe(Math.round(before));
+  // Landscape: the board is the phone's full height, top to bottom, and sits beside the rail.
+  expect(m.grid).toBe(390);
+  expect((await page.locator('#gridbox').boundingBox())?.y).toBe(0);
+  expect(before?.y).toBeGreaterThan(0);
   await expect(page.locator('.cell[data-dealt]')).toHaveCount(1);
   expect(await page.locator('#gridbox, #letters, .cell').evaluateAll(els => els.filter(e => e.getAttribute('style')).length)).toBe(0);
+});
+
+// A phone dealt 10x10 before every device dealt 13x13 (2026-11-30): its saved game comes back at
+// 10x10, finds and all, and plays to its end there; the next deal is 13x13.
+test('a 10x10 board saved before one board for all plays out at 10x10, and the next deal is 13x13', async ({ page }) => {
+  await page.setViewportSize({ width: 393, height: 659 });
+  const { size, count, mix } = PRESETS.compact;
+  const puzzle = buildPuzzle({ name: 'birds', pool: WORDS['nature/birds'].split(','), rng: makeRng(7), size, count, mix });
+  const first = puzzle.placements[0];
+  const save = { seed: 7, subjectId: 'nature/birds', size, count, cells: puzzle.cells.join(''), placements: puzzle.placements,
+    found: [{ word: first.word, ...spanOf(first) }] };
+  await page.addInitScript((s) => { if (!sessionStorage.getItem('seeded')) { localStorage.setItem('wordfinder-save-v1', s); sessionStorage.setItem('seeded', '1'); } }, JSON.stringify(save));
+  await openBoard(page, '/');
+  await expect(page.locator('.cell')).toHaveCount(100);
+  expect((await page.locator('.cell').allTextContents()).join('')).toBe(puzzle.cells.join(''));
+  await expect(page.locator('.w')).toHaveCount(8);
+  await expect(page.locator('.w.done')).toHaveCount(1);
+  // It plays: a drag on it finds a word, and the find survives a reload.
+  await findAndDrag(page, puzzle.placements[1].word);
+  await expect(page.locator('.w.done')).toHaveCount(2);
+  await page.reload();
+  await expect(page.locator('.cell')).toHaveCount(100);
+  await expect(page.locator('.w.done')).toHaveCount(2);
+  const m = await measure(page);
+  expect(m.offscreenCells + m.offscreenWords.length + m.clippedY + m.clippedX, 'the old board fits too').toBe(0);
+  await page.locator('#newbtn').click();
+  await expect(page.locator('.cell')).toHaveCount(169);
+  await expect(page.locator('.w')).toHaveCount(12);
 });
 
 // An iPad Home Screen app opens in a window still growing to the screen, and iPadOS scales the

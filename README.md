@@ -37,8 +37,8 @@ hidden across, down, diagonally and backwards. Drag across a word to find it.
   Galaxy or Koi.
 - **Seven themes**, each in a light and a dark version, all checked for readable
   contrast.
-- **Made for touch.** The board sizes itself to your screen, with a 10×10 grid on
-  phones and 13×13 on bigger screens, and every button is easy to tap.
+- **Made for touch.** The same 13×13 board with 12 words on every device, sized to your
+  screen (on a phone, edge to edge), and every button is easy to tap.
 - **Installable and offline.** After your first visit it plays with no connection.
 
 <p align="center">

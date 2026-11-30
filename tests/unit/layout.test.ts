@@ -1,26 +1,36 @@
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
-import { fillsScreen, pickPreset, PRESETS, MIXES, mixFor } from '../../src/layout.js';
+import { fillsScreen, largeScreen, shapeOf, DEAL, PRESETS, MIXES, mixFor } from '../../src/layout.js';
 
 // Where the board goes and how big it is is styles.css's alone now: tests/e2e/layout.spec.ts holds it
-// to every shape in tests/viewport.ts, in Chromium and WebKit. What stays here is which board a
-// device deals.
+// to every shape in tests/viewport.ts, in Chromium and WebKit. What stays here is which board is dealt.
 
-// screen, not viewport. A preset that moved when the window did would rebuild the
-// board out from under a desktop player dragging their window narrow, and would make
-// "which board am I playing" a question about furniture rather than about the device.
+// One board on every device (owner 2026-11-30: "uniform board sizes and same number of words").
+test('every new deal is 13x13 with 12 words', () => {
+  assert.equal(DEAL, PRESETS.full);
+  assert.deepEqual([DEAL.size, DEAL.count], [13, 12]);
+});
+
+// A phone's 10x10 board saved before then plays out at 10x10; anything else goes on the 13x13 one.
+test('shapeOf puts a saved board back at its own size', () => {
+  assert.equal(shapeOf(10), PRESETS.compact);
+  assert.equal(shapeOf(13), PRESETS.full);
+  assert.equal(shapeOf(undefined), PRESETS.full, 'a save or level that kept no size');
+  assert.equal(shapeOf(11), PRESETS.full, 'a size no build dealt');
+});
+
+// screen, not viewport: an iPad in Slide Over is still an iPad.
 const SCREENS = [
-  { name: 'iPhone 13',       w: 390,  h: 844,  want: 'compact' },
-  { name: 'iPhone Pro Max',  w: 430,  h: 932,  want: 'compact' },
-  { name: 'iPad Mini',       w: 744,  h: 1133, want: 'full' },
-  { name: 'Desktop',         w: 1440, h: 900,  want: 'full' },
+  { name: 'iPhone 13',       w: 390,  h: 844,  large: false },
+  { name: 'iPhone Pro Max',  w: 430,  h: 932,  large: false },
+  { name: 'iPad Mini',       w: 744,  h: 1133, large: true },
+  { name: 'Desktop',         w: 1440, h: 900,  large: true },
 ];
 
-test('pickPreset keys on the device screen, both ways round', () => {
+test('largeScreen keys on the device screen, both ways round', () => {
   for (const s of SCREENS) {
-    const want = PRESETS[(s.want as 'full'|'compact')];
-    assert.equal(pickPreset({ screenW: s.w, screenH: s.h }), want, `${s.name} portrait`);
-    assert.equal(pickPreset({ screenW: s.h, screenH: s.w }), want, `${s.name} landscape`);
+    assert.equal(largeScreen({ screenW: s.w, screenH: s.h }), s.large, `${s.name} portrait`);
+    assert.equal(largeScreen({ screenW: s.h, screenH: s.w }), s.large, `${s.name} landscape`);
   }
 });
 
@@ -41,11 +51,7 @@ test('fillsScreen holds only for the whole screen, held the way the device is', 
   assert.ok(!fillsScreen({ ...ipad, vw: 690, vh: 820 }), 'Split View');
 });
 
-test('pickPreset is unchanged by rotation', () => {
-  assert.equal(pickPreset({ screenW: 390, screenH: 844 }), pickPreset({ screenW: 844, screenH: 390 }));
-});
-
-test('the presets are the two shapes the game deals', () => {
+test('the presets are the board dealt and the old phone board a save can hold', () => {
   assert.equal(PRESETS.full.size, 13);
   assert.equal(PRESETS.full.count, 12);
   assert.equal(PRESETS.compact.size, 10);

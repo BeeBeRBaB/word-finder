@@ -237,34 +237,19 @@ async function pick(page: Page, key: string, value: string) {
   await expect(page.locator(`.seg[data-setting="${key}"] button[data-value="${value}"]`)).toHaveAttribute('aria-pressed', 'true');
 }
 
-// Board used to wait for the next deal, so changing it seemed to do nothing.
-test('Board deals the subject again at the new size at once, with Undo for its finds, is remembered, and is hidden on a phone', async ({ page }) => {
+// Every device deals one board since 2026-11-30, so Settings has no Board row, and a Board choice
+// stored before then is ignored quietly.
+test('there is no Board setting, and a stored one deals nothing smaller', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('wordfinder-settings-v1', JSON.stringify({ board: 'compact', sound: false })));
   await openBoard(page, '/?seed=1&subject=nature/birds');
-  await expect(page.locator('.cell')).toHaveCount(169);        // desktop's own board
-  await findAndDrag(page, ((await page.locator('.w').first().textContent()) as string).toUpperCase());
-  await pick(page, 'board', 'compact');
-  await expect(page.locator('.cell')).toHaveCount(100);        // at once, not from the next game
-  await expect(page.locator('#subject')).toHaveText('Birds');
-  await expect(page.locator('#count')).toContainText('0 of');
-  // The size already showing deals nothing.
-  const letters = await page.locator('#letters').textContent();
-  await pick(page, 'board', 'compact');
-  await page.keyboard.press('Escape');
-  expect(await page.locator('#letters').textContent()).toBe(letters);
-  // The finds on the board it replaced come back with Undo.
-  await page.locator('#toast-undo').click();
   await expect(page.locator('.cell')).toHaveCount(169);
-  await expect(page.locator('#count')).toContainText('1 of');
-  await page.reload();
-  await page.locator('#newbtn').click();
-  await expect(page.locator('.cell')).toHaveCount(100);
-
-  await page.setViewportSize({ width: 390, height: 844 });
-  await openBoard(page, '/?seed=1&subject=nature/birds');
   await page.locator('#appearance').click();
   await expect(page.locator('#settings-title')).toBeVisible();
-  await expect(page.locator('#lbl-board')).toBeHidden();
-  await expect(page.locator('#note-board')).toBeHidden();
+  await expect(page.locator('[data-setting="board"], #lbl-board, #note-board')).toHaveCount(0);
+  await expect(page.locator('#settings [data-setting="sound"]')).not.toBeChecked();   // the rest of the record stands
+  await page.keyboard.press('Escape');
+  await page.locator('#newbtn').click();
+  await expect(page.locator('.cell')).toHaveCount(169);
 });
 
 test('Easy deals shorter words than Hard, in every direction', async ({ page }) => {

@@ -81,10 +81,10 @@ npm run shots -- --dark --subject=sports/golf
 Its default subject is deliberately a long name, because a short one hides exactly
 the header-wrapping class of bug the suite already misses.
 
-**Measuring a viewport by hand needs `?subject=` or a cleared save.** `pickPreset`
-reads `screen`, but a restored board is rebuilt at the size it was *saved* at — so a
-desktop save reopened at a phone viewport shows a 13x13 board with cells clipped, and
-looks exactly like a layout bug that isn't there. `npm run shots` is immune (it always
+**Measuring a viewport by hand needs `?subject=` or a cleared save.** Every deal is
+13x13, but a restored board is rebuilt at the size it was *saved* at — a phone's 10x10 save
+from before 2026-11-30 comes back as 10x10, and a board restored mid-game is not the deal
+the shape gets — which looks exactly like a layout bug that isn't there. `npm run shots` is immune (it always
 pins a subject); a bare `page.goto('/')` is not. Clear `wordfinder-save-v1` first.
 
 ## Verifying a change
@@ -149,7 +149,7 @@ every such module, every icon drawing file and every word pool a lazy chunk unde
 slug prefix and the display name from the slug title-cased, so nothing else
 registers it. 40+ words, uppercase A–Z, 3–12 letters, and six length-bucket floors
 that [tests/unit/content.test.ts](tests/unit/content.test.ts) enforces by name. 12
-words are drawn per puzzle on the full board, 8 on the compact one.
+words are drawn per puzzle, on the one 13x13 board every device deals.
 
 **Never count letters by eye when writing content.** It was the single largest
 source of wasted time in the session that wrote all 600 subjects — every agent that

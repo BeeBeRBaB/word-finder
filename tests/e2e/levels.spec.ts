@@ -156,13 +156,6 @@ test('signing up from Levels comes back to it, and a level plays through to its 
   await expect(card.locator('h2')).toHaveText('Puzzle solved!');
 });
 
-/** Settings ▸ Board. */
-async function setBoard(page: Page, board: 'auto'|'compact'|'full') {
-  await page.click('#appearance');
-  await page.locator(`.seg[data-setting="board"] button[data-value="${board}"]`).click();
-  await page.keyboard.press('Escape');
-}
-
 /** The first word on the list, found. */
 async function findFirst(page: Page): Promise<string> {
   const word = ((await page.locator('#list .w:not(.done):not(.glow)').first().textContent()) ?? '').trim().toUpperCase();
@@ -170,33 +163,46 @@ async function findFirst(page: Page): Promise<string> {
   return word;
 }
 
-const CELLS = { full: 169, compact: 100 };
-for (const [from, to] of ([['full', 'compact'], ['compact', 'full']] as const)) {
-  test(`a level started on the ${from} board stays on it, finds and all, after Board is set to ${to}`, async ({ page }) => {
-    const fb = makeFirebase();
-    const uid = fb.add('ana_reads', 'hunter22');
-    fb.put(uid, PROGRESS);
-    await fb.install(page);
-    await signedInAs(page, uid, 'ana_reads');
-    await page.goto('/?subject=nature/birds');
-    await setBoard(page, from);
-    await levelsSide(page);
-    await page.click('#picker-start');
-    await expect(page.locator('#leveltag')).toHaveText('Level 3');
-    await expect(page.locator('#letters .cell')).toHaveCount(CELLS[from]);
-    const board = await page.locator('#letters').textContent();
-    await findFirst(page);
-    await setBoard(page, to);
-    await page.click('#newbtn');   // away from the level, then back to it
-    await expect(page.locator('#leveltag')).not.toHaveText('Level 3');
-    await expect(page.locator('#letters .cell')).toHaveCount(CELLS[to]);
-    await levelsSide(page);
-    await page.click('#picker-start');
-    await expect(page.locator('#leveltag')).toHaveText('Level 3');
-    await expect(page.locator('#letters')).toHaveText(board ?? '');
-    await expect(page.locator('#list .w.done')).toHaveCount(1);
-  });
-}
+// Every device deals 13x13 since 2026-11-30. A phone's game of a level on the 10x10 board it dealt
+// before then is still the level on every device (of two games of one level, the smaller board's
+// wins), and plays out at 10x10, through a reload, to its end; the level after it is 13x13.
+test('a level begun on the old 10x10 board plays out at 10x10 on any device, and the next level is 13x13', async ({ page }) => {
+  const fb = makeFirebase();
+  const uid = fb.add('ana_reads', 'hunter22');
+  fb.put(uid, PROGRESS);
+  await fb.install(page);
+  await signedInAs(page, uid, 'ana_reads');
+  await page.goto('/?subject=nature/birds');
+  await levelsSide(page);
+  await page.click('#picker-start');
+  await expect(page.locator('#leveltag')).toHaveText('Level 3');
+  await expect(page.locator('#letters .cell')).toHaveCount(169);
+  await findFirst(page);
+  const subject = await page.evaluate(() => JSON.parse(localStorage.getItem('wordfinder-levels-v1') ?? 'null')?.current?.subject);
+  // A phone's game of the level on its 10x10 board, from before.
+  fb.put(uid, { ...PROGRESS, current: { level: 3, subject, difficulty: 'normal', size: 10, elapsedMs: 50000, events: [] } });
+  await levelsSide(page);
+  await page.click('#picker-start');
+  await expect(page.locator('#toast-msg')).toHaveText(MOVED);
+  await levelsSide(page);
+  await page.click('#picker-start');
+  await expect(page.locator('#leveltag')).toHaveText('Level 3');
+  await expect(page.locator('#letters .cell')).toHaveCount(100);
+  await expect(page.locator('#list .w')).toHaveCount(8);
+  const board = await page.locator('#letters').textContent();
+  await findFirst(page);
+  await page.goto('/');
+  await expect(page.locator('#leveltag')).toHaveText('Level 3');
+  await expect(page.locator('#letters')).toHaveText(board ?? '');
+  await expect(page.locator('#list .w.done')).toHaveCount(1);
+  await findTheRest(page);
+  const card = page.locator('#wincard');
+  await expect(card.locator('h2')).toHaveText('Level 3 complete');
+  await card.getByRole('button', { name: 'Next level' }).click();
+  await expect(page.locator('#leveltag')).toHaveText('Level 4');
+  await expect(page.locator('#letters .cell')).toHaveCount(169);
+  await expect(page.locator('#list .w')).toHaveCount(12);
+});
 
 const MOVED = 'Another device carried on with this level on another board.';
 
@@ -215,7 +221,9 @@ async function phoneOf(browser: import('@playwright/test').Browser, baseURL: str
   return phone;
 }
 
-test('a level a phone carried on with is let go here when the account syncs, and dealt again on the phone\'s board', async ({ page, browser, baseURL }) => {
+// Every device deals the level on one board, so a phone picks up a laptop's game of it, finds and
+// all, and the laptop's game hears the phone's finds rather than letting the level go.
+test('a phone picks up a level begun on a laptop on the same board, finds and all', async ({ page, browser, baseURL }) => {
   const fb = makeFirebase();
   const uid = fb.add('ana_reads', 'hunter22');
   fb.put(uid, PROGRESS);
@@ -226,64 +234,28 @@ test('a level a phone carried on with is let go here when the account syncs, and
   await page.click('#picker-start');
   await expect(page.locator('#leveltag')).toHaveText('Level 3');
   await expect(page.locator('#letters .cell')).toHaveCount(169);
+  const board = await page.locator('#letters').textContent();
+  const found = [await findFirst(page)];
   await setHidden(page, true);
-  // The phone cannot show the large board, so it starts the level over on its own.
+  await expect.poll(() => fb.progress(uid)?.current?.events?.length).toBe(1);
   const phone = await phoneOf(browser, baseURL, fb, uid);
   await levelsSide(phone);
   await phone.click('#picker-start');
   await expect(phone.locator('#leveltag')).toHaveText('Level 3');
-  await expect(phone.locator('#letters .cell')).toHaveCount(100);
-  const board = await phone.locator('#letters').textContent();
-  const found = [await findFirst(phone), await findFirst(phone)];
+  await expect(phone.locator('#letters')).toHaveText(board ?? '');
+  await expect(phone.locator('#list .w.done')).toHaveCount(1);
+  found.push(await findFirst(phone));
   await setHidden(phone, true);
   await expect.poll(() => fb.progress(uid)?.current?.events?.length).toBe(2);
+  expect(fb.progress(uid).current.size).toBe(13);
   await setHidden(page, false);
-  await expect(page.locator('#toast-msg')).toHaveText(MOVED);
-  await expect(page.locator('#leveltag')).not.toHaveText('Level 3');
-  await levelsSide(page);
-  await page.click('#picker-start');
   await expect(page.locator('#leveltag')).toHaveText('Level 3');
-  await expect(page.locator('#letters')).toHaveText(board ?? '');
-  await expect.poll(async () => (await page.locator('#list .w.done').allTextContents()).map(w => w.trim().toUpperCase()).sort())
-    .toEqual([...found].sort());
-});
-
-test('a phone keeps playing a level started on the large board, and its game is the level on every device from then on', async ({ page, browser, baseURL }) => {
-  const fb = makeFirebase();
-  const uid = fb.add('ana_reads', 'hunter22');
-  fb.put(uid, PROGRESS);
-  await fb.install(page);
-  await signedInAs(page, uid, 'ana_reads');
-  await page.goto('/?subject=nature/birds');
-  await levelsSide(page);
-  await page.click('#picker-start');
-  await expect(page.locator('#leveltag')).toHaveText('Level 3');
-  await expect(page.locator('#letters .cell')).toHaveCount(169);
-  await findFirst(page);
-  await findFirst(page);
-  await setHidden(page, true);
-  await expect.poll(() => fb.progress(uid)?.current?.events?.length).toBe(2);
-  const phone = await phoneOf(browser, baseURL, fb, uid);
-  await levelsSide(phone);
-  await phone.click('#picker-start');
-  await expect(phone.locator('#leveltag')).toHaveText('Level 3');
-  await expect(phone.locator('#letters .cell')).toHaveCount(100);
-  const word = await findFirst(phone);
-  // Its sync on the way out meets the large board's game, which has more finds, and wins.
-  await setHidden(phone, true);
-  await expect.poll(() => fb.progress(uid)?.current?.size).toBe(10);
-  expect(fb.progress(uid).current.events.map((e: any) => e.word)).toEqual([word]);
-  // The large board lets the level go when it comes back, rather than saving its game over the phone's.
-  await setHidden(page, false);
-  await expect(page.locator('#toast-msg')).toHaveText(MOVED);
-  await expect(page.locator('#leveltag')).not.toHaveText('Level 3');
-  expect(fb.progress(uid).current.size).toBe(10);
-  // The phone's game survives a reload, whichever of restore and the first sync comes first.
+  await expect(page.locator('#toast-msg')).not.toHaveText(MOVED);
+  // The phone's game survives a reload, with both finds.
   await phone.goto('/');
   await expect(phone.locator('#leveltag')).toHaveText('Level 3');
-  await expect(phone.locator('#list .w.done')).toHaveCount(1);
-  await findTheRest(phone);
-  await expect(phone.locator('#wincard h2')).toHaveText('Level 3 complete');
+  await expect.poll(async () => (await phone.locator('#list .w.done').allTextContents()).map(w => w.trim().toUpperCase()).sort())
+    .toEqual([...found].sort());
 });
 
 test('a level dealt again from its own board hears what the save on the way out found', async ({ page }) => {
