@@ -15,6 +15,9 @@ export function rgbOf(color: string): RGB {
   return m ? [Number(m[0]), Number(m[1]), Number(m[2])] : [128, 128, 128];
 }
 
+/** An [r, g, b] as a CSS colour. */
+export const css = (c: readonly number[]): string => `rgb(${c[0]},${c[1]},${c[2]})`;
+
 /** The index of the colour whose hue is nearest `deg`, skipping greys and, while any is left, `taken`. */
 export function nearestHue(cs: readonly (readonly number[])[], deg: number, taken: readonly number[] = []): number {
   let best = taken.length < cs.length ? cs.findIndex((_, i) => !taken.includes(i)) : 0, bd = Infinity;
