@@ -1,18 +1,13 @@
-// Crossword: a crossword grid of real words, across and down, fills in letter by letter, a
-// highlight on the word being entered, then fades and a new one is built. The seed picks the
-// variant: a free criss-cross whose boxes appear word by word as it grows out from the middle,
-// a classic ruled grid with shaded blocks and clue numbers solved in random order, or several
-// mini puzzles scattered over the host, each filling and clearing on its own clock.
+// Crossword: a grid of real words fills in letter by letter, then fades for a new one. Layouts: a
+// free criss-cross growing from the middle; a classic ruled grid with clue numbers; scattered minis.
 
 import { stage, clamp } from './stage.js';
 
 export type Word = {x:number, y:number, across:boolean, text:string, num:number, c:number};
 /** a letter: its cell, its word, when it lands */
 export type Fill = {i:number, w:number, at:number};
-/** A puzzle over the region x, y, w, h of the host; its grid gw x gh of `cell` px sits at ox, oy
- * inside it. grid holds char codes, 0 empty. order lists the words as they fill, and starts[k]
- * is when the k-th of them begins.
- * Letters before `done` and boxes of the first `boxed` words are already painted on `layer`. */
+/** A puzzle over the region x, y, w, h; its gw x gh grid of char codes (0 empty) at ox, oy inside.
+ * starts[k] is when order[k] begins; letters before `done`, boxes of the first `boxed` words, are on `layer`. */
 export type Puzzle = {x:number, y:number, w:number, h:number, cell:number, ox:number, oy:number, gw:number,
   gh:number, grid:Uint8Array, words:Word[], order:number[], seq:Fill[], starts:number[], clock:number,
   end:number, done:number, boxed:number, layer:HTMLCanvasElement,
@@ -47,9 +42,8 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
     const LETTER = s.dark ? 0.52 : 0.6;
     const font = (px: number) => `600 ${Math.round(px)}px 'Space Grotesk',system-ui,sans-serif`;
 
-    /**
-     * Places words on a gw x gh grid, each new one crossing what is there, never touching it
-     * side on. Growth leans outward from the middle (free and mini) or toward more crossings. */
+    /** Words on a gw x gh grid, each crossing what is there, never touching it side on, leaning
+     * outward (free, mini) or toward more crossings (ruled). */
     function generate(gw: number, gh: number, most: number): { grid: Uint8Array; words: Word[]; } {
       const grid = new Uint8Array(gw * gh), useA = new Uint8Array(gw * gh), useD = new Uint8Array(gw * gh);
       const at: number[][] = Array.from({ length: 26 }, () => []);
@@ -130,9 +124,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
     /** @returns its cells */
     const cellsOf = (w: Word, gw: number): number[] => Array.from(w.text, (_, k) => (w.y + (w.across ? 0 : k)) * gw + w.x + (w.across ? k : 0));
 
-    /**
-     * A new puzzle over a region, its clock at `frac` of the way through filling.
-     * @param old reuses its layer */
+    /** A new puzzle over a region, its clock `frac` through filling; reuses `old`'s layer. */
     function puzzle(x: number, y: number, w: number, h: number, cell: number, most: number, frac: number, old?: Puzzle): Puzzle {
       const gw = Math.max(5, Math.floor(w / cell)), gh = Math.max(5, Math.floor(h / cell));
       const { grid, words } = generate(gw, gh, most);
@@ -201,8 +193,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       lg.setTransform(s.dpr, 0, 0, s.dpr, 0, 0);
       p.done = 0; p.boxed = 0;
       if (layout === 1) {
-        // The ruled sheet: blocks darker than the open cells (on dark, the open cells lit
-        // instead), then the lines over all of it.
+        // The ruled sheet: blocks shaded (on dark, the open cells lit instead), then the lines.
         lg.fillStyle = s.ink; lg.globalAlpha = 0.06;
         for (let i = 0; i < gw * gh; i++) {
           if (!p.grid[i] === s.dark) continue;
