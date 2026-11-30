@@ -149,6 +149,17 @@ export async function dragCells(page: Page, sel: Selection): Promise<void> {
   await page.mouse.up();
 }
 
+/** dragCells in one move: the same real pointer events, without the dozen steps between, each of
+ * which waits on a frame of the frosted board. For finds a test needs made rather than watched (a
+ * level played to its end, scored from real finds); gameplay.spec.ts drags the whole path. */
+export async function quickDrag(page: Page, sel: Selection): Promise<void> {
+  const a = await cellCentre(page, sel.x0, sel.y0), b = await cellCentre(page, sel.x1, sel.y1);
+  await page.mouse.move(a.x, a.y);
+  await page.mouse.down();
+  await page.mouse.move(b.x, b.y);
+  await page.mouse.up();
+}
+
 /** dragCells with a finger: touch input through Chromium's DevTools protocol, which the page
  * receives as touch pointers. page.mouse stays a mouse, hasTouch or not. */
 export async function touchDrag(page: Page, sel: Selection): Promise<void> {

@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { findAndDrag, skipAhead, lazyChunk } from './helpers.js';
+import { findAndDrag, quickDrag, skipAhead, lazyChunk } from './helpers.js';
 
 import type { Page } from '@playwright/test';
 
@@ -72,9 +72,10 @@ async function signedInAs(page: Page, uid: string, username: string) {
   }, { uid, username });
 }
 
-/** Find every word still on the list. */
+/** Find every word still on the list, each with a real drag (in one move: see quickDrag), so the
+ * level is played and timed as a player plays it. */
 async function findTheRest(page: Page) {
-  for (const w of await page.locator('#list .w:not(.done):not(.glow)').allTextContents()) await findAndDrag(page, w.trim().toUpperCase());
+  for (const w of await page.locator('#list .w:not(.done):not(.glow)').allTextContents()) await findAndDrag(page, w.trim().toUpperCase(), quickDrag);
 }
 
 /** The dock's Levels key: the dialog on the account and its level. */
@@ -159,7 +160,7 @@ test('signing up from Levels comes back to it, and a level plays through to its 
 /** The first word on the list, found. */
 async function findFirst(page: Page): Promise<string> {
   const word = ((await page.locator('#list .w:not(.done):not(.glow)').first().textContent()) ?? '').trim().toUpperCase();
-  await findAndDrag(page, word);
+  await findAndDrag(page, word, quickDrag);
   return word;
 }
 
@@ -318,7 +319,7 @@ test('a level in progress survives a reload with its finds, then scores as the s
   await page.click('#picker-start');
   await expect(page.locator('#leveltag')).toHaveText('Level 3');
   const words = await page.locator('#list .w').allTextContents();
-  for (const w of words.slice(0, 2)) await findAndDrag(page, w.trim().toUpperCase());
+  for (const w of words.slice(0, 2)) await findAndDrag(page, w.trim().toUpperCase(), quickDrag);
   const before = await page.locator('#letters').textContent();
   // A plain visit, as a reload of one would be: ?subject= in the URL deals that subject afresh.
   await page.goto('/');
@@ -837,13 +838,15 @@ test('a sync between the last find and the score card leaves the level in the he
   fb.put(uid, PROGRESS);
   await fb.install(page);
   await signedInAs(page, uid, 'ana_reads');
-  await page.clock.install();   // the card waits on the clock, so the sync is sure to land first
+  await page.clock.install();   // the card waits on the clock (paused below), so the sync is sure to land first
   await page.goto('/?subject=nature/birds');
   await levelsSide(page);
   await page.click('#picker-start');
   await expect(page.locator('#leveltag')).toHaveText('Level 3');
   const words = (await page.locator('#list .w').allTextContents()).map(w => w.trim().toUpperCase());
-  for (const w of words) await findAndDrag(page, w);
+  for (const w of words.slice(0, -1)) await findAndDrag(page, w, quickDrag);
+  await page.clock.pauseAt(Date.now() + 1000);   // installed, the clock still runs: stop it
+  await findAndDrag(page, words[words.length - 1], quickDrag);
   const synced = page.waitForResponse((r) => r.url().startsWith('https://firestore.') && r.request().method() === 'GET');
   await page.evaluate(() => window.dispatchEvent(new Event('online')));
   await synced;
@@ -860,16 +863,20 @@ test('signing out between the last find and the score card shows the plain win c
   fb.put(uid, PROGRESS);
   await fb.install(page);
   await signedInAs(page, uid, 'ana_reads');
-  await page.clock.install();   // the card waits on the clock
+  await page.clock.install();   // the card waits on the clock (paused below)
   await page.goto('/?subject=nature/birds');
   await levelsSide(page);
   await page.click('#picker-start');
   await expect(page.locator('#leveltag')).toHaveText('Level 3');
-  for (const w of await page.locator('#list .w').allTextContents()) await findAndDrag(page, w.trim().toUpperCase());
+  const words = (await page.locator('#list .w').allTextContents()).map(w => w.trim().toUpperCase());
+  for (const w of words.slice(0, -1)) await findAndDrag(page, w, quickDrag);
+  await page.clock.pauseAt(Date.now() + 1000);   // installed, the clock still runs: stop it
+  await findAndDrag(page, words[words.length - 1], quickDrag);
   await levelsSide(page);
   await page.locator('#picker-level').getByRole('button', { name: 'Sign out' }).click();
   await page.click('#picker-cancel');
   await skipAhead(page, 1000);
+  await expect(page.locator('#win')).toBeVisible();
   await expect(page.locator('#wincard h2')).toHaveText('Puzzle solved!');
   await expect(page.locator('#wincard')).not.toHaveAttribute('data-level');
 });
@@ -930,7 +937,7 @@ test('when the finds of two devices together complete a level, the one being loo
   await page.click('#picker-start');
   await expect(page.locator('#leveltag')).toHaveText('Level 3');
   const words = (await page.locator('#list .w').allTextContents()).map(w => w.trim().toUpperCase());
-  for (const w of words.slice(0, -1)) await findAndDrag(page, w);
+  for (const w of words.slice(0, -1)) await findAndDrag(page, w, quickDrag);
   await setHidden(page, true);
   await expect.poll(() => fb.progress(uid)?.current?.events?.length).toBe(words.length - 1);
   // Meanwhile another device found the last word.
@@ -952,7 +959,7 @@ test('a level a sync completes while Levels is open ends with the next level the
   await page.click('#picker-start');
   await expect(page.locator('#leveltag')).toHaveText('Level 3');
   const words = (await page.locator('#list .w').allTextContents()).map(w => w.trim().toUpperCase());
-  for (const w of words.slice(0, -1)) await findAndDrag(page, w);
+  for (const w of words.slice(0, -1)) await findAndDrag(page, w, quickDrag);
   await setHidden(page, true);
   await expect.poll(() => fb.progress(uid)?.current?.events?.length).toBe(words.length - 1);
   await setHidden(page, false);
@@ -984,7 +991,7 @@ test('a level the account\'s finds complete when the page reloads shows its scor
   await page.click('#picker-start');
   await expect(page.locator('#leveltag')).toHaveText('Level 3');
   const words = (await page.locator('#list .w').allTextContents()).map(w => w.trim().toUpperCase());
-  for (const w of words.slice(0, -1)) await findAndDrag(page, w);
+  for (const w of words.slice(0, -1)) await findAndDrag(page, w, quickDrag);
   await setHidden(page, true);
   await expect.poll(() => fb.progress(uid)?.current?.events?.length).toBe(words.length - 1);
   // Another device found the last word, and this one comes back by a reload.
@@ -1041,7 +1048,7 @@ test('a level finished while signed out is banked on signing in again, and not c
   await setHidden(page, true);    // the save on the way out is refused, which signs this device out
   await setHidden(page, false);
   await expect(page.locator('#leveltag')).not.toHaveText('Level 3');
-  for (const w of words.slice(1)) await findAndDrag(page, w);
+  for (const w of words.slice(1)) await findAndDrag(page, w, quickDrag);
   await expect(page.locator('#win')).toBeVisible();
   expect(await solves(page)).toBe(1);
   await page.click('#winclose');   // the finished board stays, rather than the next game coming
