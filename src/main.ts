@@ -850,7 +850,7 @@ els.win.addEventListener('click', (e) => { if (e.target === els.win) hideWin(); 
 // A service-worker update has taken over this page since it loaded (set at the bottom).
 let updated = false;
 /** Nothing is up that a reload would drop: a pane, the win card, or a toast and its Undo. */
-const reloadable = (): boolean => !paneOpen() && !winShown() && !state.winTimer && toast.hidden;
+const reloadable = (): boolean => !paneOpen() && !winShown() && !state.winTimer && !!toast.hidden;
 // Cancel rather than pause, so a returning player finds the board they left. A level's clock
 // stops while hidden, and is saved so another device can carry on.
 document.addEventListener('visibilitychange', () => {

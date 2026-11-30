@@ -171,8 +171,8 @@ npm run test:live           # against the deployed site, AFTER pushing
 push. The e2e suite runs on half the cores' worth of workers (`WORKERS=n` overrides it; more
 than that is slower, since each page's animated background keeps about a core busy), with
 `sw.spec.ts` in order on a server of its own, and takes about 8 min on a 4-core cloud thread.
-`tsc` keeps its incremental state in `node_modules/.cache/tsc`, so a repeat typecheck takes
-about 2s. `npm run test:live` is separate and opt-in: it drives a
+`tsc` is TypeScript 7, the native compiler, and keeps its incremental state in
+`node_modules/.cache/tsc`: a typecheck takes about 1.6s, and 0.6s when little changed. `npm run test:live` is separate and opt-in: it drives a
 real browser against `https://beeberbab.github.io/word-finder/` to check the
 things only production can — that the service worker actually registers and
 takes control there, and that every asset the service worker precaches actually
