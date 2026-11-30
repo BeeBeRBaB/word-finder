@@ -1,11 +1,8 @@
-// Moon phases: moons, each lit to its phase over a faint earthshine disc with its seas and
-// craters, the phases rolling on slowly as the moons move. Layout 0: a ring of moons orbiting a
-// small Earth with sunlight from one side, each showing the phase seen from Earth at its place.
-// 1: a calendar grid, a moon a day, the month's phases running along the rows and rolling on.
-// 2: a time-lapse arc across the sky over a low horizon, moons stepping along it waxing to full.
+// Moon phases: moons lit to their phase over faint earthshine. Layouts: a ring orbiting a small
+// Earth, each in its phase from there; a calendar, a moon a day; a time-lapse arc over a horizon.
 
 import { stage, TAU, clamp, mix } from './stage.js';
-import { rgbOf, type RGB } from './paint.js';
+import { rgbOf, offscreen, radial, type RGB } from './paint.js';
 
 /** Phase steps a moon is drawn at: each moon is repainted only when it moves on one. */
 const Q = 120;
@@ -24,7 +21,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
     });
     let sprites: HTMLCanvasElement[] = [];
     let spriteR = 0;
-    const halo = glow();
+    const halo = radial(64, [[0, 'rgba(255,255,255,.8)'], [0.4, 'rgba(255,255,255,.3)'], [1, 'rgba(255,255,255,0)']]);
     const sunLeft = rng.random() < 0.5;
     let cx = 0, cy = 0, rx = 100, ry = 100, mr = 20, n = 8, cell = 60, gx = 0, gy = 0, ncol = 7, nrow = 4;
     let arc: { x: number; y: number; }[] = [];
@@ -39,11 +36,12 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       sprites = cols.map((c) => moonFace(c, k, face));
     }
 
+    type Cache = { cv: HTMLCanvasElement; q: number; k: number; };
     /** Each place's moon as drawn, kept until its phase moves on a step or its colour changes. */
-    let caches: { cv: HTMLCanvasElement; q: number; k: number; }[] = [];
+    let caches: Cache[] = [];
 
     /** Paints a moon of phase step q (of Q) in colour k into a cache. */
-    function paintMoon(c: { cv: HTMLCanvasElement; q: number; k: number; }, q: number, k: number) {
+    function paintMoon(c: Cache, q: number, k: number) {
       const g = c.cv.getContext('2d');
       if (!g) return;
       const r = spriteR / s.dpr, o = r + 2, sp = sprites[k], p = q / Q;
@@ -85,11 +83,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       p = ((p % 1) + 1) % 1;
       const q = Math.round(p * Q) % Q;
       let c = caches[slot];
-      if (!c) {
-        const cv = document.createElement('canvas');
-        cv.width = cv.height = Math.ceil((spriteR / s.dpr + 2) * 2 * s.dpr);
-        c = caches[slot] = { cv, q: -1, k: -1 };
-      }
+      if (!c) c = caches[slot] = { cv: offscreen(Math.ceil((spriteR / s.dpr + 2) * 2 * s.dpr))[0], q: -1, k: -1 };
       if (c.q !== q || c.k !== k) paintMoon(c, q, k);
       const r = mr;
       const lit = 0.5 - 0.5 * Math.cos(p * TAU);
@@ -222,8 +216,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       }
     }
 
-    /** Layout 2: a horizon, and moons stepping along the arc over it, new at one end, full at the
-     * peak, new again at the other. */
+    /** Layout 2: a horizon, and moons stepping along the arc over it, new at the ends, full at the peak. */
     function drawArc() {
       const { ctx } = s;
       ctx.fillStyle = s.colors[(c0 + 2) % nc];
@@ -251,20 +244,13 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
   });
 }
 
-/**
- * The moon's face as a sprite at device pixels: a pale disc in the colour with darker seas and
- * small rimmed craters, a little darker toward the limb.
- * @param r radius in px */
+/** The moon's face, radius r device px: a pale disc with darker seas and rimmed craters, darker
+ * toward the limb. */
 function moonFace(c: RGB, r: number, face: { x: number; y: number; r: number; sea: boolean; }[]): HTMLCanvasElement {
-  const cv = document.createElement('canvas');
-  cv.width = cv.height = r * 2;
-  const g = cv.getContext('2d');
+  const [cv, g] = offscreen(r * 2);
   if (!g) return cv;
-  /** @param u toward white (+) or dark (-) */
-  const tone = (u: number): string => {
-    const t = u > 0 ? 255 : 30, k = Math.abs(u);
-    return `rgb(${Math.round(mix(c[0], t, k))},${Math.round(mix(c[1], t, k))},${Math.round(mix(c[2], t, k))})`;
-  };
+  /** The colour taken |u| toward white (u > 0) or dark. */
+  const tone = (u: number): string => `rgb(${c.map((v) => Math.round(mix(v, u > 0 ? 255 : 30, Math.abs(u)))).join(',')})`;
   g.fillStyle = tone(0.35);
   g.beginPath(); g.arc(r, r, r, 0, TAU); g.fill();
   g.save();
@@ -292,20 +278,5 @@ function moonFace(c: RGB, r: number, face: { x: number; y: number; r: number; se
   g.globalCompositeOperation = 'destination-in';
   g.fillStyle = grad;
   g.fillRect(0, 0, r * 2, r * 2);
-  return cv;
-}
-
-/** A soft white glow, for a full moon's halo. */
-function glow(): HTMLCanvasElement {
-  const cv = document.createElement('canvas');
-  cv.width = cv.height = 64;
-  const g = cv.getContext('2d');
-  if (!g) return cv;
-  const grad = g.createRadialGradient(32, 32, 0, 32, 32, 32);
-  grad.addColorStop(0, 'rgba(255,255,255,.8)');
-  grad.addColorStop(0.4, 'rgba(255,255,255,.3)');
-  grad.addColorStop(1, 'rgba(255,255,255,0)');
-  g.fillStyle = grad;
-  g.fillRect(0, 0, 64, 64);
   return cv;
 }
