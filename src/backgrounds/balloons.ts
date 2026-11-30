@@ -2,33 +2,30 @@
 // hills; a mass ascent from a field, inflating and lifting off; a lake below mountains, mirrored.
 
 import { stage, TAU, clamp, mix, byArea } from './stage.js';
-import { rgbOf, nearestHue, offscreen, radial, type RGB } from './paint.js';
-
-/** z its envelope height in CSS px, d its nearness 0..1; burn the burner's glow 0..1, fire how long
- * it still burns, next the seconds until it fires again; inf how inflated (layout 1), wait the
- * seconds before it lays out on the field again. */
-export type Balloon = {x:number, y:number, z:number, d:number, vy:number, burn:number, next:number, fire:number,
-  sp:HTMLCanvasElement|null, c:number, inf:number, wait:number, ph:number};
+import { rgbOf, nearestHue, offscreen, radial, css, type RGB } from './paint.js';
 
 export function start(host: HTMLElement, opts: import('./stage.js').StageOptions): () => void {
   return stage(host, opts, (s) => {
-    const { rng } = s;
-    const L = s.layout;
-    const cols = s.colors.map(rgbOf);
-    const nc = cols.length;
+    const { rng, layout: L, ctx } = s;
+    const cols = s.colors.map(rgbOf), nc = cols.length;
     const wd = rng.sign();
     // The burner's flame: a warm round glow in the warmest colour.
     const warm = cols.reduce((b, c, i) => (c[0] - c[2] > cols[b][0] - cols[b][2] ? i : b), 0);
     const rgb = cols[warm].join(',');
-    const flame = radial(64, [[0, 'rgba(255,250,235,.95)'], [0.2, `rgba(${rgb},.7)`], [0.55, `rgba(${rgb},.2)`], [1, `rgba(${rgb},0)`]]);
-    let balloons: Balloon[] = [];
+    const flame = radial(64, [[0, 'rgba(255,250,235,.95)'], [0.2, `rgba(${rgb},.7)`], [0.55, `rgba(${rgb},.2)`],
+      [1, `rgba(${rgb},0)`]]);
+    /** A balloon: z its envelope height in CSS px, d its nearness 0..1, sp its sprite; burn the burner's
+     * glow 0..1, fire how long it still burns, next the seconds until it fires again; inf how inflated
+     * (layout 1). */
+    const balloon = (d: number, c: number) => ({ x: 0, y: 0, z: 0, d, vy: 0, burn: 0, next: 2 + rng.random() * 8,
+      fire: 0, sp: null as HTMLCanvasElement | null, c, inf: 1, ph: rng.random() * TAU });
+    type Balloon = ReturnType<typeof balloon>;
+    /** A ripple on the lake: x, y (0..1 until placed), its width and drift. */
+    const ripple = () => ({ x: rng.random(), y: rng.random(), w: 20 + rng.random() * 60,
+      v: (4 + rng.random() * 6) * wd });
+    let balloons: Balloon[] = [], ripples: ReturnType<typeof ripple>[] = [];
     let S = 80, hz = 0;
-    let land: { pts: number[]; c: number; a: number; }[] = [];
-    let ripples: { x: number; y: number; w: number; v: number; }[] = [];
-
-    function balloon(d: number, c: number): Balloon {
-      return { x: 0, y: 0, z: 0, d, vy: 0, burn: 0, next: 2 + rng.random() * 8, fire: 0, sp: null, c, inf: 1, wait: 0, ph: rng.random() * TAU };
-    }
+    let land: ReturnType<typeof landscape> = [];
 
     /** Puts a layout 1 balloon back on the field, flat, to inflate again. */
     function relaunch(b: Balloon) {
@@ -48,7 +45,10 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
           balloons.forEach((b, i) => {
             b.x = s.W * ((i * 0.618 + rng.random() * 0.2) % 1);
             if (L === 0) b.y = s.H * (0.12 + 0.55 * rng.random());
-            else if (L === 1) { b.y = s.H * (0.85 - 0.8 * rng.random()); if (i % 3 === 0) { relaunch(b); b.inf = rng.random(); } }
+            else if (L === 1) {
+              b.y = s.H * (0.85 - 0.8 * rng.random());
+              if (i % 3 === 0) { relaunch(b); b.inf = rng.random(); }
+            }
             else b.y = s.H * (0.1 + 0.32 * rng.random());
           });
         }
@@ -59,14 +59,15 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
           b.x = Math.min(b.x, s.W + b.z);
           b.y = Math.min(b.y, s.H);
         }
-        landscape();
+        land = landscape();
       },
       step(dt) {
         for (const b of balloons) {
           // The burner: fire for a couple of seconds now and then, the glow easing up and down.
           b.next -= dt;
           if (b.next <= 0 && b.fire <= 0) { b.fire = 1.5 + rng.random() * 1.5; b.next = 6 + rng.random() * 9; }
-          if (b.fire > 0) { b.fire -= dt; b.burn = Math.min(1, b.burn + dt); } else b.burn = Math.max(0, b.burn - dt / 1.5);
+          if (b.fire > 0) { b.fire -= dt; b.burn = Math.min(1, b.burn + dt); }
+          else b.burn = Math.max(0, b.burn - dt / 1.5);
           const spd = 0.5 + 0.5 * b.d;
           if (L === 1) {
             if (b.inf < 1) {
@@ -88,10 +89,13 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
           b.y = clamp(b.y + b.vy * dt, hi, lo + 10);
           if (b.y > lo && b.next > 1.5) b.next = 1.5;
         }
-        for (const r of ripples) { r.x += r.v * dt; if (r.x > s.W + r.w) r.x = -r.w; else if (r.x < -r.w) r.x = s.W + r.w; }
+        for (const r of ripples) {
+          r.x += r.v * dt;
+          if (r.x > s.W + r.w) r.x = -r.w;
+          else if (r.x < -r.w) r.x = s.W + r.w;
+        }
       },
       draw() {
-        const { ctx } = s;
         for (const l of land) {
           ctx.globalAlpha = l.a;
           ctx.fillStyle = s.colors[l.c];
@@ -127,7 +131,6 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
     /** One balloon: its sprite, the light inside the envelope and the burner's flame.
      * @param k alpha scale (a reflection is fainter) */
     function one(b: Balloon, k: number) {
-      const { ctx } = s;
       if (!b.sp) return;
       const sway = Math.sin(s.t * 0.5 + b.ph) * b.z * 0.03;
       const x = b.x + sway, y = b.y;
@@ -161,7 +164,6 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
 
     /** The ground for each layout, as filled bands that do not overlap, and the lake's ripples. */
     function landscape() {
-      land = [];
       const W = s.W, H = s.H;
       const green = nearestHue(cols, 110), blue = nearestHue(cols, 205), far = (green + 1) % nc;
       /** The band between outline f and, below it, outline g (or the bottom). */
@@ -170,32 +172,34 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         for (let x = 0; x <= W + 16; x += 16) pts.push(Math.min(x, W), f(Math.min(x, W)));
         if (g) for (let x = Math.ceil(W / 16) * 16; x >= 0; x -= 16) pts.push(Math.min(x, W), g(Math.min(x, W)));
         else pts.push(W, H, 0, H);
-        land.push({ pts, c, a });
+        return { pts, c, a };
       };
       const a0 = s.dark ? 0.12 : 0.14, a1 = s.dark ? 0.16 : 0.19;
       if (L === 0) {
-        const back = (x: number) => H * 0.78 - H * 0.05 * Math.sin(x / W * 4.1 + 1.3) - H * 0.02 * Math.sin(x / W * 9.7);
-        const front = (x: number) => Math.max(back(x), H * 0.88 - H * 0.04 * Math.sin(x / W * 3.1 + 4) - H * 0.015 * Math.sin(x / W * 13));
-        band(back, front, far, a0);
-        band(front, null, green, a1);
-      } else if (L === 1) {
-        // A far tree line, then the flat field.
-        const trees = (x: number) => H * 0.8 - H * 0.025 * Math.abs(Math.sin(x / W * 31)) - H * 0.01 * Math.sin(x / W * 7);
-        band(trees, () => H * 0.86, far, a0);
-        band(() => H * 0.86, null, green, a1);
-      } else {
-        const peaks = (x: number) => {
-          const u = x / W;
-          return hz - H * (0.16 * Math.abs(Math.sin(u * 4.3 + 0.5)) + 0.06 * Math.abs(Math.sin(u * 11.3 + 2)));
-        };
-        const shore = (x: number) => hz - H * 0.03 * (1 + Math.sin(x / W * 6.7 + 1));
-        band(peaks, (x) => Math.max(peaks(x), shore(x)), far, a0);
-        band((x) => Math.max(peaks(x), shore(x)), () => hz, green, a1);
-        // The lake: a faint wash below the shore.
-        land.push({ pts: [0, hz, W, hz, W, H, 0, H], c: blue, a: s.dark ? 0.08 : 0.1 });
-        if (!ripples.length) for (let i = 0; i < 24; i++) ripples.push({ x: rng.random(), y: rng.random(), w: 20 + rng.random() * 60, v: (4 + rng.random() * 6) * wd });
-        for (const r of ripples) { if (r.x <= 1) r.x *= W; if (r.y <= 1) r.y = hz + 6 + r.y * (H - hz - 8); r.y = clamp(r.y, hz + 4, H - 2); }
+        const back = (x: number) => H * 0.78 - H * 0.05 * Math.sin(x / W * 4.1 + 1.3)
+          - H * 0.02 * Math.sin(x / W * 9.7);
+        const front = (x: number) => Math.max(back(x),
+          H * 0.88 - H * 0.04 * Math.sin(x / W * 3.1 + 4) - H * 0.015 * Math.sin(x / W * 13));
+        return [band(back, front, far, a0), band(front, null, green, a1)];
       }
+      if (L === 1) {
+        // A far tree line, then the flat field.
+        const trees = (x: number) => H * 0.8 - H * 0.025 * Math.abs(Math.sin(x / W * 31))
+          - H * 0.01 * Math.sin(x / W * 7);
+        return [band(trees, () => H * 0.86, far, a0), band(() => H * 0.86, null, green, a1)];
+      }
+      const peaks = (x: number) => hz - H * (0.16 * Math.abs(Math.sin(x / W * 4.3 + 0.5))
+        + 0.06 * Math.abs(Math.sin(x / W * 11.3 + 2)));
+      const shore = (x: number) => Math.max(peaks(x), hz - H * 0.03 * (1 + Math.sin(x / W * 6.7 + 1)));
+      if (!ripples.length) ripples = Array.from({ length: 24 }, ripple);
+      for (const r of ripples) {
+        if (r.x <= 1) r.x *= W;
+        if (r.y <= 1) r.y = hz + 6 + r.y * (H - hz - 8);
+        r.y = clamp(r.y, hz + 4, H - 2);
+      }
+      // The lake: a faint wash below the shore.
+      return [band(peaks, shore, far, a0), band(shore, () => hz, green, a1),
+        { pts: [0, hz, W, hz, W, H, 0, H], c: blue, a: s.dark ? 0.08 : 0.1 }];
     }
   });
 }
@@ -205,11 +209,9 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
  * shaded as a round body lit from the upper left, ropes and a basket below.
  * @param c first gore colour @param z envelope height, CSS px */
 function envelope(cols: RGB[], c: number, z: number, dpr: number, ink: string): HTMLCanvasElement {
-  const nc = cols.length;
-  const k = z * dpr;
+  const nc = cols.length, k = z * dpr;
   const [cv, g] = offscreen(Math.ceil(k * 0.84), Math.ceil(k * 1.22));
   if (!g) return cv;
-  const css = (q: RGB) => `rgb(${q[0]},${q[1]},${q[2]})`;
   g.translate(cv.width / 2, 0);
   g.scale(k, k);
   // Half width down the envelope: a round crown tapering to the mouth. y from 0 (top) to 0.92.
@@ -219,11 +221,12 @@ function envelope(cols: RGB[], c: number, z: number, dpr: number, ink: string): 
     const v = (u - 0.45) / 0.55;
     return 0.09 + 0.31 * (Math.cos(Math.PI * v) + 1) / 2;
   };
-  const N = 28;
-  const outline = () => {
+  /** A path down the envelope at x = right(y), then back up at x = left(y). */
+  const shape = (right: (y: number) => number, left: (y: number) => number) => {
+    const N = 28;
     g.beginPath();
-    for (let i = 0; i <= N; i++) { const y = 0.92 * i / N; g.lineTo(hw(y), y); }
-    for (let i = N; i >= 0; i--) { const y = 0.92 * i / N; g.lineTo(-hw(y), y); }
+    for (let i = 0; i <= N; i++) g.lineTo(right(0.92 * i / N), 0.92 * i / N);
+    for (let i = N; i >= 0; i--) g.lineTo(left(0.92 * i / N), 0.92 * i / N);
     g.closePath();
   };
   // Gores between meridians, in two alternating colours.
@@ -231,15 +234,12 @@ function envelope(cols: RGB[], c: number, z: number, dpr: number, ink: string): 
   for (let q = 0; q < G; q++) {
     const p1 = -Math.PI / 2 + (q * Math.PI) / G, p2 = p1 + Math.PI / G;
     g.fillStyle = css(cols[(c + (q % 2)) % nc]);
-    g.beginPath();
-    for (let i = 0; i <= N; i++) { const y = 0.92 * i / N; g.lineTo(hw(y) * Math.sin(p1), y); }
-    for (let i = N; i >= 0; i--) { const y = 0.92 * i / N; g.lineTo(hw(y) * Math.sin(p2) + 0.002, y); }
-    g.closePath();
+    shape((y) => hw(y) * Math.sin(p1), (y) => hw(y) * Math.sin(p2) + 0.002);
     g.fill();
   }
   // A zigzag band round the widest part.
   g.save();
-  outline();
+  shape(hw, (y) => -hw(y));
   g.clip();
   g.fillStyle = css(cols[(c + 2) % nc]);
   g.beginPath();
@@ -262,8 +262,10 @@ function envelope(cols: RGB[], c: number, z: number, dpr: number, ink: string): 
   g.strokeStyle = ink;
   g.lineWidth = 1.2 / k;
   g.beginPath();
-  g.moveTo(-0.09, 0.92); g.lineTo(-0.06, 1.06); g.moveTo(0.09, 0.92); g.lineTo(0.06, 1.06);
-  g.moveTo(-0.03, 0.92); g.lineTo(-0.02, 1.06); g.moveTo(0.03, 0.92); g.lineTo(0.02, 1.06);
+  for (const [top, bottom] of [[-0.09, -0.06], [0.09, 0.06], [-0.03, -0.02], [0.03, 0.02]]) {
+    g.moveTo(top, 0.92);
+    g.lineTo(bottom, 1.06);
+  }
   g.stroke();
   g.fillStyle = ink;
   g.beginPath();
