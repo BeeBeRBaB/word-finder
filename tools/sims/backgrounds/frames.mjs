@@ -15,16 +15,18 @@ const base = value('base') ? JSON.parse(fs.readFileSync(value('base'), 'utf8')) 
 const shots = value('shots');
 const WORKERS = Number(process.env.WORKERS) || 3;
 
-const SHAPES = [[480, 320], [320, 480]];
+const SHAPES = [[480, 320, 1], [320, 480, 1], [240, 180, 2]];   // W, H, device pixel ratio
 const SEEDS = [0, 1, 2];          // layouts 0..2
 const SUBJECT = 'animals/dogs';
-// Frames 1..40 at 30fps, then 120 more 0.1s apart (the loop's largest step) to reach later events.
-const SLOW = 40, FAST = 120, HASHED = new Set([0, 1, 2, 10, 40, 80, 160]);
+// Frames 1..40 at 30fps, then 0.1s apart (the loop's largest step) to reach later events; the host
+// shrinks a little before frame 200 (lay() without a remake). Reduced motion hashes the still and the shrink.
+const T = { slow: 40, last: 340, shrink: 200, hashed: [0, 1, 2, 10, 40, 80, 160, 199, 200, 201, 260, 340] };
 
 /** Runs before any page script: a rAF the sim steps by hand, and a seeded Math.random. */
 function clock() {
   const w = /** @type {any} */ (window), queue = new Map();
   let id = 0, s = 1;
+  w.__raf = w.requestAnimationFrame.bind(w);
   w.requestAnimationFrame = (cb) => { queue.set(++id, cb); return id; };
   w.cancelAnimationFrame = (i) => queue.delete(i);
   w.__frame = (ts) => { const due = [...queue.values()]; queue.clear(); due.forEach((cb) => cb(ts)); };
@@ -48,7 +50,7 @@ function clock() {
 }
 
 /** In the page: starts one background, steps it and returns a hash per hashed frame. */
-async function run({ file, opts, wait, slow, fast, hashed, png }) {
+async function run({ file, opts, wait, t, png }) {
   const w = /** @type {any} */ (window);
   const host = document.createElement('div');
   host.style.cssText = 'position:fixed;inset:0';
@@ -77,12 +79,15 @@ async function run({ file, opts, wait, slow, fast, hashed, png }) {
     }
     out[n] = parts.join('|');
   };
+  // Two real frames, so the ResizeObserver has reported the new box.
+  const shrink = async () => { host.style.inset = '0 24px 12px 0'; await new Promise((r) => w.__raf(() => w.__raf(r))); };
   await snap(0);
-  let ts = 1000;
-  for (let i = 1; i <= slow + fast; i++) {
-    ts += i <= slow ? 1000 / 30 : 100;
+  if (opts.reducedMotion) { await shrink(); await snap('shrunk'); }
+  for (let i = 1, ts = 1000; !opts.reducedMotion && i <= t.last; i++) {
+    ts += i <= t.slow ? 1000 / 30 : 100;
+    if (i === t.shrink) await shrink();
     w.__frame(ts);
-    if (hashed.includes(i)) await snap(i);
+    if (t.hashed.includes(i)) await snap(i);
   }
   stop();
   host.remove();
@@ -94,21 +99,26 @@ const browser = await chromium.launch();
 const result = {}, diffs = [];
 const jobs = [...list];
 await Promise.all(Array.from({ length: WORKERS }, async () => {
-  const page = await browser.newPage({ deviceScaleFactor: 1 });
-  await page.addInitScript(clock);
-  await page.route('**/__frames.html', (r) => r.fulfill({ contentType: 'text/html', body: '<!doctype html><body style="margin:0">' }));
-  await page.goto(`${server.url}/__frames.html`);
+  const pages = new Map();
+  for (const dpr of new Set(SHAPES.map((s) => s[2]))) {
+    const page = await browser.newPage({ deviceScaleFactor: dpr });
+    await page.addInitScript(clock);
+    await page.route('**/__frames.html', (r) => r.fulfill({ contentType: 'text/html', body: '<!doctype html><body style="margin:0">' }));
+    await page.goto(`${server.url}/__frames.html`);
+    pages.set(dpr, page);
+  }
   for (let b = jobs.shift(); b; b = jobs.shift()) {
-    for (const [W, H] of SHAPES) {
+    for (const [W, H, dpr] of SHAPES) {
+      const page = pages.get(dpr);
       await page.setViewportSize({ width: W, height: H });
       for (const flavour of ['dark', 'light']) {
         const look = lookOf(b.id, flavour);
-        for (const seed of SEEDS) {
-          const key = `${b.file} ${W}x${H} ${flavour} ${seed}`;
-          const opts = { colors: [...look.colors], dark: look.dark, reducedMotion: false, subject: SUBJECT, seed,
-            ground: look.ground };
+        for (const seed of [...SEEDS, 'still']) {
+          const key = `${b.file} ${W}x${H}@${dpr} ${flavour} ${seed}`;
+          const opts = { colors: [...look.colors], dark: look.dark, reducedMotion: seed === 'still', subject: SUBJECT,
+            seed: seed === 'still' ? 0 : seed, ground: look.ground };
           const was = base?.[key];
-          const { out } = await page.evaluate(run, { file: b.file, opts, wait: !!b.perDeal, slow: SLOW, fast: FAST, hashed: [...HASHED], png: false });
+          const { out } = await page.evaluate(run, { file: b.file, opts, wait: !!b.perDeal, t: T, png: false });
           result[key] = out;
           if (!was) continue;
           const bad = Object.keys(out).filter((n) => out[n] !== was[n]);
@@ -116,7 +126,7 @@ await Promise.all(Array.from({ length: WORKERS }, async () => {
           diffs.push(`${key}: frames ${bad.join(',')}`);
           if (shots) {
             fs.mkdirSync(shots, { recursive: true });
-            const { pics } = await page.evaluate(run, { file: b.file, opts, wait: !!b.perDeal, slow: SLOW, fast: FAST, hashed: [...HASHED], png: true });
+            const { pics } = await page.evaluate(run, { file: b.file, opts, wait: !!b.perDeal, t: T, png: true });
             for (const n of bad) if (pics[n]) fs.writeFileSync(`${shots}/${key.replace(/ /g, '_')}_f${n}.png`, Buffer.from(pics[n].split(',')[1], 'base64'));
           }
         }
@@ -124,7 +134,7 @@ await Promise.all(Array.from({ length: WORKERS }, async () => {
     }
     process.stdout.write('.');
   }
-  await page.close();
+  for (const page of pages.values()) await page.close();
 }));
 await browser.close();
 await server.close();
