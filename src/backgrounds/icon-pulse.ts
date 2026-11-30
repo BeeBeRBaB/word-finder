@@ -1,14 +1,12 @@
-// Pulsing icons: the subject's icons sit still on a loose jittered grid, and waves pass through
-// them: each swells about 12% and grows stronger, then settles. The seed picks the wave: a
-// ripple from a point, an equaliser's columns to a beat, or a lub-dub heartbeat sweeping across.
+// Pulsing icons: the subject's icons sit on a jittered grid and swell as waves pass through them.
+// Layouts: a ripple from a point, an equaliser's columns to a beat, or a heartbeat sweeping across.
 
-import { makeRng } from '../rng.js';
-import { frameLoop, hostCanvas, hostSize } from './frame-loop.js';
-import { iconSprites, iconsFor, sceneColors, variantOf, withHero } from './icon-scene.js';
+import { hostSize } from './frame-loop.js';
+import { iconBase, type IconOptions } from './icon-scene.js';
+import { clamp } from './stage.js';
 
-export type BackgroundOptions = {colors:string[], dark:boolean, reducedMotion:boolean, subject:string, seed?:number};
 /** i, j is the lattice cell, jx, jy its jitter and f its edge, all in pitches; alpha its resting strength. */
-export type Cell = {i:number, j:number, jx:number, jy:number, k:number, f:number, size:number,
+type Cell = {i:number, j:number, jx:number, jy:number, k:number, f:number, size:number,
   cos:number, sin:number, alpha:number};
 
 const SPRITE = 80;   // largest drawn edge in CSS px
@@ -25,21 +23,11 @@ function hash(a: number, b: number, salt: number): number {
   return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
 }
 
-const clamp = (v: number, lo: number, hi: number): number => Math.min(hi, Math.max(lo, v));
-
-/**
- * @param host positioned element the canvas fills
- * @returns stop: undoes everything start did
- */
-export function start(host: HTMLElement, opts: BackgroundOptions): () => void {
-  const subject = opts.subject;
-  const colors = sceneColors(opts.colors, opts.dark === false ? '#555' : '#bbb');
-  const reduced = !!opts.reducedMotion;
-  const { layout, hero, seed } = variantOf(subject, opts.seed ?? 0);
-  const ids = withHero(iconsFor(subject), hero);
+export function start(host: HTMLElement, opts: IconOptions): () => void {
+  const kit = iconBase(host, opts);
+  if (!kit) return () => {};
+  const { cv, ctx, reduced, layout, seed, ids, rng, sprites, load } = kit;
   const n = ids.length;
-  const rng = makeRng(seed);
-  const hue0 = rng.int(colors.length);
   // 0 ripples from a point to one side of the board, 1 is an equaliser, 2 a heartbeat sweeping
   // left to right or back, tilted up to 17 degrees.
   const ou = rng.random() < 0.5 ? 0.1 + rng.random() * 0.2 : 0.7 + rng.random() * 0.2, ov = 0.15 + rng.random() * 0.7;
@@ -47,26 +35,10 @@ export function start(host: HTMLElement, opts: BackgroundOptions): () => void {
   const hc = Math.cos(head), hs = Math.sin(head);
   const beat = 60 / (84 + rng.int(17)), bar0 = rng.int(8);
   const eq = layout === 1, s0 = seed | 0;
-
-  const layer = hostCanvas(host);
-  if (!layer) return () => {};
-  const { cv, ctx } = layer;
-  const sprites: (HTMLCanvasElement|null)[] = ids.map(() => null);
   let cells: Cell[] = [];
   const lv: number[] = [];
   // pitch is the lattice spacing; v, D and P the wave's speed, reach and period; w its clock.
   let W = 0, H = 0, dpr = 1, t = 0, w = 0, pitch = 1, v = 1, D = 1, P = 1, half = 0;
-  let cancel = () => {};
-
-  /** Sprites are drawn at the device pixel ratio of the last resize that changed it. */
-  function makeSprites(): void {
-    // One still loading from before a density change would land over the new one.
-    cancel();
-    cancel = iconSprites(ids, i => colors[(hue0 + i) % colors.length], Math.round(SPRITE * dpr), (i, s) => {
-      sprites[i] = s;
-      draw();
-    }, opts);
-  }
 
   /** A cell's own icon, hero most often. */
   const raw = (i: number, j: number): number => (n < 2 || hash(i, j, s0 ^ 7) < 0.3 ? 0 : 1 + Math.floor(hash(i, j, s0 ^ 8) * (n - 1)));
@@ -124,7 +96,7 @@ export function start(host: HTMLElement, opts: BackgroundOptions): () => void {
     // Reduced motion freezes a wave part way across: the ripple's ring, a strong beat, a lub-dub.
     if (reduced) { w = (layout === 0 ? 0.38 : 0.2) * D / v; t = ((8 - bar0) % 8) * beat + 0.12; }
     w %= P;
-    if (remake) makeSprites(); else draw();
+    if (remake) load(SPRITE * dpr, draw); else draw();
   }
 
   /** The ripple's swell: quick to rise, slow to settle. @param s seconds since the crest */
@@ -186,9 +158,9 @@ export function start(host: HTMLElement, opts: BackgroundOptions): () => void {
   }
 
   resize();
-  const stop = frameLoop(host, resize, (dt) => {
+  return kit.run(resize, (dt) => {
     step(dt);
     draw();
-  }, reduced);
-  return () => { cancel(); stop(); cv.remove(); cells = []; };
+  });
+
 }
