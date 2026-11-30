@@ -1,7 +1,5 @@
-// Plants one bug at a time in a temp copy of the repo and reports whether the module's unit
-// tests catch it. The repo itself is never written.
+// Plants one bug at a time in a temp copy (node_modules symlinked) and reports whether the unit tests catch it.
 //   node tools/levels-review/mutate.mjs <scorecard|scoring|levels|cloud|levelplay> [name filter]
-// The tests run under Vitest in the copy, which shares the repo's node_modules through a symlink.
 import { cpSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';

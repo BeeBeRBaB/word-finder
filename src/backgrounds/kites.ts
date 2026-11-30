@@ -1,10 +1,7 @@
-// Kites: kites of different shapes fly over a low hill on long sagging strings, bobbing and
-// rocking in a gusty wind, their tails rippling out downwind. Layout 0: a kite festival, diamonds,
-// deltas, hexagons and box kites at many heights and distances, each on its own flyer's string.
-// 1: kite trains, a line of matching kites stacked along one string, a ripple running up it.
-// 2: stunt kites on two lines each, tracing slow loops and figure eights, long tails trailing.
+// Kites: kites on sagging strings bob in a gusty wind over a hill, tails rippling. Layouts: a festival
+// of four shapes, each on its own string; trains of kites along one string; two-line stunt kites looping.
 
-import { stage, TAU, clamp, mix } from './stage.js';
+import { stage, TAU, clamp, mix, byArea } from './stage.js';
 
 export type Pt = {x:number, y:number, px:number, py:number};
 /** hx, hy its home in units of the host; x, y, a (roll), sx (foreshortening) now; z its size in
@@ -21,7 +18,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
     const L = s.layout;
     const nc = s.colors.length;
     // The wind blows toward wd: tails stream that way and kites stand downwind of their flyers.
-    const wd = rng.random() < 0.5 ? -1 : 1;
+    const wd = rng.sign();
     let kites: Kite[] = [];
     let acc = 0, S = 60, ground = 0, warm = false;
     let flyers: { x: number; y: number; }[] = [];
@@ -75,9 +72,8 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       }
     }
 
-    /** Advances the tails by one fixed sub-step: each point coasts, the wind pushes it downwind
-     * and a travelling flutter sideways, gravity pulls it down, then each follows its leader at
-     * a fixed spacing. */
+    /** Advances the tails one fixed sub-step: each point coasts, is pushed by wind, flutter and
+     * gravity, then follows its leader at a fixed spacing. */
     function simTails(h: number) {
       const g = gust();
       for (const k of kites) {
@@ -123,7 +119,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         ground = s.H * 0.93;
         const fresh = !kites.length;
         if (L === 0) {
-          const n = clamp(Math.round(s.W * s.H / 80000), 4, 11);
+          const n = byArea(s, 80000, 4, 11);
           if (kites.length !== n) {
             kites = [];
             // Homes spread over the sky on a jittered grid, so they never bunch.
@@ -312,7 +308,6 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       ctx.globalAlpha = fa;
       ctx.lineWidth = 1.2 / k.z;
       ctx.strokeStyle = s.ink;
-      ctx.beginPath();
       if (k.shape === 0) {
         // Diamond: halves either side of the spine, a cross spar a third of the way down.
         poly([0, -0.45, -0.36, -0.1, 0, 0.55], c1);

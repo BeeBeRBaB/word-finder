@@ -1,11 +1,8 @@
-// Gears: drawn spur gears mesh and turn, every pair at matched speeds (teeth pass at one pitch-line
-// speed, so small gears spin faster and neighbours turn opposite ways) with their teeth
-// interleaved. The seed picks the variant: one sprawling gear train across the screen; clockwork,
-// each axle a big gear with a pinion on a layer in front driving the next, slowing down the
-// train; planetary sets, planets orbiting a sun inside a ring gear, beside a spur train.
+// Gears: spur gears mesh and turn at matched pitch-line speeds. Layouts: one sprawling train;
+// clockwork, each axle's pinion driving the next; planetary sets beside a spur train.
 
 import { stage, TAU, clamp } from './stage.js';
-import { makeRng } from '../rng.js';
+import { makeRng, type Rng } from '../rng.js';
 
 /** Pitch radius r, N teeth, angle ph + w·t (rad, rad/s), outline in local px; plane 0 sits behind
  * plane 1. An orbiting planet's centre is (cx, cy) + d at angle a + w·t. */
@@ -88,7 +85,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
     const onScreen = (x: number, y: number, ro: number): boolean => x > -ro * 0.5 && x < s.W + ro * 0.5 && y > -ro * 0.5 && y < s.H + ro * 0.5;
 
     /** A gear meshing with `g` at bearing `a` from it. */
-    function meshed(g: Gear, a: number, N: number, plane: number, rng: import('../rng.js').Rng): Gear {
+    function meshed(g: Gear, a: number, N: number, plane: number, rng: Rng): Gear {
       const r = N * pitch / TAU, d = g.r + r;
       // Interleave the teeth: where g has a tooth at bearing a, this one has a gap.
       const ph = a + Math.PI + Math.PI / N - (g.ph - a) * g.N / N;
@@ -97,7 +94,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
     }
 
     /** Clockwork: a pinion in front of `g` on its axle, on the other plane. */
-    function pinion(g: Gear, rng: import('../rng.js').Rng): Gear|null {
+    function pinion(g: Gear, rng: Rng): Gear|null {
       const N = clamp(Math.round(g.N * (0.28 + rng.random() * 0.12)), 8, 16), r = N * pitch / TAU;
       if (!free(gears, g.x, g.y, r + pitch * 0.3, 1 - g.plane, null)) return null;
       return { x: g.x, y: g.y, r, N, ph: rng.random() * TAU, w: g.w, path: spur(N, r, pitch, 0),
@@ -105,7 +102,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
     }
 
     /** Grows trains from roots until `cover` of the screen is gear. */
-    function grow(rng: import('../rng.js').Rng, cover: number): void {
+    function grow(rng: Rng, cover: number): void {
       let area = 0;
       const target = s.W * s.H * cover;
       const ends: Gear[] = [];
@@ -140,7 +137,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
 
     /** One planetary set: sun, planets on a turning carrier, a fixed ring gear.
      * @param R ring pitch radius */
-    function planetary(cx: number, cy: number, R: number, rng: import('../rng.js').Rng): void {
+    function planetary(cx: number, cy: number, R: number, rng: Rng): void {
       // Tooth counts where K planets fit evenly: (Ns + Nr) divisible by K, Nr = Ns + 2·Np.
       const sets = [[18, 12, 3], [24, 12, 4], [20, 10, 3], [16, 16, 4], [30, 15, 3], [12, 18, 3]];
       const [Ns, Np, K] = sets[rng.int(sets.length)];
@@ -171,6 +168,13 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       carriers.push({ cx, cy, d: rs + rp, a: c0, w: wc, k: K, c: (c + 1) % nc });
     }
 
+    /** Where gear g's centre is now. */
+    const place = (g: Gear): number[] => {
+      if (!g.orb) return [g.x, g.y];
+      const a = g.orb.a + g.orb.w * s.t;
+      return [g.orb.cx + Math.cos(a) * g.orb.d, g.orb.cy + Math.sin(a) * g.orb.d];
+    };
+
     return {
       lay() {
         // The same arrangement for the same size: a fresh rng from the seed each time.
@@ -193,9 +197,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         const { ctx } = s;
         const fill = s.dark ? 0.16 : 0.18, rim = s.dark ? 0.42 : 0.38, line = s.dark ? 0.55 : 0.6;
         for (const g of gears) {
-          let x = g.x, y = g.y;
-          if (g.orb) { const a = g.orb.a + g.orb.w * s.t; x = g.orb.cx + Math.cos(a) * g.orb.d; y = g.orb.cy + Math.sin(a) * g.orb.d; }
-          const a = g.ph + g.w * s.t;
+          const [x, y] = place(g), a = g.ph + g.w * s.t;
           const k = g.plane === 0 && layout === 1 ? 0.65 : 1;
           ctx.setTransform(s.dpr * Math.cos(a), s.dpr * Math.sin(a), -s.dpr * Math.sin(a), s.dpr * Math.cos(a), s.dpr * x, s.dpr * y);
           ctx.fillStyle = ctx.strokeStyle = s.colors[g.c];
@@ -225,9 +227,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         ctx.beginPath();
         for (const g of gears) {
           if (g.w === 0) continue;
-          let x = g.x, y = g.y;
-          if (g.orb) { const a = g.orb.a + g.orb.w * s.t; x = g.orb.cx + Math.cos(a) * g.orb.d; y = g.orb.cy + Math.sin(a) * g.orb.d; }
-          const r = clamp(g.r * 0.07, 1.5, 5);
+          const [x, y] = place(g), r = clamp(g.r * 0.07, 1.5, 5);
           ctx.moveTo(x + r, y);
           ctx.arc(x, y, r, 0, TAU);
         }

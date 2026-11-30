@@ -1,19 +1,5 @@
-// How clear the glass can be: for every background x look x shape, the least share of the surface
-// each piece of text needs under it for AA, against the share src/styles.css gives it. The page is
-// shot with its board, header and list at 0% and at 100% surface, each over its own backdrop
-// filter, so any share s composites as s*X100 + (1-s)*X0 (a shot at 50% matches that but for a few
-// antialiased pixels). The ring within 2px of each glyph is what counts: 95% of it must reach 4.5:1,
-// or 3:1 for large text, as tools/sims/backgrounds/contrast.mjs holds it.
-// Board letters are held to --glass-board, the words to --glass-list, and the title card and the
-// dock's labels to HDR, each capped by the background's own share when it has one (--clear-board,
-// --clear-list, from src/glass-shares.ts). Exits 1 when a share is short; the summary
-// gives each look's needs. Each look takes FRAMES frames GAP ms apart and keeps the worst; the
-// backgrounds that draw the subject's icons (perDeal) run once per subject in SUBJECTS.
-//   npx tsx tools/sims/backgrounds/glass.mjs                   every background, phone (this tree's Vite build)
-//   SHAPES=phone,landscape,desktop ONLY=voronoi,drift LOOKS=arcade/dark STYLE=glass
-//   FRAMES=3 GAP=1500 SUBJECTS=animals/frogs,food/sushi
-//   WORKERS=4 WAIT=700 OUT=needs.jsonl                         a JSON line per job, for
-//   tools/sims/backgrounds/glass-shares.mjs to turn into src/glass-shares.ts
+// The least glass share each text needs for AA (95% of a 2px glyph ring) over every background x look x shape; exits 1 if
+// styles.css gives less. npx tsx tools/sims/backgrounds/glass.mjs; env SHAPES ONLY LOOKS STYLE FRAMES GAP SUBJECTS WORKERS WAIT OUT.
 import fs from 'node:fs';
 import { chromium } from '@playwright/test';
 import { serve } from '../site.mjs';
@@ -77,9 +63,7 @@ async function run({ shape, id, subject }, math) {
   await page.waitForTimeout(1200);   // the find's glow and confetti
   await page.evaluate(() => document.querySelectorAll('.w').forEach((e, i) => { if (i % 2) e.className = 'w done'; }));
   const sel = ROLES.join(',');
-  // A Marker find sits in its own colour on an opaque swipe, which tools/palettes/check.mjs covers, and
-  // the passes below cannot hide (a pseudo-element): every word is measured as plain ink on the glass,
-  // the most a word asks of it, as an Index word is found or not.
+  // Every word measured as plain ink on the glass, the most a word asks of it; Marker's opaque swipe is check.mjs's.
   await page.addStyleTag({ content: '.t::before{content:none!important}.t{color:inherit!important}' });
   const tag = (/** @type {string} */ css) => page.addStyleTag({ content: css });
   const ground = (/** @type {string} */ c) => page.evaluate((c) => { document.documentElement.style.background = c; document.body.style.background = c; }, c);

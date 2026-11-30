@@ -1,14 +1,10 @@
-// Waves: layered ocean swells rolling sideways, crests sharpened (Gerstner) and laced with foam,
-// in the look's colours. The seed picks the variant: open sea, bands of swell stacked from a high
-// horizon to the shore, larger and slower near the viewer; line sea, the whole host ruled with
-// stroked wave lines whose crests run in diagonal sets; or moonlit, a lower sea under a moon whose
-// glint shimmers on the crests below it.
+// Waves: layered Gerstner swells roll sideways, crests laced with foam. Layouts: open sea in bands
+// from a high horizon; the whole host ruled with stroked wave lines; a lower sea under a glinting moon.
 
 import { stage, TAU, clamp } from './stage.js';
+import { rgbOf, hash01, softDot, css } from './paint.js';
 
 export type Swell = {base:number, A:number, k:number, w:number, ph:number, c:number, depth:number, u:number, grad:CanvasGradient|string};
-
-
 
 export function start(host: HTMLElement, opts: import('./stage.js').StageOptions): () => void {
   return stage(host, opts, (s) => {
@@ -19,7 +15,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
     const seedPh = Array.from({ length: 64 }, () => rng.random() * TAU);
     let swells: Swell[] = [];
     let horizon = 0, moonX = 0, moonY = 0, moonR = 0;
-    const moon = glow(s.colors[0]);
+    const moon = softDot(s.colors[0], 64, [[0, 0.8], [0.35, 0.3], [1, 0]]);
     // Sample buffers, reused every frame.
     let xs = new Float32Array(0), ys = new Float32Array(0), cr = new Float32Array(0);
 
@@ -78,9 +74,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
           if (layout === 1) { v.grad = ''; continue; }
           const g = s.ctx.createLinearGradient(0, v.base - v.A * 1.7, 0, v.base + v.depth);
           const a = (s.dark ? 0.2 : 0.24) + v.u * 0.12;
-          g.addColorStop(0, rgba(rgb[v.c], a));
-          g.addColorStop(0.35, rgba(rgb[v.c], a * 0.7));
-          g.addColorStop(1, rgba(rgb[v.c], 0));
+          for (const [o, f] of [[0, 1], [0.35, 0.7], [1, 0]]) g.addColorStop(o, rgba(rgb[v.c], a * f));
           v.grad = g;
         }
         const n2 = Math.ceil(s.W / STEP) + 2 * Math.ceil(0.75 / Math.min(...swells.map((v) => v.k)) / STEP) + 6;
@@ -102,18 +96,15 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
           ctx.fillRect(0, horizon - 1, s.W, 1.5);
         }
         ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+        const line = (n: number) => { ctx.beginPath(); ctx.moveTo(xs[0], ys[0]); for (let i = 1; i < n; i++) ctx.lineTo(xs[i], ys[i]); };
         for (const v of swells) {
           const n = surface(v, t);
           if (v.grad) {
-            ctx.beginPath();
-            ctx.moveTo(xs[0], ys[0]);
-            for (let i = 1; i < n; i++) ctx.lineTo(xs[i], ys[i]);
+            line(n);
             ctx.lineTo(xs[n - 1], v.base + v.depth); ctx.lineTo(xs[0], v.base + v.depth); ctx.closePath();
             ctx.globalAlpha = 1; ctx.fillStyle = v.grad; ctx.fill();
           }
-          ctx.beginPath();
-          ctx.moveTo(xs[0], ys[0]);
-          for (let i = 1; i < n; i++) ctx.lineTo(xs[i], ys[i]);
+          line(n);
           // The surface line, then foam along the stretch of each crest.
           ctx.globalAlpha = layout === 1 ? (s.dark ? 0.42 : 0.5) : (s.dark ? 0.32 : 0.4) + v.u * 0.15;
           ctx.strokeStyle = s.colors[v.c];
@@ -127,7 +118,8 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
             }
           }
           ctx.globalAlpha = s.dark ? 0.5 : 0.55;
-          ctx.strokeStyle = s.dark ? foamDark(rgb[v.c]) : s.colors[v.c];
+          // On a dark page the foam is the swell's colour most of the way to white.
+          ctx.strokeStyle = s.dark ? css(rgb[v.c].map((c) => Math.round(c + (255 - c) * 0.65))) : s.colors[v.c];
           ctx.lineWidth = (layout === 1 ? 2.6 : 1.6 + v.u * 2.4);
           ctx.stroke();
           // Flecks of foam left on the back of each crest, fixed to the wave so they ride with it.
@@ -139,9 +131,9 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
           const lo = Math.min(th0 - v.k * STEP, th0 + dir * span), hi = Math.max(th0 - v.k * STEP, th0 + dir * span);
           for (let m = Math.floor(lo / TAU); m <= Math.ceil(hi / TAU) + 1; m++) {
             for (let j = 0; j < 5; j++) {
-              const h = hash(m * 7 + j + v.c * 131);
+              const h = hash01(m * 7 + j + v.c * 131);
               at(v, (TAU * m - 0.25 - 1.1 * h - th0) / (v.k * dir), t);
-              const yy = py + (v.A * 0.5 + 2) * hash(m * 13 + j * 5 + 3);
+              const yy = py + (v.A * 0.5 + 2) * hash01(m * 13 + j * 5 + 3);
               ctx.moveTo(px + r, yy); ctx.arc(px, yy, r * (0.6 + h * 0.8), 0, TAU);
             }
           }
@@ -173,45 +165,4 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
   });
 }
 
-/** A stable pseudo-random 0..1 from an integer. */
-function hash(i: number): number {
-  const x = Math.sin(i * 127.1 + 311.7) * 43758.5453;
-  return x - Math.floor(x);
-}
-
-/** Foam on a dark page: the swell's colour most of the way to white. */
-function foamDark(c: number[]): string {
-  return `rgb(${c.map((v) => Math.round(v + (255 - v) * 0.65)).join(',')})`;
-}
-
 function rgba(c: number[], a: number): string { return `rgba(${c[0]},${c[1]},${c[2]},${a.toFixed(3)})`; }
-
-/** Any CSS colour as [r, g, b], via a canvas's own parser. */
-function rgbOf(color: string): number[] {
-  const g = document.createElement('canvas').getContext('2d');
-  if (!g) return [128, 128, 128];
-  g.fillStyle = '#888';
-  g.fillStyle = color;
-  const v = String(g.fillStyle);
-  if (v[0] === '#') { const n = parseInt(v.slice(1, 7), 16); return [n >> 16, (n >> 8) & 255, n & 255]; }
-  const m = v.match(/[\d.]+/g);
-  return m ? m.slice(0, 3).map(Number) : [128, 128, 128];
-}
-
-/** A soft round glow, as a sprite. */
-function glow(color: string): HTMLCanvasElement {
-  const c = document.createElement('canvas');
-  c.width = c.height = 64;
-  const g = c.getContext('2d');
-  if (!g) return c;
-  g.fillStyle = color;
-  g.fillRect(0, 0, 64, 64);
-  const grad = g.createRadialGradient(32, 32, 0, 32, 32, 32);
-  grad.addColorStop(0, 'rgba(0,0,0,.8)');
-  grad.addColorStop(0.35, 'rgba(0,0,0,.3)');
-  grad.addColorStop(1, 'rgba(0,0,0,0)');
-  g.globalCompositeOperation = 'destination-in';
-  g.fillStyle = grad;
-  g.fillRect(0, 0, 64, 64);
-  return c;
-}

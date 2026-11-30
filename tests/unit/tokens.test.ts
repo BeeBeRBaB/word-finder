@@ -4,17 +4,12 @@ import { readFileSync } from 'node:fs';
 
 const css = readFileSync(new URL('../../src/styles.css', import.meta.url), 'utf8');
 
-// Palette parity (below) is direction-agnostic — it doesn't care which selector is
-// the attribute-less default, only that both blocks declare the same tokens. Named
-// for what's structurally true after the selector swap: DEFAULT_DARK is the block
-// that also matches bare `:root`; LIGHT_ONLY only ever matches with the attribute set.
+// Parity ignores which block is the default. DEFAULT_DARK also matches bare `:root`;
+// LIGHT_ONLY only matches with the attribute set.
 const DEFAULT_DARK = ':root, :root[data-appearance="dark"]';
 const LIGHT_ONLY = ':root[data-appearance="light"]';
-// The type token (--display) is the only non-colour token in the file.
-// They are appearance-independent, so they live in one bare `:root` block instead of
-// being written into both palettes — and that block is kept first in styles.css so
-// this plain `:root` lookup finds it rather than the dark palette's own selector,
-// which also starts with `:root`.
+// The appearance-independent type token (--display) lives in one bare `:root` block, kept first
+// in styles.css so this lookup finds it rather than the dark palette's `:root, ...` block.
 const TYPE = ':root';
 
 /** The custom-property names declared inside the block that `selector` opens. */
@@ -81,10 +76,8 @@ test('all six confetti slots exist in both palettes', () => {
   }
 });
 
-// Numbers written in both a module and the stylesheet, each commented "must match". A drift
-// renders wrong rather than throwing: a drag picks the cell beside the one under the finger,
-// a word strikes out mid-glow, the next-puzzle bar drains at a different pace than the deal,
-// or a pane is placed for a card on a screen that shows it as a page.
+// Numbers written in both a module and the stylesheet. A drift renders wrong without throwing
+// (a drag picks the wrong cell, a bar drains at the wrong pace).
 const read = (p: string): string => readFileSync(new URL(p, import.meta.url), 'utf8');
 const num = (src: string, re: RegExp, what: string): number => {
   const m = src.match(re);
@@ -101,9 +94,8 @@ test('the numbers shared between a module and the stylesheet agree', () => {
     num(read('../../src/main.ts'), /const GLOW_MS = (\d+)/, 'GLOW_MS in main.js'),
     num(css, /\.w\.glow\{[^}]*animation:foundGlow ([\d.]+)s/, "the foundGlow duration") * 1000,
     'main.js strikes a word through at a different moment than the glow ends');
-  // The rail has no cap (it fills the width beside the board), so past the header's wrap breakpoint a
-  // name keeps one line: the widest of the 600 at the rail's 26px is 284px beside 210px of buttons and
-  // the card's padding, so a rail past the breakpoint holds it whole at full size.
+  // The rail has no cap, so past the header's wrap breakpoint the widest of the 600 names (284px at 26px)
+  // fits on one line beside the buttons and padding.
   assert.ok(
     num(css, /@container hdr \(max-width:(\d+)px\)\{\s*#subject\{white-space:normal/, "the header's wrap breakpoint") >= 284 + 210,
     'a rail just past the wrap breakpoint shrinks the longest subject name rather than wrapping it');
@@ -138,13 +130,8 @@ test('the category list rows match the catalog', async () => {
   assert.equal(Number(m[1]), Math.ceil((CATEGORIES.length + 1) / 2));
 });
 
-// The old palette lived as bare literals in styles.css, view.ts and effects.ts.
-// Any survivor is a colour that cannot follow the appearance setting. The two palette
-// blocks can appear in either order in the stylesheet (dark leads as of the
-// attribute-less-default swap), so this locates the closing brace of *whichever*
-// block ends last, rather than assuming DEFAULT_DARK is second — hard-coding one
-// block's position silently scans an empty (or wrong) string the moment the file
-// order changes again.
+// A bare colour literal outside the palette blocks cannot follow the appearance setting. Scans from
+// the end of whichever palette block ends last, so block order does not matter.
 test('no bare colour literal survives outside the palette blocks', () => {
   const closeOf = (selector: string) => {
     const at = css.indexOf(selector);

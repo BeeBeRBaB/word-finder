@@ -1,10 +1,8 @@
-// Meteors: a night sky of slowly twinkling stars, crossed now and then by a long, slow shooting
-// star whose tail grows behind it and fades out with it. The seed picks the variant: sporadic
-// meteors from anywhere, slanting down either way; a shower, every streak flying out from one
-// radiant point above the page; or a sky turning slowly round its pole star, with rare large
-// fireballs that leave a glowing train hanging behind them for a few seconds.
+// Meteors: twinkling stars crossed now and then by slow shooting stars. Layouts: sporadic meteors
+// slanting either way; a shower from one radiant; a sky turning round its pole, with fireballs.
 
-import { stage, TAU, clamp } from './stage.js';
+import { stage, TAU, clamp, byArea } from './stage.js';
+import { offscreen, softDot } from './paint.js';
 
 /** Start x, y and unit heading dx, dy (CSS px); speed v px/s, tail length len, width w; age and
  * life in seconds; colour c; train: seconds its train lingers after it burns out (0: none). */
@@ -47,7 +45,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         x = rng.random() * s.W; y = rng.random() * s.H * 0.6;
         a = Math.atan2(y - ry, x - rx);
       } else {
-        const side = rng.random() < 0.5 ? -1 : 1;
+        const side = rng.sign();
         a = side < 0 ? Math.PI - (0.3 + rng.random() * 0.5) : 0.3 + rng.random() * 0.5;
         x = s.W * (side < 0 ? 0.35 + rng.random() * 0.65 : rng.random() * 0.65);
         y = s.H * rng.random() * 0.45;
@@ -62,7 +60,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       lay() {
         const count = layout === 2
           ? clamp(Math.round(Math.PI * pole()[2] ** 2 / 3200), 200, 1600)
-          : clamp(Math.round(s.W * s.H / 2600), 120, 700);
+          : byArea(s, 2600, 120, 700);
         if (count !== n) {
           n = count;
           sx = new Float32Array(n); sy = new Float32Array(n); sz = new Float32Array(n); sb = new Float32Array(n);
@@ -172,9 +170,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
 
 /** A tail sprite, bright at its right end and thin along a bright core. */
 function tail(color: string): HTMLCanvasElement {
-  const c = document.createElement('canvas');
-  c.width = 256; c.height = 16;
-  const g = c.getContext('2d');
+  const [c, g] = offscreen(256, 16);
   if (!g) return c;
   g.fillStyle = color;
   g.fillRect(0, 0, 256, 16);
@@ -197,20 +193,4 @@ function tail(color: string): HTMLCanvasElement {
 }
 
 /** A round glow with a bright core, as a sprite. */
-function glow(color: string): HTMLCanvasElement {
-  const c = document.createElement('canvas');
-  c.width = c.height = 64;
-  const g = c.getContext('2d');
-  if (!g) return c;
-  g.fillStyle = color;
-  g.fillRect(0, 0, 64, 64);
-  const grad = g.createRadialGradient(32, 32, 0, 32, 32, 32);
-  grad.addColorStop(0, 'rgba(0,0,0,1)');
-  grad.addColorStop(0.2, 'rgba(0,0,0,.85)');
-  grad.addColorStop(0.5, 'rgba(0,0,0,.2)');
-  grad.addColorStop(1, 'rgba(0,0,0,0)');
-  g.globalCompositeOperation = 'destination-in';
-  g.fillStyle = grad;
-  g.fillRect(0, 0, 64, 64);
-  return c;
-}
+const glow = (color: string): HTMLCanvasElement => softDot(color, 64, [[0, 1], [0.2, 0.85], [0.5, 0.2], [1, 0]]);

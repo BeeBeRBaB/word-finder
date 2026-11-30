@@ -1,10 +1,8 @@
-// Smoke: soft wisps rise from their sources, straight at first, then curling and widening as
-// the air takes them, and dissolve. Each wisp is a strand of points carried by a slowly moving
-// flow, drawn as a faint wide halo round a thinner thread. The seed picks the variant:
-// incense sticks along the bottom each trailing braided threads, broad bands of smoke streaming
-// from the edges on a shifting wind, or smoke rings rising, widening and wobbling as they thin.
+// Smoke: wisps carried by a slow flow rise straight, curl, widen and dissolve. Layouts: incense
+// sticks trailing braided threads; bands streaming from the edges on a wind; rising smoke rings.
 
 import { stage, TAU, clamp } from './stage.js';
+import { rgbOf, softDot } from './paint.js';
 
 /** where smoke starts, as fractions of the host */
 export type Source = {x:number, y:number, c:number};
@@ -28,12 +26,12 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
     let ringDue: number[] = [];
     let sc = 1, clock = 0, W0 = 0, H0 = 0;
     let rise = 40;   // px/s a wisp leaves its source at: the smoke gets most of the way up the host
-    const life = layout === 1 ? 16 : layout === 2 ? 7 : 12;
+    const life = [12, 16, 7][layout];
     const cap = Math.ceil(life / EVERY) + 2;
     const A = s.dark ? 0.32 : 0.38;
     const ph = Array.from({ length: 4 }, () => rng.random() * TAU);
-    const tip = glow(s.colors[0], 0.2);
-    const puffs = layout === 1 ? s.colors.map((c) => glow(c, 0)) : [];
+    const tip = softDot(s.colors[0], 48, [[0, 1], [0.2, 0.9], [0.55, 0.2], [1, 0]]);
+    const puffs = layout === 1 ? s.colors.map((c) => softDot(c, 48, [[0, 1], [0.55, 0.45], [1, 0]])) : [];
 
     const strand = (src: number, k: number): Strand => ({ src, ph: k * (layout === 1 ? 2.1 : 0.9) + rng.random() * 0.5, xs: new Float32Array(cap),
       ys: new Float32Array(cap), ages: new Float32Array(cap), head: 0, n: 0, emit: rng.random() * EVERY });
@@ -64,8 +62,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
     }
 
     let vx = 0, vy = 0;
-    /** The air's push at a point, px/s, into vx, vy: a wind plus a turn that grows as the
-     * point ages, so a wisp leaves its source straight and curls higher up. */
+    /** The air's push at a point, px/s, into vx, vy: a wind plus a turn growing with age. */
     function flow(x: number, y: number, age: number, p: number): void {
       const t = clock, k = Math.min(1, age / (layout === 1 ? 3 : 2));
       const turb = k * k * (layout === 1 ? 30 : 22) * sc;
@@ -118,8 +115,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       }
     }
 
-    /** Each source's stroke: its colour fading out along the way its smoke goes, as far as the
-     * smoke gets in its life, which stands in for the age of each point. */
+    /** Each source's stroke: its colour fading along its smoke's path, distance standing in for age. */
     function shade(): void {
       grads = sources.map((src) => {
         const x = src.x * s.W, y = src.y * s.H;
@@ -223,36 +219,4 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       },
     };
   });
-}
-
-/** A round glow as a sprite: a bright core out to `core` of the radius (an ember), or none (a
- * puff of smoke). */
-function glow(color: string, core: number): HTMLCanvasElement {
-  const c = document.createElement('canvas');
-  c.width = c.height = 48;
-  const g = c.getContext('2d');
-  if (!g) return c;
-  g.fillStyle = color;
-  g.fillRect(0, 0, 48, 48);
-  const grad = g.createRadialGradient(24, 24, 0, 24, 24, 24);
-  grad.addColorStop(0, 'rgba(0,0,0,1)');
-  if (core) grad.addColorStop(core, 'rgba(0,0,0,.9)');
-  grad.addColorStop(0.55, core ? 'rgba(0,0,0,.2)' : 'rgba(0,0,0,.45)');
-  grad.addColorStop(1, 'rgba(0,0,0,0)');
-  g.globalCompositeOperation = 'destination-in';
-  g.fillStyle = grad;
-  g.fillRect(0, 0, 48, 48);
-  return c;
-}
-
-/** Any CSS colour as [r, g, b], via a canvas's own parser. */
-function rgbOf(color: string): number[] {
-  const g = document.createElement('canvas').getContext('2d');
-  if (!g) return [128, 128, 128];
-  g.fillStyle = '#888';
-  g.fillStyle = color;
-  const v = String(g.fillStyle);
-  if (v[0] === '#') { const n = parseInt(v.slice(1, 7), 16); return [n >> 16, (n >> 8) & 255, n & 255]; }
-  const m = v.match(/[\d.]+/g);
-  return m ? m.slice(0, 3).map(Number) : [128, 128, 128];
 }

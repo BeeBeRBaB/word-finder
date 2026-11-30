@@ -1,8 +1,5 @@
-// WCAG contrast of every text role on the score card (against the win card), on the Levels dialog
-// (against its card: signed in, signed out and with nothing loaded), on the sign-in form (against the
-// Settings card) and on the title card's level tag, and of the countdown bar against its track (3:1,
-// non-text), for each theme in each flavour. Exits 1 on any failure.
-//   npx tsx tools/levels-review/levels-contrast.mjs   (a Vite dev server: the page imports src/*.ts)
+// WCAG contrast of the score card, Levels dialog, sign-in form, level tag and countdown bar, every theme and flavour;
+// exits 1 on a failure.   npx tsx tools/levels-review/levels-contrast.mjs   (Vite dev server)
 import { chromium } from '@playwright/test';
 import { dev } from '../sims/site.mjs';
 import { THEMES, PREFS } from '../../src/appearance.js';

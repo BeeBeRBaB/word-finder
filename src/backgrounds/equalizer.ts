@@ -1,10 +1,8 @@
-// Equalizer: the bars of an audio spectrum display rise and fall to a slow beat, each with a peak
-// cap that holds at its highest and then drops back. The seed picks the variant: LED columns
-// standing on the bottom edge, lit block by block in colour bands up their height; smooth bars
-// mirrored up and down from a centre line; or bars radiating round a ring, mirrored side to side.
+// Equalizer: spectrum bars bounce to a slow beat under falling peak caps. Layouts: LED columns
+// on the bottom edge; smooth bars mirrored about a centre line; bars radiating round a ring.
 
 import { stage, TAU, clamp } from './stage.js';
-import { roundRect } from './shapes.js';
+import { roundRect } from './paint.js';
 
 export function start(host: HTMLElement, opts: import('./stage.js').StageOptions): () => void {
   return stage(host, opts, (s) => {
@@ -72,7 +70,8 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
           if (!old) for (let i = 0; i < n; i++) hold[i] = rng.random() * 0.9;
         }
       },
-      step(dt) { advance(dt); },
+      step: advance,
+
       draw() {
         const { ctx } = s;
         const a = s.dark ? 0.36 : 0.4, cap = s.dark ? 0.6 : 0.62;

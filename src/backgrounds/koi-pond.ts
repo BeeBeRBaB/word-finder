@@ -1,9 +1,7 @@
-// Koi pond: drawn koi glide in slow curves under drifting lily pads, their bodies bending as they
-// turn, and rings spread on the water where one comes up. The seed picks the variant: koi roam
-// the whole pond at will, koi circle the pond round a cluster of pads in the middle, or feeding,
-// where crumbs land with a ring now and then and the nearest koi turn and rise to take them.
+// Koi pond: koi glide and bend under drifting lily pads, rings spreading where one rises. Layouts:
+// koi roaming at will; koi circling a cluster of pads; feeding, koi rising to take crumbs.
 
-import { stage, TAU, clamp, mix } from './stage.js';
+import { stage, TAU, clamp, mix, byArea } from './stage.js';
 
 const SEGS = 10;   // spine points per fish
 
@@ -32,7 +30,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       const c = rng.int(colors.length);
       return { xs, ys, a, want: a, v: len * (0.35 + rng.random() * 0.2), len, z: rng.random() * 0.6,
         rise: 0, c, spot: (c + 1 + rng.int(Math.max(1, colors.length - 1))) % colors.length,
-        ph: rng.random() * TAU, dir: rng.random() < 0.5 ? -1 : 1 };
+        ph: rng.random() * TAU, dir: rng.sign() };
     }
 
     function ring(x: number, y: number, size: number) { rings.push({ x, y, age: 0, size }); }
@@ -210,10 +208,10 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
           for (const p of pads) { p.x *= fx; p.y *= fy; }
         }
         oldW = s.W; oldH = s.H;
-        const nf = clamp(Math.round(s.W * s.H / 70000), 6, 12);
+        const nf = byArea(s, 70000, 6, 12);
         while (fish.length < nf) fish.push(koi(mix(0.15, 0.85, rng.random()) * s.W, mix(0.15, 0.85, rng.random()) * s.H));
         fish.length = nf;
-        const np = clamp(Math.round(s.W * s.H / 100000), 4, 10);
+        const np = byArea(s, 100000, 4, 10);
         const pr = clamp(m * 0.075, 22, 70);
         pads.length = 0;
         // Free pads on a jittered grid, so none of the pond is left bare.
@@ -225,9 +223,8 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
             const a = i * TAU / Math.ceil(np / 2) + rng.random() * 0.6;
             x = s.W / 2 + Math.cos(a) * m * 0.12 * (i ? 1 : 0); y = s.H / 2 + Math.sin(a) * m * 0.12 * (i ? 1 : 0);
           } else {
-            const c = i;
-            x = mix(0.05, 0.95, (c % cols + 0.2 + rng.random() * 0.6) / cols) * s.W;
-            y = mix(0.05, 0.95, (Math.floor(c / cols) + 0.2 + rng.random() * 0.6) / rows) * s.H;
+            x = mix(0.05, 0.95, (i % cols + 0.2 + rng.random() * 0.6) / cols) * s.W;
+            y = mix(0.05, 0.95, (Math.floor(i / cols) + 0.2 + rng.random() * 0.6) / rows) * s.H;
           }
           pads.push({ x, y, r: pr * (0.6 + rng.random() * 0.7), a: rng.random() * TAU, spin: (rng.random() - 0.5) * 0.04,
             notch: 0.16 + rng.random() * 0.1, bloom: i % 4 === 1 });

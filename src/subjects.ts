@@ -24,9 +24,8 @@ export class SubjectLoadError extends Error {
 /** The real import, tried again under a new URL after a failure (importer.ts says why). */
 const realImport = (): (category: string) => Promise<{ WORDS: Record<string,string>; }> => retryingImport((category, query) => importLazy('subjects', category, query));
 
-/**
- * The importer is injected so a unit test can fail one without a network, and so the
- * memoisation can be observed. The default is the real dynamic import of the category's chunk. */
+/** `importFn` (default: the category chunk's real dynamic import) is injected so a test can fail a load
+ * without a network and observe the memoisation. */
 export function makeSubjectLoader(importFn?: (category: string) => Promise<{ WORDS: Record<string,string>; }>): { loadCategory: (id: string) => Promise<CategoryData>; loadSubject: (id: string) => Promise<Subject>; } {
   const load = importFn ?? realImport();
   const cache: Map<string,Record<string,string>> = new Map();

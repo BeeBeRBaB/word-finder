@@ -1,17 +1,5 @@
-// Does each background re-lay when its window grows? An iPad Home Screen app's window grows just
-// after launch (main.ts reveal(), IPAD_APP) and a rotation resizes too, so a background that sizes
-// itself from the window once, when it starts, stays at the launch size: zoomed in, or cropped.
-// For every registry background this starts one page at FROM and resizes it to TO, starts another
-// at TO, and compares the two backgrounds alone (#app hidden), with Math.random seeded and motion
-// reduced. Two numbers, since a scene may rightly place things differently after a resize: `scale`,
-// the grown frame's edge density over the fresh one's (under 1: bigger shapes, as when zoomed), and
-// `crop`, the share of edges outside the launch box, grown over fresh (near 0: the scene stops at
-// the old edge). stage.ts scenes should match exactly (1.00, 1.00); the icon backgrounds keep their
-// places through a resize, so a sparse one can stray on one seed: look at the pair before trusting
-// a flag. Exits 1 when any is flagged.
-//   node tools/sims/backgrounds/resize.mjs
-//   ONLY=cells,kites SEED=2 FROM=700x500 TO=1180x820 SCALE=0.8 SHOT=1 node tools/sims/backgrounds/resize.mjs
-// SHOT=1 writes each flagged pair to .shots/sims/resize/ (OUT= overrides).
+// Does each background re-lay when its window grows (iPad app launch, rotation)? Compares a resized page with a fresh one;
+// exits 1 on a flag. node tools/sims/backgrounds/resize.mjs; env ONLY SEED FROM TO SCALE SHOT OUT.
 import fs from 'node:fs';
 import path from 'node:path';
 import { chromium } from '@playwright/test';
@@ -81,9 +69,8 @@ const edges = (png) => math.evaluate(async ([b64, fw, fh]) => {
   return { all: (inE + outE) / (inN + outN), inside: inE / inN, outside: outE / Math.max(1, outN) };
 }, [png.toString('base64'), FROM[0], FROM[1]]);
 
-/** How far the grown frame is from the fresh one: `scale` is the grown frame's edge density over
- * the fresh one's (under 1: bigger shapes, as when zoomed in), `crop` the share of edges outside
- * the launch box, grown over fresh (under 1: the scene stops at the launch size). */
+/** `scale`: grown over fresh edge density (under 1: zoomed in); `crop`: share of edges outside the
+ * launch box, grown over fresh (under 1: stops at the launch size). */
 async function compare(grown, fresh) {
   const [g, f] = [await edges(grown), await edges(fresh)];
   const ratio = (a, b) => (a + 1e-4) / (b + 1e-4);

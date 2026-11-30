@@ -1,7 +1,4 @@
-// Edge to edge: for every target shape, with its safe-area insets (Chromium, through CDP), prints the bare
-// background between each piece and the screen's edges, and between pieces (tests/viewport.ts edges()),
-// and whatever is cut off or clipped (frames()), and saves a PNG per shape to OUT (default .shots/edges/).
-// Any gap over 0.5px either way is flagged.
+// Prints bare background (edges()) and clipping (frames()) per target shape with its insets, flagging gaps over 0.5px; PNGs to OUT.
 //   node --import tsx tools/sims/layout/edges.mjs [shape filter...] [--other] [--webkit] [--dark] [--theme=<id>]
 import { chromium, webkit } from '@playwright/test';
 import fs from 'node:fs';

@@ -1,9 +1,8 @@
-// Blobs: soft metaballs in the look's colours that merge where they meet and pinch apart as they
-// part, each with a brighter rim. The field is summed on a coarse grid and scaled up smooth. The
-// seed picks the variant: blobs wandering freely, blobs orbiting a centre that gather into one
-// and spread out again, or pairs of cells that drift and divide, merging and splitting in turn.
+// Blobs: soft metaballs, rimmed brighter, merge and pinch apart on a coarse grid scaled up. Layouts:
+// free wanderers; orbits that gather into one and spread; pairs of cells drifting and dividing.
 
-import { stage, TAU, clamp, mix } from './stage.js';
+import { stage, TAU, clamp, mix, byArea, smoothstep } from './stage.js';
+import { rgbOf } from './paint.js';
 
 /** A ball at x, y of radius r (a fraction of the host's shorter side) in colour c; a, turn and v steer a wanderer; ph and f set an orbit's
  * or a pair's phase and rate; ox, oy are a pair's centre as a fraction of the host. */
@@ -25,7 +24,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
     let cr = new Float32Array(0), cg = new Float32Array(0), cb = new Float32Array(0);
     // The summed field and colour-weighted sums per grid cell.
     let F = new Float32Array(0), R = F, G = F, B = F;
-    const count = (): number => layout === 2 ? 2 * clamp(Math.round(s.W * s.H / 110000), 4, 8) : clamp(Math.round(s.W * s.H / 70000), 7, 14);
+    const count = (): number => layout === 2 ? 2 * byArea(s, 110000, 4, 8) : byArea(s, 70000, 7, 14);
 
     /** Places a ball by the clock, for the orbit and pair variants. */
     function place(b: Ball, i: number): void {
@@ -60,7 +59,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
           x: rng.random() * s.W, y: rng.random() * s.H,
           r: (layout === 2 ? mix(0.07, 0.1, rng.random()) : mix(0.07, 0.13, rng.random())),
           c: (layout === 2 ? i >> 1 : i) % rgb.length, a: rng.random() * TAU, turn: 0, v: 0, ph: rng.random() * TAU,
-          f: layout === 2 ? 0.12 + rng.random() * 0.1 : (0.05 + rng.random() * 0.06) * (rng.random() < 0.5 ? -1 : 1),
+          f: layout === 2 ? 0.12 + rng.random() * 0.1 : (0.05 + rng.random() * 0.06) * rng.sign(),
           ox: layout === 2 ? ((j % cols) + 0.5 + (rng.random() - 0.5) * 0.4) / cols : rng.random(),
           oy: layout === 2 ? (Math.floor(j / cols) + 0.5 + (rng.random() - 0.5) * 0.4) / rows : 0,
         });
@@ -129,7 +128,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
           const f = F[k];
           if (f < 0.75) { d[o] = 0; continue; }
           // Soft threshold at 1, plus a band just inside it for the rim.
-          const e = Math.min(1, (f - 0.75) * 2), edge = e * e * (3 - 2 * e);
+          const e = Math.min(1, (f - 0.75) * 2), edge = smoothstep(e);
           const q = (f - 1.3) / 0.6, band = q < 1 && q > -1 ? (1 - q * q) ** 2 : 0;
           d[o - 3] = R[k] / f; d[o - 2] = G[k] / f; d[o - 1] = B[k] / f;
           d[o] = 255 * edge * (inside + rim * band);
@@ -142,16 +141,4 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       },
     };
   });
-}
-
-/** Any CSS colour as [r, g, b], via a canvas's own parser. */
-function rgbOf(color: string): number[] {
-  const g = document.createElement('canvas').getContext('2d');
-  if (!g) return [128, 128, 128];
-  g.fillStyle = '#888';
-  g.fillStyle = color;
-  const v = String(g.fillStyle);
-  if (v[0] === '#') { const n = parseInt(v.slice(1, 7), 16); return [n >> 16, (n >> 8) & 255, n & 255]; }
-  const m = v.match(/[\d.]+/g);
-  return m ? m.slice(0, 3).map(Number) : [128, 128, 128];
 }

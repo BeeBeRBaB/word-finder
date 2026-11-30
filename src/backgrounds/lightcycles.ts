@@ -1,11 +1,8 @@
-// Light cycles: glowing bikes race over a faint grid, turning only at right angles to stay clear
-// of every wall, each laying a glowing wall behind it. A bike that is boxed in breaks up in a
-// soft ring and rides back in elsewhere. The seed picks the variant: a few bikes seen from above
-// whose walls fade away behind them; the same race seen low across a floor in perspective, the
-// walls standing up as glowing ribbons; or a duel of two bikes whose walls stay until one is
-// boxed in, then the arena clears for the next round.
+// Light cycles: bikes race a grid at right angles, laying glowing walls, breaking up when boxed in.
+// Layouts: a few bikes from above, walls fading; the race in perspective; a two-bike duel by rounds.
 
 import { stage, TAU, clamp } from './stage.js';
+import { softDot } from './paint.js';
 
 /** a cell centre a bike passed, and when */
 export type Mark = {x:number, y:number, t:number};
@@ -39,7 +36,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
     let clock = 0, round = 0, ending = -1, began = 0;
     const base = rng.int(nc);
     const col = s.colors.map((_, i) => s.colors[(base + i) % nc]);
-    const glows = col.map(glow);
+    const glows = col.map((c) => softDot(c, 64, [[0, 0.9], [0.3, 0.35], [1, 0]]));
 
     /** Screen point of floor position (x, y) in cells at height z. */
     function proj(x: number, y: number, z: number = 0): number[] {
@@ -243,14 +240,13 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
           if (a <= 0 || Math.min(BANDS - 1, Math.floor(a * BANDS)) !== band) { joined = false; continue; }
           const p = m[i], q = i + 1 < m.length ? m[i + 1] : { x: tip[0], y: tip[1] };
           any = true;
+          const [x0, y0] = proj(p.x, p.y), [x1, y1] = proj(q.x, q.y);
           if (!persp) {
             // One run per band, so turns inside it join round and its ends meet the next band flush.
-            const [x0, y0] = proj(p.x, p.y), [x1, y1] = proj(q.x, q.y);
             if (!joined) ctx.moveTo(x0, y0);
             ctx.lineTo(x1, y1);
             joined = true;
           } else {
-            const [x0, y0] = proj(p.x, p.y), [x1, y1] = proj(q.x, q.y);
             const [, t0] = proj(p.x, p.y, 0.7), [, t1] = proj(q.x, q.y, 0.7);
             ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.lineTo(x1, t1); ctx.lineTo(x0, t0); ctx.closePath();
           }
@@ -270,7 +266,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
           ctx.globalAlpha = a * (s.dark ? 0.24 : 0.22);
           ctx.fill();
           ctx.strokeStyle = hue;
-          ctx.globalAlpha = a * (s.dark ? 0.5 : 0.5);
+          ctx.globalAlpha = a * 0.5;
           ctx.lineWidth = 1.5;
           ctx.stroke();
         }
@@ -296,15 +292,14 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       const n = Math.hypot(ux, uy) || 1;
       ux /= n; uy /= n;
       const len = sc * 0.5, wid = sc * 0.17;
-      ctx.globalAlpha = 0.85;
-      ctx.strokeStyle = col[b.c];
+      /** A stroke along the heading, from kb lengths behind to kf ahead. */
+      const dash = (a: number, ink: string, w: number, kb: number, kf: number) => {
+        ctx.globalAlpha = a; ctx.strokeStyle = ink; ctx.lineWidth = w;
+        ctx.beginPath(); ctx.moveTo(x - ux * len * kb, y - uy * len * kb); ctx.lineTo(x + ux * len * kf, y + uy * len * kf); ctx.stroke();
+      };
       ctx.lineCap = 'round';
-      ctx.lineWidth = wid * 2;
-      ctx.beginPath(); ctx.moveTo(x - ux * len, y - uy * len); ctx.lineTo(x + ux * len * 0.4, y + uy * len * 0.4); ctx.stroke();
-      ctx.globalAlpha = s.dark ? 0.7 : 0.5;
-      ctx.strokeStyle = s.dark ? '#fff' : s.ink;
-      ctx.lineWidth = wid * 0.7;
-      ctx.beginPath(); ctx.moveTo(x - ux * len * 0.7, y - uy * len * 0.7); ctx.lineTo(x + ux * len * 0.25, y + uy * len * 0.25); ctx.stroke();
+      dash(0.85, col[b.c], wid * 2, 1, 0.4);
+      dash(s.dark ? 0.7 : 0.5, s.dark ? '#fff' : s.ink, wid * 0.7, 0.7, 0.25);
       ctx.globalAlpha = 1;
     }
 
@@ -350,7 +345,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         // Every size starts a fresh race; run it a while so a still frame has walls up.
         for (let i = 0; i < (duel ? 420 : 150); i++) advance(1 / 30);
       },
-      step(dt) { advance(dt); },
+      step: advance,
       draw() {
         const { ctx } = s;
         paintFloor();
@@ -374,22 +369,4 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       },
     };
   });
-}
-
-/** A round glow, as a sprite. */
-function glow(color: string): HTMLCanvasElement {
-  const c = document.createElement('canvas');
-  c.width = c.height = 64;
-  const g = c.getContext('2d');
-  if (!g) return c;
-  g.fillStyle = color;
-  g.fillRect(0, 0, 64, 64);
-  const grad = g.createRadialGradient(32, 32, 0, 32, 32, 32);
-  grad.addColorStop(0, 'rgba(0,0,0,.9)');
-  grad.addColorStop(0.3, 'rgba(0,0,0,.35)');
-  grad.addColorStop(1, 'rgba(0,0,0,0)');
-  g.globalCompositeOperation = 'destination-in';
-  g.fillStyle = grad;
-  g.fillRect(0, 0, 64, 64);
-  return c;
 }

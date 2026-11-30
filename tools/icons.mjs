@@ -1,14 +1,6 @@
 #!/usr/bin/env node
-// Renders public/icon-192.png and public/icon-512.png from one SVG so the app icon can follow the
-// palette instead of drifting from it — the previous pair were un-regenerable binaries
-// still wearing the pre-amber teal. Dev tool only: nothing under src/ imports it, and it
-// adds no dependency (Playwright is already here for the e2e suite).
-//
-//   npm run icons            Write both PNGs.
-//   npm run icons -- --check Fail if the committed PNGs differ from a fresh render.
-//
-// Colours are read from src/styles.css at run time, so a palette edit repaints the icon and
-// `--check` is what notices if one happens without a re-render.
+// Renders public/icon-192.png and icon-512.png from one SVG in src/styles.css's palette, read at run time.
+// npm run icons writes both; `-- --check` fails when the committed PNGs differ from a fresh render.
 
 import { chromium } from '@playwright/test';
 import { readFileSync, writeFileSync } from 'node:fs';
@@ -31,19 +23,11 @@ function token(name) {
 const BG = token('--bg'), SURFACE = token('--surface'), BORDER = token('--border');
 const TEXT = token('--text'), ACCENT = token('--accent'), INK = token('--accent-ink');
 
-// 3x3, not the old 4x4: sixteen letters at 192px were ~20px each and read as noise at the
-// ~60px a home screen actually draws. Three rows carry the same "it's a word grid" idea
-// with letters more than twice the size. The diagonal spells WIN — the game's payoff, and
-// the one word the pill is shown finding.
+// 3x3, so letters stay legible at a home screen's ~60px; the diagonal spells WIN, the word the pill finds.
 const ROWS = ['WRD', 'AIE', 'STN'];
 
-// Full bleed, and the manifest asks for `any` rather than `any maskable`. The old pair
-// claimed maskable while putting the grid corners ~52% from centre, outside the 40% safe
-// radius, so Android was already clipping them. Honouring that claim means padding the
-// art into the middle 57%, which iOS then renders at face value through apple-touch-icon
-// — a visibly small icon next to its neighbours. iOS is this app's main home screen, so
-// the art fills the square and iOS applies its own rounding. 12% margins keep the grid
-// clear of that corner radius.
+// Full bleed with manifest purpose `any`, not maskable: iOS, the main home screen, would show padded art small.
+// 12% margins keep the grid clear of iOS's corner rounding.
 const S = 512, GRID = 384, G0 = (S - GRID) / 2, CELL = GRID / 3;
 
 /** Centre of a cell. @param {number} i @returns {number} */

@@ -139,9 +139,8 @@ random?: () => number;
     keep(saveCurrent(prog, { level, subject, difficulty, size: live.size, events: live.events.map(e => ({ ...e })), elapsedMs: Math.round(elapsed()) }));
   }
 
-  /** Fold the cloud's copy into this device's: whichever is further on wins, and while a level
-   * is being played, another device's finds on that same level and board join this one's, with
-   * the longer of the two clocks. @returns whether the cloud needs the result */
+  /** Fold the cloud's copy into this device's: further on wins; on the same level and board, finds
+   * merge and the longer clock wins. @returns whether the cloud needs the result */
   function take(remote: unknown): boolean {
     const r = normalizeProgress(remote);
     const merged = mergeProgress(prog, r) ?? newProgress((random() * 0x100000000) >>> 0);
@@ -165,10 +164,8 @@ random?: () => number;
     return dirty || still(mine) !== still(r);
   }
 
-  /** Bring this device's copy and the cloud's together: read the cloud's, fold it in, and save the
-   * result when the cloud lacks it. Reading first is what stops a device coming back with an old
-   * copy from writing over a newer one. One round at a time; one asked for meanwhile runs after it.
-   * @param news this device has progress the cloud may not */
+  /** Read the cloud's copy, fold it in, and save if the cloud lacks the result. Reading first stops
+   * a stale device overwriting a newer copy. One round at a time; a request meanwhile runs after. */
   function exchange(news: boolean): Promise<void> {
     if (!cloud.session()) return Promise.resolve();
     if (news) dirty = true;
@@ -254,10 +251,8 @@ random?: () => number;
 
     sync,
 
-    /** What to deal next. Resumes an unfinished level by its saved subject, since a device on
-     * an older catalog would compute a different one. Null when signed out, before or while the
-     * category loads, or when the account changed meanwhile.
-     * @param difficulty for a level not yet started */
+    /** What to deal next: an unfinished level by its saved subject (an older catalog would compute another).
+     * Null when signed out, while the category loads, or if the account changed meanwhile. */
     async deal(categoryIds: string[], loadCategory: (id: string) => Promise<CategoryLike>, difficulty: Difficulty): Promise<Deal|null> {
       // Again from the top when a sync moves the account on while the category loads.
       for (;;) {
@@ -275,9 +270,8 @@ random?: () => number;
       }
     },
 
-    /** A board is the level in progress when its subject, seed and size are that level's, or it
-     * is smaller than the board of the game saved, which it takes over at its first find: returns
-     * its deal, to start() with the board. */
+    /** The level's deal when this board is it (same subject, seed and size), or is smaller than the
+     * saved game's board, which it takes over at its first find. */
     resumable(subjectId: string, seed: number, size: number): Deal|null {
       const p = progress(), c = p?.current;
       if (!p || !c || c.subject !== subjectId || levelSeed(p.seed, p.level) !== seed || beaten(c, size)) return null;
@@ -287,9 +281,8 @@ random?: () => number;
     /** The deal being played and timed, or null. */
     playing: (): Deal|null => (live ? live.deal : null),
 
-    /** Why a sync let go of `deal`: the account is past its level on the run it was dealt from
-     * ('finished'), or still on it there, as another device's game of it on a smaller board
-     * ('moved'), or on another device's run ('replaced'). */
+    /** Why a sync let go of `deal`: the account finished it ('finished'), another device plays it on a
+     * smaller board ('moved'), or the account is on another device's run ('replaced'). */
     lost(deal: Deal): 'finished'|'moved'|'replaced' {
       const p = progress();
       if (!p || !ofRun(p, deal)) return 'replaced';
@@ -299,12 +292,8 @@ random?: () => number;
     /** The level's finds so far, in order, including any another device added. */
     events: (): LevelEvent[] => (live ? live.events.map(e => ({ ...e })) : []),
 
-    /** Start timing a dealt level, unless the session has lapsed, the account has moved on from it
-     * since it was dealt, or another device's game of it on a smaller board has won it. Returns the
-     * finds to put back when it resumes one, in order; a saved level of another subject, difficulty
-     * or board (a phone cannot deal the large one), or whose words are not all on this board, starts over.
-     * @param words the board's words @param size its width
-     * @param paused the page is hidden: the clock waits for resume() */
+    /** Start timing a dealt level unless it is no longer the account's; returns the finds to put back when
+     * resuming. A save of another subject, difficulty or board, or with words not on this board, starts over. */
     start(deal: Deal, words: string[], size: number, paused: boolean = false): LevelEvent[] {
       const p = progress();
       if (!p || deal.level !== p.level || !ofRun(p, deal) || beaten(p.current, size)) { live = null; return []; }

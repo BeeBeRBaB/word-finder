@@ -1,10 +1,8 @@
-// Ribbons: long sinuous ribbons that twist as they travel, a different colour on each face, the
-// faces brighter where they turn toward the light. The seed picks the variant: free flight, ribbons
-// trailing behind heads that wander the host like a gymnast's ribbon; streamers, ribbons across the
-// whole width rippling in a wind as twists run along them; or knots, ribbons following 3D Lissajous
-// loops, wider and brighter where they come near.
+// Ribbons: twisting two-coloured ribbons, faces brighter toward the light. Layouts: free flight
+// behind wandering heads; full-width streamers rippling in a wind; knots on 3D Lissajous loops.
 
-import { stage, TAU, clamp } from './stage.js';
+
+import { stage, TAU, clamp, byArea } from './stage.js';
 
 export type Pt = {x:number, y:number, th:number, z:number};
 export type Ribbon = {pts:Pt[], x:number, y:number, a:number, th:number, z:number, f:number[], ph:number[], c:number, cx:number, cy:number, R:number, moved:number};
@@ -142,8 +140,8 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         m = Math.min(s.W, s.H);
         width = clamp(m * 0.05, 16, 48);
         gap = clamp(m * 0.012, 5, 10);
-        const n = layout === 1 ? clamp(Math.round(s.H / 130), 3, 8) : layout === 2 ? clamp(Math.round(s.W * s.H / 260000), 2, 4)
-          : clamp(Math.round(s.W * s.H / 200000), 3, 6);
+        const n = layout === 1 ? clamp(Math.round(s.H / 130), 3, 8) : layout === 2 ? byArea(s, 260000, 2, 4)
+          : byArea(s, 200000, 3, 6);
         while (ribbons.length < n) ribbons.push(ribbon(ribbons.length));
         ribbons.length = n;
         len = Math.round((layout === 2 ? m * 1.6 : m * 1.3) / gap);

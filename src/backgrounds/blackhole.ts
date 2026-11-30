@@ -1,13 +1,9 @@
-// Black hole: an accretion disk of glowing gas swirls round a dark centre, inner orbits faster,
-// the side turning toward the viewer brighter; the disk's far side is bent up over the top of the
-// shadow by lensing, with a thin second image under it. Layout 0: seen nearly edge-on, centred,
-// a wide disk and a tall lensed arch. 1: tilted further, gas spiralling inward, twin jets from the
-// poles with knots drifting out along them. 2: off to one side, a companion star drawn out into a
-// stream of gas that curls into the disk.
+// Black hole: a lensed accretion disk round a dark shadow. Layouts: nearly edge-on with a tall
+// lensed arch; tilted, with twin jets; off to one side, fed by a companion star's stream.
 
-import { stage, TAU, clamp, mix } from './stage.js';
+import { stage, TAU, clamp, mix, byArea } from './stage.js';
+import { rgbOf, css, offscreen, radial, type RGB } from './paint.js';
 
-export type RGB = [number, number, number];
 /** a bit of the companion's stream: u how far along (0..1), off its sideways offset, v its speed */
 export type Puff = {u:number, off:number, v:number};
 
@@ -24,9 +20,9 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
     const L = s.layout;
     // Brightest colour innermost.
     const cols = s.colors.map(rgbOf).sort((p, q) => lum(q) - lum(p));
-    const css = cols.map((c) => `rgb(${c[0]},${c[1]},${c[2]})`);
+    const fill = cols.map(css);
     const nc = cols.length;
-    const side = rng.random() < 0.5 ? -1 : 1;
+    const side = rng.sign();
     const halo = glow(cols[0], 0.6);
     const starGlow = glow(cols[Math.min(nc - 1, 1)], 0.8);
     const jet = jetSprite(cols[Math.min(nc - 1, 1)]);
@@ -40,8 +36,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       for (let ch = 0; ch < 3; ch++) ringRGB[i * 3 + ch] = run.length > 1 ? Math.round(mix(run[k][ch], run[k + 1][ch], u)) : run[0][ch];
     }
     const rowOff = new Int32Array(NR);
-    const layer = document.createElement('canvas');
-    const lg = layer.getContext('2d');
+    const [layer, lg] = offscreen(300, 150);
     let img: ImageData|null = null;
     // Per layer pixel the disk shows in: its index, then for up to two images of the disk (seen
     // directly, and bent by lensing) the ring, the step round and the brightness (0 for none).
@@ -142,17 +137,18 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         const m = Math.min(s.W, s.H);
         if (L === 0) {
           rs = clamp(m * 0.075, 20, 90); cx = s.W / 2; cy = s.H * 0.5; ky = 0.17;
-          rin = rs * 1.6; rout = Math.min(s.W * 0.48, rs * 7);
+          rout = Math.min(s.W * 0.48, rs * 7);
         } else if (L === 1) {
           rs = clamp(m * 0.07, 20, 80); cx = s.W / 2; cy = s.H * 0.5; ky = 0.42;
-          rin = rs * 1.6; rout = Math.min(s.W * 0.46, s.H * 0.42 / ky, rs * 6);
+          rout = Math.min(s.W * 0.46, s.H * 0.42 / ky, rs * 6);
         } else {
           rs = clamp(m * 0.06, 18, 70); ky = 0.26;
           cx = s.W * (0.5 - side * 0.15); cy = s.H * 0.56;
-          rin = rs * 1.6; rout = Math.min(s.W * 0.32, rs * 5.5);
+          rout = Math.min(s.W * 0.32, rs * 5.5);
           sr = clamp(m * 0.065, 16, 64); sx = s.W * (0.5 + side * 0.32); sy = s.H * 0.28;
           if (!puffs.length) for (let i = 0; i < 120; i++) puffs.push({ u: rng.random(), off: (rng.random() - 0.5) * 2, v: 0.1 + rng.random() * 0.05 });
         }
+        rin = rs * 1.6;
         if (L === 1 && !knots.length) for (let i = 0; i < 8; i++) knots.push({ d: i / 8 + rng.random() * 0.05, side: i % 2 ? 1 : -1 });
         // The disk's layer covers the disk and the arch over it, inside the screen.
         const x0 = cx - rout - 4, x1 = cx + rout + 4;
@@ -163,7 +159,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         layer.width = Math.max(1, Math.ceil(bw * sc)); layer.height = Math.max(1, Math.ceil(bh * sc));
         mapDisk();
         paintDisk();
-        const ns = clamp(Math.round(s.W * s.H / 9000), 30, 170);
+        const ns = byArea(s, 9000, 30, 170);
         if (stars.length !== ns) {
           stars = [];
           for (let i = 0; i < ns; i++) stars.push({ x: rng.random(), y: rng.random(), r: 0.6 + rng.random() * 0.9, f: 0.08 + rng.random() * 0.1, p: rng.random() * TAU });
@@ -183,7 +179,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         }
         // A faint glow round the hole.
         const g = rs * 4;
-        ctx.globalAlpha = s.dark ? 0.3 : 0.3;
+        ctx.globalAlpha = 0.3;
         ctx.drawImage(halo, cx - g, cy - g * 0.8, g * 2, g * 1.6);
         if (L === 2) {
           // The companion, drawn out toward the hole, and the stream it feeds.
@@ -191,7 +187,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
           ctx.globalAlpha = s.dark ? 0.5 : 0.45;
           ctx.drawImage(starGlow, sx - k, sy - k, k * 2, k * 2);
           ctx.globalAlpha = s.dark ? 0.45 : 0.42;
-          ctx.fillStyle = css[Math.min(nc - 1, 1)];
+          ctx.fillStyle = fill[Math.min(nc - 1, 1)];
           // A teardrop, its point toward the hole where the stream leaves it.
           const to = side < 0 ? 0.25 : Math.PI - 0.25;
           ctx.beginPath();
@@ -215,7 +211,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
           ctx.save(); ctx.translate(cx, cy); ctx.scale(1, -1);
           ctx.drawImage(jet, -jw, -jl, jw * 2, jl);
           ctx.restore();
-          ctx.fillStyle = css[Math.min(nc - 1, 1)];
+          ctx.fillStyle = fill[Math.min(nc - 1, 1)];
           for (const k of knots) {
             const d = rs * 1.3 + k.d * (jl - rs * 1.3);
             ctx.globalAlpha = 0.32 * Math.sin(Math.PI * k.d);
@@ -230,7 +226,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         ctx.drawImage(layer, bx, by, layer.width / sc, layer.height / sc);
         // The photon ring at the shadow's edge.
         ctx.globalAlpha = s.dark ? 0.55 : 0.6;
-        ctx.strokeStyle = css[0];
+        ctx.strokeStyle = fill[0];
         ctx.lineWidth = 1.5;
         ctx.beginPath(); ctx.arc(cx, cy, rs * 1.05, 0, TAU); ctx.stroke();
       },
@@ -269,26 +265,15 @@ const lum = (c: RGB): number => 0.3 * c[0] + 0.59 * c[1] + 0.11 * c[2];
 
 /** A soft round glow. @param core alpha at the middle */
 function glow(c: RGB, core: number): HTMLCanvasElement {
-  const cv = document.createElement('canvas');
-  cv.width = cv.height = 64;
-  const g = cv.getContext('2d');
-  if (!g) return cv;
   const rgb = `${c[0]},${c[1]},${c[2]}`;
-  const grad = g.createRadialGradient(32, 32, 0, 32, 32, 32);
-  grad.addColorStop(0, `rgba(${rgb},${core})`);
-  grad.addColorStop(0.3, `rgba(${rgb},${core * 0.35})`);
-  grad.addColorStop(1, `rgba(${rgb},0)`);
-  g.fillStyle = grad;
-  g.fillRect(0, 0, 64, 64);
-  return cv;
+  return radial(64, [[0, `rgba(${rgb},${core})`], [0.3, `rgba(${rgb},${core * 0.35})`], [1, `rgba(${rgb},0)`]]);
 }
 
 /** A jet as a sprite: a narrow beam from its base at the bottom, widening and fading upward. */
 function jetSprite(c: RGB): HTMLCanvasElement {
-  const cv = document.createElement('canvas');
-  cv.width = 32; cv.height = 128;
-  const g = cv.getContext('2d');
+  const [cv, g] = offscreen(32, 128);
   if (!g) return cv;
+
   const rgb = `${c[0]},${c[1]},${c[2]}`;
   const up = g.createLinearGradient(0, 128, 0, 0);
   up.addColorStop(0, `rgba(${rgb},.9)`);
@@ -305,16 +290,4 @@ function jetSprite(c: RGB): HTMLCanvasElement {
   g.fillStyle = across;
   g.fillRect(0, 0, 32, 128);
   return cv;
-}
-
-/** A colour string's channels. */
-function rgbOf(color: string): RGB {
-  const g = document.createElement('canvas').getContext('2d');
-  if (!g) return [128, 128, 128];
-  g.fillStyle = '#888';
-  g.fillStyle = color;
-  const v = String(g.fillStyle);
-  if (v[0] === '#') { const n = parseInt(v.slice(1, 7), 16); return [n >> 16, (n >> 8) & 255, n & 255]; }
-  const m = v.match(/[\d.]+/g);
-  return m ? [Number(m[0]), Number(m[1]), Number(m[2])] : [128, 128, 128];
 }

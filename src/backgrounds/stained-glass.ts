@@ -1,10 +1,7 @@
-// Stained glass: Voronoi cells of coloured glass with dark leading between them, their points
-// drifting so the panes slowly reshape, each pane glowing as light passes through. The seed
-// picks the variant: a loose window whose panes breathe on their own beats, a rose window of
-// rings turning against each other with light pulsing outward, or a casement of leaded diamond
-// panes that wobble round fixed homes while a broad band of sunlight sweeps across them.
+// Stained glass: drifting Voronoi panes with dark leading, each glowing. Layouts: a loose window
+// breathing pane by pane; a rose window of counter-turning rings; leaded diamonds swept by sunlight.
 
-import { stage, TAU, clamp } from './stage.js';
+import { stage, TAU, clamp, byArea } from './stage.js';
 
 /** A pane's point: where it is, its home (diamonds), heading and speed (loose), ring, angle and
  * radius (rose), its colour and glow beat. */
@@ -19,8 +16,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
     const { rng, layout } = s;
     let sites: Site[] = [];
     /** The panes, as polygon vertex lists (x0,y0,x1,y1...) and their lengths. */
-    let polys: Float64Array[] = [];
-    let lens: number[] = [];
+    const polys: Float64Array[] = [], lens: number[] = [];
     let bucket = 1, bw = 1, bh = 1;
     let grid: number[][] = [];
     let lead = 3;
@@ -36,9 +32,8 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
     function build(): void {
       const m = Math.min(s.W, s.H);
       if (layout === 1) {
-        // Rose window: a hub of 6, then rings of 12 and 16 panes whose radii grow by a constant
-        // ratio, so every pane keeps the same petal shape out to the corners; colours alternate
-        // round each ring and step from ring to ring.
+        // Rose window: a hub of 6, then rings of 12 and 16 whose radii grow by a constant ratio, so
+        // every pane keeps one petal shape; colours alternate round a ring and step between rings.
         sites = [];
         const r1 = clamp(m * 0.1, 40, 110), reach = Math.hypot(s.W, s.H) / 2 * 1.3;
         const ca = rng.int(nc), cb = (ca + 1 + rng.int(Math.max(1, nc - 1))) % nc;
@@ -51,10 +46,9 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         }
         return;
       }
-      const n = clamp(Math.round(s.W * s.H / 21000), 16, 72);
+      const n = byArea(s, 21000, 16, 72);
       if (layout === 2) {
-        // Diamond quarries: a centred square lattice, worked out with y squashed by SQ so the
-        // panes come out as tall diamonds, like an old leaded casement.
+        // Diamond quarries: a square lattice worked with y squashed by SQ, so panes come out tall.
         const a = Math.sqrt(2 * s.W * s.H / SQ / n);
         const cols = Math.ceil(s.W / a) + 2, rows = Math.ceil(s.H / SQ / (a / 2)) + 2;
         sites = [];
@@ -106,8 +100,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       }
     }
 
-    /** Clips the polygon in `src` (n vertices) to the half-plane nearer p than q, into `dst`.
-     * @returns the vertices kept */
+    /** Clips polygon `src` (n vertices) to the half-plane nearer p than q, into `dst`; returns its count. */
     function clip(src: Float64Array, n: number, dst: Float64Array, p: Site, q: Site): number {
       const nx = q.x - p.x, ny = q.y - p.y;
       const k = (nx * (p.x + q.x) + ny * (p.y + q.y)) / 2;
@@ -160,8 +153,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
               if (r === 0) break;
             }
           }
-          // Anything in the next ring of buckets is at least r buckets away: it cuts only if
-          // half that is nearer than the polygon's farthest corner.
+          // The next ring of buckets is r buckets away: it cuts only if half that is inside the polygon.
           let far = 0;
           for (let v = 0; v < n; v++) far = Math.max(far, Math.hypot(src[v * 2] - p.x, src[v * 2 + 1] - p.y));
           if (r * bucket / 2 > far) break;

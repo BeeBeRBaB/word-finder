@@ -1,11 +1,8 @@
-// Cracks: a crack network spreads over the screen, each crack running until it meets another, so
-// the surface breaks up into cells; then it fades and a fresh one starts. The seed picks the
-// variant: drying mud, a few wide cracks first and ever finer ones splitting the plates between
-// them at right angles; old glaze, fine curved crazing spreading out from one spot in a growing
-// patch of small cells; or a split wall, a few long jagged fractures running in from the edges and
-// forking as they go.
+// Cracks: cracks run until they meet another, breaking the surface into cells. Layouts: drying mud
+// split finer at right angles; glaze crazing spreading from a spot; jagged forking wall fractures.
 
-import { stage, TAU, clamp } from './stage.js';
+import { stage, TAU, clamp, smoothstep } from './stage.js';
+import { offscreen } from './paint.js';
 
 const GROW = 38;   // seconds the network takes to grow
 const HOLD = 10;   // seconds it stays whole
@@ -25,10 +22,9 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
     let cracks: Crack[] = [];
     let m = 1, sp = 4, cell = 6, gw = 1, gh = 1, grid = new Int32Array(1), target = 1, nextId = 1;
     let speed = 100, acc = 0, lanes = 3, mode = 0, clock = 0, warmed = false, mains = 0;
-    // The network so far at device pixels, added to as it grows; cleared only when it starts again.
-    // It is painted opaque and shown translucent, so where one frame's strokes meet the next's no
-    // joint shows darker.
-    const pane = document.createElement('canvas');
+    // The network so far at device pixels, added to as it grows; painted opaque and shown
+    // translucent, so no joint between one frame's strokes and the next's shows darker.
+    const [pane, g] = offscreen(1);
 
     const cellAt = (x: number, y: number): number => clamp(Math.floor(y / cell), 0, gh - 1) * gw + clamp(Math.floor(x / cell), 0, gw - 1);
 
@@ -52,7 +48,6 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       segs = new Float32Array(cap * 4); gens = new Uint8Array(cap); ids = new Int32Array(cap);
       grid = new Int32Array(gw * gh);
       n = 0; drawn = 0; cracks = []; nextId = 1; mode = 0; clock = 0; acc = 0;
-      const g = pane.getContext('2d');
       g?.setTransform(1, 0, 0, 1, 0, 0);
       g?.clearRect(0, 0, pane.width, pane.height);
       if (layout === 1) {
@@ -75,7 +70,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
     /** A new crack. */
     function begin(x: number, y: number, a: number, gen: number, ign: number): Crack {
       const c: Crack = { x, y, a, base: a, gen, id: nextId++, ign, age: 0, left: Infinity, kink: 0,
-        curv: layout === 1 ? (rng.random() < 0.5 ? -1 : 1) * (0.004 + rng.random() * 0.018) : 0 };
+        curv: layout === 1 ? rng.sign() * (0.004 + rng.random() * 0.018) : 0 };
       if (layout === 1) c.left = (m * (0.06 + rng.random() * 0.12)) / sp;
       else if (layout === 0) c.left = (m * (gen ? 0.08 + rng.random() * 0.25 : 0.3 + rng.random() * 0.3)) / sp;
       cracks.push(c);
@@ -96,7 +91,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       // Glaze grows outward: it branches mostly off its newest cracks.
       const i = layout === 1 ? n - 1 - Math.floor(rng.random() ** 2.5 * Math.min(n, 900)) : rng.int(n);
       const x0 = segs[i * 4], y0 = segs[i * 4 + 1], x1 = segs[i * 4 + 2], y1 = segs[i * 4 + 3];
-      const a = Math.atan2(y1 - y0, x1 - x0) + (rng.random() < 0.5 ? -1 : 1) * (Math.PI / 2 + (rng.random() - 0.5) * 0.5);
+      const a = Math.atan2(y1 - y0, x1 - x0) + rng.sign() * (Math.PI / 2 + (rng.random() - 0.5) * 0.5);
       begin((x0 + x1) / 2, (y0 + y1) / 2, a, Math.min(3, gens[i] + 1), ids[i]);
     }
 
@@ -107,7 +102,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         c.kink = 3 + rng.int(5);
         c.a = c.base + (rng.random() - 0.5) * 1.1;
         if (c.gen < 3 && rng.random() < (c.gen ? 0.12 : 0.2)) {
-          const f = begin(c.x, c.y, c.a + (rng.random() < 0.5 ? -1 : 1) * (0.5 + rng.random() * 0.5), c.gen + 1, c.id);
+          const f = begin(c.x, c.y, c.a + rng.sign() * (0.5 + rng.random() * 0.5), c.gen + 1, c.id);
           f.left = (m * (0.1 + rng.random() * 0.25)) / sp / (c.gen + 1);
         }
       } else if (layout === 0) {
@@ -152,7 +147,6 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
 
     /** Paints segments a..b into the pane. */
     function paint(a: number, b: number): void {
-      const g = pane.getContext('2d');
       drawn = b;
       if (!g || b <= a) return;
       g.setTransform(s.dpr, 0, 0, s.dpr, 0, 0);
@@ -210,7 +204,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         if (mode === 3) return;
         const u = mode === 2 ? clamp(clock / FADE, 0, 1) : 0;
         ctx.setTransform(1, 0, 0, 1, 0, 0);
-        ctx.globalAlpha = (s.dark ? 0.55 : 0.6) * (1 - u * u * (3 - 2 * u));
+        ctx.globalAlpha = (s.dark ? 0.55 : 0.6) * (1 - smoothstep(u));
         ctx.drawImage(pane, 0, 0);
         ctx.setTransform(s.dpr, 0, 0, s.dpr, 0, 0);
       },

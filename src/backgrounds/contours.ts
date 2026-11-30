@@ -1,8 +1,5 @@
-// Contours: the contour lines of a height field that changes slowly, traced by marching squares
-// on a coarse grid, every fifth line heavier, coloured by height. The seed picks the variant: a
-// topographic map of hills and hollows that rise, sink and wander; isobars, a weather chart whose
-// highs and lows (marked H and L) blow across the host; or a flyover, rugged terrain scrolling
-// under the viewer, its ridges packed with lines.
+// Contours: marching-squares contour lines of a slowly changing height field. Layouts: a topographic
+// map of wandering hills; isobars with H and L blowing across; a flyover of rugged scrolling terrain.
 
 import { stage, TAU, clamp } from './stage.js';
 

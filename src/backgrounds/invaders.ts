@@ -1,10 +1,8 @@
-// Invaders: rows of little pixel aliens march side to side in steps, flexing their legs, and drop
-// a row at each edge; a wave that is cleared or lands gives way to a new one. The seed picks the
-// variant: one big formation picked off by a cannon below, several small squadrons marching in
-// bands down the whole screen, or a full battle with bunkers worn away by bombs and shots and a
-// saucer gliding over the top now and then.
+// Invaders: pixel aliens march side to side and drop a row at each edge. Layouts: one formation
+// over a cannon; small squadrons in bands; a full battle with bunkers and a saucer.
 
 import { stage, clamp } from './stage.js';
+import { offscreen } from './paint.js';
 
 // Bitmaps, one string per row, '#' lit. Two frames per alien.
 const ART = {
@@ -54,9 +52,8 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       if (cv) return cv;
       const art = ART[name];
       const d = p * s.dpr;
-      cv = document.createElement('canvas');
-      cv.width = Math.ceil(art[0].length * d); cv.height = Math.ceil(art.length * d);
-      const g = cv.getContext('2d');
+      let g;
+      [cv, g] = offscreen(Math.ceil(art[0].length * d), Math.ceil(art.length * d));
       if (g) {
         g.fillStyle = s.colors[c];
         // Whole device pixels per bitmap pixel, so edges stay crisp.
@@ -78,7 +75,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
     function formation(cols: number, rows: number, x: number, y: number): Formation {
       const one = rng.int(3);
       return {
-        x, y, dir: rng.random() < 0.5 ? -1 : 1, cols, rows, alive: new Uint8Array(cols * rows).fill(1),
+        x, y, dir: rng.sign(), cols, rows, alive: new Uint8Array(cols * rows).fill(1),
         kinds: Array.from({ length: rows }, (_, r) => battle ? (r === 0 ? 0 : r < 3 ? 1 : 2) : one),
         hues: Array.from({ length: rows }, (_, r) => battle ? r % nc : (one + forms.length) % nc),
         timer: rng.random(), every: battle ? 0.6 : 0.45 + rng.random() * 0.25, frame: 0, fade: 0, out: false,
@@ -256,7 +253,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         ufo.x += ufo.dir * 26 * dt;
         if (ufo.x < -20 || ufo.x > Wu + 4) ufo.on = false;
       } else if ((ufo.next -= dt) <= 0) {
-        ufo.on = true; ufo.dir = rng.random() < 0.5 ? -1 : 1;
+        ufo.on = true; ufo.dir = rng.sign();
         ufo.x = ufo.dir > 0 ? -16 : Wu; ufo.next = 14 + rng.random() * 10;
       }
     }

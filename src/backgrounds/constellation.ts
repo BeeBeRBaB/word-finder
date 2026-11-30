@@ -2,17 +2,11 @@
 // with the faintest low-poly fill wherever three of them form a triangle.
 import { frameLoop, hostCanvas, hostSize } from './frame-loop.js';
 
-export type BackgroundOptions = {colors:string[], dark:boolean, reducedMotion:boolean};
-
 const DARK = ['#ff6b8b', '#ffc857', '#5ee6a8', '#4cc9f0', '#f4f1e8', '#ff9f5a'];
 const LIGHT = ['#d63a64', '#c98a00', '#0f9960', '#1b82c4', '#1f3f8f', '#d9661f'];
 const MAX = 80;
 
-/**
- * @param host positioned element the canvas fills
- * @returns stop: undoes everything start did
- */
-export function start(host: HTMLElement, opts: BackgroundOptions): () => void {
+export function start(host: HTMLElement, opts: {dark:boolean, reducedMotion:boolean}): () => void {
   const pal = opts.dark === false ? LIGHT : DARK;
   const still = !!opts.reducedMotion;
 
@@ -55,16 +49,6 @@ export function start(host: HTMLElement, opts: BackgroundOptions): () => void {
     draw();
   }
 
-  /** @param dt seconds */
-  function step(dt: number): void {
-    const m = 24;
-    for (let i = 0; i < n; i++) {
-      let x = X[i] + VX[i] * dt, y = Y[i] + VY[i] * dt;
-      if (x < -m) x += w + 2 * m; else if (x > w + m) x -= w + 2 * m;
-      if (y < -m) y += h + 2 * m; else if (y > h + m) y -= h + 2 * m;
-      X[i] = x; Y[i] = y;
-    }
-  }
 
   function draw(): void {
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -119,14 +103,12 @@ export function start(host: HTMLElement, opts: BackgroundOptions): () => void {
     for (let i = 0; i < n; i++) {
       const tw = 0.65 + 0.35 * Math.sin(t * SP[i] + PH[i]);
       ctx.fillStyle = pal[C[i]];
-      ctx.globalAlpha = 0.14 * tw;
-      ctx.beginPath();
-      ctx.arc(X[i], Y[i], R[i] * 3.2, 0, 6.283);
-      ctx.fill();
-      ctx.globalAlpha = (0.55 + 0.4 * tw);
-      ctx.beginPath();
-      ctx.arc(X[i], Y[i], R[i], 0, 6.283);
-      ctx.fill();
+      for (const [k, a] of [[3.2, 0.14 * tw], [1, 0.55 + 0.4 * tw]]) {
+        ctx.globalAlpha = a;
+        ctx.beginPath();
+        ctx.arc(X[i], Y[i], R[i] * k, 0, 6.283);
+        ctx.fill();
+      }
     }
     ctx.globalAlpha = 1;
   }
@@ -134,8 +116,15 @@ export function start(host: HTMLElement, opts: BackgroundOptions): () => void {
   resize();
   const stop = frameLoop(host, resize, (dt) => {
     t += dt;
-    step(dt);
+    const m = 24;   // px off an edge before a star wraps round
+    for (let i = 0; i < n; i++) {
+      let x = X[i] + VX[i] * dt, y = Y[i] + VY[i] * dt;
+      if (x < -m) x += w + 2 * m; else if (x > w + m) x -= w + 2 * m;
+      if (y < -m) y += h + 2 * m; else if (y > h + m) y -= h + 2 * m;
+      X[i] = x; Y[i] = y;
+    }
     draw();
   }, still);
+
   return () => { stop(); cv.remove(); };
 }

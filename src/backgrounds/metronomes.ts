@@ -1,8 +1,5 @@
-// Metronomes: rows of metronomes tick out of step, each at its own tempo, and slowly fall into
-// step as they pull on each other; after a while they are let go and drift apart again.
-// Layout 0: shelves of metronomes, each shelf a board on two rollers that sways under them and
-// so couples them. 1: a wide table of small ones, each pulled only by its neighbours, so step
-// spreads in patches. 2: a few big ones whose weights slide to one height as they fall in step.
+// Metronomes: metronomes at their own tempos pull into step, then drift apart. Layouts: shelves
+// on swaying rollers; a table pulled by neighbours; a few big ones sliding weights to one height.
 
 import { stage, clamp, TAU } from './stage.js';
 

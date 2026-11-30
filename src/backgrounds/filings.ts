@@ -1,11 +1,8 @@
-// Iron filings: a field of short filings, scattered at random, turns to line up along the field
-// of a few bar magnets that move slowly through them; far from a magnet they lie as they fell.
-// The seed picks the variant: two magnets drifting and turning on their own slow paths; three
-// magnets set round a ring that slowly rotates as one; or a few small magnets wandering the
-// whole page, each pointing the way it travels like a compass needle.
+// Iron filings: scattered filings line up along the field of slowly moving bar magnets. Layouts:
+// two drifting, turning magnets; three on a rotating ring; small magnets wandering like needles.
 
 import { stage, TAU, clamp } from './stage.js';
-import { roundRect } from './shapes.js';
+import { roundRect } from './paint.js';
 
 /** Centre x, y and angle a (CSS px, radians), half-length h, colour c; fx, fy, px, py, f, sp are
  * its own path's frequencies, phases and turn rate. */
@@ -29,7 +26,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
     const magnet = (i: number): Magnet => ({ x: 0, y: 0, a: rng.random() * TAU, h: 0, c: i % nc,
       fx: 0.018 + rng.random() * 0.02, fy: 0.014 + rng.random() * 0.02,
       px: rng.random() * TAU, py: rng.random() * TAU, f: 0.03 + rng.random() * 0.04,
-      sp: (rng.random() < 0.5 ? -1 : 1) * (0.06 + rng.random() * 0.06) });
+      sp: rng.sign() * (0.06 + rng.random() * 0.06) });
 
     /** Places the magnets for time t. */
     function move(): void {
@@ -46,12 +43,12 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       }
       for (const m of mags) {
         const u = TAU * m.fx * t + m.px, v = TAU * m.fy * t + m.py;
-        const ax = layout === 0 ? 0.3 : 0.42, ay = layout === 0 ? 0.3 : 0.42;
-        m.x = s.W * (0.5 + ax * Math.sin(u));
-        m.y = s.H * (0.5 + ay * Math.sin(v));
+        const k = layout === 0 ? 0.3 : 0.42;
+        m.x = s.W * (0.5 + k * Math.sin(u));
+        m.y = s.H * (0.5 + k * Math.sin(v));
         if (layout === 0) m.a = m.px + t * m.sp;
         // Wanderers point along their path: the velocity's direction.
-        else m.a = Math.atan2(ay * s.H * m.fy * Math.cos(v), ax * s.W * m.fx * Math.cos(u));
+        else m.a = Math.atan2(k * s.H * m.fy * Math.cos(v), k * s.W * m.fx * Math.cos(u));
       }
     }
 
@@ -143,20 +140,20 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         // The magnets: a coloured north half and an ink south half.
         for (const m of mags) {
           const w = m.h * 0.6, L = m.h * 1.25;
+          const half = (a: number, fill: string, x: number) => {
+            ctx.globalAlpha = a;
+            ctx.fillStyle = fill;
+            ctx.beginPath();
+            roundRect(ctx, x, -w / 2, L, w, w * 0.3);
+            ctx.fill();
+          };
           ctx.save();
           ctx.translate(m.x, m.y);
           ctx.rotate(m.a);
-          ctx.globalAlpha = s.dark ? 0.5 : 0.55;
-          ctx.fillStyle = s.colors[m.c];
-          ctx.beginPath();
-          roundRect(ctx, 0, -w / 2, L, w, w * 0.3);
-          ctx.fill();
-          ctx.globalAlpha = s.dark ? 0.3 : 0.35;
-          ctx.fillStyle = s.ink;
-          ctx.beginPath();
-          roundRect(ctx, -L, -w / 2, L, w, w * 0.3);
-          ctx.fill();
+          half(s.dark ? 0.5 : 0.55, s.colors[m.c], 0);
+          half(s.dark ? 0.3 : 0.35, s.ink, -L);
           ctx.restore();
+
         }
         ctx.globalAlpha = 1;
       },

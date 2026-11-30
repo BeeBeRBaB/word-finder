@@ -1,9 +1,8 @@
-// Honeycomb: a faint grid of hexagons that pulses of colour ripple outward through, cell by cell,
-// in hexagonal rings. The seed picks the variant: drops landing at random and spreading out
-// fading, beacons at fixed cells sending rings out in turn that lift the cells they pass and
-// brighten where they cross, or bees hopping cell to cell, leaving honey that slowly drains.
+// Honeycomb: colour pulses ripple through a faint hex grid in rings. Layouts: random drops; beacons
+// sending rings in turn that brighten where they cross; bees leaving honey that slowly drains.
 
-import { stage, TAU, clamp } from './stage.js';
+import { stage, TAU, clamp, byArea, smoothstep } from './stage.js';
+import { softDot } from './paint.js';
 
 /** A ring spreading from axial cell q, r since time t0 at v cells a second, gone at `reach`. */
 export type Pulse = {q:number, r:number, t0:number, v:number, reach:number, c:number, a:number};
@@ -112,7 +111,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         for (let t = -10; t < 0; t += 1.7) pulse(inner(), now + t + rng.random(), 1.4, 10 + rng.random() * 5, rng.int(nc), 0.85);
         next = now + 1;
       } else if (layout === 1) {
-        const k = clamp(Math.round(s.W * s.H / 260000), 2, 4);
+        const k = byArea(s, 260000, 2, 4);
         for (let j = 0; j < k; j++) {
           // Spread round the host: a ring of beacon spots, jittered.
           const a = j / k * TAU + rng.random() * 0.8;
@@ -125,7 +124,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
           beacons.forEach((b, j) => pulse(b.i, now + t + j * 7 / beacons.length, 1.5, Math.max(cols, rows) * 0.65, b.c, 0.6));
         }
       } else {
-        const k = clamp(Math.round(s.W * s.H / 200000), 2, 6);
+        const k = byArea(s, 200000, 2, 6);
         for (let j = 0; j < k; j++) {
           bees.push({ i: inner(), from: -1, u: 1, hop: 0.55 + rng.random() * 0.3, c: (j + rng.int(nc)) % nc, n: rng.int(6) });
         }
@@ -197,7 +196,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
           const h = layout === 2 ? hon[i] : 0, v = lit[i];
           if (h > 0.01) {
             // Honey: a cell fading and shrinking as it drains.
-            const e = h * h * (3 - 2 * h);
+            const e = smoothstep(h);
             ctx.fillStyle = s.colors[hcol[i]];
             ctx.globalAlpha = fa * 0.85 * e;
             hexPath(cx[i], cy[i], R * (0.55 + 0.33 * e));
@@ -216,7 +215,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         }
         for (const b of bees) {
           // Glide from the last cell to this one, easing in and out.
-          const u = Math.min(1, b.u), e = u * u * (3 - 2 * u);
+          const u = Math.min(1, b.u), e = smoothstep(u);
           const f = b.from < 0 ? b.i : b.from;
           const x = cx[f] + (cx[b.i] - cx[f]) * e, y = cy[f] + (cy[b.i] - cy[f]) * e - Math.sin(u * Math.PI) * R * 0.35;
           const d = R * 0.9;
@@ -244,19 +243,4 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
 }
 
 /** A soft round glow as a sprite. */
-function sprite(color: string): HTMLCanvasElement {
-  const c = document.createElement('canvas');
-  c.width = c.height = 64;
-  const g = c.getContext('2d');
-  if (!g) return c;
-  g.fillStyle = color;
-  g.fillRect(0, 0, 64, 64);
-  const grad = g.createRadialGradient(32, 32, 0, 32, 32, 32);
-  grad.addColorStop(0, 'rgba(0,0,0,.9)');
-  grad.addColorStop(0.4, 'rgba(0,0,0,.3)');
-  grad.addColorStop(1, 'rgba(0,0,0,0)');
-  g.globalCompositeOperation = 'destination-in';
-  g.fillStyle = grad;
-  g.fillRect(0, 0, 64, 64);
-  return c;
-}
+const sprite = (color: string): HTMLCanvasElement => softDot(color, 64, [[0, 0.9], [0.4, 0.3], [1, 0]]);

@@ -13,11 +13,9 @@ export type IconStage = import('./stage.js').Stage & {ids:string[], n:number,
 
 const SPRITE = 80;   // largest drawn edge in CSS px
 
-/**
- * @param host positioned element the canvas fills
- * @returns stop
- */
-export function iconStage(host: HTMLElement, opts: import('./stage.js').StageOptions, make: (s: IconStage) => import('./stage.js').Scene): () => void {
+/** Starts `make`'s scene with the icon helpers on a canvas over `host`; returns stop. */
+export function iconStage(
+host: HTMLElement, opts: import('./stage.js').StageOptions, make: (s: IconStage) => import('./stage.js').Scene): () => void {
   const subject = opts.subject ?? '';
   const { layout, hero, seed } = variantOf(subject, opts.seed ?? 0);
   const ids = withHero(iconsFor(subject), hero);

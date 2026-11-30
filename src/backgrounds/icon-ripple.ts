@@ -1,24 +1,18 @@
-// Floating icons: the subject's icons float on still water, bobbing and rocking with their
-// reflections, and rings of ripples spread out over it. The seed picks the variant: a pond where
-// each icon dips and sends out rings, rain freckling the water and rocking whatever it passes,
-// or a slow current carrying them along in lanes. One drawn facing a side faces the way it goes.
+// Floating icons: the subject's icons bob on still water with reflections, among spreading ripples.
+// Layouts: a pond where each dip rings, rain rocking whatever it passes, or a current carrying lanes.
 
-import { makeRng } from '../rng.js';
-import { frameLoop, hostCanvas, hostSize } from './frame-loop.js';
-import { facingOf, iconSprites, iconsFor, sceneColors, variantOf, withHero } from './icon-scene.js';
+import { hostSize } from './frame-loop.js';
+import { facingOf, iconBase, type IconOptions } from './icon-scene.js';
+import { TAU } from './stage.js';
 
-export type BackgroundOptions = {colors:string[], dark:boolean, reducedMotion:boolean, subject:string, seed?:number};
 /** x, y is where it meets the water in CSS px; d its depth, 0 far to 1 near; kick a bob a passing
  * ring gave it, dying away; cyc counts its bobs, each ending at the bottom of a dip. */
-export type Float = {k:number, d:number, base:number, size:number, x:number, y:number, vx:number, vy:number,
+type Float = {k:number, d:number, base:number, size:number, x:number, y:number, vx:number, vy:number,
   ph:number, bobF:number, kick:number, alpha:number, cyc:number};
 /** n rings spread from x, y one GAP apart, the first at radius r, until it reaches max. */
-export type Ring = {x:number, y:number, r:number, max:number, n:number, a:number};
-export type Style = {max:number, min:number, per:number, size:number[], drift:number, current:number,
-  rain:number, dip:number, alpha:number[]};
+type Ring = {x:number, y:number, r:number, max:number, n:number, a:number};
 
 const SPRITE = 80;     // largest drawn edge in CSS px
-const TAU = Math.PI * 2;
 const FLAT = 0.32;     // the water is seen at a slant: a ring's height over its width
 const GAP = 11;        // px between the rings of one ripple
 const SPREAD = 34;     // px/s a ring grows
@@ -26,7 +20,7 @@ const SINK = 0.16;     // share of an icon below the waterline
 
 /** Per variant: floats made, fewest shown, host area per float, edge px far to near, wander
  * px/s, current px/s, raindrops per second per megapixel, dips that ring per bob, alpha. */
-const STYLES: Style[] = [
+const STYLES = [
   // 0 pond: a few large icons wandering slowly, each dip sending out rings.
   { max: 12, min: 5, per: 70000, size: [64, 104], drift: 5, current: 0, rain: 0.6, dip: 0.5, alpha: [0.4, 0.68] },
   // 1 rain: more, smaller icons, rocked by the rings of the rain falling round them.
@@ -38,41 +32,19 @@ const STYLES: Style[] = [
 /** @param u 0..1 */
 const lerp = (r: number[], u: number): number => r[0] + (r[1] - r[0]) * u;
 
-/**
- * @param host positioned element the canvas fills
- * @returns stop: undoes everything start did
- */
-export function start(host: HTMLElement, opts: BackgroundOptions): () => void {
-  const subject = opts.subject;
-  const colors = sceneColors(opts.colors, opts.dark === false ? '#555' : '#bbb');
-  const reduced = !!opts.reducedMotion;
-  const { layout, hero, seed } = variantOf(subject, opts.seed ?? 0);
-  const ids = withHero(iconsFor(subject), hero);
+export function start(host: HTMLElement, opts: IconOptions): () => void {
+  const kit = iconBase(host, opts);
+  if (!kit) return () => {};
+  const { cv, ctx, reduced, layout, ids, rng, sprites, load, hue } = kit;
   const facing = ids.map(id => facingOf(id));
-  const rng = makeRng(seed);
-  const hue0 = rng.int(colors.length);
   const st = STYLES[layout] ?? STYLES[0];
-  const water = colors[hue0 % colors.length];
+  const water = hue(0);
   // The current flows one way for the whole deal, by seed.
-  const side = rng.random() < 0.5 ? -1 : 1;
-
-  const layer = hostCanvas(host);
-  if (!layer) return () => {};
-  const { cv, ctx } = layer;
-  const sprites: (HTMLCanvasElement|null)[] = ids.map(() => null);
+  const side = rng.sign();
   const floats: Float[] = [];
   let rings: Ring[] = [];
   let shown: boolean[] = [];
   let W = 0, H = 0, dpr = 1, t = 0, rainDue = 0;
-  let cancel = () => {};
-
-  function makeSprites(): void {
-    cancel();
-    cancel = iconSprites(ids, i => colors[(hue0 + 1 + i) % colors.length], Math.round(SPRITE * dpr), (i, s) => {
-      sprites[i] = s;
-      draw();
-    }, opts);
-  }
 
   function ring(x: number, y: number, max: number, n: number, a: number, r: number = 0): void {
     if (rings.length < 60) rings.push({ x, y, r, max, n, a });
@@ -118,7 +90,7 @@ export function start(host: HTMLElement, opts: BackgroundOptions): () => void {
       for (let i = 0, m = Math.round(st.rain * W * H / 1e6 * 2); i < m; i++)
         ring(rng.random() * W, rng.random() * H, 40 + rng.random() * 50, 2, 0.4, rng.random() * 40);
     }
-    if (remake) makeSprites(); else draw();
+    if (remake) load(SPRITE * dpr, draw, i => hue(1 + i)); else draw();
   }
 
   /** @param dt seconds */
@@ -217,9 +189,9 @@ export function start(host: HTMLElement, opts: BackgroundOptions): () => void {
 
   resize();
   if (!reduced) t = rng.random() * 10;
-  const stop = frameLoop(host, resize, (dt) => {
+  return kit.run(resize, (dt) => {
     step(dt);
     draw();
-  }, reduced);
-  return () => { cancel(); stop(); cv.remove(); floats.length = 0; rings = []; };
+  });
+
 }

@@ -1,12 +1,9 @@
-// Rail map: a metro diagram of coloured lines running straight and at 45 degrees with rounded
-// bends, ticks for stations and rings where lines meet; trains glide along the lines, slow into
-// each station, wait and pull away. The seed picks the variant: a city of lines crossing from
-// edge to edge; a circle line round the centre crossed by radial lines; or two trunk lines that
-// each fork into branches at both ends, their trains taking a different branch each run.
+// Rail map: an octilinear metro diagram whose trains stop at each station. Layouts: a city of lines
+// crossing edge to edge; a circle line crossed by radials; two trunks forking into branches at both ends.
 
 import { stage, clamp, TAU } from './stage.js';
 import { makeRng } from '../rng.js';
-import { roundRect } from './shapes.js';
+import { roundRect } from './paint.js';
 
 export type Pt = {x:number, y:number};
 export type Route = {pts:Pt[], acc:number[], len:number, stops:number[], c:number, loop:boolean};
@@ -225,7 +222,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       trains = [];
       const byGroup: Map<number,Route[]> = new Map();
       plans.forEach((p, k) => { const a = byGroup.get(p.group) ?? []; a.push(routes[k]); byGroup.set(p.group, a); });
-      for (const [gi, rs] of byGroup) {
+      for (const rs of byGroup.values()) {
         const main = rs[0];
         const n = clamp(Math.round(main.len / (g * 3.5)), 2, 5) + (main.loop ? 1 : 0);
         for (let k = 0; k < n; k++) {
@@ -234,7 +231,6 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
           const d = rr.stops[clamp(si, 0, rr.stops.length - 1)] + (r.random() < 0.5 ? g * 0.6 : 0);
           trains.push({ r: rr, d, dir: k % 2 || main.loop ? 1 : -1, v: 0, wait: r.random() * 2, alt: rs });
         }
-        void gi;
       }
       stale = true;
     }
@@ -258,8 +254,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       c.stroke();
       c.globalAlpha = 1;
       for (const r of routes) {
-        const col = s.colors[r.c % s.colors.length];
-        c.strokeStyle = col;
+        c.strokeStyle = s.colors[r.c % s.colors.length];
         c.lineWidth = lw;
         c.beginPath();
         r.pts.forEach((p, k) => (k ? c.lineTo(p.x, p.y) : c.moveTo(p.x, p.y)));
@@ -280,16 +275,13 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         c.stroke();
       }
       const rr = lw * 1.25;
+      const ringPath = () => { c.beginPath(); for (const p of rings) { c.moveTo(p.x + rr, p.y); c.arc(p.x, p.y, rr, 0, TAU); } };
       c.globalCompositeOperation = 'destination-out';
-      c.beginPath();
-      for (const p of rings) { c.moveTo(p.x + rr, p.y); c.arc(p.x, p.y, rr, 0, TAU); }
-      c.fill();
+      ringPath(); c.fill();
       c.globalCompositeOperation = 'source-over';
       c.strokeStyle = s.ink;
       c.lineWidth = lw * 0.5;
-      c.beginPath();
-      for (const p of rings) { c.moveTo(p.x + rr, p.y); c.arc(p.x, p.y, rr, 0, TAU); }
-      c.stroke();
+      ringPath(); c.stroke();
     }
 
     /** Next stop strictly ahead of t in its direction, or the route end. */
@@ -322,14 +314,10 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
           t.wait = 2 + s.rng.random() * 3;
           if (t.alt.length > 1) {
             const nr = t.alt[Math.floor(s.rng.random() * t.alt.length)];
-            if (t.d >= t.r.len) {
-              // Swap at the far end only where both routes share it, else stay.
-              const e1 = t.r.pts[t.r.pts.length - 1], e2 = nr.pts[nr.pts.length - 1];
-              if (Math.abs(e1.x - e2.x) < 1 && Math.abs(e1.y - e2.y) < 1) t.r = nr;
-            } else {
-              const e1 = t.r.pts[0], e2 = nr.pts[0];
-              if (Math.abs(e1.x - e2.x) < 1 && Math.abs(e1.y - e2.y) < 1) t.r = nr;
-            }
+            // Swap only where both routes share this end, else stay.
+            const end = (q: Route) => q.pts[t.d >= t.r.len ? q.pts.length - 1 : 0];
+            const e1 = end(t.r), e2 = end(nr);
+            if (Math.abs(e1.x - e2.x) < 1 && Math.abs(e1.y - e2.y) < 1) t.r = nr;
           }
         }
       }

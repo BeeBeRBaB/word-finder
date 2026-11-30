@@ -1,16 +1,14 @@
-// Fountain: the subject's icons spray up out of a nozzle with a mist of droplets, turning as they
-// arc over and fall back into a pool. The seed picks the variant: one tall plume in the middle, a
-// row of jets whose heights rise and fall in a slow travelling wave, or two jets at the sides
-// arching across to cross in the middle, where each icon tilts along its path.
+// Fountain: the subject's icons spray from a nozzle with a mist, turning as they arc into a pool.
+// Layouts: one tall plume, a row of jets in a travelling wave, or two side jets crossing in the middle.
 
 import { iconStage } from './icon-stage.js';
-import { TAU, clamp } from './stage.js';
+import { TAU, clamp, byArea } from './stage.js';
 
 /** An icon or a droplet in flight, in CSS px and px/s; age in seconds since it left the nozzle. */
-export type Bit = {k:number, x:number, y:number, vx:number, vy:number, rot:number, spin:number, age:number, drop:boolean, c:number};
+type Bit = {k:number, x:number, y:number, vx:number, vy:number, rot:number, spin:number, age:number, drop:boolean, c:number};
 /** A nozzle at x on the pool line, aimed `aim` radians off upright with `spread` either side;
  * power scales its speed and ph is its place in the row's wave. */
-export type Jet = {x:number, aim:number, spread:number, power:number, ph:number};
+type Jet = {x:number, aim:number, spread:number, power:number, ph:number};
 
 const ALPHA = 0.58;
 const RISE = 1.6;     // seconds a jet's full-height spray takes to its top
@@ -30,7 +28,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       g = 2 * top / (RISE * RISE);
       v0 = g * RISE;
       size = clamp(m * 0.085, 30, 62);
-      const live = clamp(Math.round(s.W * s.H / 26000), 14, 40);   // icons in the air at once
+      const live = byArea(s, 26000, 14, 40);   // icons in the air at once
       rate = live / (2 * RISE);
       if (layout === 0) jets = [{ x: s.W / 2, aim: 0, spread: clamp(0.25 * s.W / pool, 0.16, 0.42), power: 1, ph: 0 }];
       else if (layout === 1) {

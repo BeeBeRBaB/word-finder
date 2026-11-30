@@ -1,9 +1,5 @@
-// Maze chase: a round chomper works its way along the corridors of a maze eating the rows of
-// dots, keeping clear of the wandering ghosts, and when the board is clear a new maze is drawn.
-// The seed picks the variant: a random maze with loops over the whole host; a mirrored arcade
-// board with tunnels off both sides and four big pellets that turn the ghosts pale so they flee
-// (one caught runs home as a pair of eyes); or an endless maze scrolling slowly sideways, the
-// chomper grazing along it while ghosts drift in from the right.
+// Maze chase: a chomper eats a maze's dots clear of wandering ghosts. Layouts: a random maze with
+// loops; a mirrored arcade board with tunnels and power pellets; an endless maze scrolling sideways.
 
 import { stage, TAU, clamp } from './stage.js';
 
@@ -41,8 +37,11 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
 
     const col = (): Col => ({ r: new Uint8Array(NR), d: new Uint8Array(NR), n: new Uint8Array(NR), rd: new Uint8Array(NR), dd: new Uint8Array(NR) });
 
+    /** Node x across a tunnel. */
+    const wrapX = (x: number) => (arcade ? ((x % NC) + NC) % NC : x);
+
     /** Column x, wrapped on a tunnel board. */
-    const at = (x: number): Col|undefined => cols.get(arcade ? ((x % NC) + NC) % NC : x);
+    const at = (x: number): Col|undefined => cols.get(wrapX(x));
 
     /** The link out of (x, y) heading d: [column, row, right?], or null when there is none. */
     function link(x: number, y: number, d: number): [Col,number,boolean]|null {
@@ -56,9 +55,6 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       const c = at(xx);
       return c && c.r[y] ? [c, y, true] : null;
     }
-
-    /** Node x across a tunnel. */
-    const wrapX = (x: number) => (arcade ? ((x % NC) + NC) % NC : x);
 
     /** @returns the node or a link beside it still has a dot */
     function dotNear(x: number, y: number): boolean {
@@ -119,14 +115,8 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         last.r.fill(0);
         for (const y of [Math.floor(NR / 3), Math.floor(NR * 2 / 3)]) last.r[y] = 1;
       }
-      for (const c of cols.values()) {
-        c.n.fill(1);
-        c.rd.set(c.r);
-        c.dd.set(c.d);
-      }
-      if (arcade) {
-        for (const [x, y] of [[1, 1], [NC - 2, 1], [1, NR - 2], [NC - 2, NR - 2]]) (cols.get(x) as Col).n[y] = 2;
-      }
+      for (const c of cols.values()) { c.n.fill(1); c.rd.set(c.r); c.dd.set(c.d); }
+      if (arcade) for (const [x, y] of [[1, 1], [NC - 2, 1], [1, NR - 2], [NC - 2, NR - 2]]) (cols.get(x) as Col).n[y] = 2;
       home = [Math.floor(NC / 2), Math.floor(NR / 2)];
       // The ghosts' start is bare.
       (cols.get(home[0]) as Col).n[home[1]] = 0;
@@ -377,7 +367,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
     }
 
     /** Where `a` is, in nodes (unwrapped across a tunnel). */
-    function spot(a: Actor): number[] {
+    function spot(a: Actor): [number,number] {
       const d = a.d < 0 ? 0 : a.d;
       let x = a.x + DX[d] * a.ph;
       if (arcade && x > NC - 0.5) x -= NC;
@@ -420,8 +410,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       const a = chomp;
       const fade = a.dead >= 0 ? clamp(1 - a.dead, 0, 1) : 1;
       if (fade <= 0) return;
-      const [nx, ny] = spot(a);
-      const [x, y] = scr(nx, ny);
+      const [x, y] = scr(...spot(a));
       const r = p * 0.27 * (a.dead >= 0 ? 0.6 + 0.4 * fade : 1);
       const open = 0.08 + 0.55 * (0.5 + 0.5 * Math.sin(mouth * TAU * 2.6));
       const ang = [0, Math.PI / 2, Math.PI, -Math.PI / 2][a.d < 0 ? 0 : a.d];
@@ -437,9 +426,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
     /** A ghost: a domed body with a flat, rounded base, eyes looking where it goes. */
     function drawGhost(g: Actor) {
       const { ctx } = s;
-      const [nx, ny] = spot(g);
-      const [x, y] = scr(nx, ny);
-      const r = p * 0.26;
+      const [x, y] = scr(...spot(g)), r = p * 0.26;
       if (!g.eyes) {
         ctx.fillStyle = s.colors[g.c];
         ctx.globalAlpha = 0.55 * (1 - g.tint * 0.6) * fadeA;

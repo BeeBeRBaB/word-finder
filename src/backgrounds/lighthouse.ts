@@ -1,13 +1,9 @@
-// Lighthouse: a night sea under stars, a lighthouse turning its beam slowly over the water.
-// The beam is a wedge of light turning in depth, so it lengthens as it swings across, shrinks as
-// it turns away, and the lantern swells softly when it faces the viewer; boats rock on the swell
-// and brighten as it passes. The seed picks the variant: one tall lighthouse on a cliff headland
-// at a side; a far island light near the horizon with two opposed beams and its reflection on
-// the water, boats close in front; or a coast receding into the distance with three lights, each
-// turning at its own pace.
+// Lighthouse: beams turn in depth over a night sea, lighting rocking boats. Layouts: a tall light
+// on a headland; a far island light, twin beams reflected; a coast receding with three lights.
 
-import { stage, clamp, TAU } from './stage.js';
-import { makeRng } from '../rng.js';
+import { stage, clamp, TAU, byArea } from './stage.js';
+import { makeRng, type Rng } from '../rng.js';
+import { softDot } from './paint.js';
 
 export type Light = {sx:number, sy:number, h:number, X:number, Z:number, hL:number, th:number, w:number, twin:boolean,
   lx:number, ly:number, size:number};
@@ -29,7 +25,8 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
     let landPath = new Path2D();
     let stale = true;
     s.onDpr = () => { stale = true; };
-    let glow: HTMLCanvasElement = document.createElement('canvas');
+    /** A soft round glow in the beam colour. */
+    const glow = softDot(BEAM, 64, [[0, 1], [0.2, 0.6], [0.55, 0.15], [1, 0]]);
 
     /** Depth of the sea at screen y. */
     const depth = (y: number) => f * CAM / Math.max(1, y - hy);
@@ -40,7 +37,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
     function light(sx: number, sy: number, h: number, twin: boolean) {
       const Z = depth(sy), X = (sx - cx) * Z / f;
       // The lamp sits just under the tower top.
-      const hL = (h * 0.86) * Z / f + 0;
+      const hL = (h * 0.86) * Z / f;
       return { sx, sy, h, X, Z, hL, th: rng.random() * TAU, w: (rng.random() < 0.5 ? 1 : -1) * TAU / (18 + rng.random() * 8),
         twin, lx: sx, ly: sy - h * 0.86, size: h };
     }
@@ -72,17 +69,16 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         }
       }
       // Boats, at depths that land on the sea in view.
-      const nb = clamp(Math.round(s.W * s.H / 160000), 3, 9);
+      const nb = byArea(s, 160000, 3, 9);
       const near = s.layout === 1;
       if (boats.length !== nb) {
         boats = [];
         for (let k = 0; k < nb; k++) boats.push(newBoat(r, true, near));
       }
-      makeGlow();
       stale = true;
     }
 
-    function newBoat(r: import('../rng.js').Rng, anywhere: boolean, near: boolean): Boat {
+    function newBoat(r: Rng, anywhere: boolean, near: boolean): Boat {
       const y = hy + (s.H - hy) * (near ? 0.25 + r.random() * 0.65 : 0.06 + r.random() * 0.75);
       const Z = depth(y);
       const v = (r.random() < 0.5 ? -1 : 1) * (0.6 + r.random() * 0.8) * Z / f * 18;
@@ -91,25 +87,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       return { X, Z, v, kind: r.int(3), ph: r.random() * TAU, col: r.int(n) };
     }
 
-    /** A soft round glow in the beam colour, as a sprite. */
-    function makeGlow() {
-      const c = document.createElement('canvas');
-      c.width = c.height = 64;
-      const g = c.getContext('2d');
-      if (g) {
-        g.fillStyle = BEAM;
-        g.fillRect(0, 0, 64, 64);
-        const grad = g.createRadialGradient(32, 32, 0, 32, 32, 32);
-        grad.addColorStop(0, 'rgba(0,0,0,1)');
-        grad.addColorStop(0.2, 'rgba(0,0,0,.6)');
-        grad.addColorStop(0.55, 'rgba(0,0,0,.15)');
-        grad.addColorStop(1, 'rgba(0,0,0,0)');
-        g.globalCompositeOperation = 'destination-in';
-        g.fillStyle = grad;
-        g.fillRect(0, 0, 64, 64);
-      }
-      glow = c;
-    }
+
 
     /** Stars, land and towers, settled, into the cache at device pixels. */
     function paintCache() {
@@ -142,12 +120,12 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       c.arc(mx, my, mr, 0.6, TAU - 0.6 + 0.0001, true);
       c.arc(mx - mr * 0.45, my - mr * 0.1, mr * 0.85, TAU - 0.9, 0.9, false);
       c.fill();
-      land(c, r);
+      land(c);
       for (const L of lights) tower(c, L);
     }
 
     /** The land for each variant: headland, islet, or receding coast. */
-    function land(c: CanvasRenderingContext2D, r: import('../rng.js').Rng) {
+    function land(c: CanvasRenderingContext2D) {
       const poly: number[][] = [];
       const L0 = lights[0];
       const side = L0.sx < s.W / 2 ? -1 : 1;
@@ -175,7 +153,6 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         }
         poly.push([X(s.W * 0.2), s.H * 0.92], [X(s.W * 0.26), s.H + 10]);
       }
-      void r;
       c.globalAlpha = s.dark ? 0.16 : 0.14;
       c.fillStyle = s.ink;
       landPath = new Path2D();
@@ -350,9 +327,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
     }
 
     return {
-      lay() {
-        build();
-      },
+      lay: build,
       step(dt) {
         for (const L of lights) L.th += L.w * dt;
         boats.forEach((bt, k) => {

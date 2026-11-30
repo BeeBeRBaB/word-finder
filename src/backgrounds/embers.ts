@@ -1,9 +1,8 @@
-// Embers: glowing sparks rise from the bottom on warm air, flickering slowly and cooling as they
-// climb, each shrinking and dimming until it winks out. The seed picks the variant: a campfire,
-// one to three fires whose sparks fan out above a soft glow; a wide bed of coals whose sparks a
-// gusting wind streams sideways; or an updraft whose rising eddies curl the sparks into loops.
+// Embers: sparks rise on warm air, cooling and dimming as they climb. Layouts: one to three
+// campfires; a bed of coals in a gusting crosswind; an updraft whose eddies curl them into loops.
 
-import { stage, TAU, clamp } from './stage.js';
+import { stage, TAU, clamp, byArea } from './stage.js';
+import { offscreen, softDot } from './paint.js';
 
 export type Ember = {x:number, y:number, vx:number, vy:number, mx:number, my:number, up:number, age:number, dur:number, r:number,
   c:number, ph:number, f:number};
@@ -13,14 +12,14 @@ export type Eddy = {x:number, y:number, s:number, k:number};
 export function start(host: HTMLElement, opts: import('./stage.js').StageOptions): () => void {
   return stage(host, opts, (s) => {
     const { rng, layout } = s;
-    const glows = s.colors.map((c) => glow(c));
+    const glows = s.colors.map((c) => softDot(c, 64, [[0, 1], [0.2, 0.7], [0.55, 0.18], [1, 0]]));
     const sparks = s.colors.map((c) => spark(c));
     const embers: Ember[] = [];
     let fires: number[] = [];
     let eddies: Eddy[] = [];
     let R = 1, warm = false;
     // The wind's side for the coal bed.
-    const side = rng.random() < 0.5 ? -1 : 1;
+    const side = rng.sign();
 
     /** A random value that clusters round 0, in -1..1. */
     const bell = (): number => rng.random() + rng.random() - 1;
@@ -94,9 +93,9 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         R = clamp(Math.min(s.W, s.H) / 700, 0.8, 1.4);
         const nf = clamp(Math.round(s.W / 650), 1, 3);
         fires = Array.from({ length: nf }, (_, i) => s.W * (i + 0.5 + bell() * 0.15) / nf);
-        const ne = clamp(Math.round(s.W * s.H / 220000), 3, 10);
+        const ne = byArea(s, 220000, 3, 10);
         while (eddies.length < ne) {
-          eddies.push({ x: rng.random() * s.W, y: rng.random() * s.H, s: (rng.random() < 0.5 ? -1 : 1) * (170 + rng.random() * 90) * R,
+          eddies.push({ x: rng.random() * s.W, y: rng.random() * s.H, s: rng.sign() * (170 + rng.random() * 90) * R,
             k: (100 + rng.random() * 90) * R });
         }
         eddies.length = ne;
@@ -154,9 +153,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
 /** A spark heading up its sprite: a hot head at (16, 16) with a halo and a tail tapering down
  * behind it, drawn at a head radius of 3. */
 function spark(color: string): HTMLCanvasElement {
-  const c = document.createElement('canvas');
-  c.width = 32; c.height = 64;
-  const g = c.getContext('2d');
+  const [c, g] = offscreen(32, 64);
   if (!g) return c;
   const halo = g.createRadialGradient(16, 16, 0, 16, 16, 16);
   halo.addColorStop(0, 'rgba(0,0,0,.55)');
@@ -179,25 +176,5 @@ function spark(color: string): HTMLCanvasElement {
   g.globalCompositeOperation = 'source-in';
   g.fillStyle = color;
   g.fillRect(0, 0, 32, 64);
-  return c;
-}
-
-/** A round glow with a bright core, as a sprite. */
-function glow(color: string): HTMLCanvasElement {
-  const c = document.createElement('canvas');
-  c.width = c.height = 64;
-  const g = c.getContext('2d');
-  if (!g) return c;
-  g.fillStyle = color;
-  g.fillRect(0, 0, 64, 64);
-  // Alpha alone falls off, so any colour string works and the rim never darkens.
-  const grad = g.createRadialGradient(32, 32, 0, 32, 32, 32);
-  grad.addColorStop(0, 'rgba(0,0,0,1)');
-  grad.addColorStop(0.2, 'rgba(0,0,0,.7)');
-  grad.addColorStop(0.55, 'rgba(0,0,0,.18)');
-  grad.addColorStop(1, 'rgba(0,0,0,0)');
-  g.globalCompositeOperation = 'destination-in';
-  g.fillStyle = grad;
-  g.fillRect(0, 0, 64, 64);
   return c;
 }

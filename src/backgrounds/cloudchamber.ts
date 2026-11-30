@@ -1,11 +1,7 @@
-// Cloud chamber: particle tracks condense out of the vapour as thin trails, then sink a little
-// and slowly fade. Fast particles leave long straight tracks with now and then a tiny curl knocked off
-// them; slow ones curl into tightening spirals in the field; some tracks fork in two.
-// The seed picks the variant: a chamber of mixed tracks crossing every way; a small source in
-// one corner shooting short thick tracks all the same length, like a starburst; or showers
-// raining from the top edge, each track splitting into more as it falls.
+// Cloud chamber: particle tracks condense, sink and fade: straight, spiralling, forking. Layouts:
+// mixed tracks every way; a corner source's starburst of alpha tracks; showers from the top edge.
 
-import { stage, TAU, clamp } from './stage.js';
+import { stage, TAU, clamp, smoothstep } from './stage.js';
 
 export type Spawn = {at:number, make:(x:number, y:number, a:number) => Track};
 /** Points p as x, y pairs (n of them, STEP px apart), drawn up to head, which runs v points/s;
@@ -30,10 +26,8 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
     /** Is a point far enough outside to stop a track? */
     const out = (x: number, y: number) => x < -40 || y < -40 || x > s.W + 40 || y > s.H + 40;
 
-    /**
-     * Builds a track from x, y heading a. Each step it may turn by curl (rad/px, signed), which
-     * grows by tighten per px as the particle slows, and wobbles by scatter.
-     * @param len px */
+    /** Builds a track len px from x, y heading a, turning by curl (rad/px, signed), which grows by
+     * tighten per px as the particle slows, and wobbling by scatter. */
     function track(x: number, y: number, a: number, len: number, o: { curl?: number; tighten?: number; scatter?: number; w: number; c: number; v: number; life: number; }): Track {
       const max = Math.max(2, Math.ceil(len / STEP) + 1), p = new Float32Array(max * 2);
       let k = o.curl ?? 0, n = 0;
@@ -65,7 +59,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         v: 700, life: 6 + rng.random() * 2 });
       const knocks = rng.random() < 0.6 ? 1 + rng.int(2) : 0;
       for (let i = 0; i < knocks; i++) {
-        const sign = rng.random() < 0.5 ? -1 : 1;
+        const sign = rng.sign();
         t.kids.push({ at: 4 + rng.int(Math.max(1, t.n - 8)),
           make: (px, py, h) => curl(px, py, h + sign * (0.8 + rng.random() * 0.6), sign, m0 * (0.012 + rng.random() * 0.012)) });
       }
@@ -99,14 +93,14 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
           t.kids.push({ at: t.n - 1, make: (px, py, h) => shower(px, py, h + da, depth + 1) });
         }
       } else if (rng.random() < 0.5) {
-        const sign = rng.random() < 0.5 ? -1 : 1;
+        const sign = rng.sign();
         t.kids.push({ at: t.n - 1, make: (px, py, h) => curl(px, py, h + sign * 0.5, sign, m0 * 0.02) });
       }
       return t;
     }
 
     /** A point just outside the edge, and a heading into the page. */
-    function edge(): number[] {
+    function edge(): [number, number, number] {
       const side = rng.int(4), u = rng.random();
       const x = side === 0 ? -20 : side === 1 ? s.W + 20 : u * s.W;
       const y = side === 2 ? -20 : side === 3 ? s.H + 20 : u * s.H;
@@ -124,9 +118,9 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
           tracks.push(track(sx + Math.cos(a) * 6, sy + Math.sin(a) * 6, a, m0 * 0.3 * (0.94 + rng.random() * 0.1),
             { scatter: 0.004, w: 3, c: 2, v: 320, life: 5 + rng.random() * 2 }));
         } else if (u < 0.94) {
-          const sign = rng.random() < 0.5 ? -1 : 1;
+          const sign = rng.sign();
           tracks.push(curl(sx, sy, rng.random() * TAU, sign, m0 * (0.06 + rng.random() * 0.08)));
-        } else { const [x, y, a] = edge(); tracks.push(straight(x, y, a, diag)); }
+        } else tracks.push(straight(...edge(), diag));
         return;
       }
       if (layout === 2) {
@@ -139,9 +133,9 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         }
         return;
       }
-      if (u < 0.45) { const [x, y, a] = edge(); tracks.push(straight(x, y, a, diag)); }
+      if (u < 0.45) tracks.push(straight(...edge(), diag));
       else if (u < 0.8) {
-        const sign = rng.random() < 0.5 ? -1 : 1;
+        const sign = rng.sign();
         tracks.push(curl(rng.random() * s.W, rng.random() * s.H, rng.random() * TAU, sign, m0 * (0.05 + rng.random() * 0.1)));
       } else tracks.push(vee(s.W * (0.1 + rng.random() * 0.8), s.H * (0.1 + rng.random() * 0.8), rng.random() * TAU));
     }
@@ -179,7 +173,8 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
           for (let i = 0; i < 80; i++) advance(0.1);
         }
       },
-      step(dt) { advance(dt); },
+      step: advance,
+
       draw() {
         const { ctx } = s;
         ctx.lineCap = 'round';
@@ -187,7 +182,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
           const end = Math.floor(t.head);
           if (t.w === 0 || end < 2) continue;
           // Fades over its life once formed.
-          const u = clamp((t.age - t.n / t.v) / t.life, 0, 1), fade = 1 - u * u * (3 - 2 * u);
+          const u = clamp((t.age - t.n / t.v) / t.life, 0, 1), fade = 1 - smoothstep(u);
           if (fade <= 0) continue;
           ctx.beginPath();
           ctx.moveTo(t.p[0], t.p[1]);

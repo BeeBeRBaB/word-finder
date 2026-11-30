@@ -1,16 +1,10 @@
-// DNA: double helices turn slowly, base pairs as rungs in the look's colours. Now and then a fork
-// runs along one helix, unzipping it; each old strand keeps its half of every rung, new bases
-// pair up behind the fork and a new strand closes over them, so one helix becomes two.
-// The seed picks the variant: helices lying in rows across the page, copied one at a time; one
-// large helix on a slant between two faint small ones, copying itself over and over; or upright
-// helices sliding slowly up the page, any of them copying.
+// DNA: turning double helices; now and then a fork unzips one and it copies itself into two.
+// Layouts: helices in rows, copied in turn; one big slanted helix between two faint ones; upright ones sliding up.
 
-import { stage, TAU, clamp } from './stage.js';
+import { stage, TAU, clamp, smoothstep } from './stage.js';
 
-/** Axis origin x, y and angle a, length L (CSS px), radius r; ph, w its turn and turn rate; scroll
- * and sv how far and how fast its material has slid along the axis; seq its bases. mode is
- * 0 resting, 1 copying (fork at material position fork, moving fs px/s), 2 parted and fading,
- * 3 fading back in; wait counts down to the next copy; fade 0..1; dim its alpha scale. */
+/** Axis from x, y at angle a, L long (CSS px); scroll, sv its material's slide and speed. mode: 0 resting,
+ * 1 copying (fork at material position fork, fs px/s), 2 parted and fading, 3 fading back in. */
 export type Helix = {x:number, y:number, a:number, L:number, r:number, ph:number, w:number,
   scroll:number, sv:number, seq:Uint8Array, mode:number, fork:number, fs:number, wait:number,
   fade:number, dim:number, apart:number};
@@ -19,7 +13,7 @@ const TWIST = 2.4;     // angle between the two strands, which makes the major a
 const STEP = 5;        // px between strand samples
 const SEQ = 64;        // bases per helix before its sequence repeats
 
-const smooth = (u: number): number => u * u * (3 - 2 * u);
+const smooth = (u: number): number => smoothstep(u);
 
 export function start(host: HTMLElement, opts: import('./stage.js').StageOptions): () => void {
   return stage(host, opts, (s) => {
@@ -38,7 +32,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       const seq = new Uint8Array(SEQ);
       for (let i = 0; i < SEQ; i++) seq[i] = rng.int(4);
       return { x: 0, y: 0, a: 0, L: 0, r: 0, ph: rng.random() * TAU,
-        w: (rng.random() < 0.5 ? -1 : 1) * (0.3 + rng.random() * 0.25), scroll: rng.random() * 400,
+        w: rng.sign() * (0.3 + rng.random() * 0.25), scroll: rng.random() * 400,
         sv: 0, seq, mode: 0, fork: 0, fs: 0, wait: 3 + rng.random() * 8, fade: 1, dim: 1, apart: 0 };
     };
 

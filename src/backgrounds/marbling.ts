@@ -1,10 +1,7 @@
-// Marbling: drops of colour fall on a bath and spread, pushing the ink already there outward into
-// rings, then a comb or stylus drags it all into feathered, swirling patterns, as in paper
-// marbling (the drop and tine moves are Jaffer's exact, area-keeping maps). The seed picks the
-// variant: scattered stone drops combed one way and back into feathered chevrons; bullseyes of
-// concentric drops twisted into spirals; or rows of drops waved across and then down.
+// Marbling: drops spread on a bath and a comb or stylus drags them (Jaffer's area-keeping maps).
+// Layouts: stone drops combed into chevrons; bullseyes twisted into spirals; rows of drops waved.
 
-import { stage, TAU, clamp } from './stage.js';
+import { stage, TAU, clamp, smoothstep } from './stage.js';
 
 /** a drop's outline, x, y pairs in CSS px; colour c (nc: bare paper) */
 export type Poly = {c:number, p:number[]};
@@ -23,14 +20,13 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
     let polys: Poly[] = [];
     const queue: Move[] = [];
     let bg = -1, last = 0, prog = 0, lastW = 0, lastH = 0;
-    // The ink is laid opaque in order, so later drops cover earlier ones cleanly, and the
-    // canvas as a whole is see-through.
+    // Ink laid opaque in order, so later drops cover earlier ones; the canvas as a whole is see-through.
     s.cv.style.opacity = s.dark ? '0.3' : '0.34';
 
     /** A colour unlike the last drop's; bare paper is one of them. */
     const pick = (): number => (last = (last + 1 + rng.int(nc)) % (nc + 1));
 
-    const ease = (u: number): number => u * u * (3 - 2 * u);
+    const ease = (u: number): number => smoothstep(u);
 
     const rest = (dur: number): Move => ({ dur, run() {} });
 
@@ -55,49 +51,36 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       } };
     }
 
+    /** A move easing `amt` in over dur, f shifting every ink point i of p by its share d. */
+    const warp = (dur: number, amt: number, f: (p: number[], i: number, d: number) => void): Move => ({ dur, run(a, b) {
+      const d = amt * (ease(b) - ease(a));
+      for (const q of polys) for (let i = 0; i < q.p.length; i += 2) f(q.p, i, d);
+    } });
+
     /** A comb of tines S apart drawn along (mx, my), dragging ink z px near each tine. */
     function comb(mx: number, my: number, S: number, off: number, z: number, dur: number): Move {
       const lam = S * 0.35;
-      return { dur, run(a, b) {
-        const dz = z * (ease(b) - ease(a));
-        for (const q of polys) {
-          const p = q.p;
-          for (let i = 0; i < p.length; i += 2) {
-            const d = p[i + 1] * mx - p[i] * my - off, m = ((d % S) + S) % S;
-            const g = dz * lam / (Math.min(m, S - m) + lam);
-            p[i] += g * mx; p[i + 1] += g * my;
-          }
-        }
-      } };
+      return warp(dur, z, (p, i, dz) => {
+        const d = p[i + 1] * mx - p[i] * my - off, m = ((d % S) + S) % S;
+        const g = dz * lam / (Math.min(m, S - m) + lam);
+        p[i] += g * mx; p[i + 1] += g * my;
+      });
     }
 
     /** A wavy stylus: ink moves along (mx, my) by a sine of its place across. */
-    function wave(mx: number, my: number, A: number, L: number, ph: number, dur: number): Move {
-      return { dur, run(a, b) {
-        const dA = A * (ease(b) - ease(a));
-        for (const q of polys) {
-          const p = q.p;
-          for (let i = 0; i < p.length; i += 2) {
-            const g = dA * Math.sin(TAU * (p[i + 1] * mx - p[i] * my) / L + ph);
-            p[i] += g * mx; p[i + 1] += g * my;
-          }
-        }
-      } };
-    }
+    const wave = (mx: number, my: number, A: number, L: number, ph: number, dur: number): Move => warp(dur, A, (p, i, dA) => {
+      const g = dA * Math.sin(TAU * (p[i + 1] * mx - p[i] * my) / L + ph);
+      p[i] += g * mx; p[i + 1] += g * my;
+    });
 
     /** A stylus turned at x, y: ink turns by up to ang, less with distance. */
     function swirl(x: number, y: number, ang: number, lam: number, dur: number): Move {
-      return { dur, run(a, b) {
-        const da = ang * (ease(b) - ease(a)), l2 = lam * lam;
-        for (const q of polys) {
-          const p = q.p;
-          for (let i = 0; i < p.length; i += 2) {
-            const dx = p[i] - x, dy = p[i + 1] - y, t = da * l2 / (dx * dx + dy * dy + l2);
-            const c = Math.cos(t), sn = Math.sin(t);
-            p[i] = x + dx * c - dy * sn; p[i + 1] = y + dx * sn + dy * c;
-          }
-        }
-      } };
+      const l2 = lam * lam;
+      return warp(dur, ang, (p, i, da) => {
+        const dx = p[i] - x, dy = p[i + 1] - y, t = da * l2 / (dx * dx + dy * dy + l2);
+        const c = Math.cos(t), sn = Math.sin(t);
+        p[i] = x + dx * c - dy * sn; p[i + 1] = y + dx * sn + dy * c;
+      });
     }
 
     /** Queues the variant's next round of drops and combing. */
@@ -116,7 +99,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         const x = s.W * (0.12 + rng.random() * 0.76), y = s.H * (0.12 + rng.random() * 0.76);
         const k = 6 + rng.int(4);
         for (let i = 0; i < k; i++) queue.push(drop(x, y, m0 * (0.06 + rng.random() * 0.05), 1.1), rest(0.15));
-        queue.push(rest(0.8), swirl(x, y, (rng.random() < 0.5 ? -1 : 1) * (2.2 + rng.random() * 1.5), m0 * 0.22, 8), rest(2));
+        queue.push(rest(0.8), swirl(x, y, rng.sign() * (2.2 + rng.random() * 1.5), m0 * 0.22, 8), rest(2));
       } else {
         const rows = 2 + rng.int(2);
         for (let r = 0; r < rows; r++) {

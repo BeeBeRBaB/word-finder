@@ -1,11 +1,7 @@
-// Weather map: a synoptic chart. Isobars ring the highs and lows (marked H and L with their
-// pressure) as they drift east, wind arrows turn to blow round them, and fronts sweep across with
-// their marks: triangles for cold, half-circles for warm, both for occluded. The seed picks the
-// variant: one deep low whose warm and cold fronts swing round it as it occludes, crossing the
-// host; a parade of long fronts of every kind sweeping across one after another; or a chart of
-// wind barbs on a station grid, feathers growing as the wind strengthens, a cold front trailing.
+// Weather map: isobars round drifting highs and lows, wind arrows and marked fronts. Layouts: one
+// deep low occluding as its fronts swing round; a parade of long fronts; wind barbs on a station grid.
 
-import { stage, clamp, TAU } from './stage.js';
+import { stage, clamp, TAU, byArea } from './stage.js';
 
 export type Centre = {x:number, y:number, a:number, sg:number, vx:number, vy:number, ph:number};
 export type Band = {x0:number, k:number, amp:number, ph:number, tilt:number, type:number};
@@ -50,43 +46,36 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       field = new Float32Array(nx * ny);
     }
 
-    /** The fronting low: centre 0, kept for the fronts. */
-    const low = (): Centre => centres[0];
-
     /** Respawns a centre that has drifted off the east edge back in from the west. */
     function wrap(c: Centre, k: number) {
       const pad = c.sg * 2.2;
       if (c.x - pad > s.W) {
-        const fresh = centre(-pad, s.H * (0.2 + rng.random() * 0.6), k === 0 ? true : rng.random() < 0.5);
-        Object.assign(c, fresh);
+        Object.assign(c, centre(-pad, s.H * (0.2 + rng.random() * 0.6), k === 0 ? true : rng.random() < 0.5));
         if (k === 0) occl = 0;
       }
       if (c.y < -c.sg) c.vy = Math.abs(c.vy); else if (c.y > s.H + c.sg) c.vy = -Math.abs(c.vy);
     }
 
     /** Quadratic curve samples. */
-    function quad(a: number[], b: number[], c: number[], out: number[][]) {
-      for (let k = out.length ? 1 : 0; k <= 24; k++) {
+    function quad(a: number[], b: number[], c: number[]) {
+      const out: number[][] = [];
+      for (let k = 0; k <= 24; k++) {
         const u = k / 24, w = 1 - u;
         out.push([w * w * a[0] + 2 * w * u * b[0] + u * u * c[0], w * w * a[1] + 2 * w * u * b[1] + u * u * c[1]]);
       }
       return out;
     }
 
-    /**
-     * Strokes a front and its marks on its forward side: type 0 cold, 1 warm, 2 occluded, 3 stationary.
-     * @param fade 0..1
-     */
+    /** Strokes a front and its marks on its forward side: type 0 cold, 1 warm, 2 occluded, 3 stationary. */
     function front(pts: number[][], type: number, fade: number) {
       const { ctx } = s;
       if (pts.length < 2 || fade <= 0) return;
       const acc: number[] = [0];
       for (let k = 1; k < pts.length; k++) acc.push(acc[k - 1] + Math.hypot(pts[k][0] - pts[k - 1][0], pts[k][1] - pts[k - 1][1]));
       const len = acc[acc.length - 1];
-      const lineCol = type === 0 ? COLD : type === 1 ? WARM : type === 2 ? OCC : COLD;
       ctx.lineWidth = clamp(mn * 0.005, 2, 3.2);
       ctx.globalAlpha = (s.dark ? 0.55 : 0.6) * fade;
-      ctx.strokeStyle = lineCol;
+      ctx.strokeStyle = [COLD, WARM, OCC, COLD][type];
       ctx.beginPath();
       pts.forEach((p, k) => (k ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])));
       ctx.stroke();
@@ -128,7 +117,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
 
     /** The low's fronts: occluded from the centre to the triple point, warm and cold from there. */
     function lowFronts() {
-      const c = low();
+      const c = centres[0];
       const rot = 0.12 * Math.sin(s.t * 0.04 + c.ph);
       const sc = S * (0.8 + 0.2 * clamp(c.a / -24, 0, 1));
       const co = Math.cos(rot) * sc, si = Math.sin(rot) * sc;
@@ -136,21 +125,19 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       const o = 0.12 + occl * 0.45;
       const T = [o * 0.55, o * 0.5];
       const fade = clamp((c.x + c.sg * 2) / (c.sg * 1.5), 0, 1);
-      if (o > 0.14) front(quad(P(0, 0), P(T[0] * 0.3, T[1] * 0.8), P(T[0], T[1]), []), 2, fade);
-      front(quad(P(T[0], T[1]), P(T[0] + 0.5, T[1] - 0.06 + o * 0.2), P(T[0] + 0.95, T[1] + 0.32), []), 1, fade);
-      front(quad(P(T[0], T[1]), P(T[0] + 0.42 - o * 0.2, T[1] + 0.55), P(T[0] - 0.3, T[1] + 1.15), []), 0, fade);
+      if (o > 0.14) front(quad(P(0, 0), P(T[0] * 0.3, T[1] * 0.8), P(T[0], T[1])), 2, fade);
+      front(quad(P(T[0], T[1]), P(T[0] + 0.5, T[1] - 0.06 + o * 0.2), P(T[0] + 0.95, T[1] + 0.32)), 1, fade);
+      front(quad(P(T[0], T[1]), P(T[0] + 0.42 - o * 0.2, T[1] + 0.55), P(T[0] - 0.3, T[1] + 1.15)), 0, fade);
     }
 
     /** Isobars by marching squares over the coarse field, every 4 hPa. */
     function isobars() {
       const { ctx } = s;
       let lo = Infinity, hi = -Infinity;
-      for (let j = 0; j < ny; j++) {
-        for (let i = 0; i < nx; i++) {
-          const v = press((i - 0.5) * cell, (j - 0.5) * cell);
-          field[j * nx + i] = v;
-          if (v < lo) lo = v; if (v > hi) hi = v;
-        }
+      for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
+        const v = press((i - 0.5) * cell, (j - 0.5) * cell);
+        field[j * nx + i] = v;
+        if (v < lo) lo = v; if (v > hi) hi = v;
       }
       ctx.lineWidth = 1.2;
       ctx.strokeStyle = s.ink;
@@ -190,10 +177,8 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
     function wind(x: number, y: number, out: number[]): number {
       const e = 6;
       const gx = (press(x + e, y) - press(x - e, y)) / (2 * e), gy = (press(x, y + e) - press(x, y - e)) / (2 * e);
-      let wx = gy - 0.35 * gx, wy = -gx - 0.35 * gy;
-      const m = Math.hypot(wx, wy) || 1e-6;
-      wx /= m; wy /= m;
-      out[0] = wx; out[1] = wy;
+      const wx = gy - 0.35 * gx, wy = -gx - 0.35 * gy, m = Math.hypot(wx, wy) || 1e-6;
+      out[0] = wx / m; out[1] = wy / m;
       return clamp(m * mn / 60, 0.15, 1);
     }
 
@@ -309,13 +294,10 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         size();
         if (first) {
           laid = true;
-          centres = [];
           // Centre 0 is the fronting low (in variants 0 and 2).
-          centres.push(centre(s.W * (s.layout === 1 ? 0.3 : 0.2), s.H * (0.22 + rng.random() * 0.2), true));
-          const nc = clamp(Math.round(s.W * s.H / 260000), 3, 6);
-          for (let k = 1; k < nc; k++) {
-            centres.push(centre(s.W * (k / nc + (rng.random() - 0.5) * 0.2), s.H * (0.2 + rng.random() * 0.6), k % 2 === 0));
-          }
+          centres = [centre(s.W * (s.layout === 1 ? 0.3 : 0.2), s.H * (0.22 + rng.random() * 0.2), true)];
+          const nc = byArea(s, 260000, 3, 6);
+          for (let k = 1; k < nc; k++) centres.push(centre(s.W * (k / nc + (rng.random() - 0.5) * 0.2), s.H * (0.2 + rng.random() * 0.6), k % 2 === 0));
           occl = s.layout === 1 ? 0 : 0.3 + rng.random() * 0.4;
           if (s.layout === 1) {
             const nb = clamp(Math.round(s.W / 420), 2, 5);
@@ -331,10 +313,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         }
       },
       step(dt) {
-        centres.forEach((c, k) => {
-          c.x += c.vx * dt; c.y += c.vy * dt;
-          wrap(c, k);
-        });
+        centres.forEach((c, k) => { c.x += c.vx * dt; c.y += c.vy * dt; wrap(c, k); });
         // The fronting low occludes as it goes, its fronts swinging round it.
         occl = Math.min(1, occl + dt / 140);
         for (const b of bands) b.x0 += drift * 2.2 * dt;

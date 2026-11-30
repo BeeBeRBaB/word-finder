@@ -1,10 +1,7 @@
-// Sudoku: a puzzle's givens fade in, small pencil marks list every digit each empty cell could
-// take, then digits are written in one by one, the surest cell first, crossing out the marks
-// they rule out in their row, column and box; once full it holds, clears in a wave and a new
-// one is dealt. The seed picks the variant: one big grid; several smaller ones, each on its own
-// clock; or one killer sudoku, its dashed cages each with their sum.
+// Sudoku: a puzzle is pencil-marked, solved surest cell first crossing marks out, then cleared.
+// Layouts: one big grid; several smaller ones on their own clocks; one killer sudoku with cages.
 
-import { roundRect } from './shapes.js';
+import { roundRect, offscreen } from './paint.js';
 import { stage, clamp } from './stage.js';
 
 const MARK = 0.06;   // s between cells being pencilled in
@@ -79,12 +76,12 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
     }
 
     function grid(killer: boolean): Grid {
+      const [cv, lg] = offscreen(1);
       const g: Grid = { x: 0, y: 0, cs: 0, killer, sol: new Int8Array(81), val: new Int8Array(81), given: new Uint8Array(81),
         show: new Uint8Array(81), marks: new Uint16Array(81), inM: new Uint16Array(81), outM: new Uint16Array(81),
         kind: new Uint8Array(81), t0: new Float32Array(81), dur: new Float32Array(81), active: [],
         cage: new Int16Array(81), sums: new Int16Array(81), phase: 0, pt: 0, next: 0, order: [], clock: 0,
-        cv: document.createElement('canvas'), lg: (null as any) };
-      g.lg = (g.cv.getContext('2d') as CanvasRenderingContext2D);
+        cv, lg: lg as CanvasRenderingContext2D };
       deal(g);
       return g;
     }
@@ -182,8 +179,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       g.lg.clearRect(x + 1.5, y + 1.5, g.cs - 3, g.cs - 3);
     }
 
-    /**
-     * Paints cell i as it is now: into the layer once settled, else each frame. */
+    /** Paints cell i as it is now: into the layer once settled, else each frame. */
     function paintCell(ctx: CanvasRenderingContext2D, g: Grid, i: number, settled: boolean = false) {
       if (settled && !live) return;
       if (!g.show[i]) return;

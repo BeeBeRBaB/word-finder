@@ -61,9 +61,7 @@ test('resolveTarget draws a category at random when neither is given', () => {
   assert.ok(CATS.some(c => c.id === r.category), `got ${r.category}`);
 });
 
-// The asymmetry is not decoration. If pinning consumed a draw, the same ?seed=
-// would deal a different grid with and without the parameter, and the determinism
-// the e2e suite rests on would quietly stop holding.
+// Pinning must not consume a draw, or one ?seed= would deal different grids with and without it.
 test('an explicit ?subject= does not consume rng', () => {
   const a = makeRng(5), b = makeRng(5);
   resolveTarget('?subject=food/candy', CATS, a);
@@ -95,4 +93,9 @@ test('the retired ?topic= parameter is ignored, not honoured', () => {
     resolveTarget('?topic=0', CATS, makeRng(1)),
     resolveTarget('', CATS, makeRng(1)),
   );
+});
+
+test('sign is -1 or 1 from one draw, below a half -1', () => {
+  const a = makeRng(9), b = makeRng(9);
+  for (let i = 0; i < 200; i++) assert.equal(a.sign(), b.random() < 0.5 ? -1 : 1);
 });

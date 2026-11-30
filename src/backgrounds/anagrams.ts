@@ -1,11 +1,8 @@
-// Anagrams: letter tiles spell a word, slide out of order, and slide back as another word of the
-// same letters (LISTEN, SILENT, TINSEL), a bar underlining each real word; after a few, the set
-// fades and a new one appears. The seed picks the variant: racks of words down the host whose
-// tiles hop past each other in their row, loose piles that gather into a word and fall apart, or
-// letter wheels whose tiles turn round a ring and then leap in to cross it as a word.
+// Anagrams: letter tiles respell a word as another (LISTEN, SILENT), underlined when real. Layouts:
+// racks whose tiles hop past each other; loose piles that gather into a word; letter wheels.
 
-import { stage, TAU, clamp, mix } from './stage.js';
-import { roundRect } from './shapes.js';
+import { stage, TAU, clamp, mix, smoothstep } from './stage.js';
+import { roundRect, offscreen } from './paint.js';
 
 /** k 0 a row slot, 1 its scatter spot, 2 a ring slot */
 export type Place = {k:number, slot:number};
@@ -28,8 +25,6 @@ const HOLD = 2.4;   // a word stays this long
 const MIXED = 1.5;  // and the mixed-up tiles this long
 const FADE = 1.3;   // a set fades out, and the next in, over this long
 
-const ease = (u: number): number => u * u * (3 - 2 * u);
-
 export function start(host: HTMLElement, opts: import('./stage.js').StageOptions): () => void {
   return stage(host, opts, (s) => {
     const { rng, layout } = s;
@@ -38,7 +33,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
     let groups: Group[] = [];
     const atlases: Map<number,HTMLCanvasElement> = new Map();
     s.onDpr = () => atlases.clear();
-    // The letters are cached as images, so paint them again once the app's font has arrived.
+    // Repaint the cached letters once the app's font arrives.
     document.fonts?.load("700 20px 'Space Grotesk'").then(() => {
       if (s.cv.isConnected) { atlases.clear(); s.paint(); }
     }, () => {});
@@ -48,9 +43,8 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
     function atlas(c: number): HTMLCanvasElement {
       let cv = atlases.get(c);
       if (cv) return cv;
-      cv = document.createElement('canvas');
-      cv.width = P * 26; cv.height = P;
-      const g = cv.getContext('2d');
+      let g;
+      [cv, g] = offscreen(P * 26, P);
       if (g) {
         const col = s.colors[c], m = P * 0.06, w = P - 2 * m;
         g.font = `700 ${Math.round(P * 0.5)}px 'Space Grotesk',system-ui,sans-serif`;
@@ -175,13 +169,13 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
           const jy = layout === 0 ? 0 : (rng.random() - 0.5) * Math.max(0, gh - ch) * 0.8;
           const old = groups[out.length];
           const g: Group = old ?? { cx: 0, cy: 0, fam: [], wi: 0, shown: 0, tiles: [], c: 0, stage: 0, wait: 0,
-            dur: 1.1 + rng.random() * 0.4, lit: 0, spin: (rng.random() < 0.5 ? -1 : 1) * (0.2 + rng.random() * 0.12), clock: 0 };
+            dur: 1.1 + rng.random() * 0.4, lit: 0, spin: rng.sign() * (0.2 + rng.random() * 0.12), clock: 0 };
           g.cx = gw * (i + 0.5) + jx; g.cy = gh * (j + 0.5) + jy;
           if (!old) {
             newSet(g);
             g.wait = 0.3 + rng.random() * 2;
             out.push(g);
-            // Warm up so each starts at its own point of the cycle, some mid-move.
+            // Warm up so each starts at its own point of the cycle.
             for (let k = rng.int(60); k > 0; k--) tick(g, 0.1);
           } else out.push(g);
         }
@@ -206,7 +200,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
             ctx.globalAlpha = a * 0.22; ctx.strokeStyle = col; ctx.lineWidth = Math.max(1.5, T * 0.05); ctx.stroke();
           }
           if (g.lit > 0) {
-            const w = n * T * 1.12 * ease(g.lit);
+            const w = n * T * 1.12 * smoothstep(g.lit);
             ctx.globalAlpha = a * 0.55; ctx.fillStyle = col;
             ctx.beginPath(); roundRect(ctx, g.cx - w / 2, g.cy + T * 0.66, w, Math.max(2, T * 0.08), T * 0.04); ctx.fill();
           }
@@ -214,7 +208,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
           const sheet = atlas(g.c % nc);
           for (const t of g.tiles) {
             at(g, t, t.from, pos); at(g, t, t.to, pos2);
-            const u = ease(t.u), b = Math.sin(Math.PI * t.u);
+            const u = smoothstep(t.u), b = Math.sin(Math.PI * t.u);
             const x = mix(pos[0], pos2[0], u), y = mix(pos[1], pos2[1], u) + t.lift * b, r = mix(pos[2], pos2[2], u);
             const co = Math.cos(r) * dpr, si = Math.sin(r) * dpr;
             ctx.setTransform(co, si, -si, co, x * dpr, y * dpr);

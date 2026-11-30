@@ -1,10 +1,6 @@
 #!/usr/bin/env node
-// Retakes the README screenshots in docs/screenshots/ from the live site, each in a fresh
-// context with the service worker blocked, so they show the deployed build and not a cache.
-//
-// Usage: npx tsx tools/readme-shots.mjs [base-url]   (default: the GitHub Pages site)
-//        npx tsx tools/readme-shots.mjs local        this tree's Vite build, served locally
-//        OUT=<dir> writes there instead of docs/screenshots/
+// Retakes docs/screenshots/ from the live site with the service worker blocked, so they show the deployed build.
+// npx tsx tools/readme-shots.mjs [base-url | local]   (OUT=<dir> to write elsewhere)
 
 import { chromium } from '@playwright/test';
 import { mkdirSync } from 'node:fs';
@@ -16,8 +12,7 @@ const BASE = (local?.url ?? process.argv[2] ?? 'https://beeberbab.github.io/word
 const OUT = process.env.OUT ? new URL(`file://${process.env.OUT.replace(/\/?$/, '/')}`) : new URL('../docs/screenshots/', import.meta.url);
 mkdirSync(OUT, { recursive: true });
 
-/** @typedef {{file:string, w:number, h:number, theme:string, look:string, subject:string,
- *   found:number, open?:'theme'|'bg'}} Shot */
+/** @typedef {{file:string, w:number, h:number, theme:string, look:string, subject:string, found:number, open?:'theme'|'bg'}} Shot */
 /** @type {Shot[]} */
 const SHOTS = [
   { file: 'laptop.jpg', w: 1440, h: 900, theme: 'phosphor', look: 'dark', subject: 'space/rockets', found: 5 },

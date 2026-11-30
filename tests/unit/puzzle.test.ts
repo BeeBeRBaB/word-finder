@@ -9,9 +9,7 @@ const FULL_MIX = [
   { min: 9, max: 12, take: 4 },
 ];
 
-/** A synthetic pool with plenty in every bucket. Deliberately not real content:
- * this module must not know what a subject is, and a test that reached for one
- * would quietly reintroduce that coupling. */
+/** A synthetic pool with plenty in every bucket; not real content, so puzzle.ts stays catalog-free. */
 const POOL = [
   'ANT', 'BEE', 'COW', 'DOE', 'ELK', 'FOX', 'GNU', 'HEN',
   'CROW', 'DEER', 'FROG', 'GOAT', 'IBIS', 'LARK', 'MOLE', 'NEWT',
@@ -90,18 +88,13 @@ test('buildPuzzle places every word it lists, at both presets', () => {
   }
 });
 
-// The old buildPuzzle dropped a word that would not place after 400 attempts, so a
-// board could quietly come up one word short and nothing said so. `words` is now
-// exactly as long as `count` or buildPuzzle throws.
+// `words` is exactly `count` long, or buildPuzzle throws.
 test('buildPuzzle never silently returns a short board', () => {
   for (let seed = 1; seed <= 60; seed++) assert.equal(build(seed).words.length, 12);
 });
 
-// Outside the content contract, where the strict rules cannot hold. On a 4x4 board no two
-// three-letter words on one diagonal line can keep a cell apart, yet a strict layout of eight
-// words needs both directions of every line; with no spares to swap in, only the relaxed
-// layout, which lets words touch, can deal. It may still find no spot for a word: then it
-// throws, and never deals a board short.
+// Outside the content contract: a 4x4 board cannot hold eight strict-laid words and has no spares,
+// so only the relaxed layout can deal; if even it fails, buildPuzzle throws.
 test('a pool no strict layout can hold is dealt in full by the relaxed one, or throws', () => {
   const tight = ['AAA', 'AAB', 'ABA', 'ABB', 'BAA', 'BAB', 'BBA', 'BBB'];
   const mix = [{ min: 3, max: 3, take: 8 }];
@@ -124,10 +117,8 @@ test('a pool no strict layout can hold is dealt in full by the relaxed one, or t
   assert.throws(() => buildPuzzle({ name: 'Apart', pool: apart, rng: makeRng(1), size: 4, count: 8, mix }), /could not place/);
 });
 
-// Pinned: a level is dealt by its seed on every device and every build, so a change to how a
-// board is laid out re-deals levels in progress and drops their finds. Two pools as subjects held
-// them when levels shipped, frozen here, reach the swap layouts on the two seeds named first:
-// copying the words for each layout, or one swap limit for both modes, re-deals them.
+// Pinned: a level deals by its seed on every device and build. Two frozen pools reach the swap
+// layouts on the first two seeds; a layout change re-deals levels in progress.
 test('the board a seed deals is pinned, swap layouts included', () => {
   const pools = [
     'JAM,SAX,GIG,HORN,SCAT,RIFF,COOL,CLUB,BEAT,JIVE,SWAY,SOLO,SWING,BLUES,COMBO,TEMPO,BEBOP,VENUE,CHORD,GROOVE,RHYTHM,MELODY,LOUNGE,BALLAD,FUSION,IMPROV,TRUMPET,QUINTET,QUARTET,HARMONY,SESSION,WALKING,SOLOIST,OFFBEAT,STANDARD,CLARINET,DOWNBEAT,TROMBONE,BACKBEAT,RESONANT,MODULATE,IMPROVISE,CHROMATIC,DISSONANT,DIMINISHED,SAXOPHONE,VIBRAPHONE,SYNCOPATE,MODULATION,NIGHTCLUB',
@@ -223,10 +214,7 @@ test('cap title-cases a word', () => {
   assert.equal(cap('SUNSHINE'), 'Sunshine');
 });
 
-// A word's letters also read where the word is NOT: inside a longer word, or by chance in
-// the filler. Matching on letters alone marked it found at the wrong place, after which
-// its real placement flashed as a miss. 581 of 600 subjects contain a word inside another
-// of their own words, and 30% of dealt puzzles contain at least one such run.
+// A word's letters can also read inside a longer word or in the filler; only its placement counts.
 
 test('a word is not matched at a run that is not its placement', () => {
   // HARDWOOD across the top row; WOOD placed on its own, five rows down.
@@ -289,9 +277,8 @@ test('every placement in a real puzzle matches at its own run and nowhere else',
   }
 });
 
-// The shuffle bag reaches puzzle.ts as a plain Set, so the preference is testable with no
-// storage and puzzle.ts stays pure. Ordering rather than filtering is what keeps the
-// bucket contract intact: a bag that cannot fill a bucket must not produce a short board.
+// The bag arrives as a plain Set, so puzzle.ts stays pure. Ordering, not filtering, so a small bag
+// never yields a short board.
 
 const BAG_POOL = [
   'AAA', 'BBB', 'CCC', 'DDD', 'EEEE', 'FFFF', 'GGGG', 'HHHH',
@@ -346,9 +333,8 @@ test('buildPuzzle threads undrawn through to the draw', () => {
   for (const w of p.words) assert.ok(undrawn.has(w), `${w} should have come from the bag`);
 });
 
-// Words used to pile into whichever directions still had room: on the average full board
-// 4.5 of the 12 shared one direction and only 5 of the 8 were used. Placement now tries
-// the least-used directions first. Sampled across real subjects at both presets.
+// Least-used directions first, so a board spreads its words across all eight. Sampled across real
+// subjects at both presets.
 test('a board mixes all eight directions rather than repeating a few', async () => {
   const { PRESETS } = await import('../../src/layout.js');
   const { WORDS } = await import('../../src/subjects/nature.js');
@@ -367,9 +353,7 @@ test('a board mixes all eight directions rather than repeating a few', async () 
   }
 });
 
-// Words on the same line (a direction or its reverse) used to lie side by side: every
-// sampled full board had at least one such pair, ~5 on average. They may now never touch,
-// not even diagonally. Checked independently of the halo the generator uses.
+// Words on the same line never touch, even diagonally. Checked independently of the generator's halo.
 test('no two words on the same line touch, at either preset', async () => {
   const { PRESETS } = await import('../../src/layout.js');
   const pools: [string, string[]][] = [];

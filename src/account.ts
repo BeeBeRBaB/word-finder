@@ -1,6 +1,5 @@
-// The levels screens outside the board: the Levels dialog (the account and its level), the sign-in
-// form and a level's score card. Each renders into a host main.ts gives it, and talks to the
-// account only through levelplay.ts; how dialogs and pages open is main.ts's.
+// The levels screens outside the board: the Levels dialog side, the sign-in form and the score card.
+// Each renders into a host main.ts gives it and reaches the account only through levelplay.ts.
 import { playBreakdown, make, grouped } from './scorecard.js';
 import { codeOf } from './levelplay.js';
 import { DIFFICULTY_NAMES } from './scoring.js';
@@ -37,13 +36,8 @@ function key(doc: Document, label: string, act: string, go: boolean): HTMLButton
 const PITCH = 'Numbered puzzles that get harder as you go. Your level and points follow you to any device.';
 const SIGN_OUT_WARNING = "Your latest progress isn't saved online yet. Signing out here loses it.";
 
-/** Render the Levels side of the dialog into `host`, the account's profile and its level. Signed
- * out: a pitch and Sign in. Signed in: the username and its points and saving, with Sign out (which
- * asks once more while progress is not saved online), over the level to play. Returns what the
- * dialog's Start says, and whether there is a level to start; where there is none, the side's own
- * button (Sign in, Try again) is the accent key instead.
- * @param on
- *   difficulty: the setting, for a level not yet started; a started level keeps its own. */
+/** Render the Levels side into `host`: signed out, a pitch and Sign in; signed in, the profile and the level.
+ * Returns Start's label and whether a level is ready; `on.difficulty` applies to a level not yet started. */
 export function renderLevels(host: HTMLElement, play: LevelsPlay, on: { difficulty: Difficulty; onSignIn: () => void; onRetry: () => void; onSignOut: () => void; }): { ready: boolean; start: string; } {
   const doc = host.ownerDocument;
   const s = play.status();
@@ -193,10 +187,8 @@ export function renderSignIn(host: HTMLElement, play: AccountPlay, on: { onDone:
   });
 }
 
-/** Make the win card a level's score card: "Level N complete" over the breakdown, played a line
- * at a time, and the account's new total. `card[data-level]` lets the stylesheet hide the plain
- * card's message and buttons. Cancel the playback it returns before the card is cleared or shown
- * again: taking the card down does not stop it. @param title its heading */
+/** Make the win card a level's score card (`card[data-level]` hides the plain card's parts). Cancel the
+ * returned playback before the card is cleared or reshown: taking the card down does not stop it. */
 export function showLevelWin(card: HTMLElement, title: HTMLElement, level: number, f: Finish, opts: LevelWinOptions): Playback {
   clearLevelWin(card, title);
   const doc = card.ownerDocument;

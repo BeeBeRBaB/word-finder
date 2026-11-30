@@ -1,6 +1,5 @@
-// Deal checks for src/levels.ts: no back-to-back category for 1-30 categories, spread of first
-// categories, seed avalanche, and how huge or odd levels behave (the last lines are informational).
-//   npx tsx tools/levels-review/levels-deal.mjs
+// Deal checks for src/levels.ts: no back-to-back category, first-category spread, seed avalanche, odd levels
+// (last lines informational).   npx tsx tools/levels-review/levels-deal.mjs
 import * as L from '../../src/levels.js';
 import { CATEGORIES } from '../../src/catalog.js';
 const IDS = CATEGORIES.map(c => c.id);

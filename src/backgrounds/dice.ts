@@ -1,11 +1,8 @@
-// Dice: dice are thrown onto the table, tumble across it turning over in 3D, bounce off its
-// rails and each other, and settle showing their pips; after a moment they are cleared and thrown
-// again. The seed picks the variant: five large dice on one table, swept off by a stick; small
-// dice over the whole page in several throws, each picked up (rising and fading) on its own
-// clock; or long lanes like a craps table, a pair thrown down each and raked back.
+// Dice: thrown dice tumble in 3D, bounce, settle and are cleared. Layouts: five large dice on one
+// table, swept off by a stick; small throws over the whole page, picked up; craps lanes, raked.
 
-import { roundRect } from './shapes.js';
-import { stage, clamp } from './stage.js';
+import { offscreen, roundRect } from './paint.js';
+import { stage, clamp, byArea } from './stage.js';
 
 // Pips on a face, in its square from -1 to 1, for 1..6.
 const PIPS = [[], [[0, 0]], [[-1, -1], [1, 1]], [[-1, -1], [0, 0], [1, 1]],
@@ -29,7 +26,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
     const { rng } = s;
     const nc = s.colors.length;
     const L = s.layout;
-    const cache = document.createElement('canvas');
+    const [cache, g] = offscreen(300, 150);
     let tables: Table[] = [];
     let key = '';
 
@@ -167,7 +164,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         }
       }
       const done = L === 1 ? tb.t > 1 : (tb.rake - (tb.from > 0 ? tb.x1 : tb.x0)) * tb.from > tb.h * 6;
-      if (done) { tb.phase = 0; tb.t = 0; tb.dice = []; if (L === 1) tb.from = rng.random() < 0.5 ? -1 : 1; }
+      if (done) { tb.phase = 0; tb.t = 0; tb.dice = []; if (L === 1) tb.from = rng.sign(); }
     }
 
     function build() {
@@ -178,7 +175,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         tables.push(table(mx, my, s.W - mx, s.H - my, 5, clamp(m * 0.045, 14, 40), false));
       } else if (L === 1) {
         const h = clamp(m * 0.03, 11, 26);
-        let n = clamp(Math.round(s.W * s.H / 34000), 9, 30);
+        let n = byArea(s, 34000, 9, 30);
         while (n > 0) {
           const k = Math.min(n, 3 + rng.int(3));
           tables.push(table(0, 0, s.W, s.H, k, h, true));
@@ -195,7 +192,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       }
       // Under way: each table somewhere in its round.
       tables.forEach((tb, i) => {
-        tb.from = L === 2 ? 1 : (L === 0 ? (rng.random() < 0.5 ? -1 : 1) : (i % 2 ? 1 : -1));
+        tb.from = L === 2 ? 1 : (L === 0 ? rng.sign() : (i % 2 ? 1 : -1));
         hurl(tb);
         const t = i === 0 ? 3 + rng.random() * 2 : rng.random() * 7;
         for (let k = 0; k < t * 30; k++) { tick(tb, 1 / 30); knock(tb.dice); }
@@ -209,7 +206,6 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
 
     function render() {
       cache.width = Math.round(s.W * s.dpr); cache.height = Math.round(s.H * s.dpr);
-      const g = cache.getContext('2d');
       if (!g) return;
       g.setTransform(s.dpr, 0, 0, s.dpr, 0, 0);
       for (const tb of tables) {
@@ -258,8 +254,9 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
     return {
       lay() {
         const k = `${s.W}x${s.H}`;
-        if (k !== key) { key = k; build(); render(); }
-        else render();
+        if (k !== key) { key = k; build(); }
+        render();
+
       },
       step(dt) {
         for (const tb of tables) tick(tb, dt);

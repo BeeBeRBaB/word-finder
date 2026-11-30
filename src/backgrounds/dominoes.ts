@@ -1,12 +1,8 @@
-// Dominoes: lines of dominoes topple in a chain, each knocked by the one before and coming to
-// rest leaning on the next, the last lying flat; after a pause they stand back up in a wave from
-// the start. The seed picks the variant: rows seen side on, each on its own clock, falling one
-// way and then the other; one long chain seen from above, snaking across the page, the falling
-// front chased by the rising one so pips appear and vanish; or side-on rows that grow, each
-// domino a little bigger than the one before, from a small end that swaps row to row.
+// Dominoes: chains topple, rest, then stand back up in a wave. Layouts: side-on rows, each on its
+// own clock; one long chain seen from above snaking across the page; side-on rows of growing pieces.
 
-import { roundRect } from './shapes.js';
-import { stage, clamp } from './stage.js';
+import { roundRect, offscreen } from './paint.js';
+import { stage, clamp, smoothstep } from './stage.js';
 
 const FALL = 0.55;     // s for a 50px domino to fall flat untouched
 const HOLD = 2;        // s a row lies fallen
@@ -22,13 +18,13 @@ export type Row = {y:number, c:number, off:number, flip:boolean, swap:boolean, x
 /** a place on the chain seen from above */
 export type Spot = {x:number, y:number, a:number, f:number, c:number};
 
-const ease = (u: number): number => u <= 0 ? 0 : u >= 1 ? 1 : u * u * (3 - 2 * u);
+const ease = (u: number): number => u <= 0 ? 0 : u >= 1 ? 1 : smoothstep(u);
 
 export function start(host: HTMLElement, opts: import('./stage.js').StageOptions): () => void {
   return stage(host, opts, (s) => {
     const { rng, layout } = s;
     const C = s.colors.length;
-    const edges = s.colors.map((c) => edge(c));
+    const edges = s.colors.map(edge);
     const faces = s.colors.map((c) => Array.from({ length: 5 }, () => face(c, 1 + rng.int(6), rng.int(7))));
     const first = rng.int(C);
     const phase = rng.random();
@@ -149,7 +145,6 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       step() {},
       draw() {
         const { ctx, dpr } = s;
-        ctx.globalAlpha = s.dark ? 0.6 : 0.68;
         if (layout === 1) {
           const f = (s.t / beat + phase * period) % period, rise = period * 0.5;
           for (let k = spots.length - 1; k >= 0; k--) {
@@ -219,15 +214,9 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
   });
 }
 
-function canvas(w: number, h: number): [HTMLCanvasElement,CanvasRenderingContext2D|null] {
-  const c = document.createElement('canvas');
-  c.width = w; c.height = h;
-  return [c, c.getContext('2d')];
-}
-
 /** A domino from above while upright: its top edge. */
 function edge(color: string): HTMLCanvasElement {
-  const [c, g] = canvas(64, 64);
+  const [c, g] = offscreen(64);
   if (!g) return c;
   g.fillStyle = color; g.strokeStyle = color; g.lineWidth = 4;
   g.globalAlpha = 0.5;
@@ -239,7 +228,7 @@ function edge(color: string): HTMLCanvasElement {
 
 /** A domino's face, lying down: two halves of pips along x. */
 function face(color: string, a: number, b: number): HTMLCanvasElement {
-  const [c, g] = canvas(128, 64);
+  const [c, g] = offscreen(128, 64);
   if (!g) return c;
   g.fillStyle = color; g.strokeStyle = color; g.lineWidth = 4;
   g.globalAlpha = 0.35;

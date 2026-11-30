@@ -1,11 +1,8 @@
-// Tower of Hanoi: discs move one at a time from peg to peg, never a larger on a smaller, until the
-// tower stands on a new peg; then a larger disc fades in under it and it is solved again, and
-// after the largest it clears and starts small. The seed picks the variant: one big puzzle seen
-// side on; a grid of small ones, each on its own clock; or one seen from above, the discs as
-// rings round three pegs set in a triangle.
+// Tower of Hanoi: discs move peg to peg until the tower is solved, then a larger disc joins. Layouts:
+// one big puzzle side on; a grid of small ones on their own clocks; one from above, discs as rings.
 
-import { roundRect } from './shapes.js';
-import { stage, TAU, clamp, mix } from './stage.js';
+import { roundRect } from './paint.js';
+import { stage, TAU, clamp, mix, smoothstep } from './stage.js';
 
 const HOLD = 1.6;   // s a solved tower stands before it grows
 const FADE = 1.2;   // s for a disc or a tower to fade in or out
@@ -19,7 +16,7 @@ export type Tower = {pegs:number[][], n:number, lo:number, hi:number, dst:number
   k:number, u:number, wait:number, phase:number, pt:number, x:number, y:number, sp:number,
   dh:number};
 
-const ease = (u: number): number => u * u * (3 - 2 * u);
+const ease = (u: number): number => smoothstep(u);
 
 /** The moves taking n discs from peg a to peg b. */
 function solve(n: number, a: number, b: number) {

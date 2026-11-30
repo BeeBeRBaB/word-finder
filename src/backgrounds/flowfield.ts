@@ -1,10 +1,7 @@
-// Flow field: many short-lived particles ride an invisible, slowly changing flow, each trailing a
-// fading line, so the curls of the field draw themselves. The seed picks the variant: eddies, a
-// field of curling vortices that swirl and drift; wind, a steady stream across the host bending
-// round slow meanders, like a wind map; or springs, particles welling out of a few drifting
-// sources and swirling down into drains, tracing arcs like field lines between poles.
+// Flow field: short-lived particles trail fading lines along a slowly changing flow. Layouts:
+// drifting eddies; a steady wind bending round meanders; springs welling out and draining away.
 
-import { stage, TAU, clamp } from './stage.js';
+import { stage, TAU, clamp, byArea } from './stage.js';
 
 const L = 43;      // trail points kept per particle (at most 7 pieces of SEG)
 const SEG = 6;     // points per alpha step of a trail
@@ -95,7 +92,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         m = Math.min(s.W, s.H);
         speed = clamp(m * 0.08, 32, 80);
         placePoles(s.t);
-        const n = clamp(Math.round(s.W * s.H / 3000), 140, 480);
+        const n = byArea(s, 3000, 140, 480);
         while (motes.length < n) {
           const p = { hx: new Float32Array(L), hy: new Float32Array(L), head: 0, n: 1, age: 0, life: 1, c: rng.int(C) };
           spawn(p);
@@ -103,9 +100,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
           motes.push(p);
         }
         motes.length = n;
-        for (const p of motes) {
-          if (p.hx[p.head] > s.W + 40 || p.hy[p.head] > s.H + 40) spawn(p);
-        }
+        for (const p of motes) if (p.hx[p.head] > s.W + 40 || p.hy[p.head] > s.H + 40) spawn(p);
         // Warm up once, so the first paint (all reduced motion shows) has full trails.
         if (!warmed) { warmed = true; for (let i = 0; i < 45; i++) advance(1 / 30); }
       },
@@ -115,7 +110,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         for (const b of bins) b.length = 0;
         const pieces = Math.ceil((L - 1) / SEG);
         motes.forEach((p, i) => {
-          const env = Math.min(1, p.age / 0.8, (p.life - p.age) / 1);
+          const env = Math.min(1, p.age / 0.8, p.life - p.age);
           for (let k = 0; k < pieces && k * SEG < p.n - 1; k++) {
             const lv = Math.round(env * (1 - k / pieces) * LV);
             if (lv > 0) bins[p.c * LV + lv - 1].push(i * 8 + k);

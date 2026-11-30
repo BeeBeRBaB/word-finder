@@ -1,18 +1,12 @@
-// Attractor: a few hundred particles follow the flow of a strange attractor, each trailing a
-// short tail, and the whole figure turns slowly in 3D, nearer tails brighter, so the lobes and
-// sheets of the attractor read over a faint trace of its shape. The seed picks the variant: the Lorenz
-// butterfly, its two wings seen from the side as it turns; the Aizawa attractor, a sphere-like
-// shell with a tube up its axis, seen from a little above; or the Halvorsen attractor, three
-// curled lobes like a propeller, seen from near its axis of symmetry as it turns about it.
+// Attractor: tailed particles follow a strange attractor turning in 3D over a faint trace of it.
+// Layouts: the Lorenz butterfly from the side; Aizawa's shell from above; Halvorsen down its axis.
 
-import { stage, TAU, clamp } from './stage.js';
+import { stage, TAU, clamp, byArea } from './stage.js';
 
 export type Flow = {f:(p:number[], o:number[]) => void, p0:number[], h:number};
 export type Mote = {p:number[], hx:Float32Array, hy:Float32Array, hz:Float32Array, i:number, c:number};
-/**
- * An attractor: its flow, a start point and the largest step that integrates it cleanly.
- */
 
+/** Each attractor's flow, a start point and the largest step that integrates it cleanly. */
 const FLOWS: Flow[] = [
   // Lorenz, sigma 10, rho 28, beta 8/3; z is up.
   { f: (p, o) => { o[0] = 10 * (p[1] - p[0]); o[1] = p[0] * (28 - p[2]) - p[1]; o[2] = p[0] * p[1] - 8 / 3 * p[2]; },
@@ -53,9 +47,8 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
     const axes = (p: number[]): number[] => s.layout === 2
       ? [(p[0] - p[1]) * s2, (p[0] + p[1] - 2 * p[2]) * s6, (p[0] + p[1] + p[2]) * s3] : p.slice();
 
-    // A long probe run gives start points spread along the attractor, its centre and size, its
-    // typical speed, so every flow moves its particles alike on screen, and the faint trace
-    // of its whole shape drawn behind them.
+    // A probe run gives start points, centre, size, typical speed (so every flow moves alike on
+    // screen) and the trace drawn behind.
     const seeds: number[][] = [];
     const C = [0, 0, 0];
     let K = 1, pace = 1;
@@ -115,13 +108,11 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
 
     let S = 100, cx = 0, cy = 0, sub = 0;
     const yaw0 = rng.random() * TAU;
-    const spin = (rng.random() < 0.5 ? -1 : 1) * 0.05;
-    /** Stroke buckets: colour x depth x age. */
-    let paths: Path2D[] = [];
+    const spin = rng.sign() * 0.05;
 
     return {
       lay() {
-        const n = clamp(Math.round(s.W * s.H / 3000), 140, 440);
+        const n = byArea(s, 3000, 140, 440);
         while (motes.length < n) { const m = mote(); m.c = motes.length % nc; motes.push(m); }
         motes.length = n;
         // A tall phone crops the sides a little rather than leave the figure behind the board.
@@ -151,21 +142,19 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         const tilt = s.layout === 0 ? 0.12 : s.layout === 1 ? 0.42 : 1.05;
         const ct = Math.cos(tilt), st = Math.sin(tilt);
         const D = 3.4;
-        paths = Array.from({ length: nc * 6 }, () => new Path2D());
-        /** Each particle's head, a small square, by colour. */
+        /** Stroke buckets: colour x depth x age. */
+        const paths = Array.from({ length: nc * 6 }, () => new Path2D());
         const heads = Array.from({ length: nc }, () => new Path2D());
         const hs = 2 / s.dpr * Math.max(1, Math.round(s.dpr));
         const out = [0, 0, 0];
         /** Projects a point into out: screen x, y and depth. */
         const proj = (x: number, y: number, z: number) => {
-          // Turn about up, then tip toward the viewer.
           const rx = x * cyw - y * syw, ry = x * syw + y * cyw;
           const dz = ry * ct - z * st, up = ry * st + z * ct;
           const f = D / (D + dz);
           out[0] = cx + rx * S * f; out[1] = cy - up * S * f; out[2] = dz;
         };
         const project = (m: Mote, q: number) => proj(m.hx[q], m.hy[q], m.hz[q]);
-        // The faint trace of the whole attractor, so its shape reads behind the particles.
         const trace = new Path2D();
         for (let i = 0; i < ghost.length; i += 3) {
           proj(ghost[i], ghost[i + 1], ghost[i + 2]);
@@ -185,8 +174,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
           }
           heads[m.c].rect(out[0] - hs / 2, out[1] - hs / 2, hs, hs);
         }
-        // One device pixel wide on a plain screen, where a hairline is far cheaper to draw than any
-        // wider line; a little wider on dense screens, where one device pixel would be too fine.
+        // A device-pixel hairline (far cheaper than any wider line), a little wider on dense screens.
         ctx.lineWidth = s.dpr < 1.5 ? 1 / s.dpr : 1.25;
         ctx.lineCap = 'butt';
         ctx.strokeStyle = s.colors[0];

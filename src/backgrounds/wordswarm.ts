@@ -1,10 +1,7 @@
-// Word swarm: a cloud of specks in the look's colours streams together to spell a word, holds it
-// with a faint shimmer, then breaks up and drifts until it gathers into the next. The seed picks
-// the variant: specks wandering a slow current over the whole host between words in the middle,
-// a wind carrying them across and round again, or a buzzing swarm that roams the host as a ball
-// and settles into each word wherever it happens to be.
+// Word swarm: specks stream together to spell a word, hold it, then scatter until the next. Layouts:
+// a slow current between words in the middle; a wind carrying them round; a roaming swarm settling anywhere.
 
-import { stage, TAU, clamp } from './stage.js';
+import { stage, TAU, clamp, byArea } from './stage.js';
 
 const WORDS = ['HELLO', 'SEEK', 'FIND', 'WORDS', 'PLAY', 'SOLVE', 'SPELL', 'HUNT', 'CLUE', 'LOOK', 'QUEST',
   'GRID', 'FOUND', 'BRAVO', 'SWARM', 'DREAM', 'SHINE', 'FLOCK', 'BUZZ', 'HAPPY', 'LUCKY', 'FOCUS', 'WONDER',
@@ -80,7 +77,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
 
     /** Sizes the speck arrays for the area, keeping the specks there were. */
     function count(): void {
-      const m = clamp(Math.round(s.W * s.H / 900), 500, 1400);
+      const m = byArea(s, 900, 500, 1400);
       sz = clamp(Math.min(s.W, s.H) / 260, 2, 3.2);
       if (m === n) return;
       const grow = (a: Float32Array) => { const b = new Float32Array(m); b.set(a.subarray(0, Math.min(n, m))); return b; };
@@ -151,9 +148,9 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         const was = n, ow = s.W, oh = s.H;
         count();
         if (!word) {
-          if (layout === 2) step(0);
-          for (let i = 0; i < n; i++) {
-            if (layout === 2) { const a = rng.random() * TAU, r = orb[i] * Math.min(ow, oh) * 0.2; px[i] = cx + Math.cos(a) * r; py[i] = cy + Math.sin(a) * r; }
+          if (layout === 2) {
+            step(0);
+            for (let i = 0; i < n; i++) { const a = rng.random() * TAU, r = orb[i] * Math.min(ow, oh) * 0.2; px[i] = cx + Math.cos(a) * r; py[i] = cy + Math.sin(a) * r; }
           }
           nextWord();
           // Warm up: the specks most of the way into the first word.

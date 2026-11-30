@@ -1,21 +1,17 @@
-// Day and night: a slow sky cycle over a landscape, two minutes a turn. The sun rises, arcs over
-// and sets in a warm dusk; stars come out and the moon crosses; a warm dawn follows. The sky is a
-// translucent wash, so the page shows through and it only ever fades over several seconds. The
-// seed picks the variant: rolling hills dotted with round trees under drifting clouds; a mountain
-// lake that mirrors the sun and moon in glinting streaks; or a village on the hills under a low
-// winter arc, its windows lighting one by one at dusk and going out at dawn.
+// Day and night: a two-minute sun, moon and star cycle over a landscape. Layouts: hills with trees
+// under clouds; a mountain lake mirroring the sky; a village whose windows light at dusk.
 
-import { stage, TAU, clamp, mix } from './stage.js';
+import { stage, TAU, clamp, mix, smoothstep } from './stage.js';
+import { rgbOf, nearestHue, offscreen, radial, type RGB } from './paint.js';
 
 const DAY = 120;  // seconds a full cycle takes
 const NL = 3;     // land layers
 
-export type RGB = [number, number, number];
 export type Star = {u:number, v:number, r:number, f:number, ph:number};
 export type Tree = {u:number, s:number, k:number};
 export type House = {u:number, w:number, thr:number[]};
 
-const smooth = (a: number, b: number, x: number): number => { const u = clamp((x - a) / (b - a), 0, 1); return u * u * (3 - 2 * u); };
+const smooth = (a: number, b: number, x: number): number => { const u = clamp((x - a) / (b - a), 0, 1); return smoothstep(u); };
 
 export function start(host: HTMLElement, opts: import('./stage.js').StageOptions): () => void {
   return stage(host, opts, (s) => {
@@ -219,26 +215,10 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
   });
 }
 
-/** Which colour's hue is nearest `deg`. */
-function nearestHue(cs: RGB[], deg: number): number {
-  let best = 0, bd = Infinity;
-  cs.forEach((c, i) => {
-    const [r, g, b] = c.map((v) => v / 255), mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn;
-    if (d < 0.05) return;
-    let h = mx === r ? ((g - b) / d) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4;
-    h = (h * 60 + 360) % 360;
-    const dist = Math.min(Math.abs(h - deg), 360 - Math.abs(h - deg));
-    if (dist < bd) { bd = dist; best = i; }
-  });
-  return best;
-}
-
 /** A body as a sprite: a soft-rimmed disc, with a bite taken out for a crescent moon.
  * @param bite 0 for none, else the bite's offset in radii */
 function disc(color: string, bite: number): HTMLCanvasElement {
-  const c = document.createElement('canvas');
-  c.width = c.height = 64;
-  const g = c.getContext('2d');
+  const [c, g] = offscreen(64);
   if (!g) return c;
   g.fillStyle = color;
   g.beginPath(); g.arc(32, 32, 30, 0, TAU); g.fill();
@@ -251,28 +231,6 @@ function disc(color: string, bite: number): HTMLCanvasElement {
 
 /** A wide soft glow. */
 function glow(c: RGB): HTMLCanvasElement {
-  const cv = document.createElement('canvas');
-  cv.width = cv.height = 64;
-  const g = cv.getContext('2d');
-  if (!g) return cv;
-  const grad = g.createRadialGradient(32, 32, 0, 32, 32, 32);
   const rgb = `${c[0]},${c[1]},${c[2]}`;
-  grad.addColorStop(0, `rgba(${rgb},.7)`);
-  grad.addColorStop(0.35, `rgba(${rgb},.22)`);
-  grad.addColorStop(1, `rgba(${rgb},0)`);
-  g.fillStyle = grad;
-  g.fillRect(0, 0, 64, 64);
-  return cv;
-}
-
-/** A colour string's channels. */
-function rgbOf(color: string): RGB {
-  const g = document.createElement('canvas').getContext('2d');
-  if (!g) return [128, 128, 128];
-  g.fillStyle = '#888';
-  g.fillStyle = color;
-  const v = String(g.fillStyle);
-  if (v[0] === '#') { const n = parseInt(v.slice(1, 7), 16); return [n >> 16, (n >> 8) & 255, n & 255]; }
-  const m = v.match(/[\d.]+/g);
-  return m ? [Number(m[0]), Number(m[1]), Number(m[2])] : [128, 128, 128];
+  return radial(64, [[0, `rgba(${rgb},.7)`], [0.35, `rgba(${rgb},.22)`], [1, `rgba(${rgb},0)`]]);
 }

@@ -1,10 +1,7 @@
-// Paper planes: folded darts glide in long banking curves, each leaving a faint trail; a banked
-// plane shows its inner wing foreshortened and a slice of keel. The seed picks the variant: planes
-// seen from above wandering freely, each steering for a far point and banking into the turn; a
-// flight of planes in a V following a lead plane round a slow figure of eight; or planes seen
-// from the side, launched in turn from either edge and gliding across in gentle swoops.
+// Paper planes: folded darts glide in banking curves, leaving faint trails. Layouts: seen from
+// above, wandering; a V flying a figure of eight; seen from the side, gliding across in swoops.
 
-import { stage, TAU, clamp } from './stage.js';
+import { stage, TAU, clamp, byArea } from './stage.js';
 
 /** A plane: position, heading a (rad), turn rate w (rad/s), speed v (px/s), colour c; tx, ty its
  * target and next the seconds until it picks a new one (from above); dir, y0, ph, k its glide
@@ -36,7 +33,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
 
     /** Starts a side-view plane at an edge, or anywhere along its glide if `anywhere`. */
     function launch(p: Plane, anywhere: boolean): void {
-      p.dir = rng.random() < 0.5 ? -1 : 1;
+      p.dir = rng.sign();
       p.v = (55 + rng.random() * 40) * unit;
       p.y0 = s.H * (0.05 + rng.random() * 0.5);
       p.k = (260 + rng.random() * 220) * unit;
@@ -160,7 +157,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         const m = Math.min(s.W, s.H);
         unit = clamp(m / 700, 0.6, 1.4);
         size = clamp(m * 0.04, 15, 36);
-        const n = layout === 1 ? clamp(Math.round(s.W * s.H / 120000), 5, 9) : clamp(Math.round(s.W * s.H / 85000), 5, 16);
+        const n = layout === 1 ? byArea(s, 120000, 5, 9) : byArea(s, 85000, 5, 16);
         while (planes.length < n) planes.push(make(planes.length));
         planes.length = n;
         // Keep the planes, moved with the host's new size.

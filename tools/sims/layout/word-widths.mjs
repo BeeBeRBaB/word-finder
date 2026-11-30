@@ -1,18 +1,5 @@
-// Does the widest word of every subject fit its column, in every theme and on every target? #list sizes
-// its type so the deal's longest word fits (--fit in src/styles.css), from an estimate of a word's
-// text's width in em: --ch a letter and --ch0 over all, after the mark's room (--mark, --mark-x), and a
-// landscape phone's rail is as wide as that estimate at the type's floor, until main.ts measures the
-// deal's words (--wide). Two passes:
-//   1. every word of every pool, unfound and found, in a word of the real list in every theme, at type
-//      sizes across the list's range (a face's widths in em shift by a percent or so with the size),
-//      against the estimate for its letter count (a word wider than it can be cut off where the type is
-//      fitted);
-//   2. on every target shape (tests/viewport.ts DEVICES, with its insets), in every theme, the widest
-//      word of each length in every word of the list, the deal's longest set to that length, against
-//      the column it is in (where the type is at its floor, the estimate does not hold it): sized by the
-//      estimate, and by the width measured as main.ts fitWords() measures it (--wide), mirrored here.
-// Fails any word past its estimate or its column. Prints the tightest per theme and per shape.
-//   node --import tsx tools/sims/layout/word-widths.mjs [--webkit]
+// Every pool's widest words against the --ch/--ch0 estimate and, on every target shape and theme, against their column
+// (estimated and as fitWords() measures). node --import tsx tools/sims/layout/word-widths.mjs [--webkit]
 import fs from 'node:fs';
 import { chromium, webkit } from '@playwright/test';
 import { serve, REPO, NAME_SHIM } from '../site.mjs';

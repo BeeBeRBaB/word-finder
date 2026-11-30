@@ -1,9 +1,7 @@
-// Typewriter: lines of text typed a key at a time in a typewriter face, a caret softly pulsing
-// where the next letter lands; at each line's end the paper rolls up a line. The seed picks the
-// variant: one page across the whole host, a few tilted sheets each typed at its own pace, or a
-// carriage that carries the page left under a fixed type guide and glides back at each return.
+// Typewriter: text typed a key at a time behind a pulsing caret, the paper rolling up each line.
+// Layouts: one page over the host; a few tilted sheets; a carriage sliding under a fixed type guide.
 
-import { stage, TAU, clamp } from './stage.js';
+import { stage, TAU, clamp, smoothstep } from './stage.js';
 
 /** a finished line, prerendered */
 export type Line = {text:string, c:number, cv:HTMLCanvasElement};
@@ -169,12 +167,12 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
             ctx.strokeRect(0, 0, sh.w, sh.h);
             ctx.beginPath(); ctx.rect(0, 0, sh.w, sh.h); ctx.clip();
           }
-          const e = sh.roll * sh.roll * (3 - 2 * sh.roll);
+          const e = smoothstep(sh.roll);
           const base = sh.h - (layout === 1 ? pad : layout === 2 ? sh.h * 0.22 : lh * 1.6);
           const by = base + lh * (1 - e);
           // The carriage: the page sits so that the next letter lands on the guide.
           const guide = sh.w / 2;
-          const b = sh.back * sh.back * (3 - 2 * sh.back);
+          const b = smoothstep(sh.back);
           const lastLen = sh.lines.length ? sh.lines[sh.lines.length - 1].text.length : 0;
           const left = layout === 2 ? guide - (sh.typed + b * Math.max(0, lastLen - sh.typed)) * cw : pad;
           // Finished lines, dimmer the higher they have rolled.
@@ -197,10 +195,8 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
           ctx.globalAlpha = (0.22 + 0.4 * pulse) * (sh.back > 0 ? 0.4 : 1);
           ctx.fillRect(cx, by + fs * 0.18, cw * 0.9, Math.max(2, fs * 0.12));
           if (layout === 2) {
-            // The paper bail and platen roller across the host, and the type guide, fixed while the
-            // page slides.
+            // The paper bail, platen roller and type guide, fixed while the page slides.
             ctx.strokeStyle = s.ink; ctx.lineWidth = 1.5;
-            ctx.globalAlpha = s.dark ? 0.22 : 0.28;
             const top = by + fs * 0.75, roller = lh * 1.5;
             ctx.fillStyle = s.ink; ctx.globalAlpha = s.dark ? 0.05 : 0.06;
             ctx.fillRect(0, top, sh.w, roller);

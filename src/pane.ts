@@ -1,13 +1,8 @@
 // A modal pane over the page: New game, Levels and Settings. Shown by style; while it shows, the
 // page under it is inert, as its aria-modal says, and the button that opened it reads expanded.
 
-/**
- * Focus goes to the heading on open, never a control: a select focused from a tap opens at once
- * on an iPhone. On close it goes back to the key that opened it, or it is left on a hidden element.
- * @param els
- *   `opener` is every key that opens the pane, the first the one `open()` assumes; `behind` is the
- *   page under the pane; `onClose` runs once the pane has closed.
- */
+/** Focus goes to the heading on open (a select focused from a tap opens at once on an iPhone), and back to
+ * the opener on close. `opener[0]` is the one `open()` assumes; `behind` is the page under the pane. */
 export function makePane({ root, heading, opener, behind = [], onClose }: { root: HTMLElement; heading: HTMLElement; opener?: HTMLElement|HTMLElement[]; behind?: HTMLElement[]; onClose?: () => void; }) {
   const openers = opener ? ([] as HTMLElement[]).concat(opener) : [];
   // The key that opened it this time: the one that reads expanded, and takes focus back.

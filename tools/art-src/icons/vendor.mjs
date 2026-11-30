@@ -1,6 +1,5 @@
-// node tools/art-src/icons/vendor.mjs <flat-colour-dir> — copies the Fluent Emoji drawings the iconmap uses into
-// fluent-emoji-flat.json. The dir is @iconify-json/fluent-emoji-flat unpacked: `npm pack` it into
-// an empty folder and untar it there. Nothing is installed. Run ../iconmap/emit.mjs afterwards.
+// node tools/art-src/icons/vendor.mjs <dir>: copies the drawings the iconmap uses into fluent-emoji-flat.json from
+// an unpacked `npm pack` of @iconify-json/fluent-emoji-flat (nothing installed). Run ../iconmap/emit.mjs afterwards.
 import fs from 'node:fs';
 import path from 'node:path';
 
@@ -19,10 +18,8 @@ function load(p) {
   return JSON.parse(fs.readFileSync(path.join(root, 'icons.json'), 'utf8'));
 }
 
-/** The drawing on 32x32 with nothing it points at elsewhere: a whole-square clip and a drop shadow
- * dropped (the viewBox clips already), an inside stroke drawn through a mask as a stroke half as wide,
- * a reused path written out where it is used, and a gradient as its first colour.
- * @param {IconSet} set @param {string} name @returns {string} */
+/** The drawing on 32x32, self-contained: clip and drop shadow dropped, inside strokes halved, reused paths
+ * inlined, gradients as their first colour. @param {IconSet} set @param {string} name @returns {string} */
 function body(set, name) {
   const icon = set.icons[name] ?? set.icons[set.aliases?.[name]?.parent ?? ''];
   if (!icon) throw new Error('not in the set');

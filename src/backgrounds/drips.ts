@@ -1,11 +1,7 @@
-// Drips: paint runs down in drips that slow as they go, their heads swelling into beads; the
-// glossy ones are wet, and the shine goes as they dry; a drip that reaches the floor pools there.
-// Old paint fades and fresh paint takes its place. The seed picks the variant: paint poured
-// along the top edge in bands of colour, dripping down the wall; stripes brushed across the
-// screen one by one, each dripping below itself; or splats thrown at the wall, dripping from
-// their lower edges.
+// Drips: paint runs down in slowing drips with glossy beads, pooling at the floor. Layouts: bands
+// poured along the top; stripes brushed across, dripping below; splats dripping from their edges.
 
-import { stage, TAU, clamp, mix } from './stage.js';
+import { stage, TAU, clamp, mix, byArea, smoothstep } from './stage.js';
 
 const DRY = 6;     // s from a drip stopping to its shine gone
 const FADE = 3;    // s old paint takes to fade
@@ -93,11 +89,11 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
     /** How many bands, stripes or splats this size takes. */
     function slots(): number {
       return layout === 0 ? clamp(Math.round(s.W / 340), 2, 6) : layout === 1 ? clamp(Math.round(s.H / 210), 2, 5)
-        : clamp(Math.round(s.W * s.H / 140000), 4, 12);
+        : byArea(s, 140000, 4, 12);
     }
     /** A smooth wobble through the edge offsets, u 0..1. */
     function wob(e: number[], u: number) {
-      const f = clamp(u, 0, 1) * N, i = Math.min(N - 1, Math.floor(f)), t = f - i, k = t * t * (3 - 2 * t);
+      const f = clamp(u, 0, 1) * N, i = Math.min(N - 1, Math.floor(f)), t = f - i, k = smoothstep(t);
       return mix(e[i], e[i + 1], k);
     }
     /** @returns the band's lower edge at x */
@@ -107,7 +103,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
     /** @returns the splat's radius at angle a */
     function splatR(src: Source, a: number): number {
       const n = src.edge.length, f = ((a / TAU) % 1 + 1) % 1 * n, i = Math.floor(f) % n, t = f - Math.floor(f);
-      return src.R * mix(src.edge[i], src.edge[(i + 1) % n], t * t * (3 - 2 * t));
+      return src.R * mix(src.edge[i], src.edge[(i + 1) % n], smoothstep(t));
     }
 
     /** Moves a source's drips on by dt. */
@@ -176,7 +172,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
           ctx.beginPath();
           // All of a source's paint in one path, so where its parts meet there is no seam.
           if (layout === 0) {
-            const k = pour * pour * (3 - 2 * pour);
+            const k = smoothstep(pour);
             ctx.moveTo(src.x0, -2); ctx.lineTo(src.x1, -2);
             for (let i = N; i >= 0; i--) { const x = mix(src.x0, src.x1, i / N); ctx.lineTo(x, bandY(src, x) * k); }
             ctx.closePath();

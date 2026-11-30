@@ -1,10 +1,7 @@
-// Mandala: a symmetric mandala draws itself ring by ring from the centre out, petals growing,
-// dots swelling and circles sweeping on in every symmetric copy at once; it rests, turning very
-// slowly, then fades and a new one with a new symmetry begins. The seed picks the variant: one
-// large mandala in the middle, a scattered few smaller ones each on its own cycle, or two big
-// mandalas centred on opposite corners that draw in turn and leave the middle quiet.
+// Mandala: a symmetric mandala draws itself ring by ring, rests turning, fades for a new one.
+// Layouts: one large in the middle; a scattered few on their own cycles; two on opposite corners.
 
-import { stage, TAU, clamp } from './stage.js';
+import { stage, TAU, clamp, byArea, smoothstep } from './stage.js';
 
 export type Kind = 'petal'|'dots'|'circle'|'scallop'|'zigzag'|'rays';
 export type Ring = {kind:Kind, r0:number, r1:number, k:number, off:number, c:number, spin:number};
@@ -15,7 +12,7 @@ const GROW = 1.6;     // seconds a ring takes to draw
 const HOLD = 6;       // seconds the finished mandala rests
 const FADE = 3;       // seconds it takes to fade
 
-const ease = (u: number): number => { const v = clamp(u, 0, 1); return v * v * (3 - 2 * v); };
+const ease = (u: number): number => smoothstep(clamp(u, 0, 1));
 
 export function start(host: HTMLElement, opts: import('./stage.js').StageOptions): () => void {
   return stage(host, opts, (s) => {
@@ -55,12 +52,11 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         ms = [make(s.W / 2, s.H / 2, clamp(Math.hypot(s.W, s.H) * 0.33, 150, 760), t)];
       } else if (s.layout === 2) {
         const R = clamp(Math.max(m * 0.8, Math.max(s.W, s.H) * 0.5), 200, 900);
-        const a = make(0, 0, R, t);
-        const b = make(s.W, s.H, R, t);
+        const a = make(0, 0, R, t), b = make(s.W, s.H, R, t);
         b.t0 = t - a.life / 2;
         ms = [a, b];
       } else {
-        const n = clamp(Math.round(s.W * s.H / 260000), 3, 5);
+        const n = byArea(s, 260000, 3, 5);
         ms = [];
         for (let i = 0; i < n; i++) ms.push(scatter(t - (i / n) * 30));
       }
@@ -150,16 +146,13 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         if (warmed) {
           // A resize keeps each mandala where it was in the frame; new ones take the new size.
           for (const M of ms) { M.x = M.x * s.W / pw; M.y = M.y * s.H / ph; }
-          pw = s.W; ph = s.H;
-          return;
-        }
-        pw = s.W; ph = s.H;
-        place(s.t);
-        {
+        } else {
+          place(s.t);
           warmed = true;
           // Start part-way through, so the first frame already shows rings.
           for (const M of ms) M.t0 -= M.rings.length * RING_T * 0.6;
         }
+        pw = s.W; ph = s.H;
       },
       step() {
         for (let i = 0; i < ms.length; i++) {

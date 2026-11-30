@@ -34,11 +34,8 @@ test('largeScreen keys on the device screen, both ways round', () => {
   }
 });
 
-// iOS Safari reports a device's portrait screen values whichever way it is held;
-// Chrome on Android swaps them. min() is what makes both correct, and this is the
-// test that fails if someone "simplifies" it to screenW alone.
-// An iPad Home Screen app shows its board once this holds, so a launch window that is smaller or
-// held the other way round must fail it, and the full screen must pass whichever way iOS reports it.
+// iOS reports portrait screen values in both orientations, Android swaps them: min() handles both.
+// A launch window smaller or turned the other way must fail; the full screen must pass either way.
 test('fillsScreen holds only for the whole screen, held the way the device is', () => {
   const ipad = { screenW: 820, screenH: 1180 };
   assert.ok(fillsScreen({ ...ipad, vw: 1180, vh: 820 }), 'landscape');

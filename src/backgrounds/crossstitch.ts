@@ -1,11 +1,7 @@
-// Cross-stitch: a pattern is stitched X by X on aida cloth, row by row the way stitchers work a
-// run of one colour: a line of half stitches out, then back the other way to cross them, a
-// needle and its thread at work. The seed picks the variant: a sampler of small motifs (a
-// heart, a tree, a house, a bird...) worked one after another, the oldest unpicked and redone;
-// bands of repeating border pattern across the cloth, each with its own needle; or a few
-// embroidery hoops, each with its patch of cloth and one motif, a new hoop as the oldest goes.
+// Cross-stitch: a needle stitches X by X on aida, half stitches out and back across each run.
+// Layouts: a sampler of small motifs; bands of border pattern, a needle each; embroidery hoops.
 
-import { stage, TAU, clamp, mix } from './stage.js';
+import { stage, TAU, clamp, mix, byArea } from './stage.js';
 
 // Motifs: rows of cells, '.' bare cloth, 1-3 the thread colour.
 const MOTIFS: string[][] = [
@@ -19,10 +15,8 @@ const MOTIFS: string[][] = [
   ['....1....', '...121...', '..12221..', '.1223221.', '..12221..', '...121...', '....1....'],
 ];
 
-/** A piece of stitching: its cell (0,0) at x, y on screen, cols by rows cells of cs px, each
- * cell's thread (0 none); seq the half stitches in the order sewn (cell * 2, + 1 for the
- * crossing one), k of them done; colours from c0; its own canvas cv; fade when it began to
- * fade (-1 not); hoop the hoop's radius (0: plain cloth); slot where it sits. */
+/** Cell (0,0) at x, y, cells cs px; seq the half stitches in order (cell * 2, + 1 crossing), k
+ * done; fade when it began to fade (-1 not); hoop its radius (0: plain cloth). */
 export type Work = {x:number, y:number, cols:number, rows:number, cs:number, cell:Uint8Array, seq:number[],
   k:number, c0:number, cv:HTMLCanvasElement, g:CanvasRenderingContext2D, fade:number, hoop:number,
   slot:number};
@@ -41,8 +35,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
     /** Sampler cells, band rows or hoop spots. */
     let slots: { x: number; y: number; w: number; h: number; }[] = [];
 
-    /** The order a stitcher works: row by row, each run of one colour out in half stitches and
-     * back crossing them. */
+    /** The order a stitcher works: row by row, each run of one colour out and back. */
     function order(cell: Uint8Array, cols: number, rows: number): number[] {
       const seq = [];
       for (let r = 0; r < rows; r++) {
@@ -175,6 +168,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       g.beginPath(); g.moveTo(x0 + nx, y0 + ny); g.lineTo(x1 + nx, y1 + ny); g.stroke();
     }
 
+    const hoops = () => byArea(s, 260000, 2, 6);
     /** Snaps a px position to the cloth's weave. */
     const snap = (v: number, o: number): number => o + Math.round((v - o) / cs) * cs;
 
@@ -216,7 +210,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       }
       if (s.t < wait) return;
       const live = works.filter((w) => w.fade < 0);
-      const most = layout === 0 ? slots.length : clamp(Math.round(s.W * s.H / 260000), 2, 6);
+      const most = layout === 0 ? slots.length : hoops();
       if (live.length < most) {
         const used = new Set(live.map((w) => w.slot));
         const free = slots.map((_, i) => i).filter((i) => !used.has(i));
@@ -251,7 +245,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         });
         return;
       }
-      const done = layout === 0 ? Math.max(1, slots.length - 1 - rng.int(Math.ceil(slots.length * 0.3))) : clamp(Math.round(s.W * s.H / 260000), 2, 6) - 1;
+      const done = layout === 0 ? Math.max(1, slots.length - 1 - rng.int(Math.ceil(slots.length * 0.3))) : hoops() - 1;
       for (let i = 0; i <= done; i++) {
         assign(needles[0], 0);
         const w = needles[0].w;

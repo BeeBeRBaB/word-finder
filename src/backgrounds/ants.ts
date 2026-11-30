@@ -1,10 +1,8 @@
-// Ant trails: drawn ants leave their nest to forage, wander until they smell food, carry a crumb
-// home, and lay scent as they go, home scent going out and food scent coming back, so the others
-// follow; trails form, thicken and fade when a pile runs out. The seed picks the variant: one nest
-// with piles all around, a star of trails; two colonies in two colours from opposite sides
-// foraging the same piles; or a nest across the host from its food, the trails winding round stones.
+// Ant trails: ants forage, carry crumbs home and lay scent others follow, so trails form and fade.
+// Layouts: one nest with piles all round; two colonies from opposite sides; a nest, stones, its food.
 
-import { stage, TAU, clamp } from './stage.js';
+import { stage, TAU, clamp, byArea } from './stage.js';
+import { rgbOf, offscreen } from './paint.js';
 
 const LUT = 64;
 const SENSE_A = 0.6;    // sensor angle either side, radians
@@ -17,8 +15,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
   return stage(host, opts, (s) => {
     const { layout, rng } = s;
     const cols = layout === 1 ? 2 : 1;
-    const off = document.createElement('canvas');
-    const g = (off.getContext('2d') as CanvasRenderingContext2D);
+    const [off, g0] = offscreen(1), g = g0 as CanvasRenderingContext2D;
     let img: ImageData|null = null;
     let cell = 6, gw = 0, gh = 0, L = 7, warmed = false;
     /** Per colony: scent leading to food (laid by ants coming home) and to the nest (laid going out). */
@@ -95,9 +92,8 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         // Follow the scent: three sensors ahead, turn toward the strongest.
         const grid = n.carry ? home[n.col] : food[n.col];
         const sd = Math.max(cell * 3, L * 2.5);
-        const f = smell(grid, n.x + Math.cos(n.a) * sd, n.y + Math.sin(n.a) * sd);
-        const l = smell(grid, n.x + Math.cos(n.a - SENSE_A) * sd, n.y + Math.sin(n.a - SENSE_A) * sd);
-        const r = smell(grid, n.x + Math.cos(n.a + SENSE_A) * sd, n.y + Math.sin(n.a + SENSE_A) * sd);
+        const at = (a: number): number => smell(grid, n.x + Math.cos(a) * sd, n.y + Math.sin(a) * sd);
+        const f = at(n.a), l = at(n.a - SENSE_A), r = at(n.a + SENSE_A);
         if (l > f * 1.05 && l >= r) n.a -= 2.4 * dt;
         else if (r > f * 1.05) n.a += 2.4 * dt;
         n.wan = clamp(n.wan + (rng.random() - 0.5) * 6 * dt, -1.1, 1.1);
@@ -122,8 +118,8 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         }
       }
       n.x = x; n.y = y; n.t += dt; n.ph += dt * 14;
-      // Scent fades with time since the ant left its source, so trails point back to it.
-      // Laid over the cell and, a little weaker, its neighbours, so a trail is smooth when scaled up.
+      // Scent fades with time since leaving its source, so trails point back; laid a little weaker
+      // on the neighbours too, so a trail is smooth when scaled up.
       const str = Math.exp(-n.t / 24), grid = n.carry ? food[n.col] : home[n.col];
       if (str > 0.02 && !lost) {
         const X = clamp(x / cell | 0, 1, gw - 2), Y = clamp(y / cell | 0, 1, gh - 2);
@@ -183,13 +179,13 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         img = g.createImageData(gw, gh);
         if (!warmed) {
           if (layout === 2) {
-            const k = clamp(Math.round(s.W * s.H / 160000), 3, 7);
+            const k = byArea(s, 160000, 3, 7);
             for (let i = 0; i < k; i++) stones.push({ fx: 0.3 + 0.3 * (i + rng.random()) / k, fy: 0.15 + rng.random() * 0.7, fr: 0.04 + rng.random() * 0.05 });
           }
-          const np = layout === 2 ? 2 : layout === 1 ? 3 : clamp(Math.round(s.W * s.H / 200000), 3, 5);
+          const np = layout === 2 ? 2 : layout === 1 ? 3 : byArea(s, 200000, 3, 5);
           for (let i = 0; i < np; i++) piles.push(newPile());
         }
-        const want = clamp(Math.round(s.W * s.H / 5000), 50, 220);
+        const want = byArea(s, 5000, 50, 220);
         while (ants.length < want) {
           const col = ants.length % cols, nest = nests[col];
           ants.push({ x: nest.fx * s.W, y: nest.fy * s.H, a: rng.random() * TAU, wan: 0, carry: false,
@@ -312,16 +308,4 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
 function angleTo(a: number, b: number): number {
   const d = (b - a) % TAU;
   return d > Math.PI ? d - TAU : d < -Math.PI ? d + TAU : d;
-}
-
-/** Any CSS colour as [r, g, b], via a canvas's own parser. */
-function rgbOf(color: string): number[] {
-  const g = document.createElement('canvas').getContext('2d');
-  if (!g) return [128, 128, 128];
-  g.fillStyle = '#888';
-  g.fillStyle = color;
-  const v = String(g.fillStyle);
-  if (v[0] === '#') { const n = parseInt(v.slice(1, 7), 16); return [n >> 16, (n >> 8) & 255, n & 255]; }
-  const m = v.match(/[\d.]+/g);
-  return m ? m.slice(0, 3).map(Number) : [128, 128, 128];
 }

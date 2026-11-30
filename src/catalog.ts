@@ -1,7 +1,5 @@
-// Category names only — this is the payload every visit precaches, and the picker never
-// shows a subject name. Everything else is derived: a subject's category is its slug
-// prefix, its name is the slug title-cased, and a category's subjects are the keys of
-// its word module. No DOM, no network, no imports.
+// Category names only: every visit precaches this. A subject's category is its slug prefix, its name
+// the slug title-cased, and a category's subjects its word module's keys. No DOM, network or imports.
 
 export type Category = {id:string, name:string};
 

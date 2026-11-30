@@ -1,10 +1,7 @@
-// Cells: soft round cells, each with its nucleus, drift and grow; a full-grown one stretches,
-// pinches at the waist and divides in two, its nucleus splitting with it. Cells that press
-// together flatten where they meet, so they squeeze past each other. The seed picks the variant:
-// a sparse dish of cells wandering every way; a packed colony in the middle of the page where
-// cells divide and others shrink away; or a current carrying cells across, quicker mid-stream.
+// Cells: soft cells grow, pinch and divide, flattening where they press together. Layouts: a
+// sparse dish; a packed colony mid-page where others shrink away; a current carrying them across.
 
-import { stage, TAU, clamp, mix } from './stage.js';
+import { stage, TAU, clamp, mix, smoothstep } from './stage.js';
 
 /** Centre x, y and velocity (CSS px, px/s); radius r growing g px/s; colour c; p the division's
  * progress 0..1 (-1 when not dividing) along axis ax; die 0..1 how far it has shrunk away; l its
@@ -15,8 +12,6 @@ export type Cell = {x:number, y:number, vx:number, vy:number, r:number, g:number
 const N = 32;           // membrane points
 const DIVIDE = 6;       // s a division takes
 const DIE = 5;          // s a cell takes to shrink away
-
-const smooth = (u: number): number => u * u * (3 - 2 * u);
 
 export function start(host: HTMLElement, opts: import('./stage.js').StageOptions): () => void {
   return stage(host, opts, (s) => {
@@ -33,9 +28,9 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
 
     /** Sets a cell's lobes: one circle, or two while dividing. */
     function lobes(c: Cell): void {
-      const k = c.die > 0 ? 1 - smooth(c.die) * 0.55 : 1;
+      const k = c.die > 0 ? 1 - smoothstep(c.die) * 0.55 : 1;
       if (c.p < 0) { c.l[0] = c.l[2] = c.x; c.l[1] = c.l[3] = c.y; c.l[4] = c.r * k; c.l[5] = 1; return; }
-      const u = smooth(c.p), rc = c.r * mix(1, 0.74, u), d = rc * u;
+      const u = smoothstep(c.p), rc = c.r * mix(1, 0.74, u), d = rc * u;
       const cx = Math.cos(c.ax) * d, cy = Math.sin(c.ax) * d;
       c.l[0] = c.x + cx; c.l[1] = c.y + cy; c.l[2] = c.x - cx; c.l[3] = c.y - cy; c.l[4] = rc; c.l[5] = 2;
     }
@@ -184,6 +179,16 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         const { ctx } = s;
         for (const c of cells) lobes(c);
         const lw = clamp(rmax * 0.065, 1.5, 3);
+        /** The nuclei (two while dividing), as dots of radius r offset dx, dy. */
+        const nuclei = (c: Cell, a: number, dx: number, dy: number, r: number) => {
+          ctx.globalAlpha = a;
+          ctx.beginPath();
+          for (let p = 0; p < c.l[5]; p++) {
+            const x = mix(c.x, c.l[p * 2], 0.92) + dx, y = mix(c.y, c.l[p * 2 + 1], 0.92) + dy;
+            ctx.moveTo(x + r, y); ctx.arc(x, y, r, 0, TAU);
+          }
+          ctx.fill();
+        };
         for (const c of cells) {
           membrane(c);
           const fade = c.die > 0 ? 1 - c.die : 1, col = s.colors[c.c];
@@ -202,22 +207,11 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
           ctx.lineWidth = lw;
           ctx.globalAlpha = (s.dark ? 0.5 : 0.52) * fade;
           ctx.stroke();
-          // The nucleus, two while dividing, each with its nucleolus.
+          // Each nucleus with its nucleolus.
           const nr = c.l[4] * 0.36;
-          ctx.globalAlpha = (s.dark ? 0.3 : 0.32) * fade;
-          ctx.beginPath();
-          for (let p = 0; p < c.l[5]; p++) {
-            const x = mix(c.x, c.l[p * 2], 0.92), y = mix(c.y, c.l[p * 2 + 1], 0.92);
-            ctx.moveTo(x + nr, y); ctx.arc(x, y, nr, 0, TAU);
-          }
-          ctx.fill();
-          ctx.globalAlpha = (s.dark ? 0.45 : 0.5) * fade;
-          ctx.beginPath();
-          for (let p = 0; p < c.l[5]; p++) {
-            const x = mix(c.x, c.l[p * 2], 0.92) + nr * 0.25, y = mix(c.y, c.l[p * 2 + 1], 0.92) - nr * 0.2;
-            ctx.moveTo(x + nr * 0.3, y); ctx.arc(x, y, nr * 0.3, 0, TAU);
-          }
-          ctx.fill();
+          nuclei(c, (s.dark ? 0.3 : 0.32) * fade, 0, 0, nr);
+          nuclei(c, (s.dark ? 0.45 : 0.5) * fade, nr * 0.25, -nr * 0.2, nr * 0.3);
+
         }
       },
     };

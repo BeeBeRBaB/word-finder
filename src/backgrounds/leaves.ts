@@ -1,11 +1,8 @@
-// Autumn leaves: maple, beech and oak leaves tumble down, swaying and flipping, and settle; every
-// so often the wind gets up and lifts some of them again. The seed picks the variant: a calm fall
-// heaping into drifts along the ground, with a gust sweeping across that tosses a run of the drift
-// back into the air; a breezy day, leaves slanting across and banking up against the downwind side
-// until a little whirlwind spins a column of them up; or a lawn seen from above, leaves spiralling
-// down on to it over their shadows until a gust sweeps a band of them skittering along.
+// Autumn leaves: maple, beech and oak leaves tumble, settle and are lifted again by the wind. Layouts:
+// a calm fall into drifts swept by a gust; a breezy day banked downwind and a whirlwind; a lawn from above.
 
 import { stage, TAU, clamp } from './stage.js';
+import { offscreen } from './paint.js';
 
 const STRIP = 256;   // CSS px wide, each cached strip of settled leaves
 const SHAPES = 3;    // maple, beech, oak
@@ -30,7 +27,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
     let strips: HTMLCanvasElement[] = [];
     let dirty: boolean[] = [];
     // Wind: dir is downwind; a gust is a front crossing the screen, a whirl a spinning column.
-    const dir = rng.random() < 0.5 ? -1 : 1;
+    const dir = rng.sign();
     let nextGust = 9 + rng.random() * 5, gx = 0, gv = 0, gOn = false, gDir = 1;
     let wx = 0, wv = 0, wOn = false;
     const alpha = s.dark ? 0.5 : 0.62, restA = s.dark ? 0.4 : 0.5;
@@ -58,7 +55,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
     function settle(x: number, y: number, k: number, quiet: boolean): void {
       let r: Rest;
       if (lawn) {
-        r = { x, y, r: rng.random() * TAU, f: (rng.random() < 0.5 ? -1 : 1) * (0.55 + rng.random() * 0.45), k, b: 0 };
+        r = { x, y, r: rng.random() * TAU, f: rng.sign() * (0.55 + rng.random() * 0.45), k, b: 0 };
       } else {
         // Roll downhill (and on the breezy day, downwind) until the drift holds it.
         let b = clamp(Math.floor(x / bw), 0, bins.length - 1);
@@ -72,7 +69,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
           if (hAt(b - dir * j) < maxH * 0.92) b -= dir * j; else if (hAt(b + dir * j) < maxH * 0.92) b += dir * j;
         }
         r = { x: (b + 0.5 + (rng.random() - 0.5) * 1.4) * bw, y: bins[b] + sz * (0.05 + rng.random() * 0.2),
-          r: rng.random() * TAU, f: (rng.random() < 0.5 ? -1 : 1) * (0.5 + rng.random() * 0.5), k, b };
+          r: rng.random() * TAU, f: rng.sign() * (0.5 + rng.random() * 0.5), k, b };
         heap(b, 1);
       }
       rest.push(r);
@@ -125,7 +122,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         wOn = true; wv = -dir * clamp(s.W / 14, 30, 110);
         wx = dir > 0 ? s.W - bw * 3 : bw * 3;
       } else {
-        gOn = true; gDir = lawn ? (rng.random() < 0.5 ? -1 : 1) : -dir;
+        gOn = true; gDir = lawn ? rng.sign() : -dir;
         gv = clamp(s.W / 4.5, 90, 420);
         gx = gDir > 0 ? -sz * 4 : s.W + sz * 4;
       }
@@ -240,12 +237,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         if (!lawn) for (const r of rest) { r.b = clamp(Math.floor(r.x / bw), 0, bins.length - 1); heap(r.b, 1); }
         const n = Math.ceil(s.W / STRIP);
         strips = [];
-        for (let i = 0; i < n; i++) {
-          const c = document.createElement('canvas');
-          c.width = Math.ceil(Math.min(STRIP, s.W - i * STRIP) * s.dpr);
-          c.height = Math.ceil(bandH * s.dpr);
-          strips.push(c);
-        }
+        for (let i = 0; i < n; i++) strips.push(offscreen(Math.ceil(Math.min(STRIP, s.W - i * STRIP) * s.dpr), Math.ceil(bandH * s.dpr))[0]);
         dirty = strips.map(() => true);
         if (!warmed) {
           warmed = true;
@@ -300,9 +292,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
 /** A leaf as a sprite, stem down, its veins cut out. @param shape
  * 0 maple, 1 beech, 2 oak */
 function leafSprite(color: string, shape: number): HTMLCanvasElement {
-  const c = document.createElement('canvas');
-  c.width = c.height = 64;
-  const g = c.getContext('2d');
+  const [c, g] = offscreen(64);
   if (!g) return c;
   g.fillStyle = color;
   g.strokeStyle = color;
@@ -326,16 +316,12 @@ function leafSprite(color: string, shape: number): HTMLCanvasElement {
     for (let i = 0; i < 4; i++) { const y = 42 - i * 8; veins.push([32, y, 44 - i * 2, y - 7], [32, y, 20 + i * 2, y - 7]); }
   } else {
     // Rounded lobes along a long blade.
-    const N = 28;
+    const N = 28, half = (t: number) => 13 * Math.pow(Math.sin(Math.PI * t), 0.7) * (0.68 + 0.32 * Math.cos(TAU * 3.5 * t + 0.3));
     for (let i = 0; i <= N; i++) {
-      const t = i / N, w = 13 * Math.pow(Math.sin(Math.PI * t), 0.7) * (0.68 + 0.32 * Math.cos(TAU * 3.5 * t + 0.3));
-      const x = 32 + w, y = 52 - t * 46;
+      const t = i / N, x = 32 + half(t), y = 52 - t * 46;
       if (i) g.lineTo(x, y); else g.moveTo(x, y);
     }
-    for (let i = N; i >= 0; i--) {
-      const t = i / N, w = 13 * Math.pow(Math.sin(Math.PI * t), 0.7) * (0.68 + 0.32 * Math.cos(TAU * 3.5 * t + 0.3));
-      g.lineTo(32 - w, 52 - t * 46);
-    }
+    for (let i = N; i >= 0; i--) g.lineTo(32 - half(i / N), 52 - i / N * 46);
     veins = [[32, 52, 32, 10]];
   }
   g.closePath();

@@ -1,7 +1,5 @@
-// The Background page's markup: under Manual, a dropdown whose menu has an option per registry
-// entry, so a new entry there needs no markup anywhere; the note under the mode; and the summary
-// on the row that opens the page. The menu is cut into sections under headings, the dealt
-// subject's icon motions first.
+// The Background page's markup: Manual's dropdown (an option per registry entry, sectioned, the dealt
+// subject's icon motions first), the mode's note, and the summary on the row that opens the page.
 import { BACKGROUNDS, findBackground, lookOf } from './backgrounds.js';
 
 import type { Background } from './backgrounds.js';

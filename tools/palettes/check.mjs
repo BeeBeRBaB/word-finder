@@ -52,17 +52,11 @@ for (const t of THEMES) for (const m of ['light', 'dark']) {
     // A surface key is a 10% wash of the text over the surface (--key).
     ['strong on a surface key', parse(p.strong), over(`rgba(${parse(p.text).slice(0, 3).join(',')},.1)`, p.surface), 4.5],
     ...p.pills.map((c, i) => [`foundText on pill${i + 1}`, parse(p.foundText), over(c, p.surface), 4.5]),
-    // The Style setting's fills (src/styles.css, after "Styles (settings.ts STYLES"): every style that
-    // sets the letters on a fill fills it with the pill colour itself, so the four checks above cover
-    // them; Ribbon's deeper tails carry no letter.
-    // Neon's tube is a line on the board (non-text, 3:1): pale on a dark ground, the pill 62% with
-    // white; deep on a light one, the pill 52% with black in OKLCh, which keeps
-    // the pill's hue (OKLab gives the same colour, black being at its origin).
+    // Style fills are the pill colours, covered above. Neon's tube is non-text (3:1): the pill 62% with white on dark,
+    // 52% with black in OKLCh (keeps the hue) on light.
     ...p.pills.map((c, i) => [`Neon tube of pill${i + 1} on bg`, m === 'dark' ? mix(parse(c), .62, [255, 255, 255, 1]) : mixLab(parse(c), [0, 0, 0, 1], .48), B, 3]),
-    // Over a background the header is --surface at 88% and the list's count row at 90% (src/styles.css):
-    // what is written on them must pass over the darkest and the lightest background there can be,
-    // which bounds every other. The board and the words are clear glass at the look's own share,
-    // which tools/sims/backgrounds/glass.mjs measures over every background instead.
+    // The header (88%) and count row (90%) must pass over pure black and white grounds, which bound every
+    // background; the clear glass is glass.mjs's job.
     ...['#000000', '#ffffff'].flatMap(g => [['text', p.text], ['strong', p.strong], ['muted', p.muted], ['label', p.label], ['accentText', p.accentText]]
       .map(([n, c]) => [`${n} on a card over ${g}`, parse(c), over(`rgba(${S.slice(0, 3).join(',')},.88)`, g), 4.5]))];
   for (const [n, a, b, min] of checks) { const r = cr(a, b); if (r < min) { console.log(`FAIL ${t}/${m} ${n} ${r.toFixed(2)} < ${min}`); fail++; } }

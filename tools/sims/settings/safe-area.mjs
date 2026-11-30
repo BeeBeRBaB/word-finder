@@ -1,8 +1,5 @@
-// Safe-area insets on the full-screen Settings page: emulates notch and home-bar insets
-// through CDP (Emulation.setSafeAreaInsetsOverride, Chromium only), scrolls to the bottom,
-// and reports what env() resolves to, the card and header padding, and where Back, the title,
-// the body and the hint land. PNG per shape to OUT (default .shots/sims).
-//   node tools/sims/settings/safe-area.mjs         (Chromium; the page is this tree's Vite build)
+// Emulated safe-area insets on the full-screen Settings page (CDP, Chromium): env() values, padding and placement.
+//   node tools/sims/settings/safe-area.mjs   (PNGs to OUT)
 import { chromium } from '@playwright/test';
 import fs from 'node:fs';
 import { serve, REPO } from '../site.mjs';

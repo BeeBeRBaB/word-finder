@@ -1,14 +1,12 @@
-// Stadium wave: the subject's icons sit in rows like a crowd in the stands, and a wave runs
-// through them, lifting each in turn as it passes. The seed picks the variant: straight tiers
-// with the wave sweeping one way, a stadium bowl seen from above with the wave running round it,
-// or tiers with the wave running back and forth, every icon facing its way.
+// Stadium wave: the subject's icons sit in rows like a crowd and a wave lifts each in turn.
+// Layouts: straight tiers swept one way, a bowl seen from above, or tiers with the wave running back and forth.
 
 import { iconStage } from './icon-stage.js';
 import { TAU, clamp } from './stage.js';
 
 /** A place in the stands: where it sits, its icon's size, where it is along the wave's path (x
  * across the tiers, an angle round the bowl) and which icon sits in it. */
-export type Seat = {x:number, y:number, size:number, key:number, i:number};
+type Seat = {x:number, y:number, size:number, key:number, i:number};
 
 export function start(host: HTMLElement, opts: import('./stage.js').StageOptions): () => void {
   return iconStage(host, opts, (s) => {
@@ -20,7 +18,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
     };
     let seats: Seat[] = [];
     let lines: { y: number; rx: number; ry: number; }[] = [];
-    const way = rng.random() < 0.5 ? -1 : 1;
+    const way = rng.sign();
     let width = 100, rise = 40, span = 1, lap = 10, cx = 0, cy = 0;
 
     /** Where the wave's crest is along the path now, and which way it goes. */

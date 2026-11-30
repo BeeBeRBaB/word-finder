@@ -1,9 +1,5 @@
-// Upgrade sim: a player on OLD (the hand-written service worker, before Vite) gets NEW (the Vite
-// build and its Workbox worker) on the same origin, under Pages' /word-finder/ path.
-//   node tools/sims/sw/upgrade.mjs [old=2a61639]        (ENGINES=chromium,webkit, SITE=<built dir>)
-// It checks that the open old page keeps working once the new worker takes it over, that it
-// reloads into the new build when hidden with its board and settings intact, that only Word
-// Finder's old caches go, and that the new build then launches offline. Exits 1 on a failure.
+// A player on the pre-Vite worker gets the Workbox build: the old page keeps working, reloads intact, only Word Finder's
+// old caches go, then it launches offline. node tools/sims/sw/upgrade.mjs [old=2a61639] (ENGINES, SITE)
 import { chromium, webkit } from '@playwright/test';
 import fs from 'node:fs';
 import { serve, checkout, build } from '../site.mjs';

@@ -1,11 +1,7 @@
-// Clocks: drawn clock faces with hour, minute and second hands, each running at its own rate, so
-// some barely move while on others the minute hand sweeps round. Never fast: a second hand shows
-// only while it takes 6 s or more a turn. The seed picks the variant: a wall of clocks of many
-// sizes, a few running backwards; one huge chronograph dial off the screen's edges with subdials
-// counting at different rates; a grid of small clocks whose hands turn together into travelling
-// patterns of lines, waves and rings.
+// Clocks: faces whose hands each run at their own, never fast, rate. Layouts: a wall of clocks of many
+// sizes; one huge chronograph dial with subdials; a grid whose hands turn together into patterns.
 
-import { stage, TAU, clamp, mix } from './stage.js';
+import { stage, TAU, clamp, mix, smoothstep } from './stage.js';
 import { makeRng } from '../rng.js';
 
 /** Centre and radius; it shows t0 + rate·t clock seconds; colour c, hand colour h; numerals or
@@ -20,11 +16,12 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
     /** The chronograph's subdials, as clocks with a single hand. */
     let subs: Clock[] = [];
     let cols = 0, rows = 0, cell = 0, gx = 0, gy = 0;
+    const SEED = s.seed * 7919 + 3;
 
     /** Packs clocks over the screen, big ones first. */
     function wall(): void {
       // The same clocks for the same size: a fresh rng from the seed each lay.
-      const rng = makeRng(s.seed * 7919 + 3);
+      const rng = makeRng(SEED);
       const m = Math.min(s.W, s.H);
       const big = clamp(m * 0.2, 56, 190), gap = clamp(m * 0.025, 6, 18);
       const list: Clock[] = [];
@@ -41,8 +38,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
 
     /** One huge chronograph dial and its subdials. */
     function chrono(): void {
-      // The same clocks for the same size: a fresh rng from the seed each lay.
-      const rng = makeRng(s.seed * 7919 + 3);
+      const rng = makeRng(SEED);
       const R = Math.max(s.W, s.H) * 0.5;
       const cx = s.W / 2, cy = s.H / 2;
       clocks = [{ x: cx, y: cy, r: R, rate: 1, t0: rng.random() * 43200, c: 0, h: 1 % nc, num: false, tick: false }];
@@ -67,9 +63,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       const { x, y, r } = c;
       ctx.fillStyle = ctx.strokeStyle = s.colors[c.c];
       ctx.globalAlpha = A * 0.12;
-      ctx.beginPath();
-      ctx.arc(x, y, r, 0, TAU);
-      ctx.fill();
+      disc(x, y, r);
       ctx.globalAlpha = A * 0.6;
       ctx.lineWidth = clamp(r * 0.035, 1.5, 4);
       ctx.stroke();
@@ -78,8 +72,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       for (let k = 0; k < 12; k++) {
         if (c.num && k % 3 === 0) continue;
         const a = k * TAU / 12, l = k % 3 ? 0.1 : 0.16;
-        ctx.moveTo(x + Math.cos(a) * r * 0.86, y + Math.sin(a) * r * 0.86);
-        ctx.lineTo(x + Math.cos(a) * r * (0.86 - l), y + Math.sin(a) * r * (0.86 - l));
+        tick(x, y, a, r, 0.86, 0.86 - l);
       }
       ctx.stroke();
       if (r > 50) {
@@ -89,8 +82,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         for (let k = 0; k < 60; k++) {
           if (k % 5 === 0) continue;
           const a = k * TAU / 60;
-          ctx.moveTo(x + Math.cos(a) * r * 0.86, y + Math.sin(a) * r * 0.86);
-          ctx.lineTo(x + Math.cos(a) * r * 0.81, y + Math.sin(a) * r * 0.81);
+          tick(x, y, a, r, 0.86, 0.81);
         }
         ctx.stroke();
       }
@@ -114,6 +106,27 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       ctx.lineTo(x + dx * len, y + dy * len);
     }
 
+    /** Strokes one hand `w` wide. */
+    function stroke(w: number, x: number, y: number, a: number, len: number, tail: number): void {
+      s.ctx.lineWidth = w;
+      s.ctx.beginPath();
+      hand(x, y, a, len, tail);
+      s.ctx.stroke();
+    }
+
+    /** A filled disc of radius rr, left as the path. */
+    function disc(x: number, y: number, rr: number): void {
+      s.ctx.beginPath();
+      s.ctx.arc(x, y, rr, 0, TAU);
+      s.ctx.fill();
+    }
+
+    /** A radial tick at bearing a from r * f0 to r * f1. */
+    function tick(x: number, y: number, a: number, r: number, f0: number, f1: number): void {
+      s.ctx.moveTo(x + Math.cos(a) * r * f0, y + Math.sin(a) * r * f0);
+      s.ctx.lineTo(x + Math.cos(a) * r * f1, y + Math.sin(a) * r * f1);
+    }
+
     /** Hands of a clock showing `t` clock seconds. */
     function hands(c: Clock, A: number): void {
       const { ctx } = s;
@@ -121,28 +134,17 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       ctx.strokeStyle = s.colors[c.h];
       ctx.lineCap = 'round';
       ctx.globalAlpha = A * 0.65;
-      ctx.lineWidth = clamp(r * 0.065, 2.5, 9);
-      ctx.beginPath();
-      hand(x, y, t / 43200 * TAU, r * 0.5, r * 0.08);
-      ctx.stroke();
-      ctx.lineWidth = clamp(r * 0.04, 2, 6);
-      ctx.beginPath();
-      hand(x, y, t / 3600 * TAU, r * 0.76, r * 0.1);
-      ctx.stroke();
+      stroke(clamp(r * 0.065, 2.5, 9), x, y, t / 43200 * TAU, r * 0.5, r * 0.08);
+      stroke(clamp(r * 0.04, 2, 6), x, y, t / 3600 * TAU, r * 0.76, r * 0.1);
       // A second hand only while it is slow: 6 s a turn or more.
       if (Math.abs(c.rate) <= 10) {
         const sec = c.tick && c.rate === 1 ? Math.floor(t) : t;
         ctx.strokeStyle = s.colors[(c.h + 1) % nc];
-        ctx.lineWidth = clamp(r * 0.015, 1.2, 2.5);
-        ctx.beginPath();
-        hand(x, y, sec / 60 * TAU, r * 0.82, r * 0.2);
-        ctx.stroke();
+        stroke(clamp(r * 0.015, 1.2, 2.5), x, y, sec / 60 * TAU, r * 0.82, r * 0.2);
       }
       ctx.fillStyle = s.colors[c.h];
       ctx.globalAlpha = A * 0.85;
-      ctx.beginPath();
-      ctx.arc(x, y, clamp(r * 0.06, 2.5, 8), 0, TAU);
-      ctx.fill();
+      disc(x, y, clamp(r * 0.06, 2.5, 8));
     }
 
     /** The chronograph: tachymeter scale, baton indices, subdials and big hands. */
@@ -163,8 +165,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       ctx.beginPath();
       for (let k = 0; k < 240; k++) {
         const a = k * TAU / 240, l = k % 4 ? 0.02 : 0.045;
-        ctx.moveTo(x + Math.cos(a) * r * 0.97, y + Math.sin(a) * r * 0.97);
-        ctx.lineTo(x + Math.cos(a) * r * (0.97 - l), y + Math.sin(a) * r * (0.97 - l));
+        tick(x, y, a, r, 0.97, 0.97 - l);
       }
       ctx.stroke();
       // Baton hour indices.
@@ -174,8 +175,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       ctx.beginPath();
       for (let k = 0; k < 12; k++) {
         const a = k * TAU / 12;
-        ctx.moveTo(x + Math.cos(a) * r * 0.82, y + Math.sin(a) * r * 0.82);
-        ctx.lineTo(x + Math.cos(a) * r * (k % 3 ? 0.74 : 0.7), y + Math.sin(a) * r * (k % 3 ? 0.74 : 0.7));
+        tick(x, y, a, r, 0.82, k % 3 ? 0.74 : 0.7);
       }
       ctx.stroke();
       for (const sd of subs) {
@@ -183,38 +183,22 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         const t = sd.t0 + sd.rate * s.t;
         ctx.strokeStyle = s.colors[sd.h];
         ctx.globalAlpha = A * 0.75;
-        ctx.lineWidth = clamp(sd.r * 0.04, 1.5, 4);
-        ctx.beginPath();
-        hand(sd.x, sd.y, t / 3600 * TAU, sd.r * 0.8, sd.r * 0.15);
-        ctx.stroke();
+        stroke(clamp(sd.r * 0.04, 1.5, 4), sd.x, sd.y, t / 3600 * TAU, sd.r * 0.8, sd.r * 0.15);
         ctx.fillStyle = s.colors[sd.h];
-        ctx.beginPath();
-        ctx.arc(sd.x, sd.y, clamp(sd.r * 0.06, 2, 6), 0, TAU);
-        ctx.fill();
+        disc(sd.x, sd.y, clamp(sd.r * 0.06, 2, 6));
       }
       // Hour and minute hands at 20x, and a chronograph seconds hand once round a minute.
       const t = c.t0 + 20 * s.t;
       ctx.strokeStyle = s.colors[c.h];
       ctx.globalAlpha = A * 0.42;
-      ctx.lineWidth = clamp(r * 0.025, 5, 18);
-      ctx.beginPath();
-      hand(x, y, t / 43200 * TAU, r * 0.5, r * 0.06);
-      ctx.stroke();
-      ctx.lineWidth = clamp(r * 0.016, 4, 12);
-      ctx.beginPath();
-      hand(x, y, t / 3600 * TAU, r * 0.78, r * 0.06);
-      ctx.stroke();
+      stroke(clamp(r * 0.025, 5, 18), x, y, t / 43200 * TAU, r * 0.5, r * 0.06);
+      stroke(clamp(r * 0.016, 4, 12), x, y, t / 3600 * TAU, r * 0.78, r * 0.06);
       ctx.strokeStyle = s.colors[(c.h + 1) % nc];
       ctx.globalAlpha = A * 0.55;
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      hand(x, y, s.t / 60 * TAU + c.t0, r * 0.92, r * 0.15);
-      ctx.stroke();
+      stroke(2, x, y, s.t / 60 * TAU + c.t0, r * 0.92, r * 0.15);
       ctx.fillStyle = s.colors[c.h];
       ctx.globalAlpha = A * 0.7;
-      ctx.beginPath();
-      ctx.arc(x, y, clamp(r * 0.025, 5, 16), 0, TAU);
-      ctx.fill();
+      disc(x, y, clamp(r * 0.025, 5, 16));
     }
 
     /** Hand bearings for pattern k at cell (i, j), time t. */
@@ -240,8 +224,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       }
     }
 
-    /** The pattern grid: each clock's two hands go to the current pattern, the change sweeping
-     * across the grid over a few seconds. */
+    /** The pattern grid: every clock's hands take the current pattern, changes sweeping across. */
     function drawGrid(A: number): void {
       const { ctx } = s;
       const hold = 9, move = 5, cyc = hold + move;
@@ -269,7 +252,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         if (into > hold) {
           // Each hand turns forward to its next bearing, the sweep crossing the grid diagonally.
           const lag = (i + j) / (cols + rows) * 0.5;
-          const u = clamp(((into - hold) / move - lag) / 0.5, 0, 1), e = u * u * (3 - 2 * u);
+          const u = clamp(((into - hold) / move - lag) / 0.5, 0, 1), e = smoothstep(u);
           const b = pattern(k1, i, j, s.t);
           for (let h = 0; h < 2; h++) {
             const d = ((b[h] - a[h]) % TAU + TAU) % TAU;

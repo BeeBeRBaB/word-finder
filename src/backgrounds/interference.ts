@@ -1,10 +1,8 @@
-// Interference: ripples spread from slowly moving sources and add up, crest on crest bright and
-// crest on trough cancelling, so still lines of calm fan out between the sources and swing as
-// they move. Worked out on a coarse grid and scaled up. The seed picks the variant: two sources
-// drifting apart and together, three at the corners of a slowly turning triangle, or straight
-// waves rolling across the host past one wandering source.
+// Interference: ripples from moving sources add up on a coarse grid, scaled up. Layouts: two sources
+// drifting apart and together; three on a turning triangle; straight waves past one wandering source.
 
 import { stage, TAU, clamp } from './stage.js';
+import { offscreen } from './paint.js';
 
 const PERIOD = 3.4;  // seconds a crest takes to pass: any point lightens and darkens this slowly
 const N = 1024;      // cosine table size
@@ -15,8 +13,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
     const cos = new Float32Array(N);
     for (let i = 0; i < N; i++) cos[i] = Math.cos(i / N * TAU);
     const lut = palette();
-    const field = document.createElement('canvas');
-    const fg = field.getContext('2d');
+    const [field, fg] = offscreen(1);
     let img: ImageData|null = null;
     let px: Uint32Array = new Uint32Array(0);
     let gw = 0, gh = 0, cell = 1, lambda = 1;
@@ -25,9 +22,8 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
     const n = layout === 1 ? 3 : layout === 0 ? 2 : 1;
     const plane = rng.random() * TAU;
 
-    /**
-     * 256 colours by signed height: troughs in the second colour, crests in the first, and the
-     * calm middle clear. Two stops at the middle keep the fade from passing through black. */
+    /** 256 colours by signed height: troughs the second colour, crests the first, the middle clear;
+     * two stops at the middle keep the fade from passing through black. */
     function palette(): Uint32Array {
       const out = new Uint32Array(256);
       const c = document.createElement('canvas');

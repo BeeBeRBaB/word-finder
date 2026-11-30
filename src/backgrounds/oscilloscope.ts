@@ -1,8 +1,5 @@
-// Oscilloscope: glowing traces on a faint scope graticule, a brighter beam running along each
-// trace and fading behind it like phosphor. The seed picks the variant: one large Lissajous
-// figure whose phase drifts so it seems to turn, changing ratio now and then with a slow
-// crossfade; a time-base view where two or three channel waveforms are swept left to right; or
-// a bank of small scope screens, each on its own Lissajous ratio and pace.
+// Oscilloscope: phosphor traces on a graticule, a beam running along each. Layouts: one large
+// turning Lissajous figure; a time base sweeping two or three channels; a bank of small scopes.
 
 import { stage, TAU, clamp } from './stage.js';
 
@@ -35,13 +32,12 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
 
     function scope(scr: Screen, c: number): Scope {
       const [a, b] = RATIOS[rng.int(RATIOS.length)];
-      return { scr, a, b, pa: a, pb: b, fade: 1, d: rng.random() * TAU, dv: (0.12 + rng.random() * 0.12) * (rng.random() < 0.5 ? -1 : 1),
+      return { scr, a, b, pa: a, pb: b, fade: 1, d: rng.random() * TAU, dv: (0.12 + rng.random() * 0.12) * rng.sign(),
         run: 0.22 + rng.random() * 0.12, c };
     }
 
-    /** Strokes polyline pts (x, y pairs) as a phosphor trace: a soft wide glow under a thin core,
-     * bright toward index `head` and dimmer behind it, the tail wrapping round past index 0; a
-     * curve that is not `closed` is broken at that seam. */
+    /** Strokes pts (x, y pairs) as a glow under a core, brightest at index `head`, the tail wrapping
+     * past index 0 (broken there unless `closed`). */
     function trace(pts: number[], head: number, closed: boolean, color: string, alpha: number): void {
       const { ctx } = s, n = pts.length / 2, m = Math.min(s.W, s.H);
       ctx.strokeStyle = color;
@@ -156,14 +152,12 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
           }
         } else {
           for (const sc of scopes) {
-            const color = s.colors[sc.c];
-            const run = (s.t * sc.run) % 1;
-            if (sc.fade < 1) {
-              const p = lissajous(sc.scr, sc.pa, sc.pb, sc.d);
-              trace(p, Math.floor(run * p.length / 2), true, color, 1 - sc.fade);
-            }
-            const p = lissajous(sc.scr, sc.a, sc.b, sc.d);
-            trace(p, Math.floor(run * p.length / 2), true, color, sc.fade);
+            const run = (s.t * sc.run) % 1, fig = (a: number, b: number, al: number) => {
+              const p = lissajous(sc.scr, a, b, sc.d);
+              trace(p, Math.floor(run * p.length / 2), true, s.colors[sc.c], al);
+            };
+            if (sc.fade < 1) fig(sc.pa, sc.pb, 1 - sc.fade);
+            fig(sc.a, sc.b, sc.fade);
           }
         }
       },

@@ -1,10 +1,8 @@
-// Slide puzzle: numbered tiles in a frame slide one at a time into the gap, shuffling the
-// picture their colours make, then slide back tile by tile until it is whole again, and hold.
-// The seed picks the variant: one big fifteen puzzle; a scatter of small boards (eight, fifteen
-// and twenty-four), each on its own clock; or a wall of tiles over the whole page with a few gaps.
+// Slide puzzle: tiles slide into the gap, shuffling the picture, then slide back until whole. Layouts:
+// one big fifteen puzzle; small boards on their own clocks; a wall of tiles with a few gaps.
 
-import { roundRect } from './shapes.js';
-import { stage, clamp } from './stage.js';
+import { roundRect } from './paint.js';
+import { stage, clamp, smoothstep } from './stage.js';
 
 const PAUSE = 1.2;   // s between shuffled and solving
 const HOLD = 3;      // s a solved board holds
@@ -213,7 +211,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         for (const b of boards) {
           for (const m of b.moving) {
             const [x0, y0] = at(b, m.from), [x1, y1] = at(b, m.to);
-            const u = clamp(m.u, 0, 1), v = u * u * (3 - 2 * u);
+            const u = clamp(m.u, 0, 1), v = smoothstep(u);
             paintTile(ctx, b, m.tile, x0 + (x1 - x0) * v, y0 + (y1 - y0) * v);
           }
         }

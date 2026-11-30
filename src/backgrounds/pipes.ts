@@ -1,10 +1,8 @@
-// Pipes: shaded 3D pipes grow through a hidden lattice a cell at a time, running straight or
-// turning at right angles, each a new colour, until the space is busy and it clears for more.
-// The seed picks the variant: the classic view into a box in perspective, a ball joint at every
-// turn; an isometric run of plumbing with smooth bent elbows; or a deep tunnel where the pipes
-// never clear at once but the old ones slowly fade behind the new.
+// Pipes: shaded 3D pipes grow cell by cell through a hidden lattice, then clear. Layouts: a box in
+// perspective with ball joints; isometric plumbing with bent elbows; a deep tunnel where old pipes fade.
 
-import { stage, clamp } from './stage.js';
+import { stage, clamp, mix, TAU } from './stage.js';
+import { rgbOf, css, offscreen } from './paint.js';
 
 /** A growing pipe: its leg runs from the middle of a..b, through b, to the middle of b..next
  * (only to b on its last leg, from a itself on its first); u 0..1 along it. */
@@ -34,13 +32,11 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
     const FOGS = 6;
     const rgb = s.colors.map(rgbOf);
     const far = s.dark ? [0, 0, 0] : [255, 255, 255];
-    /** Opaque body, shadow and highlight colours per colour and fog level, so pieces that
-     * overlap never build up. */
+    /** Opaque body, shadow and highlight colours per colour and fog level, so overlaps never build up. */
     const shades: string[][][] = rgb.map((c) => Array.from({ length: FOGS }, (_, f) => {
-      const k = f / (FOGS - 1) * (s.dark ? 0.5 : 0.5);
-      const base = c.map((v, i) => v + (far[i] - v) * k);
-      return [base, base.map((v) => v * 0.68), base.map((v) => v + (255 - v) * 0.45)]
-        .map((m) => `rgb(${m.map((v) => Math.round(v)).join(',')})`);
+      const k = f / (FOGS - 1) * 0.5;
+      const base = c.map((v, i) => mix(v, far[i], k));
+      return [base, base.map((v) => v * 0.68), base.map((v) => mix(v, 255, 0.45))].map((m) => css(m.map(Math.round)));
     }));
     const spheres: HTMLCanvasElement[][] = shades.map((c) => c.map((sh) => sphere(sh[0])));
     /** @param f 1 front .. 0 back */
@@ -139,18 +135,13 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       if (nx + ny < 0) { nx = -nx; ny = -ny; }
       const sh = shades[c][level((p[3] + q[3]) / 2)];
       cx.lineCap = 'butt';
-      cx.strokeStyle = sh[0];
-      cx.lineWidth = r * 2;
-      line(bx, by, q[0], q[1], 0, 0);
-      cx.strokeStyle = sh[1];
-      cx.lineWidth = r * 0.7;
-      line(sx, sy, q[0], q[1], nx * r * 0.6, ny * r * 0.6);
-      cx.strokeStyle = sh[2];
-      cx.lineWidth = r * 0.4;
-      line(sx, sy, q[0], q[1], -nx * r * 0.36, -ny * r * 0.36);
+      line(sh[0], r * 2, bx, by, q[0], q[1], 0, 0);
+      line(sh[1], r * 0.7, sx, sy, q[0], q[1], nx * r * 0.6, ny * r * 0.6);
+      line(sh[2], r * 0.4, sx, sy, q[0], q[1], -nx * r * 0.36, -ny * r * 0.36);
     }
 
-    function line(x0: number, y0: number, x1: number, y1: number, ox: number, oy: number) {
+    function line(col: string, w: number, x0: number, y0: number, x1: number, y1: number, ox: number, oy: number) {
+      cx.strokeStyle = col; cx.lineWidth = w;
       cx.beginPath(); cx.moveTo(x0 + ox, y0 + oy); cx.lineTo(x1 + ox, y1 + oy); cx.stroke();
     }
 
@@ -236,11 +227,10 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
 
     /** Builds the lattice for this size and starts over, part grown. */
     function build() {
-      const m = Math.min(s.W, s.H);
+      const m = Math.min(s.W, s.H), c30 = Math.cos(Math.PI / 6);
       if (iso) {
         g = clamp(m / 8.5, 38, 92);
         NY = 4;
-        const c30 = Math.cos(Math.PI / 6);
         // i - k spans the width, i + k the height; one square of both covers the host.
         NX = NZ = Math.ceil(s.W / (2 * g * c30) + (s.H + NY * g) / g) + 2;
       } else {
@@ -256,7 +246,6 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         const c = at(i, j, k);
         let x, y, sc;
         if (iso) {
-          const c30 = Math.cos(Math.PI / 6);
           x = s.W / 2 + (i - k) * g * c30;
           y = (i + k) * g * 0.5 - j * g - NX * g * 0.5 + s.H / 2 + NY * g * 0.5;
           sc = 1;
@@ -296,30 +285,16 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
 
 /** A shaded ball in `color`, lit from the upper left, as a sprite. */
 function sphere(color: string): HTMLCanvasElement {
-  const c = document.createElement('canvas');
-  c.width = c.height = 64;
-  const g = c.getContext('2d');
+  const [c, g] = offscreen(64);
   if (!g) return c;
   g.fillStyle = color;
-  g.beginPath(); g.arc(32, 32, 31, 0, Math.PI * 2); g.fill();
+  g.beginPath(); g.arc(32, 32, 31, 0, TAU); g.fill();
   const shade = g.createRadialGradient(24, 22, 2, 32, 32, 32);
   shade.addColorStop(0, 'rgba(255,255,255,.55)');
   shade.addColorStop(0.25, 'rgba(255,255,255,.12)');
   shade.addColorStop(0.7, 'rgba(0,0,0,0)');
   shade.addColorStop(1, 'rgba(0,0,0,.35)');
   g.fillStyle = shade;
-  g.beginPath(); g.arc(32, 32, 31, 0, Math.PI * 2); g.fill();
+  g.beginPath(); g.arc(32, 32, 31, 0, TAU); g.fill();
   return c;
-}
-
-/** A CSS colour as [r, g, b]. */
-function rgbOf(color: string): number[] {
-  const g = document.createElement('canvas').getContext('2d');
-  if (!g) return [128, 128, 128];
-  g.fillStyle = '#888';
-  g.fillStyle = color;
-  const v = String(g.fillStyle);
-  if (v[0] === '#') { const n = parseInt(v.slice(1, 7), 16); return [n >> 16, (n >> 8) & 255, n & 255]; }
-  const m = v.match(/[\d.]+/g);
-  return m ? m.slice(0, 3).map(Number) : [128, 128, 128];
 }

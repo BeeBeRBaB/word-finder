@@ -1,7 +1,5 @@
-// Persistence. Pure aside from the store it's handed: given an injected
-// {getItem,setItem,removeItem} (or the real localStorage by default) it never
-// throws into the game — a disabled/full/throwing store just degrades to "no
-// persistence" so backgrounding the app can't crash it.
+// Persistence over an injected store (default localStorage). Never throws into the game: a
+// disabled, full or throwing store just means no persistence.
 
 const KEY = 'wordfinder-save-v1';
 
@@ -9,15 +7,13 @@ export const isRecord = (o: unknown): o is Record<string,unknown> => !!o && type
 
 import type { Placement } from './puzzle.js';
 export type FoundWord = {word:string,x0:number,y0:number,x1:number,y1:number,revealed?:boolean};
-/** `cells` and `placements` are the board as dealt. Optional: a save written before they
- * existed still loads, and restore regenerates it from the seed. `bg` and `style` are the
- * board's Random background and style picks (main.ts checks them). */
+/** `cells`/`placements` are the board as dealt (optional: older saves regenerate from the seed);
+ * `bg`/`style` its Random picks. */
 export type SaveData = {seed:number, subjectId:string, size:number, count:number, found:FoundWord[],
            cells?:string, placements?:Placement[], bg?:string, style?:string};
 
-/** Whether a save's board can be put back as-is: a letter for every square, and every
- * placement spelling its word inside the grid. A list naming a word the grid does not
- * spell would be an unwinnable board. */
+/** Whether a save's board can be put back as-is: a letter in every square and every placement
+ * spelling its word inside the grid. */
 function boardHolds({ size, count, cells, placements }: SaveData): boolean {
   if (typeof cells !== 'string' || cells.length !== size * size || !/^[A-Z]+$/.test(cells)) return false;
   if (!Array.isArray(placements) || placements.length !== count) return false;
@@ -33,17 +29,14 @@ function boardHolds({ size, count, cells, placements }: SaveData): boolean {
   });
 }
 
-/** The real `localStorage`, or `null` if it is unavailable. Merely *reading* the
- * property throws on Safari with "Block All Cookies" and in some private modes —
- * which once broke app boot — so the access itself has to be guarded, not just the
- * calls on it, which safeStore guards. */
+/** The real `localStorage`, or `null`. Reading the property itself throws on Safari with "Block All
+ * Cookies" and in some private modes, so the access is guarded too. */
 function defaultStore(): Storage|null {
   try { return globalThis.localStorage; } catch { return null; }
 }
 
-/** `store`'s calls, each guarded, so a missing, full or throwing store reads as empty and
- * forgets quietly rather than throwing into the game. Every module that keeps something in
- * localStorage goes through here; undefined means the real one. */
+/** `store`'s calls, each guarded, so a missing, full or throwing store reads as empty. Every module
+ * using localStorage goes through here; undefined means the real one. */
 export function safeStore(store: { getItem(k: string): string|null; setItem(k: string,v: string): void; removeItem?(k: string): void; }|null = defaultStore()) {
   return {
     get(key: string): string|null { try { return store ? store.getItem(key) : null; } catch { return null; } },
@@ -56,9 +49,7 @@ export function makeStorage(store?: Pick<Storage,'getItem'|'setItem'>|null) {
   const kv = safeStore(store);
   return {
     save(data: SaveData): void { kv.set(KEY, JSON.stringify(data)); },
-    /** A save is either complete or it is not a save. A board written before `size` and
-     * `count` existed cannot be rebuilt at all, so the missing field is not migrated —
-     * it is the detection rule. */
+    /** All or nothing: a save lacking `size` or `count` cannot be rebuilt, so it is not a save. */
     load(): SaveData|null {
       const s = kv.get(KEY);
       if (!s) return null;
@@ -79,10 +70,8 @@ export function makeStorage(store?: Pick<Storage,'getItem'|'setItem'>|null) {
 }
 
 const BADGES_KEY = 'wordfinder-badges-v1';
-/** What a hero icon is made of (src/backgrounds/icons/flat: shapes, groups and their paint), and
- * nothing more. Every Pages site on the account shares the origin, so a remembered entry may have
- * been written by another one, and painting it goes through innerHTML: an `on*` attribute, an
- * href, or a foreignObject, script, image, use or style element would run or fetch. */
+/** Hero icon markup only (shapes, groups, paint). The origin is shared with other Pages sites and this
+ * is painted via innerHTML, so on* attributes, hrefs and script/style/use/image elements are rejected. */
 const ICON_TAG = /^(?:g|path|circle|ellipse|rect)$/;
 const ICON_ATTR = /^(?:d|fill|fill-rule|clip-rule|transform|opacity|cx|cy|r|rx|ry|x|y|width|height|stroke|stroke-width|stroke-linecap|stroke-linejoin)$/;
 /** @returns whether `markup` is only allowlisted tags with allowlisted attributes whose values are
@@ -98,10 +87,8 @@ export function isIconMarkup(markup: string): boolean {
   }
   return /^\s*$/.test(markup.slice(at));
 }
-/** The title card's badge markup for the subjects shown last, most recent first, at most `max`, so
- * a board the app opens on or returns to shows its icon with the card instead of after its
- * category's drawings file (a lazy chunk of 50-200KB) has loaded and run. A median icon is about
- * 1.2KB. Anything unreadable, or not an icon's markup (isIconMarkup), reads as nothing remembered. */
+/** Badge markup of the last `max` subjects shown, most recent first, so the badge paints with the card
+ * before the category's drawings chunk loads. Anything unreadable or not isIconMarkup reads as nothing. */
 export function makeBadgeMemory(store?: Pick<Storage,'getItem'|'setItem'>|null, max: number = 32) {
   const kv = safeStore(store);
   const read = (): [string,string][] => {

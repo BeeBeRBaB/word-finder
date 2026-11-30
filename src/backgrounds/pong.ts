@@ -1,13 +1,12 @@
-// Pong: a self-playing retro paddle game in the look's colours, a square ball with a short trail,
-// a dashed net and blocky scores. The seed picks the variant: one big court, a wall of small
-// courts each playing its own rally, or a four-player court with a paddle on every side.
-// The paddles aim at where the ball will arrive and now and then fall short, so points are won.
+// Pong: self-playing paddle games whose paddles aim ahead and sometimes miss. Layouts: one big
+// court; a wall of small courts each with its own rally; a four-player court, a paddle on every side.
 
 import { stage, TAU, clamp } from './stage.js';
 
 /** left, right, top, bottom */
 export type Side = 0|1|2|3;
 /** pos and target run along the paddle's wall, in px from the court's top or left edge. */
+type Box = {x:number, y:number, w:number, h:number};
 export type Paddle = {side:Side, pos:number, target:number, err:number, c:number, score:number};
 /** Ball (bx, by) and trail (x, y pairs, newest last) are court-relative. */
 export type Court = {x:number, y:number, w:number, h:number, pads:Paddle[], bx:number, by:number,
@@ -28,17 +27,15 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
     let courts: Court[] = [];
 
     /** Court rectangles for this size. */
-    function rects(): { x: number; y: number; w: number; h: number; }[] {
+    function rects(): Box[] {
       const m = clamp(Math.min(s.W, s.H) * 0.05, 12, 48);
       if (s.layout !== 1) return [{ x: m, y: m, w: s.W - 2 * m, h: s.H - 2 * m }];
       const side = clamp(Math.min(s.W, s.H) * 0.55, 220, 520);
       const cols = Math.max(1, Math.round(s.W / (side * 1.3)));
       const rows = Math.max(cols > 1 ? 1 : 2, Math.round(s.H / side));
       const cw = (s.W - m * (cols + 1)) / cols, ch = (s.H - m * (rows + 1)) / rows;
-      const out: { x: number; y: number; w: number; h: number; }[] = [];
-      for (let r = 0; r < rows; r++) {
-        for (let c = 0; c < cols; c++) out.push({ x: m + c * (cw + m), y: m + r * (ch + m), w: cw, h: ch });
-      }
+      const out: Box[] = [];
+      for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) out.push({ x: m + c * (cw + m), y: m + r * (ch + m), w: cw, h: ch });
       return out;
     }
 
@@ -60,7 +57,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
     function aim(c: Court) {
       for (const p of c.pads) {
         p.err = rng.random() < 0.16
-          ? (rng.random() < 0.5 ? -1 : 1) * (c.len * (0.62 + rng.random() * 0.3) + c.r * 2)
+          ? rng.sign() * (c.len * (0.62 + rng.random() * 0.3) + c.r * 2)
           : (rng.random() - 0.5) * c.len * 0.7;
       }
     }
@@ -74,7 +71,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       return lo + (u > span ? 2 * span - u : u);
     }
 
-    function court(r: { x: number; y: number; w: number; h: number; }): Court {
+    function court(r: Box): Court {
       const sides = ((s.layout === 2 ? [0, 1, 2, 3] : [0, 1]) as Side[]);
       const small = Math.min(r.w, r.h);
       const base = clamp(Math.hypot(r.w, r.h) * 0.2, 90, 340);
@@ -114,12 +111,9 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       const open: Side[] = [0, 1, 2, 3];
       for (const p of c.pads) {
         open.splice(open.indexOf(p.side), 1);
-        const vert = p.side < 2;
-        const plane = p.side === 0 ? inset + thick : p.side === 1 ? c.w - inset - thick
-          : p.side === 2 ? inset + thick : c.h - inset - thick;
-        const v = vert ? c.vx : c.vy;
-        const b = vert ? c.bx : c.by;
-        const near = p.side % 2 === 0;
+        const vert = p.side < 2, near = p.side % 2 === 0;
+        const plane = near ? inset + thick : (vert ? c.w : c.h) - inset - thick;
+        const v = vert ? c.vx : c.vy, b = vert ? c.bx : c.by;
         const crossing = near ? v < 0 && b - r < plane && b - r > plane - thick - Math.abs(v * dt)
           : v > 0 && b + r > plane && b + r < plane + thick + Math.abs(v * dt);
         if (!crossing) continue;
@@ -162,9 +156,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
     function digits(n: number, x: number, y: number, px: number) {
       const { ctx } = s;
       const row = DIGITS[n % 10];
-      for (let j = 0; j < 5; j++) {
-        for (let i = 0; i < 3; i++) if (row[j] & (4 >> i)) ctx.rect(x + i * px, y + j * px, px, px);
-      }
+      for (let j = 0; j < 5; j++) for (let i = 0; i < 3; i++) if (row[j] & (4 >> i)) ctx.rect(x + i * px, y + j * px, px, px);
     }
 
     return {

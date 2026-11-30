@@ -1,16 +1,11 @@
-// Spirograph: a toothed wheel rolls inside a fixed ring and the pen in one of its holes draws a
-// looping hypotrochoid; once the figure closes the wheel is swapped and a new one is drawn over
-// it while the old line fades out in the order it was drawn. The seed picks the variant: one large
-// figure with its ring, wheel and pen shown; a loose grid of small figures, each with its own wheel
-// and pace, some rolling outside the ring; small rings sliding across the page so the loops trail
-// out into long fading ribbons.
+// Spirograph: a wheel rolling in a ring draws hypotrochoids that fade as new ones go over. Layouts:
+// one large figure with its gear shown; a grid of small figures; sliding rings trailing ribbons.
 
-import { stage, TAU, clamp } from './stage.js';
+import { stage, TAU, clamp, byArea } from './stage.js';
 
-/** Draws at (ox, oy), k px per unit (the fixed ring is radius 1). Wheel radius rho, pen hole d from
- * its centre, rolling outside when epi; th runs 0..end at `rate` rad/s (len: the figure's length in units). buf is a ring of [x, y, time, colour]
- * in units, n of them ending at head; a point fades out `life` seconds after it is drawn. A sliding
- * pen's ring centre wanders on a Lissajous path (amplitudes ax, ay) and the figure is sz units. */
+/** Drawn at (ox, oy), k px per unit (the ring is radius 1); wheel radius rho, pen hole d; th runs
+ * 0..end at `rate` rad/s; buf a ring of [x, y, time, colour], n ending at head, each fading after
+ * `life` s. A sliding pen's ring wanders a Lissajous path (amplitudes ax, ay), the figure sz units. */
 export type Pen = {ox:number, oy:number, k:number, rho:number, d:number, epi:boolean, rot:number, th:number,
   end:number, rate:number, len:number, c:number, buf:Float32Array, head:number, n:number, life:number,
   slide:{ax:number, ay:number, fx:number, fy:number, px:number, py:number, sz:number}|null, show:boolean};
@@ -86,9 +81,9 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       out[1] = sl.ay * Math.sin(t * sl.fy + sl.py);
     }
 
-    function pen(life: number, rate: number, slide: Pen['slide']): Pen {
+    function pen(life: number, slide: Pen['slide'] = null): Pen {
       // Room for `life` seconds of points, plus slack.
-      const p = { ox: 0, oy: 0, k: 1, rho: 0.4, d: 0.3, epi: false, rot: 0, th: 0, end: TAU, rate, c: rng.int(nc),
+      const p = { ox: 0, oy: 0, k: 1, rho: 0.4, d: 0.3, epi: false, rot: 0, th: 0, end: TAU, rate: 0, c: rng.int(nc),
         buf: new Float32Array(Math.ceil(life * RATE + 60) * 4), len: 1, head: 0, n: 0, life, slide, show: layout === 0 };
       rewheel(p);
       return p;
@@ -148,16 +143,16 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
     }
 
     if (layout === 0) {
-      pens = [pen(42, 0, null), pen(42, 0, null), pen(42, 0, null)];
+      pens = [pen(42), pen(42), pen(42)];
     } else if (layout === 1) {
-      const n = clamp(Math.round(s.W * s.H / 220000), 2, 6);
-      for (let i = 0; i < n; i++) pens.push(pen(42, 0, null));
+      const n = byArea(s, 220000, 2, 6);
+      for (let i = 0; i < n; i++) pens.push(pen(42));
     } else {
-      const n = clamp(Math.round(s.W * s.H / 400000), 3, 5);
+      const n = byArea(s, 400000, 3, 5);
       const p0 = rng.random() * TAU;
       for (let i = 0; i < n; i++) {
         // Spread round their paths, so the ribbons start apart.
-        pens.push(pen(16, 0, { ax: 0, ay: 0, fx: 0.035 + rng.random() * 0.03, fy: 0.05 + rng.random() * 0.03,
+        pens.push(pen(16, { ax: 0, ay: 0, fx: 0.035 + rng.random() * 0.03, fy: 0.05 + rng.random() * 0.03,
           px: p0 + i * TAU / n * 1.618, py: p0 + i * TAU / n, sz: 0.11 + rng.random() * 0.05 }));
       }
     }
@@ -243,8 +238,9 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       ctx.stroke();
       ctx.setLineDash([]);
       const hx = p.buf[p.head * 4], hy = p.buf[p.head * 4 + 1];
-      if (hx !== hx) { ctx.lineWidth = lw; return; }
       ctx.lineWidth = lw;
+      if (hx !== hx) return;
+
       ctx.beginPath();
       ctx.moveTo(wx, wy);
       ctx.lineTo(hx, hy);

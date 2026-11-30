@@ -1,55 +1,27 @@
-// Drifting icons: the subject's icons float across the host at three depths, swaying and
-// tilting as they go. The seed picks the variant: rising, falling or blowing sideways, where one
-// drawn facing a side faces the way it blows.
-// Each icon is rasterised once into a sprite canvas in its own colour.
+// Drifting icons: the subject's icons float across at three depths, swaying and tilting.
+// Layouts: rising, falling, or blowing sideways (each side-facing icon faces the way it blows).
 
-import { makeRng } from '../rng.js';
-import { frameLoop, hostCanvas, hostSize } from './frame-loop.js';
-import { facingOf, iconSprites, iconsFor, sceneColors, variantOf, withHero } from './icon-scene.js';
+import { hostSize } from './frame-loop.js';
+import { facingOf, iconBase, type IconOptions } from './icon-scene.js';
 
-export type BackgroundOptions = {colors:string[], dark:boolean, reducedMotion:boolean, subject:string, seed?:number};
 /** along is the distance travelled from the entry edge, across the position on the other axis. */
-export type Drifter = {k:number, d:number, size:number, speed:number, along:number, across:number,
+type Drifter = {k:number, d:number, size:number, speed:number, along:number, across:number,
   sway:number, swayF:number, tilt:number, tiltF:number, ph:number, alpha:number};
 
 const SPRITE = 80;   // largest drawn edge in CSS px
 const MAX = 30;      // icons made; a small host draws an even spread of them over depth
 
-/**
- * @param host positioned element the canvas fills
- * @returns stop: undoes everything start did
- */
-export function start(host: HTMLElement, opts: BackgroundOptions): () => void {
-  const subject = opts.subject;
-  const colors = sceneColors(opts.colors, opts.dark === false ? '#555' : '#bbb');
-  const reduced = !!opts.reducedMotion;
-  const { layout, hero, seed } = variantOf(subject, opts.seed ?? 0);
-  const ids = withHero(iconsFor(subject), hero);
-  const rng = makeRng(seed);
-  const hue0 = rng.int(colors.length);
+export function start(host: HTMLElement, opts: IconOptions): () => void {
+  const kit = iconBase(host, opts);
+  if (!kit) return () => {};
+  const { cv, ctx, reduced, ids, rng, sprites, load } = kit;
   // 0 rises, 1 falls, 2 blows sideways (left to right or back, by seed).
-  const dir = layout, back = dir === 2 && rng.random() < 0.5;
+  const dir = kit.layout, back = dir === 2 && rng.random() < 0.5;
   // -1 mirrors an icon drawn facing against the way it blows.
   const mirror = ids.map(id => dir === 2 && facingOf(id) === (back ? 1 : -1) ? -1 : 1);
-
-  const layer = hostCanvas(host);
-  if (!layer) return () => {};
-  const { cv, ctx } = layer;
-  const sprites: (HTMLCanvasElement|null)[] = ids.map(() => null);
   const parts: Drifter[] = [];
   let shown: boolean[] = [];
   let W = 0, H = 0, dpr = 1, t = 0, next = 0;
-  let cancel = () => {};
-
-  /** Sprites are drawn at the device pixel ratio of the last resize that changed it. */
-  function makeSprites(): void {
-    // One still loading from before a density change would land over the new one.
-    cancel();
-    cancel = iconSprites(ids, i => colors[(hue0 + i) % colors.length], Math.round(SPRITE * dpr), (i, s) => {
-      sprites[i] = s;
-      draw();
-    }, opts);
-  }
 
   /** @param anywhere true on (re)size: place mid-flight */
   function spawn(p: Drifter, anywhere: boolean): void {
@@ -64,8 +36,7 @@ export function start(host: HTMLElement, opts: BackgroundOptions): () => void {
     const d = Math.min(3, devicePixelRatio || 1);
     if (w === W && h === H && d === dpr && parts.length) return;
     const remake = d !== dpr || !parts.length;
-    // Icons in flight keep their place, scaled to the new size, so dragging a window edge
-    // does not reshuffle the field.
+    // Icons in flight keep their place, scaled to the new size.
     const sx = W ? w / W : 1, sy = H ? h / H : 1;
     for (const p of parts) { p.along *= dir === 2 ? sx : sy; p.across *= dir === 2 ? sy : sx; }
     W = w; H = h; dpr = d;
@@ -80,17 +51,7 @@ export function start(host: HTMLElement, opts: BackgroundOptions): () => void {
     }
     const n = Math.max(10, Math.min(MAX, Math.round(W * H / 30000)));
     shown = parts.map((_, i) => Math.floor((i + 1) * n / MAX) > Math.floor(i * n / MAX));
-    if (remake) makeSprites(); else draw();
-  }
-
-  /** @param dt seconds */
-  function step(dt: number): void {
-    t += dt;
-    const span = dir === 2 ? W : H;
-    for (const p of parts) {
-      p.along += p.speed * dt;
-      if (p.along > span + p.size) spawn(p, false);
-    }
+    if (remake) load(SPRITE * dpr, draw); else draw();
   }
 
   function draw(): void {
@@ -115,9 +76,13 @@ export function start(host: HTMLElement, opts: BackgroundOptions): () => void {
 
   resize();
   if (!reduced) t = rng.random() * 20;
-  const stop = frameLoop(host, resize, (dt) => {
-    step(dt);
+  return kit.run(resize, (dt) => {
+    t += dt;
+    const span = dir === 2 ? W : H;
+    for (const p of parts) {
+      p.along += p.speed * dt;
+      if (p.along > span + p.size) spawn(p, false);
+    }
     draw();
-  }, reduced);
-  return () => { cancel(); stop(); cv.remove(); parts.length = 0; };
+  });
 }

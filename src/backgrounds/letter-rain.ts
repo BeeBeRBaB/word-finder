@@ -1,9 +1,8 @@
-// Letter rain: columns of A-Z stream down a row at a time, each led by a bright head letter, with a
-// trail fading out behind it whose letters now and then change. The seed picks the variant: an
-// even grid of columns, three depths of columns at different sizes and speeds (far ones small,
-// faint and slow), or sparse, larger columns whose fixed letters spell words down the trail.
+// Letter rain: columns of A-Z stream down behind bright heads. Layouts: an even grid of columns;
+// three depths at different sizes and speeds; sparse, larger columns spelling words.
 
 import { stage, clamp, mix } from './stage.js';
+import { offscreen } from './paint.js';
 
 /** A column at x with letter size fs (CSS px); the head's row (fractional), speed in rows/s, trail
  * length in rows, colour, alpha scale for its depth, and the letter (0..25) held in each row. */
@@ -16,7 +15,7 @@ const WORDS = ['FIND', 'SEEK', 'WORD', 'GRID', 'LETTER', 'SEARCH', 'PUZZLE', 'CL
 export function start(host: HTMLElement, opts: import('./stage.js').StageOptions): () => void {
   return stage(host, opts, (s) => {
     const { rng, layout } = s;
-    const atlas = s.colors.map((c) => letters(c));
+    const atlas = s.colors.map(letters);
     let cols: Column[] = [];
 
     /** Fills a column's rows with letters: random, or words with a gap after each. */
@@ -67,7 +66,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       lay() {
         const spec = plan();
         // Keep each existing column's motion and colour; only its place, size and letters follow the new size.
-        const next = spec.map((p, i) => {
+        cols = spec.map((p, i) => {
           const c = cols[i] ?? { x: 0, fs: 0, head: 0, v: 0, L: 0, c: 0, a: 1, letters: new Uint8Array(0) };
           const fresh = !cols[i];
           Object.assign(c, p);
@@ -75,7 +74,6 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
           if (fresh) launch(c, true);
           return c;
         });
-        cols = next;
       },
       step(dt) {
         for (const c of cols) {
@@ -116,9 +114,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
 
 /** The 26 capitals in one colour, side by side in S px cells. */
 function letters(color: string): HTMLCanvasElement {
-  const c = document.createElement('canvas');
-  c.width = S * 26; c.height = S;
-  const g = c.getContext('2d');
+  const [c, g] = offscreen(S * 26, S);
   if (!g) return c;
   g.fillStyle = color;
   g.font = `700 ${Math.round(S * 0.8)}px ui-monospace, Menlo, Consolas, monospace`;

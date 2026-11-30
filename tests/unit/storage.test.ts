@@ -63,10 +63,8 @@ test('safeStore reads a missing or throwing store as empty, and never throws int
   assert.equal(mem.getItem('k'), null);
 });
 
-// A save written before deep pools shipped is unreproducible, not merely stale: its
-// board was dealt by taking twelve words from a twelve-word list, and that list no
-// longer exists. Absence of `size` is the whole detection rule, so there is no
-// migration code and no frozen legacy pool to carry forever.
+// A save without `size` predates deep pools and cannot be rebuilt; its absence is the whole
+// detection rule, with no migration.
 test('a legacy save with no size field is discarded, not half-read', () => {
   const store = memStore();
   store.setItem('wordfinder-save-v1', JSON.stringify({ seed: 7, topicIdx: 5, found: [] }));
@@ -102,9 +100,7 @@ test('a complete save round-trips including its board shape', () => {
   assert.deepEqual(makeStorage(store).load(), data);
 });
 
-// The board shape is recorded so restore never has to ask the device what size to
-// rebuild at. A 13x13 save reopened where the preset says 10x10 still comes back as
-// the board that was saved — progress is not something a resize gets to destroy.
+// The save records its shape, so restore rebuilds at the saved size whatever the preset says.
 test('a save whose size does not match any current preset still loads', () => {
   const store = memStore();
   const data = { seed: 1, subjectId: 'nature/birds', size: 11, count: 9, found: [] };

@@ -1,17 +1,15 @@
-// Roll: the subject's icons roll along floors like wheels, turning as they go. The seed picks
-// the variant: level shelves, each rolling its own way at its own pace; a marble run of
-// zigzag ramps, each icon picking up speed down a ramp and dropping onto the next; or rolling
-// hills, icons slowing as they climb a rise and speeding down the far side.
+// Roll: the subject's icons roll along floors like wheels.
+// Layouts: level shelves each its own way, a marble run of zigzag ramps, or rolling hills.
 
 import { iconStage } from './icon-stage.js';
 import { clamp } from './stage.js';
 
 /** A floor: base height y0, the way its icons roll (dir), their size scale and speed at the top of
  * a rise (v, px/s); waves holds amplitude, angular frequency, phase triples summed on top of y0. */
-export type Track = {y0:number, dir:number, scale:number, v:number, waves:number[]};
+type Track = {y0:number, dir:number, scale:number, v:number, waves:number[]};
 /** An icon: on floor or ramp f at x; layout 1 also moves u px/s down its ramp, or falls at fall
  * px/s while off it, spinning w rad/s; on is false while it waits to be dropped in again. */
-export type Roller = {k:number, f:number, x:number, y:number, u:number, w:number, rot:number, fall:number, on:boolean};
+type Roller = {k:number, f:number, x:number, y:number, u:number, w:number, rot:number, fall:number, on:boolean};
 
 const CAP = 44;
 
@@ -117,7 +115,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
           }
           tracks.push({
             y0: layout === 2 ? (f + 0.62) * band + size * 0.2 : (f + 0.78) * band + size * 0.3,
-            dir: prev?.dir ?? (f % 2 ? -1 : 1) * (rng.random() < 0.5 ? -1 : 1),
+            dir: prev?.dir ?? (f % 2 ? -1 : 1) * rng.sign(),
             scale, v: prev?.v ?? size * (layout === 2 ? 0.55 : 0.6 + 0.6 * rng.random()) * scale, waves,
           });
         }

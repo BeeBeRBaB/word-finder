@@ -2,19 +2,11 @@ import { test, expect } from '@playwright/test';
 import type { Page } from '@playwright/test';
 import { controlled, precacheManifest } from '../e2e/helpers.js';
 
-// Opt-in smoke suite against the REAL deployed site (see playwright.live.config.ts).
-// Never run by `npm test` — this needs network and a Pages deploy, and its own
-// config has no webServer. Keep this thin: a few checks only. The exhaustive
-// SW/regression coverage already lives in tests/e2e/ against localhost; this suite
-// exists solely to prove the things localhost cannot: that the real origin serves
-// the app, that the SW actually installs and takes control there, and that every
-// precached path resolves on the real deploy (a path typo only shows up here).
+// Opt-in smoke checks against the real deployed site (playwright.live.config.ts), never run by `npm test`:
+// only what localhost cannot prove (the origin serves the app, the SW takes control, every precached path resolves).
 
-// `./` (not `/`) matters here: baseURL is `.../word-finder/`, a GitHub Pages
-// *project* site living under a path, not at the origin root. A leading `/`
-// resolves against the origin (`https://beeberbab.github.io/`, which 404s),
-// while `./` resolves relative to baseURL as intended. Playwright's own docs
-// warn about exactly this when baseURL has a non-root path.
+// `./`, not `/`: baseURL is the Pages project path `.../word-finder/`, and a leading `/` resolves
+// against the origin root, which 404s.
 test('the deployed app boots', async ({ page }) => {
   await page.goto('./');
   await expect(page.locator('.cell')).toHaveCount(169);

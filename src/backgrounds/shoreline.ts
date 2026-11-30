@@ -1,10 +1,8 @@
-// Shoreline: waves wash up a beach seen from above. Each crest rolls in, breaks, and runs up the
-// sand as a foaming edge, then slides back, leaving a darker wet band and a lace of foam that
-// drains away with it while the next one comes in. The seed picks the variant: a straight beach
-// with the sea along the top; a diagonal beach with the sea in a corner; or a cove, its sand
-// curving round a bay so the waves arrive as arcs.
+// Shoreline: waves from above break, run up the sand in foam and drain back, leaving a wet band.
+// Layouts: a straight beach with the sea at the top; a diagonal beach; a cove where waves arrive as arcs.
 
 import { stage, TAU, clamp, mix } from './stage.js';
+import { rgbOf, nearestHue, offscreen, css } from './paint.js';
 
 const NV = 120;        // columns along the shore
 const BRK = 0.12;      // where waves break, seaward of the mean shoreline, in host-minimum units
@@ -23,8 +21,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
     const sea = rgb[nearestHue(rgb, 195)], sand = rgb[nearestHue(rgb, 40)];
     const foamCol = s.dark ? '#e9f1f5' : '#ffffff';
     const ring = ringSprite(foamCol);
-    const F = new Float32Array(NV + 1), F0 = new Float32Array(NV + 1), wet = new Float32Array(NV + 1).fill(-BRK);
-    F.fill(-BRK);
+    const F = new Float32Array(NV + 1).fill(-BRK), F0 = new Float32Array(NV + 1), wet = new Float32Array(NV + 1).fill(-BRK);
     let waves: Wave[] = [];
     let foam: Foam[] = [];
     const pebbles = Array.from({ length: 40 }, () => ({ v: rng.random(), u: 0.25 + rng.random() * 1.2, r: 0.5 + rng.random(), a: rng.random() * TAU }));
@@ -124,8 +121,12 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       step(dt) { advance(dt); },
       draw() {
         const { ctx } = s;
+        /** Adds the line along the shore at u(j) units landward of column j. */
+        const trace = (u: (j: number) => number, step = 1) => {
+          for (let j = 0; j <= NV; j += step) { const [x, y] = pt(j / NV, u(j)); if (j) ctx.lineTo(x, y); else ctx.moveTo(x, y); }
+        };
         // Pebbles on the dry sand.
-        ctx.fillStyle = `rgb(${sand[0]},${sand[1]},${sand[2]})`;
+        ctx.fillStyle = css(sand);
         ctx.globalAlpha = s.dark ? 0.22 : 0.3;
         ctx.beginPath();
         for (const p of pebbles) {
@@ -136,14 +137,14 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         // The wet band the last wash left, drying back.
         ctx.globalAlpha = s.dark ? 0.09 : 0.12;
         ctx.beginPath();
-        for (let j = 0; j <= NV; j++) { const [x, y] = pt(j / NV, wet[j] + 0.012); if (j) ctx.lineTo(x, y); else ctx.moveTo(x, y); }
+        trace((j) => wet[j] + 0.012);
         for (let j = NV; j >= 0; j--) { const [x, y] = pt(j / NV, F[j]); ctx.lineTo(x, y); }
         ctx.fill();
         // The water, out to the far side.
         ctx.globalAlpha = 1;
         ctx.fillStyle = water;
         ctx.beginPath();
-        for (let j = 0; j <= NV; j++) { const [x, y] = pt(j / NV, F[j]); if (j) ctx.lineTo(x, y); else ctx.moveTo(x, y); }
+        trace((j) => F[j]);
         if (layout === 2) ctx.lineTo(ox, oy);
         else { const [ax, ay] = pt(1, -40), [bx, by] = pt(0, -40); ctx.lineTo(ax, ay); ctx.lineTo(bx, by); }
         ctx.fill();
@@ -158,8 +159,6 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
           ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + (x2 - x) * 0.6, y + (y2 - y) * 0.6); ctx.stroke();
         }
         // Incoming crests, firming up as they near the break.
-        ctx.strokeStyle = foamCol;
-        ctx.lineCap = 'round';
         for (const w of waves) {
           const u = -BRK - CREST * (w.tb - T);
           if (u >= -BRK) continue;
@@ -167,10 +166,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
           ctx.globalAlpha = (0.25 + 0.75 * k) * (s.dark ? 0.6 : 0.8);
           ctx.lineWidth = 1.5 + k * 2.5;
           ctx.beginPath();
-          for (let j = 0; j <= NV; j += 2) {
-            const [x, y] = pt(j / NV, u + 0.012 * Math.sin(j * 0.21 + w.p1));
-            if (j) ctx.lineTo(x, y); else ctx.moveTo(x, y);
-          }
+          trace((j) => u + 0.012 * Math.sin(j * 0.21 + w.p1), 2);
           ctx.stroke();
         }
         // Lace: rings of foam draining with the water and fading.
@@ -183,7 +179,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         ctx.globalAlpha = s.dark ? 0.55 : 0.9;
         ctx.lineWidth = clamp(m * 0.004, 2, 3.5);
         ctx.beginPath();
-        for (let j = 0; j <= NV; j++) { const [x, y] = pt(j / NV, F[j]); if (j) ctx.lineTo(x, y); else ctx.moveTo(x, y); }
+        trace((j) => F[j]);
         ctx.stroke();
       },
     };
@@ -192,38 +188,10 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
 
 /** A ring of foam, as a sprite. */
 function ringSprite(color: string): HTMLCanvasElement {
-  const c = document.createElement('canvas');
-  c.width = c.height = 32;
-  const g = c.getContext('2d');
+  const [c, g] = offscreen(32);
   if (!g) return c;
   g.strokeStyle = color;
   g.lineWidth = 3;
   g.beginPath(); g.arc(16, 16, 12, 0, TAU); g.stroke();
   return c;
-}
-
-/** Which colour's hue is nearest `deg`. */
-function nearestHue(cs: number[][], deg: number): number {
-  let best = 0, bd = Infinity;
-  cs.forEach((c, i) => {
-    const [r, g, b] = c.map((v) => v / 255), mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn;
-    if (d < 0.05) return;
-    let h = mx === r ? ((g - b) / d) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4;
-    h = (h * 60 + 360) % 360;
-    const dist = Math.min(Math.abs(h - deg), 360 - Math.abs(h - deg));
-    if (dist < bd) { bd = dist; best = i; }
-  });
-  return best;
-}
-
-/** A colour string's channels. */
-function rgbOf(color: string): number[] {
-  const g = document.createElement('canvas').getContext('2d');
-  if (!g) return [128, 128, 128];
-  g.fillStyle = '#888';
-  g.fillStyle = color;
-  const v = String(g.fillStyle);
-  if (v[0] === '#') { const n = parseInt(v.slice(1, 7), 16); return [n >> 16, (n >> 8) & 255, n & 255]; }
-  const m = v.match(/[\d.]+/g);
-  return m ? [Number(m[0]), Number(m[1]), Number(m[2])] : [128, 128, 128];
 }

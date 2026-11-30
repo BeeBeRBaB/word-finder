@@ -1,11 +1,7 @@
-// Card cascade: the old solitaire win. Cards leap one by one off the four foundation piles, fall,
-// bounce along the bottom of the page and leave it, stamping a copy of themselves at every frame
-// so each flight draws a ribbon of cards; every few cards the ribbons fade and the next begin.
-// The seed picks the variant: piles at the top right and one card at a time in solid ribbons;
-// piles in both top corners, two cards crossing, a copy every few frames so each arc is a string
-// of separate cards; or piles spread along the top, cards from each in turn, ribbons fading as they go.
+// Card cascade: the solitaire win, cards bouncing off the piles stamping ribbons. Layouts: piles
+// top right, solid ribbons; piles in both corners, strings of cards; piles along the top, fading.
 
-import { roundRect } from './shapes.js';
+import { roundRect, offscreen } from './paint.js';
 import { stage, clamp } from './stage.js';
 
 const RANKS = ['A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K'];
@@ -55,9 +51,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
     }
 
     function face(suit: number): HTMLCanvasElement {
-      const c = document.createElement('canvas');
-      c.width = Math.ceil(cw * s.dpr); c.height = Math.ceil(ch * s.dpr);
-      const k = c.getContext('2d');
+      const [c, k] = offscreen(Math.ceil(cw * s.dpr), Math.ceil(ch * s.dpr));
       if (!k) return c;
       const col = s.colors[suit % nc], lw = Math.max(1.5, cw * 0.035);
       k.scale(s.dpr, s.dpr);
@@ -102,7 +96,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         if (!left[p]) continue;
         left[p]--;
         const [x, y] = piles[p];
-        const dir = L === 2 ? (rng.random() < 0.5 ? -1 : 1) : x + cw / 2 > s.W / 2 ? -1 : 1;
+        const dir = L === 2 ? rng.sign() : x + cw / 2 > s.W / 2 ? -1 : 1;
         return { x, y, suit: p, rank: left[p], n: 0, vx: dir * V * (0.45 + rng.random() * 0.8),
           vy: -V * rng.random() * (L === 1 ? 1.4 : 0.8) };
       }
@@ -177,11 +171,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         for (let r = 0; r < runs; r++) {
           left.fill(1 + rng.int(13));
           const c = leap();
-          for (let t = 0; c && t < 600; t++) {
-            const ok = fly(c, 1 / 30);
-            if (!ok) break;
-            if (k && c.n % every === 0) stamp(k, c);
-          }
+          for (let t = 0; c && t < 600 && fly(c, 1 / 30); t++) if (k && c.n % every === 0) stamp(k, c);
         }
         left.splice(0, 4, ...keep); since = was;
         const c = leap();

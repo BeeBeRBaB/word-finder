@@ -1,19 +1,18 @@
-// Conveyor: the subject's icons ride conveyor belts, the belts' rollers turning and their surface
-// marks running with them, neighbouring belts going opposite ways. The seed picks the variant:
-// full-width lanes stacked down the host, a zigzag of short belts each tipping its icons onto the
-// one below, or two looped belts one inside the other, like a baggage carousel.
+// Conveyor: the subject's icons ride belts whose rollers and marks turn with them, neighbours opposed.
+// Layouts: full-width lanes, a zigzag of belts tipping icons onto the next, or two nested loops.
 
 import { iconStage } from './icon-stage.js';
 import { TAU, clamp } from './stage.js';
+import { roundRect } from './paint.js';
 
 /** An icon: x, y its centre in CSS px, or on a loop x its distance round and y unused; belt the
  * belt it rides (or is falling toward), vy its fall speed while it falls and dir the way it faces. */
-export type Item = {k:number, x:number, y:number, vy:number, rot:number, belt:number, dir:number};
+type Item = {k:number, x:number, y:number, vy:number, rot:number, belt:number, dir:number};
 /** A straight belt from x a to b with its top surface at y, running dir (1 right) at v px/s;
  * off is how far it has run, for the rollers and the marks; need the gap before its next icon. */
-export type Belt = {a:number, b:number, y:number, dir:number, v:number, off:number, need:number, items:Item[]};
+type Belt = {a:number, b:number, y:number, dir:number, v:number, off:number, need:number, items:Item[]};
 /** A looped belt round a rounded rectangle, running dir (1 clockwise) at v px/s. */
-export type Loop = {x:number, y:number, w:number, h:number, r:number, dir:number, v:number, off:number, items:Item[]};
+type Loop = {x:number, y:number, w:number, h:number, r:number, dir:number, v:number, off:number, items:Item[]};
 
 const ALPHA = 0.58;
 const G = 900;   // px/s², for icons tipping off a belt
@@ -163,8 +162,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       }
     }
 
-    /** A belt's outline round its end rollers, its rollers with a turning spoke, and the marks
-     * along its top. */
+    /** A belt's outline round its end rollers, its rollers with a turning spoke, and the marks on top. */
     function drawBelt(ctx: CanvasRenderingContext2D, b: Belt, color: string): void {
       const cy = b.y + r;
       ctx.strokeStyle = color;
@@ -195,14 +193,6 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       ctx.setLineDash([]);
     }
 
-    function rounded(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, rc: number): void {
-      ctx.moveTo(x + rc, y);
-      ctx.arcTo(x + w, y, x + w, y + h, rc);
-      ctx.arcTo(x + w, y + h, x, y + h, rc);
-      ctx.arcTo(x, y + h, x, y, rc);
-      ctx.arcTo(x, y, x + w, y, rc);
-      ctx.closePath();
-    }
 
     return {
       lay() {
@@ -232,16 +222,17 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
             ctx.lineWidth = 2;
             ctx.globalAlpha = s.dark ? 0.3 : 0.4;
             ctx.beginPath();
-            rounded(ctx, L.x - half, L.y - half, L.w + 2 * half, L.h + 2 * half, L.r + half);
-            rounded(ctx, L.x + half, L.y + half, L.w - 2 * half, L.h - 2 * half, Math.max(2, L.r - half));
+            roundRect(ctx, L.x - half, L.y - half, L.w + 2 * half, L.h + 2 * half, L.r + half);
+            roundRect(ctx, L.x + half, L.y + half, L.w - 2 * half, L.h - 2 * half, Math.max(2, L.r - half));
             ctx.stroke();
             // Slats across the band, running round with it.
-            ctx.lineWidth = size * 1.0;
+            ctx.lineWidth = size;
             ctx.globalAlpha = s.dark ? 0.1 : 0.14;
             ctx.setLineDash([2, size * 0.36]);
             ctx.lineDashOffset = -L.dir * L.off;
             ctx.beginPath();
-            rounded(ctx, L.x, L.y, L.w, L.h, L.r);
+            roundRect(ctx, L.x, L.y, L.w, L.h, L.r);
+
             ctx.stroke();
             ctx.setLineDash([]);
             for (const it of L.items) {

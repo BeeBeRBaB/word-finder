@@ -1,16 +1,11 @@
-// Weave: warp threads hang taut on a loom while a shuttle runs back and forth across them, each
-// pass laying one weft row that goes over and under the warp by the pattern, so the cloth grows
-// row by row up from the bottom; when it is done it rests, fades and a new cloth begins. The
-// seed picks the variant: a two-colour cloth in twill, herringbone, diamond or satin across the
-// whole screen; a tartan, its colour stripes the same in warp and weft, in 2/2 twill; or a few
-// narrow ribbons side by side, each on its own small loom with its own pattern and pace.
+// Weave: a shuttle lays weft rows over and under the warp, the cloth growing up, resting and fading.
+// Layouts: a two-colour patterned cloth; a tartan in 2/2 twill; narrow ribbons on their own looms.
 
-import { stage, clamp } from './stage.js';
+import { stage, clamp, smoothstep } from './stage.js';
 
 /** true where the warp lies on top */
 export type Pattern = (i:number, j:number) => boolean;
-/** warp and weft are colour indices repeating along the threads; built is how many rows the cached
- * paths hold */
+/** warp, weft: colour indices repeating along the threads; built: rows the cached paths hold */
 export type Bolt = {x0:number, n:number, c:number, rows:number, rowT:number, t0:number, pat:Pattern,
   warp:number[], weft:number[], built:number, wefts:Map<number, Path2D>, warps:Map<number, Path2D>};
 
@@ -49,7 +44,10 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       return half.concat(half.slice(1, -1).reverse());
     }
 
-    /** @param n warps @param c cell */
+    /** A cloth's whole cycle, seconds. */
+    const life = (b: Bolt) => b.rows * b.rowT + HOLD + FADE;
+
+    /** n warps of cell c px from x0. */
     function bolt(x0: number, n: number, c: number, t0: number): Bolt {
       const names = s.layout === 1 ? ['twill'] : s.layout === 2
         ? ['diamond', 'basket', 'herringbone', 'twill', 'satin'] : ['twill', 'herringbone', 'diamond', 'satin'];
@@ -134,13 +132,13 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
           return;
         }
         // A resize rebuilds the loom, keeping how far each cloth had got.
-        const prog = bolts.map((b) => (s.t - b.t0) / (b.rows * b.rowT + HOLD + FADE));
+        const prog = bolts.map((b) => (s.t - b.t0) / life(b));
         place(s.t);
-        bolts.forEach((b, q) => { b.t0 = s.t - (prog[q % prog.length] ?? 0) * (b.rows * b.rowT + HOLD + FADE); });
+        bolts.forEach((b, q) => { b.t0 = s.t - (prog[q % prog.length] ?? 0) * life(b); });
       },
       step() {
         bolts.forEach((b, q) => {
-          if (s.t - b.t0 < b.rows * b.rowT + HOLD + FADE) return;
+          if (s.t - b.t0 < life(b)) return;
           const nb = bolt(b.x0, b.n, b.c, s.t);
           if (s.layout === 2) nb.rowT = b.rowT;
           bolts[q] = nb;
@@ -173,7 +171,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
           for (const [k, p] of b.warps) { ctx.strokeStyle = s.colors[k]; ctx.stroke(p); }
           if (done >= b.rows) continue;
           // The row being laid: the shuttle runs left to right on even rows, back on odd ones.
-          const ltr = done % 2 === 0, e = frac * frac * (3 - 2 * frac);
+          const ltr = done % 2 === 0, e = smoothstep(frac);
           const sx = ltr ? left + (right - left) * e : right - (right - left) * e;
           const y = rowY(b, done), wc = s.colors[b.weft[done % b.weft.length]];
           ctx.beginPath();

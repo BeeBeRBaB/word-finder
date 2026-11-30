@@ -3,9 +3,8 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { playBreakdown, formatPoints } from '../../src/scorecard.js';
 
-// A DOM just big enough for scorecard.ts, and a window whose clock, frames and timers the
-// test drives. Frames run every 16ms; timers fire in order, `late` ms after they are due,
-// as a browser's do.
+// A DOM big enough for scorecard.ts and a test-driven window: frames every 16ms, timers firing
+// in order, `late` ms after they are due.
 
 type Listener = (e: { type: string; target?: FakeEl }) => void;
 
@@ -463,7 +462,7 @@ test('the bar and the colour follow the sign of the total', () => {
   const neg = /\.sc-neg \.sc-bar i\{[^}]*background:(var\(--[\w-]+\))/.exec(css);
   assert.ok(pos && neg);
   assert.equal(pos[1], 'var(--win-bar)');
-  assert.notEqual(neg[1], pos[1]);
+  assert.equal(neg[1], 'var(--miss-bar)');
 });
 
 test('the reveal pauses while hidden, too', () => {

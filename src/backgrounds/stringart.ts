@@ -1,10 +1,8 @@
-// String art: nails round a frame, a thread from each nail i to nail i x m, the multiplier m
-// creeping slowly so the threads sweep through a cardioid, a nephroid and the rest of the times
-// table. The seed picks the variant: one large circle, a gallery of smaller circles each on its
-// own table and pace, or nails round the edge of the host itself so the threads cross the whole
-// screen.
+// String art: a thread from each nail i to nail i x m, m creeping through the times tables.
+// Layouts: one large circle; a gallery of small circles; nails round the screen's own edge.
 
-import { stage, TAU, clamp } from './stage.js';
+
+import { stage, TAU, clamp, smoothstep } from './stage.js';
 
 /** A circle of n nails at x, y, radius r; its multiplier steps m0 .. m0 + span and back, f seconds
  * a step, from ph steps in; c is its first colour. */
@@ -24,7 +22,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
     function mult(f: Frame): number {
       const q = (s.t / f.f + f.ph) % (f.span * 2), tri = q < f.span ? q : f.span * 2 - q;
       const k = Math.floor(tri), e = clamp(((tri - k) - 0.35) / 0.5, 0, 1);
-      return f.m0 + k + e * e * (3 - 2 * e);
+      return f.m0 + k + smoothstep(e);
     }
 
     /** Nail position at fraction p (any real) round the host's border. */

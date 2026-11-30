@@ -1,7 +1,5 @@
-// Sorting: rows of bars put themselves in order of height by bubble, insertion or quick sort,
-// the pair being compared lit and swapped bars gliding past each other; once sorted a check runs
-// along them, they shuffle and the next sort begins. The seed picks the variant: rows stacked
-// down the page, each on its own sort; one wide chart along the bottom; or a ring of spokes.
+// Sorting: bars sort themselves by bubble, insertion or quick sort, then are checked and shuffled.
+// Layouts: rows stacked down the page, each on its own sort; one wide chart along the bottom; a ring of spokes.
 
 import { stage, TAU, clamp } from './stage.js';
 
@@ -18,20 +16,15 @@ export type Row = {n:number, order:Int32Array, px:Float32Array, hot:Float32Array
   k:number, dt:number, clock:number, algo:number, phase:number, pt:number,
   x:number, y:number, w:number, h:number};
 
-/**
- * Runs sort `algo` on a copy and records its steps. */
+/** Runs sort `algo` on a copy and records its steps. */
 function record(start: Int32Array, algo: number): Int32Array {
   const a = Int32Array.from(start), n = a.length;
   const out: number[] = [];
   const swap = (i: number, j: number) => { out.push(1, i, j); const t = a[i]; a[i] = a[j]; a[j] = t; };
   if (algo === 0) {
-    for (let i = 0; i < n - 1; i++) {
-      for (let j = 0; j < n - 1 - i; j++) { out.push(0, j, j + 1); if (a[j] > a[j + 1]) swap(j, j + 1); }
-    }
+    for (let i = 0; i < n - 1; i++) for (let j = 0; j < n - 1 - i; j++) { out.push(0, j, j + 1); if (a[j] > a[j + 1]) swap(j, j + 1); }
   } else if (algo === 1) {
-    for (let i = 1; i < n; i++) {
-      for (let j = i; j > 0; j--) { out.push(0, j - 1, j); if (a[j - 1] > a[j]) swap(j - 1, j); else break; }
-    }
+    for (let i = 1; i < n; i++) for (let j = i; j > 0; j--) { out.push(0, j - 1, j); if (a[j - 1] > a[j]) swap(j - 1, j); else break; }
   } else {
     const quick = (lo: number, hi: number) => {
       if (lo >= hi) return;

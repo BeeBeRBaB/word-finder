@@ -1,11 +1,8 @@
-// Orrery: a clockwork model of a solar system. Planets ride arms from a central hub round drawn
-// orbit rings, the inner ones faster, each lit on its sunward side; some carry moons on small
-// rings of their own, one wears a ring. A brighter arc of each orbit trails its planet.
-// Layout 0: seen from above, the sun in the middle. 1: tilted, orbits as ellipses, planets
-// growing as they swing near and passing behind the sun. 2: the sun at a corner, its great
-// orbits sweeping across the screen as arcs.
+// Orrery: clockwork planets with moons ride arms round a sun. Layouts: seen from above; tilted, planets
+// passing behind the sun; the sun at a corner, its great orbits sweeping across as arcs.
 
 import { stage, TAU, clamp } from './stage.js';
+import { softDot } from './paint.js';
 
 /** r is the orbit radius in units of the largest; w its angular speed; pr the planet's radius in units. */
 export type Planet = {r:number, w:number, a:number, pr:number, c:number, ring:boolean, moons:{r:number, w:number, a:number, mr:number}[]};
@@ -18,7 +15,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
     const sunC = rng.int(nc);
     const glow = sprite(s.colors[sunC]);
     // Corner of layout 2's sun: x and y as -1 or 1.
-    const qx = rng.random() < 0.5 ? -1 : 1, qy = rng.random() < 0.5 ? -1 : 1;
+    const qx = rng.sign(), qy = rng.sign();
     // Layout 2's orbits are seen only over the quarter facing the screen, so a planet leaving
     // it (off screen at both ends) comes round again at its start.
     const a0 = Math.atan2(-qy, -qx) - TAU / 8 - 0.08, span = TAU / 4 + 0.16;
@@ -162,19 +159,4 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
 }
 
 /** A round glow fading from the middle, as a sprite. */
-function sprite(color: string): HTMLCanvasElement {
-  const c = document.createElement('canvas');
-  c.width = c.height = 128;
-  const g = c.getContext('2d');
-  if (!g) return c;
-  g.fillStyle = color;
-  g.fillRect(0, 0, 128, 128);
-  const grad = g.createRadialGradient(64, 64, 0, 64, 64, 64);
-  grad.addColorStop(0, 'rgba(0,0,0,.7)');
-  grad.addColorStop(0.3, 'rgba(0,0,0,.3)');
-  grad.addColorStop(1, 'rgba(0,0,0,0)');
-  g.globalCompositeOperation = 'destination-in';
-  g.fillStyle = grad;
-  g.fillRect(0, 0, 128, 128);
-  return c;
-}
+const sprite = (color: string): HTMLCanvasElement => softDot(color, 128, [[0, 0.7], [0.3, 0.3], [1, 0]]);

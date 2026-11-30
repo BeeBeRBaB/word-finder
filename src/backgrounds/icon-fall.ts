@@ -1,29 +1,23 @@
-// Falling icons: the subject's icons tumble down the host like leaves or snow, swaying, spinning
-// and now and then turning over, and every so often a gust pushes the whole field sideways.
-// The seed picks the variant: large flipping leaves, light swaying snow, or a windy slant.
+// Falling icons: the subject's icons tumble down like leaves or snow, swaying, spinning and turning
+// over, with gusts. Layouts: large flipping leaves, light swaying snow, or a windy slant.
 
-import { makeRng } from '../rng.js';
-import { frameLoop, hostCanvas, hostSize } from './frame-loop.js';
-import { iconSprites, iconsFor, sceneColors, variantOf, withHero } from './icon-scene.js';
+import { hostSize } from './frame-loop.js';
+import { iconBase, type IconOptions } from './icon-scene.js';
+import { TAU, smoothstep } from './stage.js';
 
-export type BackgroundOptions = {colors:string[], dark:boolean, reducedMotion:boolean, subject:string, seed?:number};
 /** x, y is the centre before sway; rot is radians, spin rad/s. flip's whole part counts the times
  * it has turned over, so its parity is the face showing; flipF is flip cycles a second. */
-export type Flake = {k:number, d:number, base:number, size:number, speed:number, x:number, y:number,
+type Flake = {k:number, d:number, base:number, size:number, speed:number, x:number, y:number,
   sway:number, swayF:number, ph:number, rot:number, spin:number, flip:number, flipF:number,
   alpha:number};
-/** Pairs run far to near (size px, speed px/s, alpha) or low to high (sway px, swayF Hz, gap s). */
-export type Style = {max:number, min:number, per:number, size:number[], speed:number[], sway:number[],
-  swayF:number[], spin:number, tilt:number, rock:number, flipF:number[], turn:number,
-  alpha:number[], wind:number, gust:number, gap:number[]};
 
 const SPRITE = 80;   // largest drawn edge in CSS px
-const TAU = Math.PI * 2;
 const EDGE = 0.2;    // narrowest a flip gets, as a share of the width, eased in rather than clipped
 
 /** Per variant: icons made, fewest shown, host area per icon; tilt and spin in degrees, rock the
- * 3D wobble in radians, turn the share of each flip cycle spent turning over, wind and gust px/s. */
-const STYLES: Style[] = [
+ * 3D wobble in radians, turn the share of each flip cycle spent turning over, wind and gust px/s.
+ * Pairs run far to near (size px, speed px/s, alpha) or low to high (sway px, swayF Hz, gap s). */
+const STYLES = [
   // 0 leaves: few, large and slow, swinging like a pendulum and turning over every few seconds.
   { max: 22, min: 7, per: 38000, size: [42, 80], speed: [13, 24], sway: [22, 44], swayF: [0.14, 0.22],
     spin: 9, tilt: 22, rock: 0.5, flipF: [0.08, 0.14], turn: 0.4, alpha: [0.34, 0.68], wind: 0, gust: 34, gap: [8, 14] },
@@ -38,45 +32,20 @@ const STYLES: Style[] = [
 /** @param u 0..1 */
 const lerp = (r: number[], u: number): number => r[0] + (r[1] - r[0]) * u;
 
-/**
- * @param host positioned element the canvas fills
- * @returns stop: undoes everything start did
- */
-export function start(host: HTMLElement, opts: BackgroundOptions): () => void {
-  const subject = opts.subject;
-  const colors = sceneColors(opts.colors, opts.dark === false ? '#555' : '#bbb');
-  const reduced = !!opts.reducedMotion;
-  const { layout, hero, seed } = variantOf(subject, opts.seed ?? 0);
-  const ids = withHero(iconsFor(subject), hero);
-  const rng = makeRng(seed);
-  const hue0 = rng.int(colors.length);
+export function start(host: HTMLElement, opts: IconOptions): () => void {
+  const kit = iconBase(host, opts);
+  if (!kit) return () => {};
+  const { cv, ctx, reduced, layout, ids, rng, sprites, load } = kit;
   const st = STYLES[layout] ?? STYLES[0];
   // The windy slant blows left to right or back, by seed; still air gusts either way.
-  const side = rng.random() < 0.5 ? -1 : 1;
-
-  const layer = hostCanvas(host);
-  if (!layer) return () => {};
-  const { cv, ctx } = layer;
-  const sprites: (HTMLCanvasElement|null)[] = ids.map(() => null);
+  const side = rng.sign();
   const parts: Flake[] = [];
   let shown: boolean[] = [];
   let W = 0, H = 0, dpr = 1, t = 0, next = 0, push = 0;
   let gustAt = Infinity, gustLen = 1, gustDir = 1, gustPow = 0;
-  let cancel = () => {};
 
-  /** Sprites are drawn at the device pixel ratio of the last resize that changed it. */
-  function makeSprites(): void {
-    // One still loading from before a density change would land over the new one.
-    cancel();
-    cancel = iconSprites(ids, i => colors[(hue0 + i) % colors.length], Math.round(SPRITE * dpr), (i, s) => {
-      sprites[i] = s;
-      draw();
-    }, opts);
-  }
-
-  /** @param i its place in parts @param j its place among
-   * those shown, or -1 @param n how many are shown, while filling the host mid-fall,
-   * else 0 */
+  /** @param i its place in parts @param j its place among those shown, or -1
+   * @param n how many are shown, while filling the host mid-fall, else 0 */
   function spawn(p: Flake, i: number, j: number, n: number): void {
     // Only the ones shown take the next icon in turn, so a small host still shows them all.
     p.k = j < 0 ? i % ids.length : next++ % ids.length;
@@ -101,8 +70,7 @@ export function start(host: HTMLElement, opts: BackgroundOptions): () => void {
     const d = Math.min(3, devicePixelRatio || 1);
     if (w === W && h === H && d === dpr && parts.length) return;
     const remake = d !== dpr || !parts.length;
-    // Icons in flight keep their place, scaled to the new size, so dragging a window edge
-    // does not reshuffle the field.
+    // Icons in flight keep their place, scaled to the new size.
     const sx = W ? w / W : 1, sy = H ? h / H : 1;
     for (const p of parts) { p.x *= sx; p.y *= sy; }
     W = w; H = h; dpr = d;
@@ -113,7 +81,7 @@ export function start(host: HTMLElement, opts: BackgroundOptions): () => void {
       const base = lerp(st.size, z) * (0.9 + rng.random() * 0.2);
       const p: Flake = { k: 0, d: z, base, size: base, speed: lerp(st.speed, z) * (0.85 + rng.random() * 0.3),
         x: 0, y: 0, sway: lerp(st.sway, rng.random()), swayF: lerp(st.swayF, rng.random()), ph: 0, rot: 0,
-        spin: (rng.random() < 0.5 ? -1 : 1) * st.spin * (0.5 + rng.random() * 0.5) * Math.PI / 180,
+        spin: rng.sign() * st.spin * (0.5 + rng.random() * 0.5) * Math.PI / 180,
         flip: 0, flipF: lerp(st.flipF, rng.random()), alpha: lerp(st.alpha, z) };
       parts.push(p);
     }
@@ -126,14 +94,14 @@ export function start(host: HTMLElement, opts: BackgroundOptions): () => void {
       let j = 0;
       parts.forEach((p, i) => spawn(p, i, shown[i] ? j++ : -1, n));
     }
-    if (remake) makeSprites(); else draw();
+    if (remake) load(SPRITE * dpr, draw); else draw();
   }
 
   /** Books the next gust a few seconds after `from`. */
   function nextGust(from: number): void {
     gustAt = from + lerp(st.gap, rng.random());
     gustLen = 3 + rng.random() * 2.5;
-    gustDir = st.wind ? side : rng.random() < 0.5 ? -1 : 1;
+    gustDir = st.wind ? side : rng.sign();
     gustPow = st.gust * (0.75 + rng.random() * 0.5);
   }
 
@@ -175,7 +143,7 @@ export function start(host: HTMLElement, opts: BackgroundOptions): () => void {
       // The 3D flip: a width of cos(angle), the angle rocking with the swing and now and then
       // turning a half-turn over, eased through edge-on so it never thins to nothing.
       const n = Math.floor(p.flip), f = st.turn && !reduced ? (p.flip - n - 1 + st.turn) / st.turn : 0;
-      const s = f > 0 ? f * f * (3 - 2 * f) : 0;
+      const s = f > 0 ? smoothstep(f) : 0;
       const c = Math.cos(Math.PI * (n + s) + st.rock * Math.sin(ph + 1));
       const e = Math.sqrt(c * c + EDGE * EDGE) / Math.sqrt(1 + EDGE * EDGE), wd = c < 0 ? -e : e;
       const cos = Math.cos(a) * dpr, sin = Math.sin(a) * dpr;
@@ -190,9 +158,9 @@ export function start(host: HTMLElement, opts: BackgroundOptions): () => void {
   resize();
   push = st.wind * side;
   if (!reduced) { t = rng.random() * 20; nextGust(t - st.gap[0] + 2); }
-  const stop = frameLoop(host, resize, (dt) => {
+  return kit.run(resize, (dt) => {
     step(dt);
     draw();
-  }, reduced);
-  return () => { cancel(); stop(); cv.remove(); parts.length = 0; };
+  });
+
 }

@@ -1,12 +1,8 @@
-// Ticker: LED dot-matrix signs, every dot a small lamp on a dark panel, spell out words and
-// numbers a column at a time. The seed picks the variant: ribbons of stock ticker crawling
-// across the host, symbols and prices with their rises and falls in their own colours; one
-// station departure board whose rows wipe on to the next train as each leaves, a clock ticking
-// in its corner and a line of notices crawling along its foot; or a wall of small signs of
-// different sizes, some crawling, some rolling one short message up and the next in.
+// Ticker: LED dot-matrix signs spelling words a column at a time. Layouts: crawling stock tickers;
+// a station departure board whose rows wipe on to the next train; a wall of small crawling or rolling signs.
 
-import { stage, clamp } from './stage.js';
-import { roundRect } from './shapes.js';
+import { stage, clamp, byArea } from './stage.js';
+import { roundRect, offscreen } from './paint.js';
 
 // A 5x7 dot font: each glyph is seven rows, each row one base-32 digit of five bits, left high.
 // '^' and '_' are up and down triangles.
@@ -74,9 +70,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       const key = color + pd;
       const had = glows.get(key);
       if (had) return had;
-      const c = document.createElement('canvas');
-      c.width = c.height = pd * 3;
-      const g = c.getContext('2d');
+      const [c, g] = offscreen(pd * 3);
       if (g) {
         const h = pd * 1.5;
         const grad = g.createRadialGradient(h, h, 0, h, h, h);
@@ -105,9 +99,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         cols = Array(pad).fill(0).concat(cols, Array(width - cols.length - pad).fill(0));
         tint = Array(pad).fill(0).concat(tint, Array(width - tint.length - pad).fill(0));
       }
-      const cv = document.createElement('canvas');
-      cv.width = Math.max(1, cols.length * pd); cv.height = pd * 9;
-      const g = cv.getContext('2d');
+      const [cv, g] = offscreen(Math.max(1, cols.length * pd), pd * 9);
       if (g) {
         const r = pd * 0.38;
         if (s.dark) {
@@ -305,9 +297,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       g.globalAlpha = s.dark ? 0.1 : 0.09;
       for (const l of lines) {
         if (!unlit.has(l.pd)) {
-          const cell = document.createElement('canvas');
-          cell.width = cell.height = l.pd;
-          const cg = cell.getContext('2d');
+          const [cell, cg] = offscreen(l.pd);
           if (cg) { cg.fillStyle = s.ink; cg.beginPath(); cg.arc(l.pd / 2, l.pd / 2, l.pd * 0.34, 0, Math.PI * 2); cg.fill(); }
           unlit.set(l.pd, g.createPattern(cell, 'repeat'));
         }
@@ -365,7 +355,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         panels.push([x - pd * 2, top - pd * 2, C * pd + pd * 4, (rows + 2) * 9 * pd + pd * 4]);
       } else {
         const p0 = clamp(m / 125, 3, 6.5);
-        const n = clamp(Math.round(s.W * s.H / 36000), 6, 14);
+        const n = byArea(s, 36000, 6, 14);
         const boxes: number[][] = [];
         for (let tries = 0; tries < 600 && boxes.length < n; tries++) {
           const big = rng.random() < 0.3;

@@ -1,23 +1,19 @@
-// Swaying icons: the subject's icons hang on strings and swing in the breeze, each a pendulum
-// that a gust sets moving as it sweeps across the host. The seed picks the variant: pegged to
-// washing lines, wind chimes on strings from the top edge, or garlands draped in scallops.
+// Swaying icons: the subject's icons hang on strings, pendulums that sweeping gusts set swinging.
+// Layouts: pegged to washing lines, wind chimes from the top edge, or garlands draped in scallops.
 
 import { makeRng } from '../rng.js';
-import { frameLoop, hostCanvas, hostSize } from './frame-loop.js';
-import { iconSprites, iconsFor, sceneColors, variantOf, withHero } from './icon-scene.js';
+import { hostSize } from './frame-loop.js';
+import { iconBase, type IconOptions } from './icon-scene.js';
+import { TAU } from './stage.js';
 
-export type BackgroundOptions = {colors:string[], dark:boolean, reducedMotion:boolean, subject:string, seed?:number};
 /** One icon on its string: rope is its line (-1 for the top edge), u its place along it, x, y the
  * pivot in CSS px, len the string; th the swing in radians, w its rate, w0 the natural rate. */
-export type Hang = {k:number, rope:number, u:number, x:number, y:number, len:number, base:number, size:number,
+type Hang = {k:number, rope:number, u:number, x:number, y:number, len:number, base:number, size:number,
   th:number, w:number, w0:number, alpha:number};
 /** A line across the host: its ends' heights, how far it sags in the middle, and its bob phase. */
-export type Rope = {y0:number, y1:number, sag:number, ph:number};
-export type Style = {lines:number[], gap:number, size:number[], str:number[], drape:number, scallop:number,
-  breeze:number, gust:number, gapT:number[], alpha:number[]};
+type Rope = {y0:number, y1:number, sag:number, ph:number};
 
 const SPRITE = 80;   // largest drawn edge in CSS px
-const TAU = Math.PI * 2;
 const G = 850;       // px/s²: a 60px pendulum swings about 0.6 times a second
 const DAMP = 0.55;   // per second
 const SWEEP = 260;   // px/s a gust front crosses the host
@@ -25,7 +21,7 @@ const SWEEP = 260;   // px/s a gust front crosses the host
 /** Per variant: lines of rope for a short and a tall host, spacing in icon edges, icon edge px
  * (far to near), string px, how far each line sags (share of the host height), the scallop
  * width (0: one sag end to end), breeze and gust px/s², seconds between gusts, and alpha. */
-const STYLES: Style[] = [
+const STYLES = [
   // 0 washing lines: two or three ropes end to end, icons pegged on short strings.
   { lines: [2, 3], gap: 1.55, size: [48, 70], str: [6, 14], drape: 0.07, scallop: 0,
     breeze: 70, gust: 320, gapT: [6, 11], alpha: [0.4, 0.66] },
@@ -40,40 +36,18 @@ const STYLES: Style[] = [
 /** @param u 0..1 */
 const lerp = (r: number[], u: number): number => r[0] + (r[1] - r[0]) * u;
 
-/**
- * @param host positioned element the canvas fills
- * @returns stop: undoes everything start did
- */
-export function start(host: HTMLElement, opts: BackgroundOptions): () => void {
-  const subject = opts.subject;
-  const colors = sceneColors(opts.colors, opts.dark === false ? '#555' : '#bbb');
-  const reduced = !!opts.reducedMotion;
-  const { layout, hero, seed } = variantOf(subject, opts.seed ?? 0);
-  const ids = withHero(iconsFor(subject), hero);
-  const rng = makeRng(seed);
-  const hue0 = rng.int(colors.length);
-  const st = STYLES[layout] ?? STYLES[0];
-  const ropeColor = colors[hue0 % colors.length];
+export function start(host: HTMLElement, opts: IconOptions): () => void {
+  const kit = iconBase(host, opts);
+  if (!kit) return () => {};
+  const { cv, ctx, reduced, seed, ids, rng, sprites, load, hue } = kit;
+  const st = STYLES[kit.layout] ?? STYLES[0];
+  const ropeColor = hue(0);
   // The wind blows one way for the whole deal, by seed.
-  const side = rng.random() < 0.5 ? -1 : 1;
-
-  const layer = hostCanvas(host);
-  if (!layer) return () => {};
-  const { cv, ctx } = layer;
-  const sprites: (HTMLCanvasElement|null)[] = ids.map(() => null);
+  const side = rng.sign();
   let hangs: Hang[] = [];
   let ropes: Rope[] = [];
   let W = 0, H = 0, dpr = 1, t = 0;
   let gustAt = Infinity, gustLen = 1, gustPow = 0;
-  let cancel = () => {};
-
-  function makeSprites(): void {
-    cancel();
-    cancel = iconSprites(ids, i => colors[(hue0 + 1 + i) % colors.length], Math.round(SPRITE * dpr), (i, s) => {
-      sprites[i] = s;
-      draw();
-    }, opts);
-  }
 
   /** Height of rope r at x, sagging between its ends or in scallops between pins. */
   function ropeY(r: Rope, x: number): number {
@@ -83,8 +57,7 @@ export function start(host: HTMLElement, opts: BackgroundOptions): () => void {
     return r.y0 + (r.y1 - r.y0) * u + r.sag * (1 + 0.04 * Math.sin(t * 0.9 + r.ph)) * 4 * v * (1 - v);
   }
 
-  /** Lays the ropes and hangs icons along them; a resize lays them again from the same seed,
-   * keeping each icon's swing. */
+  /** Lays the ropes and their icons; a resize lays them again from the same seed, keeping each swing. */
   function lay(): void {
     const r2 = makeRng(seed ^ 0x5bd1e995);
     const fit = Math.max(0.72, Math.min(1, Math.min(W, H) / 520));
@@ -127,7 +100,7 @@ export function start(host: HTMLElement, opts: BackgroundOptions): () => void {
     W = w; H = h; dpr = d;
     cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
     lay();
-    if (remake) makeSprites(); else draw();
+    if (remake) load(SPRITE * dpr, draw, i => hue(1 + i)); else draw();
   }
 
   /** Books the next gust a few seconds after `from`. */
@@ -206,9 +179,9 @@ export function start(host: HTMLElement, opts: BackgroundOptions): () => void {
 
   resize();
   if (!reduced) { t = rng.random() * 10; nextGust(t - st.gapT[0] + 1.5); }
-  const stop = frameLoop(host, resize, (dt) => {
+  return kit.run(resize, (dt) => {
     step(dt);
     draw();
-  }, reduced);
-  return () => { cancel(); stop(); cv.remove(); hangs = []; ropes = []; };
+  });
+
 }

@@ -1,10 +1,8 @@
-// Paper hills: layers of cut-paper hills, each casting a soft shadow on the one behind, scroll
-// past at their own speeds under a paper sun (a moon on a dark page), in the look's colours. The
-// seed picks the variant: rolling hills dotted with round trees under drifting paper clouds; a
-// mountain range, jagged ridges with pines on the near slopes; or karst, steep sugarloaf peaks
-// rising out of bands of mist, as in a Chinese landscape.
+// Paper hills: cut-paper layers scroll past under a paper sun or moon. Layouts: rolling hills
+// with trees and clouds; jagged ridges with pines; karst peaks in bands of mist.
 
 import { stage, TAU, clamp, mix } from './stage.js';
+import { rgbOf, offscreen, css } from './paint.js';
 
 const NL = 4;          // paper layers
 const KNOTS = 64;      // ridge points kept per layer for the mountains
@@ -30,15 +28,13 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       r: 0.7 + rng.random() * 0.5, v: 0.6 + rng.random() * 0.6, cv: null }));
     let m = 1, cyc = 1, rd = 1;
 
-    /** Layer i's colour: its look colour, faded toward the sky the farther back it is.
-     * @param lift extra fade */
+    /** Layer i's colour, faded toward the sky the farther back it is, plus `lift`. */
     function tone(i: number, lift: number = 0): string {
       const c = rgb[(first + i) % C], u = clamp((1 - (i + 1) / NL) * 0.62 + lift, 0, 1);
-      return `rgb(${Math.round(mix(c[0], sky[0], u))},${Math.round(mix(c[1], sky[1], u))},${Math.round(mix(c[2], sky[2], u))})`;
+      return css(c.map((v, k) => Math.round(mix(v, sky[k], u))));
     }
 
-    /** Layer i's ground height above its base at u (0..1 across one tile, periodic), as a
-     * fraction of its amplitude. */
+    /** Layer i's ground height above its base at u (0..1 across one tile), in amplitudes. */
     function ground(i: number, u: number): number {
       if (layout === 1) {
         const K = Math.min(KNOTS, 6 * cyc + i * 2 * cyc), x = u * K, k = Math.floor(x), f = x - k;
@@ -67,9 +63,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
     function build(i: number): Layer {
       const base = s.H * (0.6 + 0.09 * i), amp = m * (layout === 0 ? 0.16 : 0.3) * (1 - i * 0.12);
       const top = Math.max(0, base - amp * 1.25 - 24 - m * 0.12);
-      const cv = document.createElement('canvas');
-      cv.width = Math.ceil(s.W * rd); cv.height = Math.ceil((s.H - top) * rd);
-      const g = cv.getContext('2d');
+      const [cv, g] = offscreen(Math.ceil(s.W * rd), Math.ceil((s.H - top) * rd));
       const layer = { cv, top, speed: (3 + i * 5) * m / 600 };
       if (!g) return layer;
       g.setTransform(rd, 0, 0, rd, 0, -top * rd);
@@ -120,9 +114,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
     /** A paper cloud sprite. */
     function cloud(c: Cloud): HTMLCanvasElement {
       const r = m * 0.05 * c.r, w = r * 5, h = r * 3;
-      const cv = document.createElement('canvas');
-      cv.width = Math.ceil(w * rd); cv.height = Math.ceil(h * rd);
-      const g = cv.getContext('2d');
+      const [cv, g] = offscreen(Math.ceil(w * rd), Math.ceil(h * rd));
       if (!g) return cv;
       g.setTransform(rd, 0, 0, rd, 0, 0);
       g.shadowColor = s.dark ? 'rgba(0,0,0,.5)' : 'rgba(40,30,20,.22)';
@@ -179,16 +171,4 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       },
     };
   });
-}
-
-/** Any CSS colour as [r, g, b], via a canvas's own parser. */
-function rgbOf(color: string): number[] {
-  const g = document.createElement('canvas').getContext('2d');
-  if (!g) return [128, 128, 128];
-  g.fillStyle = '#888';
-  g.fillStyle = color;
-  const v = String(g.fillStyle);
-  if (v[0] === '#') { const n = parseInt(v.slice(1, 7), 16); return [n >> 16, (n >> 8) & 255, n & 255]; }
-  const m = v.match(/[\d.]+/g);
-  return m ? m.slice(0, 3).map(Number) : [128, 128, 128];
 }

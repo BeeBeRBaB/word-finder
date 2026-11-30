@@ -1,10 +1,8 @@
-// Mystify: polygons whose corners drift in straight lines and bounce off the edges, each leaving
-// a row of fading echoes behind it, their colour easing slowly round the look's colours. The
-// seed picks the variant: two quadrilaterals over the whole host with a few wide-spaced echoes;
-// one pentagon with a long run of close echoes that sweep out folded ribbons; or a grid of small
-// framed panes, each bouncing its own quadrilateral in its own colour.
+// Mystify: bouncing polygons trailing fading echoes, colours easing round the look's. Layouts: two
+// quadrilaterals with sparse echoes; one pentagon with long ribbons of echoes; a grid of framed panes.
 
-import { stage, TAU, clamp } from './stage.js';
+import { stage, TAU, clamp, mix, smoothstep } from './stage.js';
+import { rgbOf } from './paint.js';
 
 /** x, y 0..1 across its box; v in px/s */
 export type Corner = {x:number, y:number, vx:number, vy:number};
@@ -45,8 +43,8 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       const i = Math.floor(u * nc) % nc, f = u * nc - Math.floor(u * nc);
       const A = rgb[(p.c + i) % nc], B = rgb[(p.c + i + 1) % nc];
       // An eased hold-then-blend, so each colour stays a while before it turns.
-      const e = clamp((f - 0.6) / 0.4, 0, 1), w = e * e * (3 - 2 * e);
-      const r = A[0] + (B[0] - A[0]) * w, g = A[1] + (B[1] - A[1]) * w, b = A[2] + (B[2] - A[2]) * w;
+      const e = clamp((f - 0.6) / 0.4, 0, 1), w = smoothstep(e);
+      const r = mix(A[0], B[0], w), g = mix(A[1], B[1], w), b = mix(A[2], B[2], w);
       return `rgba(${r | 0},${g | 0},${b | 0},${a.toFixed(3)})`;
     }
 
@@ -72,12 +70,14 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       }
     }
 
-    /** Adds one closed outline to the path. */
+    /** Strokes one closed outline in box b. */
     function outline(b: number[], xs: ArrayLike<number>, ys: ArrayLike<number>) {
       const { ctx } = s;
+      ctx.beginPath();
       ctx.moveTo(b[0] + xs[0] * b[2], b[1] + ys[0] * b[3]);
       for (let i = 1; i < SIDES; i++) ctx.lineTo(b[0] + xs[i] * b[2], b[1] + ys[i] * b[3]);
       ctx.closePath();
+      ctx.stroke();
     }
 
     return {
@@ -135,29 +135,13 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
             const e = p.echoes[i];
             const f = 1 - (i + 1) / (KEEP + 1);
             ctx.strokeStyle = tint(p, e.u, low + (top - low) * 0.8 * f * f);
-            ctx.beginPath();
             outline(b, e.xs, e.ys);
-            ctx.stroke();
           }
           ctx.lineWidth = 2;
           ctx.strokeStyle = tint(p, p.ph, top);
-          ctx.beginPath();
           outline(b, p.corners.map((k) => k.x), p.corners.map((k) => k.y));
-          ctx.stroke();
         }
       },
     };
   });
-}
-
-/** A CSS colour as [r, g, b]. */
-function rgbOf(color: string): number[] {
-  const g = document.createElement('canvas').getContext('2d');
-  if (!g) return [128, 128, 128];
-  g.fillStyle = '#888';
-  g.fillStyle = color;
-  const v = String(g.fillStyle);
-  if (v[0] === '#') { const n = parseInt(v.slice(1, 7), 16); return [n >> 16, (n >> 8) & 255, n & 255]; }
-  const m = v.match(/[\d.]+/g);
-  return m ? m.slice(0, 3).map(Number) : [128, 128, 128];
 }

@@ -1,9 +1,5 @@
-// WCAG contrast of every piece of text on every Settings page (the main page, Theme and
-// Background), against whatever it sits on composited down to the card, for each theme in each
-// flavour, on a phone (page) and a desktop (card). Text under 4.5:1 (3:1 if large) is listed;
-// disabled controls are exempt, as WCAG has them. Exits 1 if any text fails.
-//   npx tsx tools/sims/settings/contrast.mjs          (the page is this tree's Vite build)
-//   THEMES=arcade,grove MODES=light npx tsx tools/sims/settings/contrast.mjs
+// WCAG contrast of all text on every Settings page, every theme and flavour, phone and desktop; exits 1 on a failure.
+//   npx tsx tools/sims/settings/contrast.mjs   (THEMES=, MODES=)
 import { chromium } from '@playwright/test';
 import { serve } from '../site.mjs';
 import { THEMES as ALL_THEMES, PREFS } from '../../../src/appearance.js';

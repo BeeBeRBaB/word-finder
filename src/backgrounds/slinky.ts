@@ -1,10 +1,7 @@
-// Slinky: coil springs walk down flights of stairs, the top coils arching over to the next step
-// and pouring after them, bunched on the steps and stretched in the arch, in bands of colour.
-// Layout 0: long diagonal flights crossing the screen, springs going over the edge and coming
-// back at the top. 1: a stairwell whose flights turn back at landings. 2: stepped pyramids
-// that springs set off from at the top, walking down either side.
+// Slinky: coil springs walk down stairs, arching over step by step. Layouts: long diagonal flights
+// across the screen; a stairwell turning back at landings; stepped pyramids walked down both sides.
 
-import { stage, clamp, mix } from './stage.js';
+import { stage, clamp, mix, smoothstep } from './stage.js';
 
 /** the tread middles a spring stands on, in order */
 export type Flight = {x:number, y:number}[];
@@ -123,9 +120,6 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       }
     }
 
-    /** Smooth 0..1. */
-    const ease = (u: number): number => u * u * (3 - 2 * u);
-
     return {
       lay() {
         const k = `${s.W}x${s.H}`;
@@ -168,7 +162,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
             fade = a > 0.66 ? 0 : a > 0.33 ? 1 : 2;
             if (a < 0.08) continue;
           }
-          const Fl = ease(sp.u) * (N - 1 + ARCH);
+          const Fl = smoothstep(sp.u) * (N - 1 + ARCH);
           const ns = clamp(N - Fl, 0, N), nd = clamp(Fl - ARCH + 1, 0, N);
           const sx = A.x, sy = A.y - ns * g, dx = B.x, dy = B.y - nd * g;
           // The arch: a cubic leaving each stack straight up, peaking above the higher one.
@@ -179,7 +173,8 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
           let len = 0;
           for (let i = 1; i <= SAMPLES; i++) {
             const p0 = (i - 1) / SAMPLES, p1 = i / SAMPLES;
-            const ex = (sx + (dx - sx) * (p1 * p1 * (3 - 2 * p1))) - (sx + (dx - sx) * (p0 * p0 * (3 - 2 * p0)));
+            const ex = (sx + (dx - sx) * smoothstep(p1)) - (sx + (dx - sx) * smoothstep(p0));
+
             len += Math.hypot(ex, by(p1) - by(p0));
             arc[i] = len;
           }
@@ -195,7 +190,8 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
               const p = (i - 1 + (want - arc[i - 1]) / Math.max(1e-6, arc[i] - arc[i - 1])) / SAMPLES;
               const q = 1 - p;
               x = q * q * q * sx + 3 * q * q * p * sx + 3 * q * p * p * dx + p * p * p * dx;
-              y = q * q * q * sy + 3 * q * q * p * c1y + 3 * q * p * p * c2y + p * p * p * dy;
+              y = by(p);
+
               const tx = 6 * q * p * (dx - sx);
               const ty = 3 * q * q * (c1y - sy) + 6 * q * p * (c2y - c1y) + 3 * p * p * (dy - c2y);
               rot = Math.atan2(ty, tx) + Math.PI / 2;

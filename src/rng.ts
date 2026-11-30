@@ -1,8 +1,7 @@
-// Seeding. Pure — the query string arrives as an argument, not read from `location`.
-// `?seed=N` pins the sequence and `?subject=`/`?category=` pin what is dealt; with
-// neither, the clock seeds it. This is the shipped path, not a test-only branch.
+// Seeding. Pure: the query string is an argument. `?seed=N` pins the sequence, `?subject=`/`?category=`
+// what is dealt; otherwise the clock seeds it.
 
-export type Rng = {random:()=>number, int:(n:number)=>number, shuffle:<T>(a:T[])=>T[]};
+export type Rng = {random:()=>number, int:(n:number)=>number, sign:()=>number, shuffle:<T>(a:T[])=>T[]};
 
 /** Small fast PRNG. Same seed, same sequence — the basis of reproducible puzzles. */
 function mulberry32(a: number): () => number {
@@ -19,6 +18,8 @@ export function makeRng(seed: number): Rng {
   return {
     random,
     int: (n) => Math.floor(random() * n),
+    /** -1 or 1, evenly. */
+    sign: () => (random() < 0.5 ? -1 : 1),
     shuffle<T>(arr: T[]): T[] {
       const a = arr.slice();
       for (let i = a.length - 1; i > 0; i--) {
@@ -30,16 +31,7 @@ export function makeRng(seed: number): Rng {
   };
 }
 
-/** A string's hash, for a pick that follows the string rather than its place in a list, so
- * reordering the catalog does not reshuffle it (a subject's hue).
- * @returns unsigned 32-bit */
-export function stringHash(s: string): number {
-  let h = 0;
-  for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0;
-  return h;
-}
-
-/** FNV-1a over UTF-16 code units: better mixed than stringHash, for seeding an rng.
+/** FNV-1a over UTF-16 code units, for seeding an rng.
  * @returns unsigned 32-bit */
 export function fnv1a(s: string): number {
   let h = 0x811c9dc5;
@@ -58,11 +50,8 @@ export function resolveSeed(search: string): number {
 export type CategoryRef = {id:string, name:string};
 export type Target = {subject:string|null, category:string};
 
-/**
- * What to deal, from the URL. `?subject=` is accepted on shape alone; whether the slug
- * exists is only knowable once the module loads, and loadSubject reports that. The
- * pinned branches must NOT touch `rng`, or one `?seed=` would deal different grids with
- * and without the parameter. An unknown id falls through to a random pick. */
+/** What to deal, from the URL. `?subject=` is checked on shape only (loadSubject reports a missing one).
+ * Pinned branches must not touch `rng`, or one `?seed=` would deal different grids. */
 export function resolveTarget(search: string, categories: CategoryRef[], rng: Rng): Target {
   const p = new URLSearchParams(search);
   const ids = new Set(categories.map(c => c.id));

@@ -1,8 +1,5 @@
-// Kinetic: a wind sculpture of thin panels on axles, each turning so its width narrows to an
-// edge and opens on its other face, and a panel glints as its face swings past the light.
-// Layout 0: a grid of square panels on upright axles, a plane wave sweeping across on the
-// diagonal. 1: rows of tall blades, ripples spreading from a slowly wandering point. 2: wide
-// louvres on level axles, idling until a gust sweeps across and spins them up, then slowing.
+// Kinetic: a wind sculpture of panels turning on axles, glinting as they face the light. Layouts:
+// square panels swept by a diagonal wave; tall blades rippling from a wandering point; gusted louvres.
 
 import { stage, TAU, clamp } from './stage.js';
 
@@ -25,10 +22,9 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       lay() {
         sp = clamp(Math.min(s.W, s.H) / 19, 24, 60);
         const xs: number[] = [], ys = [];
-        let dx, dy;
-        if (L === 0) { dx = dy = sp; hw = sp * 0.34; hh = sp * 0.34; }
-        else if (L === 1) { dx = sp * 0.62; dy = sp * 2.8; hw = sp * 0.22; hh = sp * 1.25; }
-        else { dx = sp * 1.9; dy = sp * 0.95; hw = sp * 0.82; hh = sp * 0.3; }
+        // Spacing across and down, then a panel's half width and height, in sp.
+        const [dx, dy, w, h] = [[1, 1, 0.34, 0.34], [0.62, 2.8, 0.22, 1.25], [1.9, 0.95, 0.82, 0.3]][L].map((k) => sp * k);
+        hw = w; hh = h;
         const cols = Math.ceil(s.W / dx) + 1, rows = Math.ceil(s.H / dy) + 1;
         const ox = (s.W - (cols - 1) * dx) / 2, oy = (s.H - (rows - 1) * dy) / 2;
         for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) { xs.push(ox + c * dx); ys.push(oy + r * dy); }

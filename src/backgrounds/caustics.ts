@@ -1,10 +1,8 @@
-// Caustics: the wavering net of light that sunlight through rippled water throws on a pool floor,
-// worked out on a coarse grid and scaled up soft. Each net is three crossing waves whose phases
-// drift apart, so its cells swell, pinch and re-form, all bent by slow ripples. The seed picks the
-// floor: a tiled pool with its grout lines wavering too, a pool lane with its painted stripes, or
-// sandy shallows where the net is larger and slides along with the current under a drifting glare.
+// Caustics: rippled water's net of light on a floor, from crossing waves on a coarse grid. Layouts:
+// a tiled pool with wavering grout; a pool lane with painted stripes; sandy shallows under a glare.
 
-import { stage, TAU, clamp } from './stage.js';
+import { stage, TAU, clamp, mix, smoothstep } from './stage.js';
+import { rgbOf } from './paint.js';
 
 const LUT = 256;
 const WAVES = 6;   // two nets of three
@@ -22,26 +20,20 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
     const scale = layout === 2 ? 1.35 : 1;
     const turn0 = rng.random() * TAU, turn1 = turn0 + 0.5 + rng.random() * 0.6;
     /** wave vectors, phase speeds and phases, per wave */
-    const kx: number[] = [];
-    const ky: number[] = [];
-    const om: number[] = [];
-    const ph: number[] = [];
+    const kx: number[] = [], ky: number[] = [], om: number[] = [], ph: number[] = [];
     for (let j = 0; j < WAVES; j++) {
       const net = j < 3 ? 0 : 1;
       const k = (net ? 50 : 34) / scale;
       const a = (net ? turn1 : turn0) + (j % 3) * TAU / 3 + (rng.random() - 0.5) * 0.15;
       kx.push(Math.cos(a) * k); ky.push(Math.sin(a) * k);
-      om.push((0.22 + rng.random() * 0.25) * (rng.random() < 0.5 ? -1 : 1));
+      om.push((0.22 + rng.random() * 0.25) * rng.sign());
       ph.push(rng.random() * TAU);
     }
     const wph = Array.from({ length: 4 }, () => rng.random() * TAU);
 
     // Per column and per row tables, refilled each frame: the phase of each wave split into an x
     // part and a y part, so a pixel's cosine is cos(a + b) from four looked-up numbers.
-    let cA: Float32Array[] = [];
-    let sA: Float32Array[] = [];
-    let cB: Float32Array[] = [];
-    let sB: Float32Array[] = [];
+    let cA: Float32Array[] = [], sA: Float32Array[] = [], cB: Float32Array[] = [], sB: Float32Array[] = [];
     let ux = new Float32Array(0), vy = new Float32Array(0), wxRow = new Float32Array(0), wyCol = new Float32Array(0);
     // Floor markings and glare, separable too: mark = max(rowA * colA, rowB * colB), glare = col * row.
     let mRA = new Float32Array(0), mRB = new Float32Array(0), mCA = new Float32Array(0), mCB = new Float32Array(0);
@@ -53,8 +45,8 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
     const pr = new Uint8ClampedArray(LUT), pg = new Uint8ClampedArray(LUT), pb = new Uint8ClampedArray(LUT), pa = new Uint8ClampedArray(LUT);
     const lut = new Uint32Array(LUT);
     for (let i = 0; i < LUT; i++) {
-      const u = i / (LUT - 1), e = u * u * (3 - 2 * u);
-      pr[i] = lo[0] + (hi[0] - lo[0]) * e; pg[i] = lo[1] + (hi[1] - lo[1]) * e; pb[i] = lo[2] + (hi[2] - lo[2]) * e;
+      const u = i / (LUT - 1), e = smoothstep(u);
+      pr[i] = mix(lo[0], hi[0], e); pg[i] = mix(lo[1], hi[1], e); pb[i] = mix(lo[2], hi[2], e);
       pa[i] = 255 * (0.03 + A * Math.pow(u, 1.15));
       // ImageData bytes are r, g, b, a; as a little-endian word that is a<<24 | b<<16 | g<<8 | r.
       lut[i] = ((pa[i] << 24) | (pb[i] << 16) | (pg[i] << 8) | pr[i]) >>> 0;
@@ -122,8 +114,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       draw() {
         if (!img) return;
         const m = Math.min(s.W, s.H), t = s.t, k = cell / m;
-        // Ripples bend the net: a sideways shift that varies down the host and one across it.
-        // In the shallows the whole net also slides with the current.
+        // Ripples shift the net sideways down the host and across it; in the shallows it also drifts.
         const drift = layout === 2 ? t * 0.012 : 0;
         for (let y = 0; y < gh; y++) {
           const Y = y * k;
@@ -171,16 +162,4 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       },
     };
   });
-}
-
-/** Any CSS colour as [r, g, b], via a canvas's own parser. */
-function rgbOf(color: string): number[] {
-  const g = document.createElement('canvas').getContext('2d');
-  if (!g) return [128, 128, 128];
-  g.fillStyle = '#888';
-  g.fillStyle = color;
-  const v = String(g.fillStyle);
-  if (v[0] === '#') { const n = parseInt(v.slice(1, 7), 16); return [n >> 16, (n >> 8) & 255, n & 255]; }
-  const m = v.match(/[\d.]+/g);
-  return m ? m.slice(0, 3).map(Number) : [128, 128, 128];
 }

@@ -1,25 +1,22 @@
-// Swimming icons: the subject's icons glide along gentle wavy paths at three depths, in small
-// schools that trail a leader, each body wiggling as it swims. The seed picks the variant:
-// schools crossing both ways, one large school weaving across, or a calm tank where they turn.
-// A sprite tilts with its path, and one drawn facing a side is mirrored to face the way it swims.
+// Swimming icons: small schools trail a leader along wavy paths at three depths, wiggling as they go.
+// Layouts: schools crossing both ways, one large school weaving across, or a calm tank where they turn.
 
 import { makeRng } from '../rng.js';
-import { frameLoop, hostCanvas, hostSize } from './frame-loop.js';
-import { facingOf, iconSprites, iconsFor, sceneColors, variantOf, withHero } from './icon-scene.js';
+import { hostSize } from './frame-loop.js';
+import { facingOf, iconBase, type IconOptions } from './icon-scene.js';
+import { TAU } from './stage.js';
 
-export type BackgroundOptions = {colors:string[], dark:boolean, reducedMotion:boolean, subject:string, seed?:number};
 /** One crossing: it starts at u0 (in crossings) and `len` includes the time off the host; dir is
  * +1 left to right. lane, amp and wl are 0..1, scaled to the host's size as it draws. */
-export type Leg = {u0:number, len:number, dir:number, lane:number, amp:number, wl:number, ph:number};
+type Leg = {u0:number, len:number, dir:number, lane:number, amp:number, wl:number, ph:number};
 /** A back-and-forth: cx is the middle as a fraction of the width, ease how gently it turns. */
-export type Tank = {cx:number, reach:number, ease:number, amp:number, m:number};
-/** k is its sprite; lag is how far behind the leader along its path, side how far off it across,
- * both CSS px. */
-export type Body = {k:number, z:number, size:number, alpha:number, lag:number, side:number, jog:number,
+type Tank = {cx:number, reach:number, ease:number, amp:number, m:number};
+/** k is its sprite; lag is how far behind the leader along its path, side how far off it across, in CSS px. */
+type Body = {k:number, z:number, size:number, alpha:number, lag:number, side:number, jog:number,
   wf:number, ph:number, on:boolean};
 /** u is the leader's progress: crossings on a path that leaves the host, radians in the tank.
  * A host shows the schools ranked below a count its area sets. */
-export type School = {rank:number, lane:number, speed:number, u:number, ph:number,
+type School = {rank:number, lane:number, speed:number, u:number, ph:number,
   rng:import('../rng.js').Rng, legs:Leg[], tank:Tank|null, weave:boolean, size:number,
   spread:number, back:number, bodies:Body[]};
 
@@ -27,35 +24,20 @@ const SPRITE = 80;   // largest drawn edge in CSS px
 const EDGE = 50;     // a crossing starts and ends this far past the host's edge
 const BIG = 24;      // the large school on a big host; a smaller one shows its middle
 const WIG = 0.08;    // body wiggle either way, radians
-const TAU = Math.PI * 2;
 // Lanes by rank, so however many schools a host shows they spread top to bottom.
 const LANES = [0.2, 0.8, 0.5, 0.35, 0.65, 0.08, 0.92, 0.27, 0.73, 0.43];
 
-/**
- * @param host positioned element the canvas fills
- * @returns stop: undoes everything start did
- */
-export function start(host: HTMLElement, opts: BackgroundOptions): () => void {
-  const subject = opts.subject;
-  const colors = sceneColors(opts.colors, opts.dark === false ? '#555' : '#bbb');
-  const reduced = !!opts.reducedMotion;
-  const { layout, hero, seed } = variantOf(subject, opts.seed ?? 0);
-  const ids = withHero(iconsFor(subject), hero);
-  const rng = makeRng(seed);
-  const hue0 = rng.int(colors.length);
+export function start(host: HTMLElement, opts: IconOptions): () => void {
+  const kit = iconBase(host, opts);
+  if (!kit) return () => {};
+  const { cv, ctx, reduced, layout, ids, rng, sprites, load, hue } = kit;
   const flip = rng.random() < 0.5;
   // The large school is the hero in two of the colours, so one faint colour cannot hide it all.
   const art = layout === 1 ? ids.slice(0, 1).concat(ids.slice(0, 1)) : ids;
   const facing = art.map(id => facingOf(id));
-
-  const layer = hostCanvas(host);
-  if (!layer) return () => {};
-  const { cv, ctx } = layer;
-  const sprites: (HTMLCanvasElement|null)[] = art.map(() => null);
   const schools: School[] = [];
   let W = 0, H = 0, dpr = 1, t = 0;
   let X = 0, Y = 0, TILT = 0, TURN = 0, DIR = 1;   // where locate() last found a body, DIR its way across
-  let cancel = () => {};
 
   /** @param z depth, 0 far to 1 near */
   function body(z: number, size: number, lag: number, side: number, r: import('../rng.js').Rng): Body {
@@ -160,8 +142,7 @@ export function start(host: HTMLElement, opts: BackgroundOptions): () => void {
     }
   }
 
-  /** @returns the half-width it swims, and
-   * its pixels per radian at full speed, mid-tank */
+  /** @returns the half-width it swims, and its pixels per radian at full speed, mid-tank */
   function tankSpan(T: Tank, s: School): [number,number] {
     const A = Math.max(8, (Math.min(T.cx, 1 - T.cx) * W - s.size * 0.6) * T.reach);
     return [A, A * T.ease / Math.asin(T.ease)];
@@ -215,15 +196,6 @@ export function start(host: HTMLElement, opts: BackgroundOptions): () => void {
     return true;
   }
 
-  /** Sprites are drawn at the device pixel ratio of the last resize that changed it. */
-  function makeSprites(): void {
-    // One still loading from before a density change would land over the new one.
-    cancel();
-    cancel = iconSprites(art, i => colors[(hue0 + i) % colors.length], Math.round(SPRITE * dpr), (i, s) => {
-      sprites[i] = s;
-      draw();
-    }, opts);
-  }
 
   function resize(): void {
     const [w, h] = hostSize(host);
@@ -245,7 +217,7 @@ export function start(host: HTMLElement, opts: BackgroundOptions): () => void {
     }
     for (const s of schools) s.spread = Math.max(0, ...s.bodies.filter(b => b.on).map(b => Math.abs(b.side) + b.jog));
     if (first) place();
-    if (remake) makeSprites(); else draw();
+    if (remake) load(SPRITE * dpr, draw, hue, art); else draw();
   }
 
   /** @param dt seconds */
@@ -291,9 +263,9 @@ export function start(host: HTMLElement, opts: BackgroundOptions): () => void {
 
   resize();
   if (!reduced) t = rng.random() * 20;
-  const stop = frameLoop(host, resize, (dt) => {
+  return kit.run(resize, (dt) => {
     step(dt);
     draw();
-  }, reduced);
-  return () => { cancel(); stop(); cv.remove(); schools.length = 0; order.length = 0; };
+  });
+
 }

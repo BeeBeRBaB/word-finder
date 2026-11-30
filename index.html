@@ -3,18 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<!-- Resolves the look before first paint; module scripts are deferred, so main.ts would land
-     after a flash. Must stay equivalent to normalizePref() and normalizeTheme() in
-     src/appearance.ts: anything but exactly 'light' is dark, a retired theme is its successor
-     (RETIRED_THEMES), and anything but a listed theme is the default. The storage read has its
-     own inner try, so a throwing getItem (iOS "Block All Cookies") falls through to the defaults
-     rather than aborting. Covered by appearance.spec.ts and tools/sims/appearance/resolver.mjs. -->
+<!-- Resolves the look before first paint. Must match normalizePref()/normalizeTheme() in src/appearance.ts;
+     the inner try lets a throwing getItem fall through to defaults (appearance.spec.ts, tools/sims/appearance/resolver.mjs). -->
 <script>try{var p=null,t=null;try{p=localStorage.getItem('wordfinder-appearance');t=localStorage.getItem('wordfinder-theme')}catch(e){}if(p!=='light')p='dark';var r={tangerine:'phosphor',slate:'graphite',sunny:'broadsheet',cobalt:'drafting',berry:'sticker',meadow:'grove',lagoon:'arcade',plum:'papercraft'};if(typeof t==='string'&&Object.prototype.hasOwnProperty.call(r,t))t=r[t];if(['arcade','scratchpad','graphite','broadsheet','poster','drafting','atlas','sticker','comic','papercraft','grove','chalkboard','cardtable'].indexOf(t)<0)t='phosphor';document.documentElement.dataset.appearance=p;document.documentElement.dataset.theme=t}catch(e){}</script>
-<!-- Hold the first paint until main.ts has dealt the board. The shell once painted
-     portrait with an unsized grid that JS then flipped and sized, which measured CLS
-     0.66; styles.css lays it out now, but the board is empty until the deal. Its own
-     try, so an appearance failure above cannot strand the page, and its own timeout,
-     so a main.ts that never arrives degrades to the old shell rather than a blank. -->
+<!-- Hides the shell until main.ts deals the board. Its own try, so an appearance failure cannot strand
+     the page, and a timeout, so a main.ts that never arrives shows the shell rather than a blank. -->
 <script>try{var d=document.documentElement;d.dataset.booting='1';setTimeout(function(){d.removeAttribute('data-booting')},3000)}catch(e){}</script>
 <title>Word Finder</title>
 <link rel="manifest" href="/manifest.webmanifest">
@@ -30,10 +23,8 @@
 <!-- The background host, behind the whole page. -->
 <div id="bg" aria-hidden="true"></div>
 <div id="app">
-  <!-- The title card: the subject's icon as a badge (hidden until main.ts shows the board, then
-       shown when its icon is remembered or likely to load, so no empty disc flashes), the category (and on a level a "Level N" tag after
-       it), the name, and at the card's end how many of the words are found, a bubble reading "3/12"
-       (a screen reader hears "3 of 12 found" instead). -->
+  <!-- The title card: the icon badge (hidden until it can show without an empty disc flashing), the category
+       (and "Level N"), the name, and a "3/12" found bubble (read as "3 of 12 found"). -->
   <div id="hdr">
     <!-- The category is its own element, a word above the name: #subject's textContent has to
          stay the bare name (gameplay.spec.ts compares it across two loads of one seed). -->
@@ -48,9 +39,8 @@
   <div id="side">
     <div id="list"></div>
   </div>
-  <!-- The dock: every control, each a glyph over a short label. New game deals a random game at
-       once, Category opens the New game pane on its category list, Levels (hidden until levels are
-       on offer) on the account and its level, Settings the settings. -->
+  <!-- The dock, each control a glyph over a label: New game deals at once; Category and Levels (hidden until
+       offered) open the New game pane on their side; Settings. -->
   <div id="bar"><div id="dock">
     <button id="reveal" type="button" aria-label="Hint: reveal a word"><span class="ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.6 10.8c.6.5 1 1.2 1.1 2V16h5v-.2c.1-.8.5-1.5 1.1-2A6 6 0 0 0 12 3z"/></svg></span><span class="keylabel" aria-hidden="true">Hint</span></button>
     <button id="catbtn" type="button" aria-label="Choose a category" aria-haspopup="dialog" aria-controls="picker" aria-expanded="false"><span class="ico"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.5"/></svg></span><span class="keylabel" aria-hidden="true">Category</span></button>
@@ -61,9 +51,8 @@
       <span class="ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.33 9.63L21.88 10.45L21.88 13.55L19.33 14.37L18.86 15.51L20.08 17.89L17.89 20.08L15.51 18.86L14.37 19.33L13.55 21.88L10.45 21.88L9.63 19.33L8.49 18.86L6.11 20.08L3.92 17.89L5.14 15.51L4.67 14.37L2.12 13.55L2.12 10.45L4.67 9.63L5.14 8.49L3.92 6.11L6.11 3.92L8.49 5.14L9.63 4.67L10.45 2.12L13.55 2.12L14.37 4.67L15.51 5.14L17.89 3.92L20.08 6.11L18.86 8.49Z"/><circle cx="12" cy="12" r="3.4"/></svg></span><span class="keylabel" aria-hidden="true">Settings</span>
     </button>
   </div>
-  <!-- Offered after a one-click deal replaced a board in progress, just above the dock. The
-       announcement goes through #toast-live, which is always rendered; the toast itself is hidden
-       between offers. -->
+  <!-- Undo, offered after a one-click deal replaced a board in progress. Announced via the always-rendered
+       #toast-live; the toast is hidden between offers. -->
   <div id="toast" hidden><span id="toast-msg"></span><button id="toast-undo" type="button">Undo</button></div></div>
 </div>
 <div id="win"><div id="wincard">
@@ -71,9 +60,8 @@
   <!-- The strokes of the puzzle you just solved, letters stripped: a different mark
        every game. Decorative, so aria-hidden; #winmsg carries the same news in words. -->
   <div id="solved" aria-hidden="true"></div><h2 id="wintitle">Puzzle solved!</h2><p id="winmsg"></p>
-  <!-- Present and EMPTY at first paint, populated on a win. ARIA22 requires the container
-       to exist before the message appears, and notes role="status" is not treated as
-       atomic by default everywhere — hence the explicit aria-atomic. -->
+  <!-- Empty at first paint, filled on a win: ARIA22 needs the live container to exist first, and
+       role="status" is not atomic everywhere, hence aria-atomic. -->
   <p id="winstats" role="status" aria-atomic="true"></p>
   <!-- The countdown to the next deal. The digit is aria-hidden so a screen reader does
        not hear 5, 4, 3...; #winstats announces the countdown once instead. -->
@@ -82,9 +70,8 @@
   <button id="winbtn" type="button">New game</button>
 </div></div>
 <span id="toast-live" class="sr" role="status"></span>
-<!-- Settings: a card beside the rail on a wide screen, a full-screen page with Back
-     on a phone. Everything under data-setting is a settings.ts field; main.ts reads and writes
-     them generically. -->
+<!-- Settings: a card beside the rail when wide, a full-screen page with Back on a phone. Every
+     data-setting control is a settings.ts field, read and written generically by main.ts. -->
 <div id="settings"><div id="settingscard" role="dialog" aria-modal="true" aria-labelledby="settings-title">
   <div class="panehead">
     <button id="settings-back" class="paneback" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>Back</button>
@@ -159,9 +146,8 @@
   <h2 id="picker-title" tabindex="-1">New game</h2>
   <p id="picker-warning">Start a new game? Your progress will be lost.</p>
   <label for="picker-select">Category</label>
-  <!-- A native select rather than a grid of chips: 25 categories is one control at any
-       count, opens the system's own picker on a phone, and brings keyboard and
-       screen-reader support with it. -->
+  <!-- A native select: one control at any category count, the system picker on a phone, and keyboard
+       and screen-reader support built in. -->
   <div id="picker-field"><select id="picker-select"></select></div>
   <p id="picker-error" role="alert" hidden></p>
   <div id="picker-actions"><button id="picker-cancel" type="button">Cancel</button>

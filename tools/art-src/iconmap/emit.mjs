@@ -1,9 +1,5 @@
-// node emit.mjs [--check] — writes the lazy icon modules the subject backgrounds import:
-// src/backgrounds/icons/flat/<category>.ts (the Fluent Emoji drawings in their own flat colours,
-// from ../icons/fluent-emoji-flat.json: every icon the category maps, so a scene needs its
-// category's file alone) and subject-icons.ts (the icon and motion maps, and which way
-// the side-on icons face, from ../icons/facing.json).
-// --check writes nothing and exits 1 when any of them differs from what it would write.
+// node emit.mjs [--check]: writes src/backgrounds/icons/flat/<category>.ts (from ../icons/fluent-emoji-flat.json) and
+// subject-icons.ts (icon, motion and facing maps, from ../icons/facing.json); --check writes nothing and exits 1 on a diff.
 import fs from 'node:fs';
 const dir = new URL('.', import.meta.url).pathname;
 const iconDir = new URL('../icons/', import.meta.url).pathname;

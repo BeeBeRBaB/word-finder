@@ -1,6 +1,5 @@
-// Every theme in both flavours on every target shape (Chromium, with the shapes' safe areas): prints what
-// tests/viewport.ts frames() finds cut off or clipped, since each theme draws its own edge, corners,
-// outline and shadow, and any gap edges() finds, since a theme's shadow can widen the outer seams. Exits 1 on any.   node --import tsx tools/sims/layout/frames-themes.mjs [shape filter...]
+// Every theme and flavour on every target shape: frames() clipping and edges() gaps; exits 1 on any.
+//   node --import tsx tools/sims/layout/frames-themes.mjs [shape filter...]
 import { chromium } from '@playwright/test';
 import { serve, NAME_SHIM } from '../site.mjs';
 import { DEVICES, applyInsets, edges, frames } from '../../../tests/viewport.ts';

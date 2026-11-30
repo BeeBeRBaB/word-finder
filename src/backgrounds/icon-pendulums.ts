@@ -1,8 +1,5 @@
-// Pendulum wave: rows of pendulums of graded lengths, each a little quicker than the last, so
-// their bobs (the subject's icons) drift in and out of phase in snakes, splits and realignments.
-// The seed picks the variant: rows hung on V strings from a beam, seen a little from above as
-// they swing toward the viewer; the same seen from straight overhead as flat snakes about each
-// beam; or fans hung from one point, the longest swinging slowest.
+// Pendulum wave: rows of graded pendulums whose icon bobs drift in and out of phase.
+// Layouts: V strings from a beam seen a little from above, the same from overhead, or fans from one point.
 
 import { iconStage } from './icon-stage.js';
 import { TAU, clamp } from './stage.js';
@@ -10,7 +7,7 @@ import { TAU, clamp } from './stage.js';
 /** One pendulum: pivot px, py; length L px (layout 1: its reach on screen); period T s; swing amp
  * radians; ph its start in seconds; spread the half-width of its V string. x, y, sz, z are where
  * draw() last put it. */
-export type Bob = {k:number, px:number, py:number, L:number, T:number, amp:number, ph:number, spread:number,
+type Bob = {k:number, px:number, py:number, L:number, T:number, amp:number, ph:number, spread:number,
   x:number, y:number, sz:number, z:number};
 
 const TILT = 0.45;   // layout 0: how far the camera looks down, radians
@@ -109,8 +106,9 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
           ctx.globalAlpha = 0.3;
           ctx.beginPath();
           if (b.spread) {
-            ctx.moveTo(b.px - b.spread, b.py); ctx.lineTo(b.x, b.y - b.sz * 0.35);
-            if (layout === 0) ctx.lineTo(b.px + b.spread, b.py);
+            // Only layout 0 hangs on a V.
+            ctx.moveTo(b.px - b.spread, b.py); ctx.lineTo(b.x, b.y - b.sz * 0.35); ctx.lineTo(b.px + b.spread, b.py);
+
           } else {
             ctx.moveTo(b.px, b.py); ctx.lineTo(b.x, b.y);
           }

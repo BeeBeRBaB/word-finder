@@ -1,8 +1,5 @@
-// Shared by the browser sims: a static server on a free port, this tree's Vite build in a temp dir
-// (what visitors get), a Vite dev server for sims that import internal modules in the page, and a
-// git ref exported to a temp dir so a sim can compare two builds. SITE=<dir> serves another built
-// site (a `vite build` output) instead of building this tree. The content types and path handling
-// are tests/server.mjs's too, and the tsx shim is the screenshot tools'.
+// Shared by the browser sims: a static server, this tree's Vite build in a temp dir (or SITE=<dir>), a Vite dev
+// server, and a git ref exported to a temp dir for comparing builds.
 import http from 'node:http';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -27,28 +24,19 @@ export const MIME = {
   '.woff2': 'font/woff2',
 };
 
-/**
- * A request's decoded URL path as a file path under the site root: a directory means its
- * index.html, and no `..` climbs out of the root.
- * @param {string} urlPath
- */
+/** A decoded URL path as a file under the site root: a directory means its index.html; `..` cannot climb out.
+ * @param {string} urlPath */
 export function sitePath(urlPath) {
   return path.normalize(urlPath.endsWith('/') ? urlPath + 'index.html' : urlPath).replace(/^(\.\.[/\\])+/, '');
 }
 
-/**
- * An init script for a browser context driven from tsx: tsx compiles TypeScript (tests/viewport.ts,
- * tests/e2e/helpers.ts) keeping function names through a `__name` helper, which a function sent
- * to page.evaluate takes along but the page does not have. Pass to `context.addInitScript`.
- */
+/** For context.addInitScript: tsx keeps function names via a `__name` helper that page.evaluate'd
+ * functions carry but the page lacks. */
 export const NAME_SHIM = 'globalThis.__name = (f) => f;';
 
 let built = '';
-/**
- * This tree built by Vite into a temp dir of its own, once per process, so a test run building
- * dist/ meanwhile is left alone. SITE=<dir> returns that dir instead (a build made elsewhere).
- * @returns {string}
- */
+/** This tree built into its own temp dir once per process, leaving dist/ alone; SITE=<dir> returns that
+ * instead. @returns {string} */
 export function build() {
   if (process.env.SITE) return process.env.SITE;
   if (built) return built;
@@ -60,12 +48,8 @@ export function build() {
   return built;
 }
 
-/**
- * A Vite dev server over the repo on a free port: the source as written, with no service worker,
- * for a sim whose page script does `import('/src/....ts')` of modules the build has bundled away.
- * Files outside src/ (tools/..., tests/...) are served and transformed too.
- * @returns {Promise<{url: string, close: () => Promise<void>}>}
- */
+/** A Vite dev server over the repo (no service worker), for sims that import source modules in the page.
+ * @returns {Promise<{url: string, close: () => Promise<void>}>} */
 export async function dev() {
   const { createServer } = await import('vite');
   const server = await createServer({
@@ -77,13 +61,8 @@ export async function dev() {
   return { url, close: () => server.close() };
 }
 
-/**
- * Serve `root` (a dir, or a function returning one per request so a sim can swap builds
- * mid-run). `rewrite(urlPath, body)` may alter a file on the way out. `prefix` serves it under a
- * path, as Pages serves the site under /word-finder/.
- * @param {string | (() => string | null)} [root]
- * @param {{port?: number, cacheControl?: string, prefix?: string, rewrite?: (p: string, b: Buffer) => Buffer | string}} [opts]
- */
+/** Serve `root` (or a per-request function), optionally under `prefix` and through `rewrite(urlPath, body)`.
+ * @param {string | (() => string | null)} [root] @param {{port?: number, cacheControl?: string, prefix?: string, rewrite?: (p: string, b: Buffer) => Buffer | string}} [opts] */
 export async function serve(root = build(), { port = 0, cacheControl = 'no-store', prefix = '', rewrite } = {}) {
   const srv = http.createServer((req, res) => {
     let p = decodeURIComponent(new URL(req.url ?? '/', 'http://x').pathname);

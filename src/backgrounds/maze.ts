@@ -1,12 +1,10 @@
-// Maze: a maze carves itself out as wide corridors, then a solver finds its way from the entrance
-// to the goal, the route glows a while, and it all fades for the next maze. The seed picks the
-// variant: a square maze dug by one wandering backtracker, then walked by a solver that tries
-// the turn nearest the goal and backs out of dead ends; a square maze that grows outward from
-// the middle like a crystal, then is flooded from the entrance in coloured waves until the
-// flood reaches the goal and the route lights back along it; or a round maze of rings and
-// spokes dug from the centre, solved from the rim inward.
+// Maze: a maze carves itself, a solver finds the route, it glows and fades. Layouts: a backtracker
+// maze walked by a greedy solver; a crystal grown from the middle and flooded; a round maze.
 
 import { stage, TAU, clamp } from './stage.js';
+import { offscreen } from './paint.js';
+
+type Layer = [HTMLCanvasElement, CanvasRenderingContext2D];
 
 export function start(host: HTMLElement, opts: import('./stage.js').StageOptions): () => void {
   return stage(host, opts, (s) => {
@@ -28,13 +26,10 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
     let head = -1, traced = 0;
     // The dug corridors, and the solver's dead ends or flood, are inked once each into these
     // layers, opaque so joints don't double up, and drawn translucent.
-    const dug = document.createElement('canvas'), trail = document.createElement('canvas');
-    const gd = (dug.getContext('2d') as CanvasRenderingContext2D);
-    const gt = (trail.getContext('2d') as CanvasRenderingContext2D);
+    const [dug, gd] = offscreen(300, 150) as Layer, [trail, gt] = offscreen(300, 150) as Layer;
     let parent = new Int32Array(0), dist = new Int32Array(0), queue = new Int32Array(0), qh = 0, qt = 0, layer = 0;
 
-    /** Adds the corridor between cells a and b to `p`: round the rings in the round maze, else
-     * straight. */
+    /** Adds the corridor between cells a and b to `p`: round the rings in the round maze. */
     function link(p: Path2D|CanvasRenderingContext2D, a: number, b: number): void {
       if (layout === 2 && ring[a] > 0 && ring[b] > 0) {
         // Round the inner cell's ring to the outer cell's angle, then out along the spoke.
@@ -111,7 +106,8 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       build();
       open = Array.from({ length: n }, () => []);
       seen = new Uint8Array(n);
-      for (const [cv, g] of ([[dug, gd], [trail, gt]] as [HTMLCanvasElement, CanvasRenderingContext2D][])) {
+      for (const [cv, g] of [[dug, gd], [trail, gt]] as Layer[]) {
+
         cv.width = Math.ceil(s.W); cv.height = Math.ceil(s.H);
         g.lineCap = 'round'; g.lineJoin = 'round';
       }

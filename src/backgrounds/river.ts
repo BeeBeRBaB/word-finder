@@ -1,12 +1,9 @@
-// River: a meandering river seen from above. Short flow lines stream down it, fastest mid-channel
-// and round the outside of each bend, slow by the banks, and leaves float along, turning as they
-// go and idling where the bank catches them. The seed picks the variant: a lowland river winding
-// across the host between wooded banks; a river looping along the host in tight bends, sandbars
-// on their inner sides and a cut-off oxbow lake beside it; or two streams that meet and flow on
-// as one, their leaves keeping to their own side of the join.
+// River: a meandering river from above, flow lines fastest mid-channel, leaves drifting. Layouts: a
+// lowland river between wooded banks; tight bends with sandbars and an oxbow; two streams meeting.
 
-import { stage, clamp, TAU } from './stage.js';
+import { stage, clamp, TAU, byArea } from './stage.js';
 import { makeRng } from '../rng.js';
+import { offscreen } from './paint.js';
 
 export type Channel = {x:Float32Array, y:Float32Array, tx:Float32Array, ty:Float32Array, k:Float32Array, n:number,
   len:number, w:number, next:number, side:number};
@@ -118,16 +115,12 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       speed = clamp(W0 * 0.75, 34, 80);
       const mg = W0 * 2;
       chans = [];
-      if (s.layout === 0) {
-        const lam = clamp(mn * 0.95, 320, 1000);
-        const a = wide ? [-mg, s.H * (0.3 + r.random() * 0.4)] : [s.W * (0.3 + r.random() * 0.4), -mg];
-        const b = wide ? [s.W + mg, s.H * (0.3 + r.random() * 0.4)] : [s.W * (0.3 + r.random() * 0.4), s.H + mg];
-        chans.push(meander(a, b, lam, 1.25, r.random() * TAU, W0, true));
-      } else if (s.layout === 1) {
-        const lam = clamp(mn * 1.25, 380, 1200);
-        const a = wide ? [-mg, s.H * (0.42 + r.random() * 0.08)] : [s.W * (0.42 + r.random() * 0.08), -mg];
-        const b = wide ? [s.W + mg, s.H * (0.5 + r.random() * 0.08)] : [s.W * (0.5 + r.random() * 0.08), s.H + mg];
-        chans.push(meander(a, b, lam, 1.85, r.random() * TAU, W0 * 1.1, true));
+      if (s.layout < 2) {
+        // Wavelength per side, its bounds, where the ends sit across the host, bend and width.
+        const [lf, l0, l1, a0, b0, du, om, wk] = s.layout ? [1.25, 380, 1200, 0.42, 0.5, 0.08, 1.85, 1.1] : [0.95, 320, 1000, 0.3, 0.3, 0.4, 1.25, 1];
+        const a = wide ? [-mg, s.H * (a0 + r.random() * du)] : [s.W * (a0 + r.random() * du), -mg];
+        const b = wide ? [s.W + mg, s.H * (b0 + r.random() * du)] : [s.W * (b0 + r.random() * du), s.H + mg];
+        chans.push(meander(a, b, clamp(mn * lf, l0, l1), om, r.random() * TAU, W0 * wk, true));
       } else {
         const lam = clamp(mn * 0.8, 280, 860);
         const J = wide ? [s.W * (0.36 + r.random() * 0.1), s.H * (0.4 + r.random() * 0.2)] : [s.W * (0.4 + r.random() * 0.2), s.H * (0.36 + r.random() * 0.1)];
@@ -182,10 +175,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
     function makeSprites() {
       const sz = clamp(W0 * 0.17, 8, 18) * 1.2;
       sprites = leafCols.map((col) => {
-        const c = document.createElement('canvas');
-        const d = s.dpr;
-        c.width = Math.ceil(sz * 2 * d) + 2; c.height = Math.ceil(sz * d) + 2;
-        const g = c.getContext('2d');
+        const d = s.dpr, [c, g] = offscreen(Math.ceil(sz * 2 * d) + 2, Math.ceil(sz * d) + 2);
         if (!g) return c;
         g.setTransform(d, 0, 0, d, c.width / 2, c.height / 2);
         g.fillStyle = col;
@@ -217,9 +207,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       if (!c) return;
       const r = makeRng(s.seed * 97 + 1);
       bow = null;
-      const tmp = document.createElement('canvas');
-      tmp.width = cache.width; tmp.height = cache.height;
-      const t = tmp.getContext('2d');
+      const [tmp, t] = offscreen(cache.width, cache.height);
       if (!t) return;
       t.setTransform(s.dpr, 0, 0, s.dpr, 0, 0);
       t.lineCap = 'round'; t.lineJoin = 'round';
@@ -285,7 +273,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         }
       }
       // Trees on the banks, in clumps, kept off the water: crowns as soft discs with a rim.
-      const clumps = clamp(Math.round(s.W * s.H / 40000), 8, 50);
+      const clumps = byArea(s, 40000, 8, 50);
       const trees: number[][] = [];
       for (let k = 0; k < clumps; k++) {
         const ch = chans[r.int(chans.length)];

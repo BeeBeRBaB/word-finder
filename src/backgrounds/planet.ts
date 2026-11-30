@@ -1,13 +1,9 @@
-// Planet: a ringed gas giant lit from one side, its cloud bands and storms turning slowly round
-// the sphere, the rings passing behind it and across its face, and moons crossing in front with
-// their shadows sliding over the bands. Layout 0: three-quarter view, rings open, one moon on a
-// tilted orbit passing in front and then behind. 1: a giant rising from a lower corner, its rings
-// a broad arc across the sky, a large cratered moon gliding over it. 2: rings edge-on, a string of
-// small moons shuttling along the ring plane, their shadow dots crossing the bands.
+// Planet: a turning, ringed gas giant with moons casting shadows. Layouts: three-quarter view, one
+// moon; a giant rising from a corner under a cratered moon; rings edge-on, small moons shuttling.
 
-import { stage, TAU, clamp, mix } from './stage.js';
+import { stage, TAU, clamp, mix, byArea } from './stage.js';
+import { rgbOf, offscreen, type RGB } from './paint.js';
 
-export type RGB = [number, number, number];
 export type Box = {x:number, y:number, w:number, h:number};
 export type Tile = {cv:HTMLCanvasElement, x:number, y:number};
 /** An orbit's half axes A, B (CSS px) turned by g, angular speed w, angle a; r the moon's radius.
@@ -29,11 +25,10 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
     const pA = rng.int(nc), pB = (pA + 1 + rng.int(Math.max(1, nc - 1))) % nc;
     const tex = bands(rng, cols[pA], cols[pB]);
     const TX = tex.getContext('2d')?.getImageData(0, 0, TW, TH).data ?? new Uint8ClampedArray(TW * TH * 4);
-    const qx = rng.random() < 0.5 ? -1 : 1;
+    const qx = rng.sign();
     // The light's direction, toward the viewer and to one side.
     const lv = norm(L === 2 ? [-0.75 * qx, -0.15, 0.65] : [-0.55 * qx, -0.42, 0.72]);
-    const layer = document.createElement('canvas');
-    const lg = layer.getContext('2d');
+    const [layer, lg] = offscreen(1);
     let img: ImageData|null = null;
     // Per layer pixel inside the disc: its index, texture longitude (px), row start, the blend
     // toward the next row (/256) and alpha.
@@ -90,7 +85,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         layer.width = Math.max(1, Math.ceil(V.w * sc)); layer.height = Math.max(1, Math.ceil(V.h * sc));
         mapSphere();
         bakeRing();
-        const n = clamp(Math.round(s.W * s.H / 9000), 30, 180);
+        const n = byArea(s, 9000, 30, 180);
         if (stars.length !== n) {
           stars = [];
           for (let i = 0; i < n; i++) {
@@ -252,9 +247,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       const by0 = Math.max(0, Math.floor((cy - ry - 3) * d)), by1 = Math.min(s.cv.height, Math.ceil((cy + ry + 3) * d));
       back = []; front = [];
       if (bx1 <= bx0 || by1 <= by0) return;
-      const tmp = document.createElement('canvas');
-      tmp.width = bx1 - bx0; tmp.height = by1 - by0;
-      const g = tmp.getContext('2d');
+      const [tmp, g] = offscreen(bx1 - bx0, by1 - by0);
       if (!g) return;
       g.setTransform(d, 0, 0, d, -bx0, -by0);
       ringBands(g);
@@ -275,9 +268,8 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
     /** Rows y0..y1 (device px) of a canvas whose top is at by0. */
     function cut(src: HTMLCanvasElement, by0: number, y0: number, y1: number) {
       if (y1 <= y0) return { cv: null, y0 };
-      const c = document.createElement('canvas');
-      c.width = src.width; c.height = y1 - y0;
-      c.getContext('2d')?.drawImage(src, 0, by0 - y0);
+      const [c, g] = offscreen(src.width, y1 - y0);
+      g?.drawImage(src, 0, by0 - y0);
       return { cv: c, y0 };
     }
 
@@ -296,9 +288,8 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
           const lo = Math.hypot(nx, ny);
           const hi = Math.hypot(Math.max(Math.abs(X0), Math.abs(X1)), Math.max(Math.abs(Y0), Math.abs(Y1)));
           if (hi < Ri - 0.05 || lo > Ro + 0.05) continue;
-          const c = document.createElement('canvas');
-          c.width = w; c.height = h;
-          c.getContext('2d')?.drawImage(src, -tx, -ty);
+          const [c, g] = offscreen(w, h);
+          g?.drawImage(src, -tx, -ty);
           out.push({ cv: c, x: ox + tx, y: oy + ty });
         }
       }
@@ -332,16 +323,10 @@ function norm(v: number[]): [number,number,number] { const l = Math.hypot(v[0], 
 const mixc = (a: RGB, b: RGB, u: number): RGB => [mix(a[0], b[0], u), mix(a[1], b[1], u), mix(a[2], b[2], u)];
 const css = (c: RGB): string => `rgb(${Math.round(c[0])},${Math.round(c[1])},${Math.round(c[2])})`;
 
-/**
- * An alpha mask of a lit sphere: full on the day side, faint on the night side, darker toward
- * the limb, antialiased at the rim. Made once per size.
- * @param h px @param at the
- *   sphere's unit coordinates of pixel i, j @param rpx the radius in px
- * @param lv light direction */
+/** An alpha mask (w x h px) of a sphere lit along lv, faint on the night side, darker to the limb;
+ * `at` gives pixel i, j's unit sphere coordinates, rpx the radius in px. */
 function shade(w: number, h: number, at: (i: number,j: number) => [number,number], rpx: number, lv: [number,number,number]): HTMLCanvasElement {
-  const c = document.createElement('canvas');
-  c.width = w; c.height = h;
-  const g = c.getContext('2d');
+  const [c, g] = offscreen(w, h);
   if (!g) return c;
   const img = g.createImageData(w, h);
   const D = img.data;
@@ -361,15 +346,11 @@ function shade(w: number, h: number, at: (i: number,j: number) => [number,number
   return c;
 }
 
-/**
- * The cloud bands as a texture two turns wide (so a slice never wraps): belts and zones with
- * wavy edges, streaks along them, and a few storm ovals. */
+/** The cloud bands as a texture two turns wide (so a slice never wraps): wavy belts and zones,
+ * streaks along them, and a few storm ovals. */
 function bands(rng: import('../rng.js').Rng, A: RGB, B: RGB): HTMLCanvasElement {
-  const one = document.createElement('canvas');
-  one.width = TW; one.height = TH;
-  const g = one.getContext('2d');
-  const out = document.createElement('canvas');
-  out.width = TW * 2; out.height = TH;
+  const [one, g] = offscreen(TW, TH);
+  const [out, og] = offscreen(TW * 2, TH);
   if (!g) return out;
   const W1: RGB = [255, 255, 255];
   const K1: RGB = [40, 40, 50];
@@ -428,27 +409,21 @@ function bands(rng: import('../rng.js').Rng, A: RGB, B: RGB): HTMLCanvasElement 
   }
   g.globalAlpha = 1;
   // Softened by a trip through half size, so band edges never stair-step or shimmer as it turns.
-  const half = document.createElement('canvas');
-  half.width = TW / 2; half.height = TH / 2;
-  half.getContext('2d')?.drawImage(one, 0, 0, TW / 2, TH / 2);
+  const [half, hg] = offscreen(TW / 2, TH / 2);
+  hg?.drawImage(one, 0, 0, TW / 2, TH / 2);
   g.clearRect(0, 0, TW, TH);
   g.drawImage(half, 0, 0, TW, TH);
-  const og = out.getContext('2d');
   og?.drawImage(one, 0, 0);
   og?.drawImage(one, TW, 0);
   return out;
 }
 
-/**
- * A moon as a sprite at device pixels: a disc with darker craters, lit from the light's side.
- * @param r CSS px */
+/** A moon of radius r (CSS px) as a sprite at device pixels: a cratered disc lit along lv. */
 function moonSprite(c: RGB, r: number, dpr: number, lv: [number,number,number], rng: import('../rng.js').Rng): HTMLCanvasElement {
   const n = Math.max(4, Math.ceil(r * 2.2 * dpr));
   const rp = n / 2.2;
   const lit = shade(n, n, (i, j) => [(i + 0.5 - n / 2) / rp, (j + 0.5 - n / 2) / rp], rp, lv);
-  const cv = document.createElement('canvas');
-  cv.width = cv.height = n;
-  const g = cv.getContext('2d');
+  const [cv, g] = offscreen(n);
   if (!g) return cv;
   g.fillStyle = css(mixc(c, [255, 255, 255], 0.3));
   g.fillRect(0, 0, n, n);
@@ -460,16 +435,4 @@ function moonSprite(c: RGB, r: number, dpr: number, lv: [number,number,number], 
   g.globalCompositeOperation = 'destination-in';
   g.drawImage(lit, 0, 0);
   return cv;
-}
-
-/** A colour string's channels. */
-function rgbOf(color: string): RGB {
-  const g = document.createElement('canvas').getContext('2d');
-  if (!g) return [128, 128, 128];
-  g.fillStyle = '#888';
-  g.fillStyle = color;
-  const v = String(g.fillStyle);
-  if (v[0] === '#') { const n = parseInt(v.slice(1, 7), 16); return [n >> 16, (n >> 8) & 255, n & 255]; }
-  const m = v.match(/[\d.]+/g);
-  return m ? [Number(m[0]), Number(m[1]), Number(m[2])] : [128, 128, 128];
 }

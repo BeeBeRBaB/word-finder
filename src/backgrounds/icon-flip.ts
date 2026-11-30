@@ -1,13 +1,12 @@
-// Flip board: a grid of tiles, each showing an icon, flips over like a split-flap board: a tile
-// folds shut on its hinge and opens on another icon. The seed picks the variant: a diagonal sweep
-// across the whole board, a departures board updating row by row left to right, or rings
-// spreading from a new spot each time.
+// Flip board: a grid of icon tiles flips like a split-flap board, each opening on another icon.
+// Layouts: a diagonal sweep, a departures board row by row, or rings spreading from a new spot.
 
 import { iconStage } from './icon-stage.js';
 import { clamp } from './stage.js';
+import { roundRect } from './paint.js';
 
 /** Shows icon k; flips to nk at time due (or is mid-flip since t0); due and t0 are -1 when idle. */
-export type Tile = {k:number, nk:number, due:number, t0:number};
+type Tile = {k:number, nk:number, due:number, t0:number};
 
 const FLIP = 0.9;    // seconds one tile takes to flip
 const SWEEP = 4.5;   // seconds a wave takes to cross the board
@@ -91,7 +90,8 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
           ctx.setTransform(dpr, 0, 0, dpr * sy, x * dpr, y * dpr);
           ctx.fillStyle = s.hue(k);
           ctx.globalAlpha = s.dark ? 0.1 : 0.11;
-          rounded(ctx, -w / 2, -h / 2, w, h, rad);
+          ctx.beginPath();
+          roundRect(ctx, -w / 2, -h / 2, w, h, rad);
           ctx.fill();
           ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
           s.icon(k, x, y, size, 0, 0.46, 0, sy);
@@ -106,13 +106,3 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
   });
 }
 
-/** A rounded rectangle path. */
-function rounded(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number): void {
-  ctx.beginPath();
-  ctx.moveTo(x + r, y);
-  ctx.arcTo(x + w, y, x + w, y + h, r);
-  ctx.arcTo(x + w, y + h, x, y + h, r);
-  ctx.arcTo(x, y + h, x, y, r);
-  ctx.arcTo(x, y, x + w, y, r);
-  ctx.closePath();
-}

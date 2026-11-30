@@ -1,11 +1,8 @@
-// Heart monitor: patient-monitor traces, heartbeat, pulse and breathing, drawn by a moving pen with
-// the older trace fading behind it. The seed picks the variant: a bedside monitor, three channels
-// swept left to right over the last sweep with heart rate, oxygen and breathing readouts beside
-// them; a paper rhythm strip, several leads inked by a fixed pen on gridded paper that feeds away
-// to the left; or a ward's wall of small monitors, each patient's heartbeat on its own rate.
+// Heart monitor: heartbeat, pulse and breathing traces fading behind a moving pen. Layouts: a
+// bedside monitor with readouts; a paper rhythm strip feeding left; a ward's wall of small monitors.
 
 import { stage, TAU, clamp } from './stage.js';
-import { roundRect } from './shapes.js';
+import { roundRect, rgbOf, nearestHue } from './paint.js';
 
 const BANDS = 6;   // alpha steps along a trace's tail, each one stroked path
 
@@ -71,7 +68,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         p.kick = Math.max(0, p.kick - dt * 2.2);
         p.breath = (p.breath + dt * p.rr / 60) % 1;
         p.last += dt;
-        if (p.last > 3) { p.last = 0; p.shown = Math.round(p.bpm); if (rng.random() < 0.15) p.spo2 = clamp(p.spo2 + (rng.random() < 0.5 ? -1 : 1), 95, 100); }
+        if (p.last > 3) { p.last = 0; p.shown = Math.round(p.bpm); if (rng.random() < 0.15) p.spo2 = clamp(p.spo2 + rng.sign(), 95, 100); }
       }
     }
 
@@ -116,34 +113,30 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
           const x = pad + (i % cols) * (bw + gap), y = pad + Math.floor(i / cols) * (bh + gap);
           const p = patients[i];
           boxes.push([x, y, bw, bh]);
-          const t = trace(p, 0, s.colors[i % s.colors.length], x + bw * 0.05, y + bh * 0.32, bw * 0.9, bh * 0.56, `BED ${i + 1}`, () => String(p.shown), '');
-          traces.push(t);
+          traces.push(trace(p, 0, s.colors[i % s.colors.length], x + bw * 0.05, y + bh * 0.32, bw * 0.9, bh * 0.56, `BED ${i + 1}`, () => String(p.shown), ''));
         }
       }
     }
 
+    /** Steps the patients one column and samples every trace there, at the pen's pace. */
+    function column(): void {
+      live(colW / speed);
+      for (const t of traces) { t.buf[t.head] = sample(t); t.head = (t.head + 1) % t.n; }
+    }
+
     /** Writes the columns the pens have reached by now. */
     function write(dt: number): void {
-      const per = colW / speed;
-      acc += dt / per;
+      acc += dt / (colW / speed);
       let k = Math.floor(acc);
       acc -= k;
-      // Step the patients column by column so the waves are sampled at the pen's pace.
-      for (; k > 0; k--) {
-        live(per);
-        for (const t of traces) { t.buf[t.head] = sample(t); t.head = (t.head + 1) % t.n; }
-        scroll += colW;
-      }
+      for (; k > 0; k--) { column(); scroll += colW; }
     }
 
     /** Fills every trace's history, as if it had been running. */
     function warm(): void {
       const most = traces.reduce((a, t) => Math.max(a, t.n), 0);
       const lead = Math.floor(most * 0.6);
-      for (let i = 0; i < most + lead; i++) {
-        live(colW / speed);
-        for (const t of traces) { t.buf[t.head] = sample(t); t.head = (t.head + 1) % t.n; }
-      }
+      for (let i = 0; i < most + lead; i++) column();
     }
 
     /** Strokes trace t, newest bright, fading back to the oldest. */
@@ -276,30 +269,3 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
 }
 
 const gauss = (x: number, c: number, w: number): number => Math.exp(-0.5 * ((x - c) / w) ** 2);
-
-/** Which colour's hue is nearest `deg`, other than those taken while others remain. */
-function nearestHue(cs: number[][], deg: number, taken: number[]): number {
-  let best = taken.length < cs.length ? cs.findIndex((_, i) => !taken.includes(i)) : 0, bd = Infinity;
-  cs.forEach((c, i) => {
-    if (taken.includes(i) && taken.length < cs.length) return;
-    const [r, g, b] = c.map((v) => v / 255), mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn;
-    if (d < 0.05) return;
-    let h = mx === r ? ((g - b) / d) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4;
-    h = (h * 60 + 360) % 360;
-    const dist = Math.min(Math.abs(h - deg), 360 - Math.abs(h - deg));
-    if (dist < bd) { bd = dist; best = i; }
-  });
-  return best;
-}
-
-/** A colour string's channels. */
-function rgbOf(color: string): number[] {
-  const g = document.createElement('canvas').getContext('2d');
-  if (!g) return [128, 128, 128];
-  g.fillStyle = '#888';
-  g.fillStyle = color;
-  const v = String(g.fillStyle);
-  if (v[0] === '#') { const n = parseInt(v.slice(1, 7), 16); return [n >> 16, (n >> 8) & 255, n & 255]; }
-  const mm = v.match(/[\d.]+/g);
-  return mm ? [Number(mm[0]), Number(mm[1]), Number(mm[2])] : [128, 128, 128];
-}

@@ -1,10 +1,7 @@
-// Zen garden: raked sand seen from above, a few stones each ringed by circles, the rest of the
-// sand combed in rows that stop short of the rings. A rake works its way round the garden pass by
-// pass, its tines cutting fresh grooves while the oldest ones slowly smooth away. The seed picks
-// the variant: straight rows, as in a temple garden; wave rows, rippling like water; or sweeping
-// arcs, centred off one corner.
+// Zen garden: raked sand round ringed stones, a rake cutting fresh grooves as old ones smooth away.
+// Layouts: straight rows, as in a temple garden; rippling wave rows; sweeping arcs off one corner.
 
-import { stage, TAU, clamp } from './stage.js';
+import { stage, TAU, clamp, byArea } from './stage.js';
 
 const TINES = 5;
 
@@ -23,15 +20,13 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
     let stones: Stone[] = [];
     let passes: Pass[] = [];
     let m = 1, sp = 6, zone = 1, cur = 0, dist = 0, speed = 100, cycle = 1, T = 0, laid = false;
-    // The settled grooves, painted once at device pixels and again only when a pass is done:
-    // stroking every curved groove each frame is too slow on a big screen. Their fading moves
-    // on in those steps, too small to see.
+    // The settled grooves at device pixels, repainted only when a pass is done (too slow per frame).
     const cache = document.createElement('canvas');
     let dirty = true;
 
     /** Places the stones, apart from each other, for the current size. */
     function place(): void {
-      const n = clamp(Math.round(s.W * s.H / 260000), 2, 6);
+      const n = byArea(s, 260000, 2, 6);
       stones = [];
       for (const q of seeds) {
         if (stones.length >= n) break;
@@ -79,6 +74,13 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       }
     }
 
+    /** TINES sample arrays of n points, point i of tine k at f(k, i). */
+    const tines = (n: number, f: (k: number, i: number) => number[]) => Array.from({ length: TINES }, (_, k) => {
+      const a = new Float32Array(n * 2);
+      for (let i = 0; i < n; i++) [a[i * 2], a[i * 2 + 1]] = f(k, i);
+      return a;
+    });
+
     /** Lays out every pass: the rings round each stone, then the rows. */
     function build(): void {
       m = Math.min(s.W, s.H);
@@ -90,12 +92,10 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       stones.forEach((t, si) => {
         for (let q = 0; q < 2; q++) {
           const R = t.r + sp * (1 + q * TINES), n = Math.ceil(TAU * (R + sp * TINES) / step) + 1, dir = si % 2 ? -1 : 1;
-          const xy = Array.from({ length: TINES }, (_, k) => {
-            const a = new Float32Array(n * 2), r = R + (k + 0.5) * sp;
-            for (let i = 0; i < n; i++) { const th = dir * i / (n - 1) * TAU; a[i * 2] = t.x + Math.cos(th) * r; a[i * 2 + 1] = t.y + Math.sin(th) * r; }
-            return a;
-          });
-          passes.push(pass(xy, false, false));
+          passes.push(pass(tines(n, (k, i) => {
+            const r = R + (k + 0.5) * sp, th = dir * i / (n - 1) * TAU;
+            return [t.x + Math.cos(th) * r, t.y + Math.sin(th) * r];
+          }), false, false));
         }
       });
       const P = sp * TINES;
@@ -106,27 +106,20 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         let row = 0;
         for (let r = r0; r < r1; r += P, row++) {
           const n = Math.max(8, Math.ceil(r * Math.PI / 2 / step) + 1), back = row % 2 === 1;
-          const xy = Array.from({ length: TINES }, (_, k) => {
-            const a = new Float32Array(n * 2), rr = r + (k + 0.5) * sp;
-            for (let i = 0; i < n; i++) { const th = -Math.PI / 2 * (back ? 1 - i / (n - 1) : i / (n - 1)); a[i * 2] = qx + Math.cos(th) * rr; a[i * 2 + 1] = qy + Math.sin(th) * rr; }
-            return a;
-          });
-          passes.push(pass(xy, false, true));
+          passes.push(pass(tines(n, (k, i) => {
+            const rr = r + (k + 0.5) * sp, th = -Math.PI / 2 * (back ? 1 - i / (n - 1) : i / (n - 1));
+            return [qx + Math.cos(th) * rr, qy + Math.sin(th) * rr];
+          }), false, true));
         }
       } else {
         const lam = clamp(m * 0.45, 160, 420), amp = P * 0.55, x0 = -20, x1 = s.W + 20;
         const n = layout === 0 ? Math.ceil((x1 - x0) / 4) + 1 : Math.ceil((x1 - x0) / step) + 1;
         for (let row = 0; row * P < s.H + P; row++) {
           const back = row % 2 === 1, y0 = row * P - P * 0.3;
-          const xy = Array.from({ length: TINES }, (_, k) => {
-            const a = new Float32Array(n * 2);
-            for (let i = 0; i < n; i++) {
-              const x = x0 + (x1 - x0) * (back ? 1 - i / (n - 1) : i / (n - 1));
-              a[i * 2] = x; a[i * 2 + 1] = y0 + (k + 0.5) * sp + (layout === 1 ? amp * Math.sin(x / lam * TAU + phase) : 0);
-            }
-            return a;
-          });
-          passes.push(pass(xy, layout === 0, true));
+          passes.push(pass(tines(n, (k, i) => {
+            const x = x0 + (x1 - x0) * (back ? 1 - i / (n - 1) : i / (n - 1));
+            return [x, y0 + (k + 0.5) * sp + (layout === 1 ? amp * Math.sin(x / lam * TAU + phase) : 0)];
+          }), layout === 0, true));
         }
       }
       speed = clamp(m * 0.2, 80, 170);
@@ -158,14 +151,15 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       g.fillStyle = s.dark ? '#000' : '#5a4a3a';
       g.globalAlpha = s.dark ? 0.3 : 0.14;
       for (const t of stones) blob(g, t.x + t.r * 0.15, t.y + t.r * 0.22, t.r * 1.05, t.pts);
-      g.strokeStyle = s.colors[first];
-      g.lineWidth = 1.5;
-      g.lineJoin = 'bevel';
+      pen(g);
       for (let i = 0; i < passes.length; i++) {
         g.globalAlpha = groove() * fade(T - passes[i].at) * (i === cur ? 0.6 : 1);
         g.stroke(passes[i].path);
       }
     }
+
+    /** Sets g up to stroke grooves. */
+    const pen = (g: CanvasRenderingContext2D) => { g.strokeStyle = s.colors[first]; g.lineWidth = 1.5; g.lineJoin = 'bevel'; };
 
     /** The grooves' full strength. */
     const groove = (): number => (s.dark ? 0.4 : 0.48);
@@ -206,9 +200,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         ctx.setTransform(1, 0, 0, 1, 0, 0);
         ctx.drawImage(cache, 0, 0);
         ctx.setTransform(s.dpr, 0, 0, s.dpr, 0, 0);
-        ctx.strokeStyle = s.colors[first];
-        ctx.lineWidth = 1.5;
-        ctx.lineJoin = 'bevel';
+        pen(ctx);
         // The pass being raked: fresh grooves behind the rake.
         const p = passes[cur], upto = reach(p);
         ctx.globalAlpha = groove();

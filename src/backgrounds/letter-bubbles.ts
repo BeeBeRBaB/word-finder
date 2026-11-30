@@ -2,8 +2,7 @@
 // Each bubble owns one small sprite canvas, repainted only when it respawns.
 import { frameLoop, hostCanvas, hostSize } from './frame-loop.js';
 
-export type BackgroundOptions = {colors:string[], dark:boolean, reducedMotion:boolean};
-export type Bubble = {
+type Bubble = {
   spr:HTMLCanvasElement, r:number, vy:number, depth:number, x0:number, wa:number, wf:number,
   ph:number, y0:number, y:number, popY:number, pop:number, ch:string, ci:number, half:number,
 };
@@ -20,11 +19,7 @@ function bubble(): Bubble {
   };
 }
 
-/**
- * @param host positioned element the canvas fills
- * @returns stop: undoes everything start did
- */
-export function start(host: HTMLElement, opts: BackgroundOptions): () => void {
+export function start(host: HTMLElement, opts: {dark:boolean, reducedMotion:boolean}): () => void {
   const dark = opts.dark !== false;
   const pal = dark ? DARK : LIGHT;
   const reduced = !!opts.reducedMotion;
@@ -91,8 +86,7 @@ export function start(host: HTMLElement, opts: BackgroundOptions): () => void {
     cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
     n = Math.max(12, Math.min(46, Math.round(W * H / 32000)));
     while (parts.length < n) parts.push(bubble());
-    // The field carries on across a resize, stretched to the new box: re-rolling it made every
-    // rotation or window drag jump. Only bubbles it gains are new.
+    // The field carries on across a resize, stretched to the new box; only bubbles it gains are new.
     for (let i = 0; i < n; i++) {
       const p = parts[i];
       if (i >= was) { spawn(p, true); continue; }
@@ -103,18 +97,6 @@ export function start(host: HTMLElement, opts: BackgroundOptions): () => void {
     draw();
   }
 
-  /** @param dt seconds */
-  function step(dt: number): void {
-    t += dt;
-    for (let i = 0; i < n; i++) {
-      const p = parts[i];
-      p.y -= p.vy * dt;
-      if (p.pop > 0 || p.y < p.popY) {
-        p.pop += dt / 0.5;
-        if (p.pop >= 1) spawn(p, false);
-      }
-    }
-  }
 
   function draw(): void {
     ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -137,8 +119,17 @@ export function start(host: HTMLElement, opts: BackgroundOptions): () => void {
   if (!reduced) t = rnd(0, 20);
   resize();   // which paints the first frame
   const stop = frameLoop(host, resize, (dt) => {
-    step(dt);
+    t += dt;
+    for (let i = 0; i < n; i++) {
+      const p = parts[i];
+      p.y -= p.vy * dt;
+      if (p.pop > 0 || p.y < p.popY) {
+        p.pop += dt / 0.5;
+        if (p.pop >= 1) spawn(p, false);
+      }
+    }
     draw();
   }, reduced);
-  return () => { stop(); cv.remove(); parts.length = 0; };
+  return () => { stop(); cv.remove(); };
+
 }

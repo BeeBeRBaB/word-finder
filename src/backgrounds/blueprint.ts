@@ -1,11 +1,8 @@
-// Blueprint: technical drawings draft themselves on a grid, a crosshair at the pen: centre lines
-// first, then outlines, hatching, and dimension lines with their arrows and figures. The seed
-// picks the variant: a drawing sheet, its border and title block drawn first, then parts
-// (flanges, brackets, shafts, nuts) one after another until it is full, then a fresh sheet; a
-// catalogue grid of numbered parts, the oldest fading and drafted anew; or a house's floor plan,
-// walls, doors and windows, dimension chains and room names, drawn and then begun again.
+// Blueprint: technical drawings draft themselves on a grid under a crosshair pen. Layouts: a sheet
+// filled part by part; a catalogue grid of numbered parts; a house's floor plan with dimensions.
 
 import { stage, clamp, mix } from './stage.js';
+import { offscreen } from './paint.js';
 
 /** k: 0 a line drawn along p, 1 a filled polygon, 2 text at p (turned a), 3 a wall, a rect
  * p = [x, y, w, h] that grows along its length; r its role (OUT, THIN...); L lengths along p. */
@@ -165,7 +162,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
     }
     const MAKERS = [flange, bracket, shaft, nut];
 
-    /** Moves ops by dx, dy and scales them by sc about 0,0. @returns their box */
+    /** The ops' box, [x0, y0, x1, y1], text padded. */
     function box(o: Op[]): number[] {
       let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
       for (const op of o) {
@@ -186,11 +183,10 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       const sc = Math.min(1, w / (b[2] - b[0]), h / (b[3] - b[1]));
       if (sc < 1) { d *= sc * 0.97; o = make(d, k / sc); b = box(o); }
       if (label) { o.push(txt((b[0] + b[2]) / 2, b[3] + fs * 0.6, label)); b = box(o); }
-      const bw = b[2] - b[0], bh = b[3] - b[1];
-      shift(o, (centred ? x + (w - bw) / 2 : x) - b[0], (centred ? y + (h - bh) / 2 : y) - b[1]);
-      const p = { x: (centred ? x + (w - bw) / 2 : x), y: (centred ? y + (h - bh) / 2 : y), w: bw, h: bh, ops: o, oi: 0, dd: 0, c: rng.int(nc), cv: (null as HTMLCanvasElement|null), g: (null as CanvasRenderingContext2D|null), fade: -1, cell: -1 };
-      p.cv = document.createElement('canvas');
-      p.g = p.cv.getContext('2d');
+      const bw = b[2] - b[0], bh = b[3] - b[1], px = centred ? x + (w - bw) / 2 : x, py = centred ? y + (h - bh) / 2 : y;
+      shift(o, px - b[0], py - b[1]);
+      const [cv, g] = offscreen(1);
+      const p = { x: px, y: py, w: bw, h: bh, ops: o, oi: 0, dd: 0, c: rng.int(nc), cv, g, fade: -1, cell: -1 };
       size(p);
       return p;
     }
@@ -228,8 +224,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       }
       if (op.k === 3) {
         // A wall: x, y, w, h, filled from its start along its longer side.
-        const [x, y, w, h] = op.p, u = clamp(d1 / Math.max(w, h), 0, 1) - clamp(d0 / Math.max(w, h), 0, 1);
-        const v0 = clamp(d0 / Math.max(w, h), 0, 1);
+        const [x, y, w, h] = op.p, v0 = clamp(d0 / Math.max(w, h), 0, 1), u = clamp(d1 / Math.max(w, h), 0, 1) - v0;
         g.fillStyle = col;
         if (w >= h) g.fillRect(x + w * v0, y, w * u, h); else g.fillRect(x, y + h * v0, w, h * u);
         return;
@@ -320,7 +315,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       const doors: Op[] = [];
       for (const [x0, y0, x1, y1] of splits) {
         const hz = y0 === y1, a = hz ? x0 : y0, b = hz ? x1 : y1, at = hz ? y0 : x0;
-        const d0 = mix(a + ti + 4, b - dw - ti - 4, rng.random() < 0.5 ? 0.08 : 0.85), sg = rng.random() < 0.5 ? -1 : 1;
+        const d0 = mix(a + ti + 4, b - dw - ti - 4, rng.random() < 0.5 ? 0.08 : 0.85), sg = rng.sign();
         wall(a, b, at, hz, ti, [[d0, d0 + dw]]);
         if (hz) doors.push(ln(THIN, d0, at, d0, at + sg * dw), circ(THIN, d0, at, dw, sg > 0 ? Math.PI / 2 : -Math.PI / 2, 0));
         else doors.push(ln(THIN, at, d0, at + sg * dw, d0), circ(THIN, at, d0, dw, sg > 0 ? 0 : Math.PI, Math.PI / 2));
@@ -416,6 +411,8 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
     }
 
     s.onDpr = () => { for (const p of parts) render(p); };
+    /** A part's alpha: whole until its fade begins, then gone over 2 s. */
+    const shown = (p: Part): number => LINE * (p.fade < 0 || s.t < p.fade ? 1 : clamp(1 - (s.t - p.fade) / 2, 0, 1));
 
     return {
       lay() {
@@ -453,12 +450,12 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         }
         for (const p of parts) {
           if (!p.cv) continue;
-          ctx.globalAlpha = LINE * (p.fade < 0 || s.t < p.fade ? 1 : clamp(1 - (s.t - p.fade) / 2, 0, 1));
+          ctx.globalAlpha = shown(p);
           ctx.drawImage(p.cv, Math.round((p.x - 3) * s.dpr) * k, Math.round((p.y - 3) * s.dpr) * k, p.cv.width * k, p.cv.height * k);
         }
         if (vec) {
           // Lines drawn so far, then the one under way.
-          const a = LINE * (vec.fade < 0 || s.t < vec.fade ? 1 : clamp(1 - (s.t - vec.fade) / 2, 0, 1));
+          const a = shown(vec);
           ctx.lineJoin = 'round';
           const n = vec === cur ? vec.oi : vec.ops.length;
           for (let i = 0; i < n; i++) put(ctx, vec, vec.ops[i], 0, Infinity, a);

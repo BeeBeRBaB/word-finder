@@ -1,9 +1,7 @@
-// Rain: slanted streaks fall in three depths, near ones longer, faster and stronger, and each
-// lands with a splash ring that widens and fades. The seed picks the variant: a steady shower
-// onto a ground band at the foot, rain on a pond seen in perspective (rings over the lower half,
-// smaller toward the horizon), or gusty rain whose slant swings slowly in drifting sheets.
+// Rain: slanted streaks fall in three depths, each landing in a splash ring. Layouts: a steady
+// shower onto the ground; rain on a pond in perspective; gusty sheets whose slant swings.
 
-import { stage, clamp, mix } from './stage.js';
+import { stage, clamp, mix, byArea } from './stage.js';
 
 /** A streak: its foot at x, y, depth z (0 far .. 1 near), j a fixed jitter for where it lands. */
 export type Drop = {x:number, y:number, z:number, j:number, land:number, c:number};
@@ -48,7 +46,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       lay() {
         unit = clamp(Math.min(s.W, s.H) / 800, 0.6, 1.3);
         horizon = s.H * 0.42;
-        const n = clamp(Math.round(s.W * s.H / 3000), 80, 420);
+        const n = byArea(s, 3000, 80, 420);
         // Keep the drops, stretched across the new width and landing on the new ground.
         for (const d of drops) {
           if (lastW) d.x *= s.W / lastW;

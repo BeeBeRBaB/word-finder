@@ -1,20 +1,15 @@
-// Chaos game: a point jumps again and again a set fraction of the way toward a corner picked at
-// random, and every landing is a dot coloured by its corner, so a Sierpinski-like fractal builds up
-// out of noise; a slow pen shows single jumps. Once a figure is dense it fades and a new rule
-// starts. The seed picks the variant: one large figure at the centre; a gallery of small figures,
-// each on its own rule and pace; or one figure whose corners sit at the edges of the host itself.
+// Chaos game: dots jumping part way to random corners build a fractal; a slow pen shows single jumps.
+// Layouts: one large central figure; a gallery of small figures; one figure cornered at the host's edges.
 
-import { stage, TAU, clamp } from './stage.js';
+import { stage, TAU, clamp, mix, smoothstep } from './stage.js';
 
+/** corners in -1..1, the fraction of the distance kept, and which corner may not follow the last
+ * (0 any, 1 not the same, 2 not the next one round) */
 export type Rule = {v:number[][], r:number, ban:number};
 export type Fig = {x:number, y:number, w:number, h:number, rule:Rule, vx:number[], vy:number[],
   px:number, py:number, last:number, n:number, N:number, age:number, cv:HTMLCanvasElement|null,
   g:CanvasRenderingContext2D|null, ox:number, oy:number, pen:Pen, pace:number, ri:number};
 export type Pen = {x0:number, y0:number, x1:number, y1:number, v:number, u:number, wait:number, lit:number[]};
-/**
- * A rule: corners in unit space (-1..1), the fraction of the distance kept to the picked corner,
- * and which corners may not follow the last one (0 any, 1 not the same, 2 not the next one round).
- */
 
 const poly = (n: number, a0: number): number[][] => {
   const v = Array.from({ length: n }, (_, k) => [Math.cos(a0 + k * TAU / n), Math.sin(a0 + k * TAU / n)]);
@@ -113,14 +108,19 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       f.g = f.cv.getContext('2d');
     }
 
+    /** Starts rule ri over on a fresh canvas and plots it up to `age`. */
+    function build(f: Fig, ri: number, age: number) {
+      setRule(f, ri);
+      canvasFor(f);
+      f.age = age;
+      plot(f, Math.round(f.N * built(age)));
+    }
+
     function fig(x: number, y: number, w: number, h: number, age: number): Fig {
       const f: Fig = { x, y, w, h, rule: RULES[0], vx: [], vy: [], px: x, py: y, last: 0, n: 0, N: 0, age: 0,
         cv: null, g: null, ox: 0, oy: 0, pace: 0.85 + rng.random() * 0.3, ri: 0,
         pen: { x0: x, y0: y, x1: x, y1: y, v: 0, u: 1, wait: rng.random(), lit: [] } };
-      setRule(f, order[next++ % order.length]);
-      canvasFor(f);
-      f.age = age;
-      plot(f, Math.round(f.N * built(age)));
+      build(f, order[next++ % order.length], age);
       return f;
     }
 
@@ -154,12 +154,8 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         // Same figures at a new size: rebuild each at its place and age.
         figs.forEach((f, k) => {
           const [x, y, w, h] = sl[k];
-          const age = f.age;
           Object.assign(f, { x, y, w, h });
-          setRule(f, f.ri);
-          canvasFor(f);
-          f.age = age;
-          plot(f, Math.round(f.N * built(age)));
+          build(f, f.ri, f.age);
         });
       },
       step(dt) {
@@ -204,8 +200,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
           }
           // Corners, and the pen's jump from its last landing toward the corner it picked.
           const p = f.pen;
-          const e = p.u * p.u * (3 - 2 * p.u);
-          const x = p.x0 + (p.x1 - p.x0) * e, y = p.y0 + (p.y1 - p.y0) * e;
+          const e = smoothstep(p.u), x = mix(p.x0, p.x1, e), y = mix(p.y0, p.y1, e);
           const rr = clamp(Math.min(f.w, f.h) * 0.02, 2.5, 5);
           ctx.lineWidth = 1.5;
           for (let i = 0; i < f.vx.length; i++) {

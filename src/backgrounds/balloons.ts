@@ -1,13 +1,9 @@
-// Hot air balloons: striped balloons drift on the wind over a landscape, each burner firing now
-// and then, its glow rising over a second and lighting the envelope from inside while the balloon
-// climbs, then fading as it settles. Layout 0: a festival over rolling hills, balloons near and
-// far drifting across at their own heights. 1: a mass ascent, balloons inflating on a field and
-// lifting off in turn, rising out of the top. 2: a lake below mountains, each balloon mirrored in
-// the still water, slow ripples crossing its reflection.
+// Hot air balloons drift on the wind, burners lighting them now and then. Layouts: a festival over
+// hills; a mass ascent from a field, inflating and lifting off; a lake below mountains, mirrored.
 
-import { stage, TAU, clamp, mix } from './stage.js';
+import { stage, TAU, clamp, mix, byArea } from './stage.js';
+import { rgbOf, nearestHue, offscreen, radial, type RGB } from './paint.js';
 
-export type RGB = [number, number, number];
 /** z its envelope height in CSS px, d its nearness 0..1; burn the burner's glow 0..1, fire how long
  * it still burns, next the seconds until it fires again; inf how inflated (layout 1), wait the
  * seconds before it lays out on the field again. */
@@ -20,10 +16,11 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
     const L = s.layout;
     const cols = s.colors.map(rgbOf);
     const nc = cols.length;
-    const wd = rng.random() < 0.5 ? -1 : 1;
-    // The burner's flame in the warmest colour.
+    const wd = rng.sign();
+    // The burner's flame: a warm round glow in the warmest colour.
     const warm = cols.reduce((b, c, i) => (c[0] - c[2] > cols[b][0] - cols[b][2] ? i : b), 0);
-    const flame = glow(cols[warm]);
+    const rgb = cols[warm].join(',');
+    const flame = radial(64, [[0, 'rgba(255,250,235,.95)'], [0.2, `rgba(${rgb},.7)`], [0.55, `rgba(${rgb},.2)`], [1, `rgba(${rgb},0)`]]);
     let balloons: Balloon[] = [];
     let S = 80, hz = 0;
     let land: { pts: number[]; c: number; a: number; }[] = [];
@@ -42,9 +39,9 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       lay() {
         const m = Math.min(s.W, s.H);
         S = clamp(m * 0.17, 50, 150);
-        const n = L === 0 ? clamp(Math.round(s.W * s.H / 70000), 5, 14) : L === 1 ? clamp(Math.round(s.W * s.H / 85000), 5, 12) : clamp(Math.round(s.W * s.H / 110000), 3, 8);
-        const fresh = balloons.length !== n;
-        if (fresh) {
+        const [per, lo, hi] = [[70000, 5, 14], [85000, 5, 12], [110000, 3, 8]][L];
+        const n = byArea(s, per, lo, hi);
+        if (balloons.length !== n) {
           balloons = [];
           for (let i = 0; i < n; i++) balloons.push(balloon(0.3 + 0.7 * ((i + rng.random()) / n), (i * 2) % nc));
           balloons.sort((a, b) => a.d - b.d);
@@ -210,9 +207,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
 function envelope(cols: RGB[], c: number, z: number, dpr: number, ink: string): HTMLCanvasElement {
   const nc = cols.length;
   const k = z * dpr;
-  const cv = document.createElement('canvas');
-  cv.width = Math.ceil(k * 0.84); cv.height = Math.ceil(k * 1.22);
-  const g = cv.getContext('2d');
+  const [cv, g] = offscreen(Math.ceil(k * 0.84), Math.ceil(k * 1.22));
   if (!g) return cv;
   const css = (q: RGB) => `rgb(${q[0]},${q[1]},${q[2]})`;
   g.translate(cv.width / 2, 0);
@@ -276,47 +271,4 @@ function envelope(cols: RGB[], c: number, z: number, dpr: number, ink: string): 
   g.closePath();
   g.fill();
   return cv;
-}
-
-/** Which colour's hue is nearest `deg`. */
-function nearestHue(cs: RGB[], deg: number): number {
-  let best = 0, bd = Infinity;
-  cs.forEach((c, i) => {
-    const [r, g, b] = c.map((v) => v / 255), mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn;
-    if (d < 0.05) return;
-    let h = mx === r ? ((g - b) / d) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4;
-    h = (h * 60 + 360) % 360;
-    const dist = Math.min(Math.abs(h - deg), 360 - Math.abs(h - deg));
-    if (dist < bd) { bd = dist; best = i; }
-  });
-  return best;
-}
-
-/** A warm round glow. */
-function glow(c: RGB): HTMLCanvasElement {
-  const cv = document.createElement('canvas');
-  cv.width = cv.height = 64;
-  const g = cv.getContext('2d');
-  if (!g) return cv;
-  const grad = g.createRadialGradient(32, 32, 0, 32, 32, 32);
-  const rgb = `${c[0]},${c[1]},${c[2]}`;
-  grad.addColorStop(0, 'rgba(255,250,235,.95)');
-  grad.addColorStop(0.2, `rgba(${rgb},.7)`);
-  grad.addColorStop(0.55, `rgba(${rgb},.2)`);
-  grad.addColorStop(1, `rgba(${rgb},0)`);
-  g.fillStyle = grad;
-  g.fillRect(0, 0, 64, 64);
-  return cv;
-}
-
-/** A colour string's channels. */
-function rgbOf(color: string): RGB {
-  const g = document.createElement('canvas').getContext('2d');
-  if (!g) return [128, 128, 128];
-  g.fillStyle = '#888';
-  g.fillStyle = color;
-  const v = String(g.fillStyle);
-  if (v[0] === '#') { const n = parseInt(v.slice(1, 7), 16); return [n >> 16, (n >> 8) & 255, n & 255]; }
-  const m = v.match(/[\d.]+/g);
-  return m ? [Number(m[0]), Number(m[1]), Number(m[2])] : [128, 128, 128];
 }
