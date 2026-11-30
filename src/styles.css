@@ -7,9 +7,9 @@
 
 /* Type roles — the only non-colour tokens here, so they sit outside the colour blocks: a
    typeface does not change with the look. This block must stay FIRST;
-   tokens.test.ts locates it as the file's first root-level block. Hyperlegible does all
-   the reading (grid and word list); Space Grotesk is the display voice, for headings,
-   buttons, labels and counts, its tabular digits keeping a count from shifting. */
+   tokens.test.ts locates it as the file's first root-level block. Hyperlegible sets
+   the board's letters; Space Grotesk is the display voice, for headings, buttons, labels,
+   counts and the word list, its tabular digits keeping a count from shifting. */
 :root{
   --display:'Space Grotesk','Atkinson Hyperlegible',sans-serif;
 }
@@ -44,7 +44,7 @@
   --scrim:rgba(0,0,0,.62); --card-shadow:0 10px 34px rgba(0,0,0,.5),0 0 26px rgba(255,140,58,.14);
   --found-text:#2b1508; --glow:rgba(255,140,58,0.4);
   --pill-1:#ffb74d; --pill-2:#78cdc8; --pill-3:#ff828c; --pill-4:#e8c77a;
-  --pill-sel:rgba(255,140,58,0.26); --pill-miss:rgba(255,80,70,.5); --miss-bar:#ff8a7d; --win-bar:var(--accent);
+  --pill-miss:rgba(255,80,70,.5); --miss-bar:#ff8a7d; --win-bar:var(--accent);
   --pill-edge:rgba(255,255,255,.22);
   --confetti-1:#ff8c3a; --confetti-2:#ffb74d; --confetti-3:#78cdc8; --confetti-4:#ff828c; --confetti-5:#e8c77a; --confetti-6:#fdf4ea;
   --line:rgba(255,140,58,.34); --line-2:rgba(255,140,58,.16); --tint:rgba(255,170,90,.05);
@@ -62,7 +62,7 @@
   --scrim:rgba(58,36,24,0.4); --card-shadow:0 10px 34px rgba(90,55,30,.22),0 0 22px rgba(184,78,13,.1);
   --found-text:#3d1c06; --glow:rgba(184,78,13,0.26);
   --pill-1:#efc782; --pill-2:#a0d0cb; --pill-3:#f2b3b8; --pill-4:#e3d39a;
-  --pill-sel:rgba(184,78,13,0.22); --pill-miss:rgba(210,45,40,.36); --miss-bar:#a51d16; --win-bar:var(--accent);
+  --pill-miss:rgba(210,45,40,.36); --miss-bar:#a51d16; --win-bar:var(--accent);
   --pill-edge:rgba(0,0,0,.14);
   --confetti-1:#b84e0d; --confetti-2:#efc782; --confetti-3:#a0d0cb; --confetti-4:#f2b3b8; --confetti-5:#e3d39a; --confetti-6:#24140b;
   --line:rgba(184,78,13,.3); --line-2:rgba(184,78,13,.16); --tint:rgba(150,80,20,.05);
@@ -84,7 +84,7 @@
   --scrim:rgba(0,0,0,.62); --card-shadow:0 0 14px rgba(63,228,255,.38),0 0 36px rgba(255,79,163,.16);
   --found-text:#080b18; --glow:rgba(255,79,163,0.4);
   --pill-1:#3fe4ff; --pill-2:#ffe14d; --pill-3:#ff6fb0; --pill-4:#7dff9a;
-  --pill-sel:rgba(255,79,163,0.26); --pill-miss:rgba(255,80,70,.5); --miss-bar:#ff8a7d; --win-bar:var(--accent);
+  --pill-miss:rgba(255,80,70,.5); --miss-bar:#ff8a7d; --win-bar:var(--accent);
   --pill-edge:rgba(255,255,255,.22);
   --confetti-1:#ff4fa3; --confetti-2:#3fe4ff; --confetti-3:#ffe14d; --confetti-4:#ff6fb0; --confetti-5:#7dff9a; --confetti-6:#ffffff;
   --line:#3fe4ff; --line-2:rgba(63,228,255,.42); --tint:rgba(63,228,255,.06);
@@ -102,7 +102,7 @@
   --scrim:rgba(20,26,51,0.4); --card-shadow:0 0 12px rgba(10,141,179,.3),0 6px 22px rgba(194,24,91,.12);
   --found-text:#060a1c; --glow:rgba(194,24,91,0.26);
   --pill-1:#5fd8f5; --pill-2:#ffe066; --pill-3:#ff9cc8; --pill-4:#8ff0a8;
-  --pill-sel:rgba(194,24,91,0.22); --pill-miss:rgba(210,45,40,.36); --miss-bar:#a51d16; --win-bar:var(--accent);
+  --pill-miss:rgba(210,45,40,.36); --miss-bar:#a51d16; --win-bar:var(--accent);
   --pill-edge:rgba(0,0,0,.14);
   --confetti-1:#c2185b; --confetti-2:#5fd8f5; --confetti-3:#ffe066; --confetti-4:#ff9cc8; --confetti-5:#8ff0a8; --confetti-6:#060a1c;
   --line:#0a8db3; --line-2:rgba(10,141,179,.34); --tint:rgba(10,141,179,.06);
@@ -121,7 +121,7 @@
   --scrim:rgba(0,0,0,.62); --card-shadow:0 6px 18px rgba(0,0,0,.42);
   --found-text:#141414; --glow:rgba(143,182,255,0.4);
   --pill-1:#f2e05a; --pill-2:#8fe08c; --pill-3:#ff98c6; --pill-4:#82ccff;
-  --pill-sel:rgba(143,182,255,0.26); --pill-miss:rgba(255,80,70,.5); --miss-bar:#ff8a7d; --win-bar:var(--accent);
+  --pill-miss:rgba(255,80,70,.5); --miss-bar:#ff8a7d; --win-bar:var(--accent);
   --pill-edge:rgba(255,255,255,.22);
   --confetti-1:#8fb6ff; --confetti-2:#f2e05a; --confetti-3:#8fe08c; --confetti-4:#ff98c6; --confetti-5:#82ccff; --confetti-6:#fbfcff;
   --line:rgba(200,208,224,.5); --line-2:rgba(255,120,120,.5); --tint:rgba(140,180,255,.16);
@@ -139,7 +139,7 @@
   --scrim:rgba(34,40,58,0.4); --card-shadow:0 1px 0 rgba(30,40,60,.08),0 6px 16px rgba(30,40,60,.12);
   --found-text:#10141f; --glow:rgba(36,87,197,0.26);
   --pill-1:#fff06a; --pill-2:#aef0a4; --pill-3:#ffb2d4; --pill-4:#a2dcff;
-  --pill-sel:rgba(36,87,197,0.22); --pill-miss:rgba(210,45,40,.36); --miss-bar:#a51d16; --win-bar:var(--accent);
+  --pill-miss:rgba(210,45,40,.36); --miss-bar:#a51d16; --win-bar:var(--accent);
   --pill-edge:rgba(0,0,0,.14);
   --confetti-1:#2457c5; --confetti-2:#fff06a; --confetti-3:#aef0a4; --confetti-4:#ffb2d4; --confetti-5:#a2dcff; --confetti-6:#10141f;
   --line:rgba(60,70,90,.55); --line-2:rgba(220,70,70,.55); --tint:rgba(64,120,200,.24);
@@ -158,7 +158,7 @@
   --scrim:rgba(0,0,0,.62); --card-shadow:none;
   --found-text:#13161b; --glow:rgba(255,152,120,0.4);
   --pill-1:#afce00; --pill-2:#ffa747; --pill-3:#91c1ff; --pill-4:#ffa098;
-  --pill-sel:rgba(255,152,120,0.26); --pill-miss:rgba(255,80,70,.5); --miss-bar:#ff8a7d; --win-bar:var(--accent);
+  --pill-miss:rgba(255,80,70,.5); --miss-bar:#ff8a7d; --win-bar:var(--accent);
   --pill-edge:rgba(255,255,255,.22);
   --confetti-1:#ff9878; --confetti-2:#afce00; --confetti-3:#ffa747; --confetti-4:#91c1ff; --confetti-5:#ffa098; --confetti-6:#f9fafc;
   --line:#6a6e75; --line-2:#6a6e75; --tint:rgba(230,232,235,.22);
@@ -176,7 +176,7 @@
   --scrim:rgba(31,34,37,0.4); --card-shadow:none;
   --found-text:#0f1215; --glow:rgba(214,54,0,0.26);
   --pill-1:#c2e233; --pill-2:#ffc392; --pill-3:#b3d4ff; --pill-4:#ffbeb8;
-  --pill-sel:rgba(214,54,0,0.22); --pill-miss:rgba(210,45,40,.36); --miss-bar:#a51d16; --win-bar:var(--accent);
+  --pill-miss:rgba(210,45,40,.36); --miss-bar:#a51d16; --win-bar:var(--accent);
   --pill-edge:rgba(0,0,0,.14);
   --confetti-1:#d63600; --confetti-2:#c2e233; --confetti-3:#ffc392; --confetti-4:#b3d4ff; --confetti-5:#ffbeb8; --confetti-6:#0d1013;
   --line:#5b6065; --line-2:#5b6065; --tint:rgba(31,34,37,.28);
@@ -195,7 +195,7 @@
   --scrim:rgba(0,0,0,.62); --card-shadow:0 -3px 0 var(--line);
   --found-text:#1f1d08; --glow:rgba(241,236,211,0.4);
   --pill-1:#fad71e; --pill-2:#3cbeeb; --pill-3:#f564a5; --pill-4:#78d250;
-  --pill-sel:rgba(241,236,211,0.26); --pill-miss:rgba(255,80,70,.5); --miss-bar:#ff8a7d; --win-bar:var(--accent);
+  --pill-miss:rgba(255,80,70,.5); --miss-bar:#ff8a7d; --win-bar:var(--accent);
   --pill-edge:rgba(255,255,255,.22);
   --confetti-1:#f1ecd3; --confetti-2:#fad71e; --confetti-3:#3cbeeb; --confetti-4:#f564a5; --confetti-5:#78d250; --confetti-6:#fffbea;
   --line:#d9d2ae; --line-2:#d9d2ae; --tint:rgba(241,236,211,.11);
@@ -213,7 +213,7 @@
   --scrim:rgba(28,26,16,0.4); --card-shadow:0 -3px 0 var(--line);
   --found-text:#0d0c06; --glow:rgba(28,26,16,0.26);
   --pill-1:#ffbf76; --pill-2:#8fd9e8; --pill-3:#faabc5; --pill-4:#abe18b;
-  --pill-sel:rgba(28,26,16,0.22); --pill-miss:rgba(210,45,40,.36); --miss-bar:#a51d16; --win-bar:var(--accent);
+  --pill-miss:rgba(210,45,40,.36); --miss-bar:#a51d16; --win-bar:var(--accent);
   --pill-edge:rgba(0,0,0,.14);
   --confetti-1:#1c1a10; --confetti-2:#ffbf76; --confetti-3:#8fd9e8; --confetti-4:#faabc5; --confetti-5:#abe18b; --confetti-6:#0d0c06;
   --line:#1c1a10; --line-2:#1c1a10; --tint:rgba(28,26,16,.1);
@@ -232,7 +232,7 @@
   --scrim:rgba(0,0,0,.62); --card-shadow:0 -7px 0 var(--line);
   --found-text:#000000; --glow:rgba(255,74,61,0.4);
   --pill-1:#ff4a3d; --pill-2:#e0e0e0; --pill-3:#9c9c9c; --pill-4:#ffb4ab;
-  --pill-sel:rgba(255,74,61,0.26); --pill-miss:rgba(255,80,70,.5); --miss-bar:#ff8a7d; --win-bar:var(--accent);
+  --pill-miss:rgba(255,80,70,.5); --miss-bar:#ff8a7d; --win-bar:var(--accent);
   --pill-edge:rgba(255,255,255,.22);
   --confetti-1:#ff4a3d; --confetti-2:#ff4a3d; --confetti-3:#e0e0e0; --confetti-4:#9c9c9c; --confetti-5:#ffb4ab; --confetti-6:#ffffff;
   --line:#f2f2f2; --line-2:#ff4a3d; --tint:transparent;
@@ -250,7 +250,7 @@
   --scrim:rgba(20,20,20,0.4); --card-shadow:0 -7px 0 var(--line);
   --found-text:#000000; --glow:rgba(208,33,26,0.26);
   --pill-1:#ff5a4e; --pill-2:#d4d4d4; --pill-3:#a8a8a8; --pill-4:#ffb4ab;
-  --pill-sel:rgba(208,33,26,0.22); --pill-miss:rgba(210,45,40,.36); --miss-bar:#a51d16; --win-bar:var(--accent);
+  --pill-miss:rgba(210,45,40,.36); --miss-bar:#a51d16; --win-bar:var(--accent);
   --pill-edge:rgba(0,0,0,.14);
   --confetti-1:#d0211a; --confetti-2:#ff5a4e; --confetti-3:#d4d4d4; --confetti-4:#a8a8a8; --confetti-5:#ffb4ab; --confetti-6:#000000;
   --line:#111111; --line-2:#d0211a; --tint:transparent;
@@ -269,7 +269,7 @@
   --scrim:rgba(0,0,0,.62); --card-shadow:0 10px 30px rgba(0,10,30,.4);
   --found-text:#03172c; --glow:rgba(255,154,95,0.4);
   --pill-1:#db9400; --pill-2:#00b9cf; --pill-3:#fd7562; --pill-4:#83b83f;
-  --pill-sel:rgba(255,154,95,0.26); --pill-miss:rgba(255,80,70,.5); --miss-bar:#ff8a7d; --win-bar:var(--accent);
+  --pill-miss:rgba(255,80,70,.5); --miss-bar:#ff8a7d; --win-bar:var(--accent);
   --pill-edge:rgba(255,255,255,.22);
   --confetti-1:#ff9a5f; --confetti-2:#db9400; --confetti-3:#00b9cf; --confetti-4:#fd7562; --confetti-5:#83b83f; --confetti-6:#f6fbff;
   --line:#5a8fbc; --line-2:rgba(127,211,255,.5); --tint:rgba(127,211,255,.12);
@@ -287,7 +287,7 @@
   --scrim:rgba(15,36,48,0.4); --card-shadow:0 10px 30px rgba(19,36,48,.2);
   --found-text:#01141f; --glow:rgba(198,74,20,0.26);
   --pill-1:#ffc166; --pill-2:#77e0f2; --pill-3:#ffbaae; --pill-4:#b2df82;
-  --pill-sel:rgba(198,74,20,0.22); --pill-miss:rgba(210,45,40,.36); --miss-bar:#a51d16; --win-bar:var(--accent);
+  --pill-miss:rgba(210,45,40,.36); --miss-bar:#a51d16; --win-bar:var(--accent);
   --pill-edge:rgba(0,0,0,.14);
   --confetti-1:#c64a14; --confetti-2:#ffc166; --confetti-3:#77e0f2; --confetti-4:#ffbaae; --confetti-5:#b2df82; --confetti-6:#00121c;
   --line:#4b81a5; --line-2:rgba(10,95,138,.55); --tint:rgba(10,95,138,.14);
@@ -306,7 +306,7 @@
   --scrim:rgba(0,0,0,.62); --card-shadow:0 8px 26px rgba(0,0,0,.42);
   --found-text:#1f1812; --glow:rgba(111,194,201,0.4);
   --pill-1:#e0b066; --pill-2:#79bfb3; --pill-3:#e3907a; --pill-4:#a9bd76;
-  --pill-sel:rgba(111,194,201,0.26); --pill-miss:rgba(255,80,70,.5); --miss-bar:#ff8a7d; --win-bar:var(--accent);
+  --pill-miss:rgba(255,80,70,.5); --miss-bar:#ff8a7d; --win-bar:var(--accent);
   --pill-edge:rgba(255,255,255,.22);
   --confetti-1:#6fc2c9; --confetti-2:#e0b066; --confetti-3:#79bfb3; --confetti-4:#e3907a; --confetti-5:#a9bd76; --confetti-6:#fbf3e3;
   --line:rgba(230,200,150,.55); --line-2:rgba(230,200,150,.4); --tint:rgba(230,200,150,.1);
@@ -324,7 +324,7 @@
   --scrim:rgba(58,42,23,0.4); --card-shadow:0 8px 24px rgba(80,55,20,.2);
   --found-text:#24180b; --glow:rgba(31,100,116,0.26);
   --pill-1:#ebbd78; --pill-2:#a2d4ca; --pill-3:#eca896; --pill-4:#c2d196;
-  --pill-sel:rgba(31,100,116,0.22); --pill-miss:rgba(210,45,40,.36); --miss-bar:#a51d16; --win-bar:var(--accent);
+  --pill-miss:rgba(210,45,40,.36); --miss-bar:#a51d16; --win-bar:var(--accent);
   --pill-edge:rgba(0,0,0,.14);
   --confetti-1:#1f6474; --confetti-2:#ebbd78; --confetti-3:#a2d4ca; --confetti-4:#eca896; --confetti-5:#c2d196; --confetti-6:#24180b;
   --line:rgba(110,80,40,.6); --line-2:rgba(110,80,40,.45); --tint:rgba(110,80,40,.12);
@@ -343,7 +343,7 @@
   --scrim:rgba(0,0,0,.62); --card-shadow:5px 5px 0 var(--line-2);
   --found-text:#12161c; --glow:rgba(255,199,94,0.4);
   --pill-1:#ffb547; --pill-2:#5fd4b4; --pill-3:#ff86ab; --pill-4:#8fadff;
-  --pill-sel:rgba(255,199,94,0.26); --pill-miss:rgba(255,80,70,.5); --miss-bar:#ff8a7d; --win-bar:var(--accent);
+  --pill-miss:rgba(255,80,70,.5); --miss-bar:#ff8a7d; --win-bar:var(--accent);
   --pill-edge:rgba(255,255,255,.22);
   --confetti-1:#ffc75e; --confetti-2:#ffb547; --confetti-3:#5fd4b4; --confetti-4:#ff86ab; --confetti-5:#8fadff; --confetti-6:#ffffff;
   --line:#f3efe6; --line-2:rgba(0,0,0,.6); --tint:transparent;
@@ -361,7 +361,7 @@
   --scrim:rgba(26,26,36,0.4); --card-shadow:5px 5px 0 var(--line-2);
   --found-text:#0d0d14; --glow:rgba(196,42,99,0.26);
   --pill-1:#ffc54d; --pill-2:#6fe0c0; --pill-3:#ff9fc0; --pill-4:#9fc0ff;
-  --pill-sel:rgba(196,42,99,0.22); --pill-miss:rgba(210,45,40,.36); --miss-bar:#a51d16; --win-bar:var(--accent);
+  --pill-miss:rgba(210,45,40,.36); --miss-bar:#a51d16; --win-bar:var(--accent);
   --pill-edge:rgba(0,0,0,.14);
   --confetti-1:#c42a63; --confetti-2:#ffc54d; --confetti-3:#6fe0c0; --confetti-4:#ff9fc0; --confetti-5:#9fc0ff; --confetti-6:#0d0d14;
   --line:#1a1a24; --line-2:#1a1a24; --tint:transparent;
@@ -380,7 +380,7 @@
   --scrim:rgba(0,0,0,.62); --card-shadow:4px 4px 0 var(--line-2);
   --found-text:#0d1526; --glow:rgba(255,216,77,0.4);
   --pill-1:#ff6b6b; --pill-2:#4dc3ff; --pill-3:#7ee07e; --pill-4:#ffa64d;
-  --pill-sel:rgba(255,216,77,0.26); --pill-miss:rgba(255,80,70,.5); --miss-bar:#ff8a7d; --win-bar:var(--accent);
+  --pill-miss:rgba(255,80,70,.5); --miss-bar:#ff8a7d; --win-bar:var(--accent);
   --pill-edge:rgba(255,255,255,.22);
   --confetti-1:#ffd84d; --confetti-2:#ff6b6b; --confetti-3:#4dc3ff; --confetti-4:#7ee07e; --confetti-5:#ffa64d; --confetti-6:#ffffff;
   --line:#ffd84d; --line-2:#03060c; --tint:rgba(77,195,255,.22);
@@ -398,7 +398,7 @@
   --scrim:rgba(20,20,20,0.4); --card-shadow:4px 4px 0 var(--line-2);
   --found-text:#000000; --glow:rgba(200,16,30,0.26);
   --pill-1:#ff7a7a; --pill-2:#6fd0ff; --pill-3:#8fe68f; --pill-4:#ffb366;
-  --pill-sel:rgba(200,16,30,0.22); --pill-miss:rgba(210,45,40,.36); --miss-bar:#a51d16; --win-bar:var(--accent);
+  --pill-miss:rgba(210,45,40,.36); --miss-bar:#a51d16; --win-bar:var(--accent);
   --pill-edge:rgba(0,0,0,.14);
   --confetti-1:#c8101e; --confetti-2:#ff7a7a; --confetti-3:#6fd0ff; --confetti-4:#8fe68f; --confetti-5:#ffb366; --confetti-6:#000000;
   --line:#111111; --line-2:#111111; --tint:rgba(230,40,60,.3);
@@ -417,7 +417,7 @@
   --scrim:rgba(0,0,0,.62); --card-shadow:0 1px 2px rgba(0,0,0,.4),5px 6px 0 -1px var(--line),10px 12px 0 -2px var(--line-2),12px 18px 22px -6px rgba(0,0,0,.45);
   --found-text:#2a1d1f; --glow:rgba(255,158,128,0.4);
   --pill-1:#ff9e80; --pill-2:#7fcfbf; --pill-3:#f59fbd; --pill-4:#d8c26a;
-  --pill-sel:rgba(255,158,128,0.26); --pill-miss:rgba(255,80,70,.5); --miss-bar:#ff8a7d; --win-bar:var(--accent);
+  --pill-miss:rgba(255,80,70,.5); --miss-bar:#ff8a7d; --win-bar:var(--accent);
   --pill-edge:rgba(255,255,255,.22);
   --confetti-1:#ff9e80; --confetti-2:#ff9e80; --confetti-3:#7fcfbf; --confetti-4:#f59fbd; --confetti-5:#d8c26a; --confetti-6:#fff6f3;
   --line:#523a3d; --line-2:#6a4d50; --tint:rgba(0,0,0,.4);
@@ -435,7 +435,7 @@
   --scrim:rgba(58,36,32,0.4); --card-shadow:0 1px 2px rgba(120,60,40,.18),5px 6px 0 -1px var(--line),10px 12px 0 -2px var(--line-2),12px 18px 22px -6px rgba(120,60,40,.25);
   --found-text:#23130f; --glow:rgba(181,67,44,0.26);
   --pill-1:#f6b48f; --pill-2:#9fd3c7; --pill-3:#f2a6b8; --pill-4:#d2da92;
-  --pill-sel:rgba(181,67,44,0.22); --pill-miss:rgba(210,45,40,.36); --miss-bar:#a51d16; --win-bar:var(--accent);
+  --pill-miss:rgba(210,45,40,.36); --miss-bar:#a51d16; --win-bar:var(--accent);
   --pill-edge:rgba(0,0,0,.14);
   --confetti-1:#b5432c; --confetti-2:#f6b48f; --confetti-3:#9fd3c7; --confetti-4:#f2a6b8; --confetti-5:#d2da92; --confetti-6:#23130f;
   --line:#f5c6b6; --line-2:#e8a491; --tint:rgba(120,60,40,.2);
@@ -454,7 +454,7 @@
   --scrim:rgba(0,0,0,.62); --card-shadow:0 12px 34px rgba(0,20,8,.45);
   --found-text:#1b120c; --glow:rgba(224,130,90,0.4);
   --pill-1:#96d26e; --pill-2:#e6825a; --pill-3:#e6c85a; --pill-4:#6ec8be;
-  --pill-sel:rgba(224,130,90,0.26); --pill-miss:rgba(255,80,70,.5); --miss-bar:#ff8a7d; --win-bar:var(--accent);
+  --pill-miss:rgba(255,80,70,.5); --miss-bar:#ff8a7d; --win-bar:var(--accent);
   --pill-edge:rgba(255,255,255,.22);
   --confetti-1:#e0825a; --confetti-2:#96d26e; --confetti-3:#e6825a; --confetti-4:#e6c85a; --confetti-5:#6ec8be; --confetti-6:#f5f3e4;
   --line:transparent; --line-2:transparent; --tint:transparent;
@@ -472,7 +472,7 @@
   --scrim:rgba(30,46,27,0.4); --card-shadow:0 12px 34px rgba(30,70,30,.2);
   --found-text:#132111; --glow:rgba(169,77,44,0.26);
   --pill-1:#9fd47e; --pill-2:#f2b48f; --pill-3:#efd06a; --pill-4:#9ed2c8;
-  --pill-sel:rgba(169,77,44,0.22); --pill-miss:rgba(210,45,40,.36); --miss-bar:#a51d16; --win-bar:var(--accent);
+  --pill-miss:rgba(210,45,40,.36); --miss-bar:#a51d16; --win-bar:var(--accent);
   --pill-edge:rgba(0,0,0,.14);
   --confetti-1:#a94d2c; --confetti-2:#9fd47e; --confetti-3:#f2b48f; --confetti-4:#efd06a; --confetti-5:#9ed2c8; --confetti-6:#132111;
   --line:transparent; --line-2:transparent; --tint:transparent;
@@ -491,7 +491,7 @@
   --scrim:rgba(0,0,0,.62); --card-shadow:0 8px 24px rgba(0,0,0,.45);
   --found-text:#1a2420; --glow:rgba(246,226,122,0.4);
   --pill-1:#f6e27a; --pill-2:#9fd8f0; --pill-3:#f4a8b8; --pill-4:#b8e6a0;
-  --pill-sel:rgba(246,226,122,0.26); --pill-miss:rgba(255,80,70,.5); --miss-bar:#ff8a7d; --win-bar:var(--accent);
+  --pill-miss:rgba(255,80,70,.5); --miss-bar:#ff8a7d; --win-bar:var(--accent);
   --pill-edge:rgba(255,255,255,.22);
   --confetti-1:#f6e27a; --confetti-2:#f6e27a; --confetti-3:#9fd8f0; --confetti-4:#f4a8b8; --confetti-5:#b8e6a0; --confetti-6:#ffffff;
   --line:rgba(240,240,228,.72); --line-2:#6e4b2e; --tint:transparent;
@@ -509,7 +509,7 @@
   --scrim:rgba(31,42,38,0.4); --card-shadow:0 8px 22px rgba(30,45,40,.22);
   --found-text:#101814; --glow:rgba(47,111,87,0.26);
   --pill-1:#ffe680; --pill-2:#a9dcf2; --pill-3:#f8b4c2; --pill-4:#bfe8a8;
-  --pill-sel:rgba(47,111,87,0.22); --pill-miss:rgba(210,45,40,.36); --miss-bar:#a51d16; --win-bar:var(--accent);
+  --pill-miss:rgba(210,45,40,.36); --miss-bar:#a51d16; --win-bar:var(--accent);
   --pill-edge:rgba(0,0,0,.14);
   --confetti-1:#2f6f57; --confetti-2:#ffe680; --confetti-3:#a9dcf2; --confetti-4:#f8b4c2; --confetti-5:#bfe8a8; --confetti-6:#101814;
   --line:rgba(40,52,48,.7); --line-2:#b08356; --tint:transparent;
@@ -528,7 +528,7 @@
   --scrim:rgba(0,0,0,.62); --card-shadow:0 8px 22px rgba(0,0,0,.4);
   --found-text:#10241a; --glow:rgba(242,193,78,0.4);
   --pill-1:#ff8080; --pill-2:#f2c14e; --pill-3:#8fc3f2; --pill-4:#e8e2d0;
-  --pill-sel:rgba(242,193,78,0.26); --pill-miss:rgba(255,80,70,.5); --miss-bar:#ff8a7d; --win-bar:var(--accent);
+  --pill-miss:rgba(255,80,70,.5); --miss-bar:#ff8a7d; --win-bar:var(--accent);
   --pill-edge:rgba(255,255,255,.22);
   --confetti-1:#f2c14e; --confetti-2:#ff8080; --confetti-3:#f2c14e; --confetti-4:#8fc3f2; --confetti-5:#e8e2d0; --confetti-6:#ffffff;
   --line:#f4efe1; --line-2:rgba(242,193,78,.55); --tint:rgba(255,255,255,.06);
@@ -546,7 +546,7 @@
   --scrim:rgba(22,48,31,0.4); --card-shadow:0 0 0 1px rgba(20,60,40,.16),0 8px 20px rgba(20,60,40,.2);
   --found-text:#0b1d12; --glow:rgba(31,107,72,0.26);
   --pill-1:#ff9a9a; --pill-2:#ffd36b; --pill-3:#a9d2f5; --pill-4:#ddd5bd;
-  --pill-sel:rgba(31,107,72,0.22); --pill-miss:rgba(210,45,40,.36); --miss-bar:#a51d16; --win-bar:var(--accent);
+  --pill-miss:rgba(210,45,40,.36); --miss-bar:#a51d16; --win-bar:var(--accent);
   --pill-edge:rgba(0,0,0,.14);
   --confetti-1:#1f6b48; --confetti-2:#ff9a9a; --confetti-3:#ffd36b; --confetti-4:#a9d2f5; --confetti-5:#ddd5bd; --confetti-6:#0b1d12;
   --line:#ffffff; --line-2:rgba(180,40,30,.55); --tint:rgba(31,107,72,.07);
@@ -629,7 +629,13 @@ body{position:fixed;inset:0;width:100%;height:100%;container:page/size}
      about 5px tall and 8px up, where there is one; the rest of its inset holds content. */
   --home:min(env(safe-area-inset-bottom),14px);
   --cols:2;--band-rows:var(--rows,6);--row-min:16px;--row-max:56px;--pt-min:4px;--raise:14px;
-  --band-px:16px;--mark:18px;--col-gap:14px;--wf-floor:19px;--wf-k:.5;--wf-cap:24px;
+  --band-px:16px;--mark:18px;--col-gap:14px;--wf-floor:19px;--wf-k:.46;--wf-cap:24px;
+  /* The deal's widest word's text in em of the list's type, after the mark's room (--mark, and --mark-x
+     more for Index's number): as main.ts measures it (--wide), or until then at most --ch a letter and
+     --ch0 over all for the longest word's letter count (--longest). The widest word of every length in
+     every pool is under that, in every theme, and fits its column on every target either way
+     (tools/sims/layout/word-widths.mjs). */
+  --ch:.575;--ch0:1.07;--mark-x:0px;
   /* Upright the title card, the band's floor and the dock have fixed heights, so the board takes the
      width, or on a screen too short for that, what the band's floor leaves. The 6px: the widest theme
      edge (3px a side) on the band, whose box includes it. */
@@ -654,7 +660,7 @@ body{position:fixed;inset:0;width:100%;height:100%;container:page/size}
 /* A tablet held upright: three columns of words (four past 960px), as large as a tall rail's. */
 @media (min-width:600px) and (aspect-ratio < 27/25){
   #app{--hdr-h:68px;--cols:3;--band-rows:var(--rows3,4);--row-min:22px;--row-max:64px;
-    --band-px:18px;--mark:22px;--col-gap:20px;--wf-floor:22px;--wf-k:.6;--wf-cap:28px}
+    --band-px:18px;--mark:22px;--col-gap:20px;--wf-floor:22px;--wf-k:.46;--wf-cap:24px}
 }
 @media (min-width:960px) and (aspect-ratio < 27/25){
   #app{--cols:4;--band-rows:var(--rows4,3)}
@@ -672,7 +678,7 @@ body{position:fixed;inset:0;width:100%;height:100%;container:page/size}
     grid-template-columns:var(--board) minmax(0,1fr);
     grid-template-rows:auto minmax(0,1fr) auto;grid-template-areas:"stage hdr" "stage side" "stage bar";
     --cols:1;--band-rows:var(--words,12);--row-min:22px;--row-max:80px;
-    --band-px:18px;--mark:22px;--col-gap:20px;--wf-floor:22px;--wf-k:.6;--wf-cap:32px}
+    --band-px:18px;--mark:22px;--col-gap:20px;--wf-floor:22px;--wf-k:.46;--wf-cap:24px}
   /* The stage is the board's column, the full height, and the board fills it, a whole card: its cells a
      square --pad inside its edge, at least --home above the screen's bottom, and below them whatever a
      width-bound board leaves (no target shape; a rail at its floor, a board at its cap). (--board here
@@ -689,8 +695,8 @@ body{position:fixed;inset:0;width:100%;height:100%;container:page/size}
    six; only where the width runs short of the board and that does the board give up height. */
 @media (min-aspect-ratio:27/25) and (max-height:500px){
   #app{--cols:2;--band-rows:var(--rows,6);--row-min:16px;--row-max:40px;--raise:0px;
-    --band-px:8px;--mark:14px;--col-gap:8px;--wf-floor:19px;--wf-k:.55;--wf-cap:22px;
-    --rail:calc(2 * ((.56 * var(--longest,9) + .95) * 19px + var(--mark)) + var(--col-gap) + 2 * var(--band-px) + 6px)}
+    --band-px:8px;--mark:17px;--col-gap:8px;--wf-floor:19px;--wf-k:.46;--wf-cap:22px;
+    --rail:calc(2 * (var(--wide,(var(--ch) * var(--longest,9) + var(--ch0))) * 19px + var(--mark) + var(--mark-x)) + var(--col-gap) + 2 * var(--band-px) + 6px)}
 }
 /* A phone or tablet held upright: the title card and the band as wide as the screen, square-cornered,
    their side edges dropped. */
@@ -798,29 +804,62 @@ body{position:fixed;inset:0;width:100%;height:100%;container:page/size}
   --band-pt:max(var(--pt-min),(100cqh - var(--band-rows) * var(--row-h) - var(--raise) - 1px) / 2)}
 #list{
   /* 1px short of the most --cols columns of the longest word take, so they never fall to fewer. */
-  --fit:calc((100cqw - 2 * var(--band-px) - (var(--cols) - 1) * var(--col-gap) - var(--cols) * var(--mark) - 1px)
-    / (var(--cols) * (.56 * var(--longest,9) + .95)));
+  --fit:calc((100cqw - 2 * var(--band-px) - (var(--cols) - 1) * var(--col-gap) - var(--cols) * (var(--mark) + var(--mark-x)) - 1px)
+    / (var(--cols) * var(--wide,(var(--ch) * var(--longest,9) + var(--ch0)))));
   --wf:clamp(min(var(--wf-floor),var(--row-h)),min(var(--row-h) * var(--wf-k),var(--fit)),var(--wf-cap));
   padding:var(--band-pt) var(--band-px) 0;
   column-count:var(--cols);column-gap:var(--col-gap);font-size:var(--wf)}
-/* The words are plain text in the look's strongest ink, each after a mark in the style's shape
-   (a round bead by default). A found word is struck through in the same ink, and its mark takes its beads' colour on
-   the board (view.ts tags it p1-p4). The ink is the strongest, and a found word keeps it, because
-   the list is clear glass: dimmer words need more surface behind them over every background
-   (tools/sims/backgrounds/glass.mjs). The board's letters are inked the same way. */
-.w{position:relative;display:block;width:fit-content;break-inside:avoid;font-weight:700;line-height:var(--row-h);
-  padding:0 0 0 var(--mark);white-space:nowrap;cursor:default;color:var(--text-strong)}
+/* The words are text in the display face and the look's strongest ink, each after a mark in the style's
+   shape (a round bead by default) that takes its beads' colour on the board once found (view.ts tags it
+   p1-p4). The ink is the strongest because the list is clear glass: dimmer words need more surface
+   behind them over every background (tools/sims/backgrounds/glass.mjs). The board's letters are inked
+   the same way. How a found word shows is the theme's (owner, 2026-11-30): Marker in the bold themes
+   and any new one, Index in the paper ones (below). */
+.w{position:relative;display:block;width:fit-content;break-inside:avoid;font-family:var(--display);font-weight:700;letter-spacing:-.005em;
+  line-height:var(--row-h);padding:0 0 0 calc(var(--mark) + var(--mark-x));white-space:nowrap;cursor:default;color:var(--text-strong)}
 .w::before{content:'';position:absolute;left:1px;top:calc(50% - 5px);width:10px;height:10px;border-radius:50%;background:var(--hairline)}
 .w.p1{--chip:var(--pill-1)}
 .w.p2{--chip:var(--pill-2)}
 .w.p3{--chip:var(--pill-3)}
 .w.p4{--chip:var(--pill-4)}
 .w.done::before,.w.glow::before{background:var(--chip,var(--accent));transform:scale(1.25)}
-/* The strike spans the text, so its left inset is .w's. */
-.w.done::after{content:'';position:absolute;left:var(--mark);right:0;top:calc(50% - .75px);height:1.5px;background:currentColor}
+/* Marker: a found word set in the found text colour on a swipe of its board colour, slanted as a pen's
+   (tools/palettes/check.mjs checks the found text on each colour), which takes the mark's place: the
+   mark, grown, would run into it. The swipe reaches a little past the text, into the mark's room and
+   the column gap, so it takes none of its own. */
+.w:is(.done,.glow)::before{visibility:hidden}
+.t{position:relative;z-index:0}
+.w:is(.done,.glow) .t{color:var(--found-text)}
+.w:is(.done,.glow) .t::before{content:'';position:absolute;z-index:-1;left:-.08em;right:-.22em;top:18%;bottom:10%;
+  background:var(--chip,var(--accent));border-radius:var(--radius-pill);transform:skewX(-6deg) rotate(-1deg)}
+/* The poster and print themes set the words in capitals, a little smaller and spaced: .88em, so the
+   widest twelve-letter word still fits a phone's column with Index's number (word-widths.mjs). */
+:root:is([data-theme="poster"],[data-theme="arcade"],[data-theme="broadsheet"],[data-theme="drafting"]) #app{--ch:.6}
+:root:is([data-theme="poster"],[data-theme="arcade"],[data-theme="broadsheet"],[data-theme="drafting"]) .w{
+  text-transform:uppercase;letter-spacing:.03em;font-size:.88em}
+/* Index, the paper themes: the rows numbered, on ruled lines in the theme's own edge style, each word as
+   wide as its column; a found word ticked and struck through in its board colour, in its own ink. The
+   number (or the tick) stands in the mark's room, made --mark-x wider for it, so a word never moves. */
+:root:is([data-theme="scratchpad"],[data-theme="graphite"],[data-theme="broadsheet"],[data-theme="drafting"],[data-theme="atlas"],[data-theme="chalkboard"],[data-theme="cardtable"]) #app{--mark-x:5px}
+:root:is([data-theme="scratchpad"],[data-theme="graphite"],[data-theme="broadsheet"],[data-theme="drafting"],[data-theme="atlas"],[data-theme="chalkboard"],[data-theme="cardtable"]) #list{counter-reset:w}
+:root:is([data-theme="scratchpad"],[data-theme="graphite"],[data-theme="broadsheet"],[data-theme="drafting"],[data-theme="atlas"],[data-theme="chalkboard"],[data-theme="cardtable"]) #list .w{counter-increment:w;width:auto;line-height:calc(var(--row-h) - 1px);border-bottom:1px var(--rule-style,solid) var(--line)}
+:root:is([data-theme="scratchpad"],[data-theme="graphite"],[data-theme="broadsheet"],[data-theme="drafting"],[data-theme="atlas"],[data-theme="chalkboard"],[data-theme="cardtable"]) #list .w::before{content:counter(w,decimal-leading-zero);left:0;top:0;bottom:0;width:auto;height:auto;display:flex;align-items:center;
+  transform:none;background:none;border-radius:0;clip-path:none;box-shadow:none;-webkit-mask:none;mask:none;
+  font-size:.62em;color:var(--label);font-variant-numeric:tabular-nums;letter-spacing:.02em;visibility:visible}
+:root:is([data-theme="scratchpad"],[data-theme="graphite"],[data-theme="broadsheet"],[data-theme="drafting"],[data-theme="atlas"],[data-theme="chalkboard"],[data-theme="cardtable"]) #list .w:is(.done,.glow)::before{content:'\2713\FE0E';color:var(--chip,var(--accent));font-size:.8em}
+:root:is([data-theme="scratchpad"],[data-theme="graphite"],[data-theme="broadsheet"],[data-theme="drafting"],[data-theme="atlas"],[data-theme="chalkboard"],[data-theme="cardtable"]) #list .w .t::before{content:none}
+:root:is([data-theme="scratchpad"],[data-theme="graphite"],[data-theme="broadsheet"],[data-theme="drafting"],[data-theme="atlas"],[data-theme="chalkboard"],[data-theme="cardtable"]) #list .w .t{color:inherit}
+:root:is([data-theme="scratchpad"],[data-theme="graphite"],[data-theme="broadsheet"],[data-theme="drafting"],[data-theme="atlas"],[data-theme="chalkboard"],[data-theme="cardtable"]) #list .w.done .t{text-decoration:line-through;text-decoration-color:var(--chip,var(--accent));text-decoration-thickness:.14em}
+:root:is([data-theme="scratchpad"],[data-theme="atlas"],[data-theme="chalkboard"]) #list .w{--rule-style:dashed}
+:root:is([data-theme="broadsheet"]) #list .w{--rule-style:dotted}
 /* An iPad or a laptop, either way up. */
 @media (min-width:600px) and (min-height:600px){
   .w::before{width:12px;height:12px;top:calc(50% - 6px)}
+}
+/* A landscape phone's marks a touch smaller in its 17px of room, so the widest (16px: Wave, Cloud, Brush)
+   keeps 2px clear of its word. */
+@media (min-aspect-ratio:27/25) and (max-height:500px){
+  .w::before{transform-origin:0 50%;transform:scale(.875)}
 }
 /* Pops for one beat, then main.ts swaps in `.done`. Duration matches GLOW_MS. */
 .w.glow{animation:foundGlow .9s ease}
@@ -902,19 +941,19 @@ body{position:fixed;inset:0;width:100%;height:100%;container:page/size}
   #app #side{background-color:color-mix(in srgb,var(--surface) min(var(--glass-list),var(--clear-list,100%)),transparent)}
 }
 /* Pill colours are class-driven so they live in the theme's colours; as rgba literals in JS
-   they were tuned for a dark surface and all but invisible on paper. The drag and a miss are
-   plain pills. view.ts gives a pill only its run in cells: the first cell (--x0, --y0), the length
+   they were tuned for a dark surface and all but invisible on paper. A miss is a plain pill; the
+   drag is drawn in the style's own shape (below). view.ts gives a pill only its run in cells: the first cell (--x0, --y0), the length
    (--len), the steps (--steps) and the angle (--a). Its box comes from the cell size, so a resize
    moves nothing: --h tall at --thick of a cell, from half a bar before the first centre to half a
-   bar after the last, turning about the first. */
+   bar after the last, turning about the first. --step, the letter spacing along it, is a cell at
+   least, so a press on one cell (a drag of no length) draws its one bead or shape. */
 .pill{position:absolute;border-radius:var(--radius-pill);box-shadow:inset 0 0 0 1px var(--pill-edge);
   --h:calc(var(--cell) * var(--thick,.82));
   left:calc(var(--pad) + (var(--x0,0) + .5) * var(--cell) - var(--h) / 2);
   top:calc(var(--pad) + (var(--y0,0) + .5) * var(--cell) - var(--h) / 2);
   width:calc(var(--len,0) * var(--cell) + var(--h));height:var(--h);
   transform-origin:calc(var(--h) / 2) center;transform:rotate(calc(var(--a,0) * 1deg));
-  --bh:var(--h);--step:calc(var(--len,0) / max(var(--steps,0),1) * var(--cell))}
-.pill.sel{background:var(--pill-sel)}
+  --bh:var(--h);--step:calc(max(var(--len,0),1) / max(var(--steps,0),1) * var(--cell))}
 .pill.miss{background:var(--pill-miss)}
 /* A found word is strung as beads, one per letter, on a thread between the first and the last.
    --step is the letter spacing along the pill and --bh its height; a bead is a circle
@@ -922,18 +961,19 @@ body{position:fixed;inset:0;width:100%;height:100%;container:page/size}
    opaque, so a later word's beads cover an earlier one's where they cross. The theme sets the
    thread's height, --thread of the bead's; the beads are round in every theme, so Beads never
    reads as Blocks or as a plain bar. */
-.pill:is(.p1,.p2,.p3,.p4){border-radius:0;box-shadow:none;background:
+.pill:is(.p1,.p2,.p3,.p4,.sel){border-radius:0;box-shadow:none;background:
   radial-gradient(circle closest-side,var(--bead,var(--pill-1)) calc(100% - 1px),transparent) calc(var(--bh,0px) / 2 - var(--step,0px) / 2) 0/var(--step,100%) 100% repeat-x,
   linear-gradient(var(--bead,var(--pill-1)),var(--bead,var(--pill-1))) center/calc(100% - var(--bh,0px)) var(--thread,26%) no-repeat}
 .pill.p1{--bead:var(--pill-1)}
 .pill.p2{--bead:var(--pill-2)}
 .pill.p3{--bead:var(--pill-3)}
 .pill.p4{--bead:var(--pill-4)}
-/* The drag's colour sits on solid surface, so its letters read the same over the frosted board or
-   Drafting's grid lines. */
-#pills .pill:is(.sel,.miss){background-color:var(--surface)}
-#pills .sel{background-image:linear-gradient(var(--pill-sel),var(--pill-sel))}
-#pills .miss{background-image:linear-gradient(var(--pill-miss),var(--pill-miss))}
+/* The drag takes the style's shape, as the word will once found, in a pale accent: opaque, so its
+   letters read the same over the frosted board or Drafting's grid lines, in their own strongest ink
+   (tools/palettes/check.mjs checks it in every theme). */
+.pill.sel{--bead:color-mix(in srgb,var(--accent) 34%,var(--surface))}
+/* A miss's colour sits on solid surface for the same reason. */
+#pills .pill.miss{background-color:var(--surface);background-image:linear-gradient(var(--pill-miss),var(--pill-miss))}
 /* A letter takes its cell's share of the board: .46 of it, or .58 under Large (main.ts sets
    #app's data-letters). On a phone's 13x13 board (cells 26-34px) that share is small, so a letter is
    16px (19px under Large) where its cell has room, at most .6 of it (.72): about 2/3 of a bead. */
@@ -969,7 +1009,7 @@ body{position:fixed;inset:0;width:100%;height:100%;container:page/size}
    Each rule is scoped to the root's data-style for the board and to a .stylemini's own for a card on
    the Style page (stylepicker.ts): a pill takes the root's style unless its parent is a .stylemini, so
    the board's style never leaks onto a card. Check a scope change in a browser (settings.spec.ts). */
-.pill:is(.p1,.p2,.p3,.p4){box-sizing:border-box;--ink:color-mix(in srgb,var(--bead,var(--pill-1)) 68%,var(--text-strong))}
+.pill:is(.p1,.p2,.p3,.p4,.sel){box-sizing:border-box;--ink:color-mix(in srgb,var(--bead,var(--pill-1)) 68%,var(--text-strong))}
 :root[data-style="neon"] .cell.found,.stylemini[data-style="neon"] > b{color:var(--text-strong)}
 /* The per-letter shapes. Hexes, Diamonds and Stars are a full cell tall, so on a straight word they
    meet their neighbours edge to edge and tip to tip; Blocks leave a small gap. */
@@ -977,45 +1017,45 @@ body{position:fixed;inset:0;width:100%;height:100%;container:page/size}
 :is(:root,.stylemini)[data-style="hexes"]{--shape:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cpath d='M50 1 98 26v48L50 99 2 74V26z'/%3E%3C/svg%3E")}
 :is(:root,.stylemini)[data-style="diamonds"]{--shape:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cpath d='M50 0 100 50 50 100 0 50z'/%3E%3C/svg%3E")}
 :is(:root,.stylemini)[data-style="stars"]{--shape:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cpath d='M50 11 64.7 33.8 90.9 40.7 73.8 61.7 75.3 88.8 50 79 24.7 88.8 26.2 61.7 9.1 40.7 35.3 33.8z' stroke='black' stroke-width='12' stroke-linejoin='round'/%3E%3C/svg%3E")}
-:is(:root:is([data-style="blocks"],[data-style="hexes"],[data-style="diamonds"],[data-style="stars"]) :not(.stylemini),.stylemini:is([data-style="blocks"],[data-style="hexes"],[data-style="diamonds"],[data-style="stars"])) > .pill:is(.p1,.p2,.p3,.p4){--thick:1;background:var(--bead);
+:is(:root:is([data-style="blocks"],[data-style="hexes"],[data-style="diamonds"],[data-style="stars"]) :not(.stylemini),.stylemini:is([data-style="blocks"],[data-style="hexes"],[data-style="diamonds"],[data-style="stars"])) > .pill:is(.p1,.p2,.p3,.p4,.sel){--thick:1;background:var(--bead);
   -webkit-mask:var(--shape) calc(var(--h) / 2 - var(--step) / 2) 0/var(--step) 100% repeat-x;
   mask:var(--shape) calc(var(--h) / 2 - var(--step) / 2) 0/var(--step) 100% repeat-x}
-:is(:root[data-style="blocks"] :not(.stylemini),.stylemini[data-style="blocks"]) > .pill:is(.p1,.p2,.p3,.p4){--thick:.92}
+:is(:root[data-style="blocks"] :not(.stylemini),.stylemini[data-style="blocks"]) > .pill:is(.p1,.p2,.p3,.p4,.sel){--thick:.92}
 :root[data-style="blocks"] .w::before{border-radius:2px}
 :root[data-style="hexes"] .w::before{border-radius:0;width:11px;height:12px;top:calc(50% - 6px);clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%)}
 :root[data-style="diamonds"] .w::before{border-radius:0;width:12px;height:12px;top:calc(50% - 6px);clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%)}
 :root[data-style="stars"] .w::before{border-radius:0;width:13px;height:13px;top:calc(50% - 6.5px);
   clip-path:polygon(50% 5%,66% 33%,98% 40%,76% 63%,79% 95%,50% 82%,21% 95%,24% 63%,2% 40%,34% 33%)}
 /* Glass: a solid capsule, round-ended in every theme; its words' marks rings until found. */
-:is(:root[data-style="glass"] :not(.stylemini),.stylemini[data-style="glass"]) > .pill:is(.p1,.p2,.p3,.p4){border-radius:999px;background:var(--bead,var(--pill-1))}
+:is(:root[data-style="glass"] :not(.stylemini),.stylemini[data-style="glass"]) > .pill:is(.p1,.p2,.p3,.p4,.sel){border-radius:999px;background:var(--bead,var(--pill-1))}
 :root[data-style="glass"] .w::before{border-radius:999px;width:15px;height:9px;top:calc(50% - 4.5px)}
 :root:is([data-style="glass"],[data-style="neon"]) .w:not(.done,.glow)::before{background:none;box-shadow:inset 0 0 0 1.5px var(--edge)}
 /* Arrow: a bar cut as a chevron, notched in at the first letter and pointed past the last, so it
    reads in the direction the word runs. */
-:is(:root[data-style="arrow"] :not(.stylemini),.stylemini[data-style="arrow"]) > .pill:is(.p1,.p2,.p3,.p4){--thick:.8;border-radius:0;background:var(--bead);
+:is(:root[data-style="arrow"] :not(.stylemini),.stylemini[data-style="arrow"]) > .pill:is(.p1,.p2,.p3,.p4,.sel){--thick:.8;border-radius:0;background:var(--bead);
   width:calc(var(--len,0) * var(--cell) + var(--h) * 1.3);
   clip-path:polygon(0 0,calc(100% - var(--h) * .5) 0,100% 50%,calc(100% - var(--h) * .5) 100%,0 100%,calc(var(--h) * .22) 50%)}
 :root[data-style="arrow"] .w::before{border-radius:0;width:15px;height:10px;top:calc(50% - 5px);clip-path:polygon(0 0,62% 0,100% 50%,62% 100%,0 100%,22% 50%)}
 /* Ribbon: a square-cut band with a forked tail folded out behind each end, in a deeper shade. The
    tails reach a fifth of a cell past the word, short of the next letter. */
-:is(:root[data-style="ribbon"] :not(.stylemini),.stylemini[data-style="ribbon"]) > .pill:is(.p1,.p2,.p3,.p4){--thick:.7;border-radius:0;background:var(--bead)}
-:is(:root[data-style="ribbon"] :not(.stylemini),.stylemini[data-style="ribbon"]) > .pill:is(.p1,.p2,.p3,.p4)::before,:is(:root[data-style="ribbon"] :not(.stylemini),.stylemini[data-style="ribbon"]) > .pill:is(.p1,.p2,.p3,.p4)::after{content:'';position:absolute;top:14%;bottom:14%;
+:is(:root[data-style="ribbon"] :not(.stylemini),.stylemini[data-style="ribbon"]) > .pill:is(.p1,.p2,.p3,.p4,.sel){--thick:.7;border-radius:0;background:var(--bead)}
+:is(:root[data-style="ribbon"] :not(.stylemini),.stylemini[data-style="ribbon"]) > .pill:is(.p1,.p2,.p3,.p4,.sel)::before,:is(:root[data-style="ribbon"] :not(.stylemini),.stylemini[data-style="ribbon"]) > .pill:is(.p1,.p2,.p3,.p4,.sel)::after{content:'';position:absolute;top:14%;bottom:14%;
   width:calc(var(--h) * .36);background:var(--ink)}
-:is(:root[data-style="ribbon"] :not(.stylemini),.stylemini[data-style="ribbon"]) > .pill:is(.p1,.p2,.p3,.p4)::before{right:100%;clip-path:polygon(0 0,100% 0,100% 100%,0 100%,45% 50%)}
-:is(:root[data-style="ribbon"] :not(.stylemini),.stylemini[data-style="ribbon"]) > .pill:is(.p1,.p2,.p3,.p4)::after{left:100%;clip-path:polygon(0 0,100% 0,55% 50%,100% 100%,0 100%)}
+:is(:root[data-style="ribbon"] :not(.stylemini),.stylemini[data-style="ribbon"]) > .pill:is(.p1,.p2,.p3,.p4,.sel)::before{right:100%;clip-path:polygon(0 0,100% 0,100% 100%,0 100%,45% 50%)}
+:is(:root[data-style="ribbon"] :not(.stylemini),.stylemini[data-style="ribbon"]) > .pill:is(.p1,.p2,.p3,.p4,.sel)::after{left:100%;clip-path:polygon(0 0,100% 0,55% 50%,100% 100%,0 100%)}
 :root[data-style="ribbon"] .w::before{border-radius:0;width:13px;clip-path:polygon(0 0,100% 0,72% 50%,100% 100%,0 100%,28% 50%)}
 /* Wave: a band whose top and bottom edges undulate together, one swell per letter, each letter where
    the band is centred on it. The band is deep and the swell shallow enough that a wide letter's
    corners stay on it at the steepest point. The tile stretches to the letter pitch. */
 :is(:root,.stylemini)[data-style="wave"]{--shape:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none'%3E%3Cpath d='M0 13C17 -3 33 -3 50 13S83 29 100 13V87C83 103 67 103 50 87S17 71 0 87z'/%3E%3C/svg%3E")}
-:is(:root[data-style="wave"] :not(.stylemini),.stylemini[data-style="wave"]) > .pill:is(.p1,.p2,.p3,.p4){--thick:.96;border-radius:0;background:var(--bead);
+:is(:root[data-style="wave"] :not(.stylemini),.stylemini[data-style="wave"]) > .pill:is(.p1,.p2,.p3,.p4,.sel){--thick:.96;border-radius:0;background:var(--bead);
   -webkit-mask:var(--shape) calc(var(--h) / 2 - var(--step) / 2) 0/var(--step) 100% repeat-x;
   mask:var(--shape) calc(var(--h) / 2 - var(--step) / 2) 0/var(--step) 100% repeat-x}
 :root[data-style="wave"] .w::before{border-radius:0;width:16px;height:10px;top:calc(50% - 5px);
   -webkit-mask:var(--shape) 0 0/8px 100% repeat-x;mask:var(--shape) 0 0/8px 100% repeat-x}
 /* Cloud: a puffed outline of overlapping circles, a row of bumps along each side, the bottom row
    half a bump along from the top, on a full-height round end at each side. */
-:is(:root[data-style="cloud"] :not(.stylemini),.stylemini[data-style="cloud"]) > .pill:is(.p1,.p2,.p3,.p4){--thick:1;--puff:calc(var(--h) * .58);border-radius:0;background:var(--bead);
+:is(:root[data-style="cloud"] :not(.stylemini),.stylemini[data-style="cloud"]) > .pill:is(.p1,.p2,.p3,.p4,.sel){--thick:1;--puff:calc(var(--h) * .58);border-radius:0;background:var(--bead);
   --cloud:radial-gradient(circle calc(var(--h) * .34),var(--bead) calc(100% - 1px),transparent) calc(var(--h) * .2) 0/var(--puff) 68% repeat-x,
     radial-gradient(circle calc(var(--h) * .34),var(--bead) calc(100% - 1px),transparent) calc(var(--h) * .2 + var(--puff) / 2) 100%/var(--puff) 68% repeat-x,
     radial-gradient(circle closest-side,var(--bead) calc(100% - 1px),transparent) 0 50%/calc(var(--h) * .8) 80% no-repeat,
@@ -1032,11 +1072,11 @@ body{position:fixed;inset:0;width:100%;height:100%;container:page/size}
    itself is that much longer, so its edge mask reaches the streaks. The letters sit on the solid
    paint between the notches. */
 :is(:root,.stylemini)[data-style="brush"]{--shape:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 100' preserveAspectRatio='none'%3E%3Cpath fill-rule='evenodd' d='M0 8 22 3 40 10 58 4 70 16 76 6 104 2 128 12 150 5 164 14 172 3 200 8V92L178 97 160 88 140 98 118 90 96 99 84 86 78 95 52 90 30 98 12 89 0 92zM6 17 60 13 58 18zM90 15 150 19 92 21zM120 83 190 80 188 85zM20 82 70 84 22 86zM154 24 196 19 196 22z'/%3E%3C/svg%3E")}
-:is(:root[data-style="brush"] :not(.stylemini),.stylemini[data-style="brush"]) > .pill:is(.p1,.p2,.p3,.p4){--thick:.86;border-radius:0;background:none;
+:is(:root[data-style="brush"] :not(.stylemini),.stylemini[data-style="brush"]) > .pill:is(.p1,.p2,.p3,.p4,.sel){--thick:.86;border-radius:0;background:none;
   width:calc(var(--len,0) * var(--cell) + 2 * var(--tail,var(--h) * .92));left:calc(var(--pad) + (var(--x0,0) + .5) * var(--cell) - var(--tail,var(--h) * .92));
   transform-origin:var(--tail,calc(var(--h) * .92)) center;
   -webkit-mask:var(--shape) 0 0/calc(var(--h) * 4) 100% repeat-x;mask:var(--shape) 0 0/calc(var(--h) * 4) 100% repeat-x}
-:is(:root[data-style="brush"] :not(.stylemini),.stylemini[data-style="brush"]) > .pill:is(.p1,.p2,.p3,.p4)::before{content:'';position:absolute;inset:0;
+:is(:root[data-style="brush"] :not(.stylemini),.stylemini[data-style="brush"]) > .pill:is(.p1,.p2,.p3,.p4,.sel)::before{content:'';position:absolute;inset:0;
   background:linear-gradient(var(--bead),var(--bead)) center/calc(100% - var(--h) * .84) 100% no-repeat,
     repeating-linear-gradient(var(--bead) 0 calc(var(--h) * .11),transparent 0 calc(var(--h) * .16)),
     repeating-linear-gradient(transparent 0 calc(var(--h) * .05),var(--bead) 0 calc(var(--h) * .13),transparent 0 calc(var(--h) * .23));
@@ -1048,18 +1088,18 @@ body{position:fixed;inset:0;width:100%;height:100%;container:page/size}
 /* Neon: a lit tube round the word, always round as bent glass is: a thick pale core on a dark
    ground, a deep one on a light ground, each in a wide glow of the word's colour. The tube stays
    clear of the glyphs (tools/palettes/check.mjs checks it against the ground). */
-:is(:root[data-style="neon"] :not(.stylemini),.stylemini[data-style="neon"]) > .pill:is(.p1,.p2,.p3,.p4){--thick:.88;--tube:color-mix(in srgb,var(--bead) 62%,white);background:none;border-radius:999px;
+:is(:root[data-style="neon"] :not(.stylemini),.stylemini[data-style="neon"]) > .pill:is(.p1,.p2,.p3,.p4,.sel){--thick:.88;--tube:color-mix(in srgb,var(--bead) 62%,white);background:none;border-radius:999px;
   border:max(3px,calc(var(--cell) * .12)) solid var(--tube);
   box-shadow:0 0 calc(var(--cell) * .08) calc(var(--cell) * .02) var(--bead),0 0 calc(var(--cell) * .42) calc(var(--cell) * .04) color-mix(in srgb,var(--bead) 70%,transparent),
     inset 0 0 calc(var(--cell) * .1) var(--bead)}
-:root[data-appearance="light"] :is(:root[data-style="neon"] :not(.stylemini),.stylemini[data-style="neon"]) > .pill:is(.p1,.p2,.p3,.p4){--tube:color-mix(in oklch,var(--bead) 52%,black);
+:root[data-appearance="light"] :is(:root[data-style="neon"] :not(.stylemini),.stylemini[data-style="neon"]) > .pill:is(.p1,.p2,.p3,.p4,.sel){--tube:color-mix(in oklch,var(--bead) 52%,black);
   box-shadow:0 0 calc(var(--cell) * .32) calc(var(--cell) * .1) var(--bead),
     inset 0 0 calc(var(--cell) * .08) color-mix(in srgb,var(--bead) 80%,transparent)}
 :root[data-style="neon"] .w::before{border-radius:999px;width:15px;height:9px;top:calc(50% - 4.5px)}
 :root[data-style="neon"] .w:is(.done,.glow)::before{box-shadow:0 0 7px 1px var(--chip)}
 /* The solved mark keeps its fine strokes whatever thickness a style gives the board's. */
-:root[data-style] #solved .pill:is(.p1,.p2,.p3,.p4){--thick:.62}
-:root[data-style="neon"] #solved .pill:is(.p1,.p2,.p3,.p4){border-width:1.5px}
+:root[data-style] #solved .pill:is(.p1,.p2,.p3,.p4,.sel){--thick:.62}
+:root[data-style="neon"] #solved .pill:is(.p1,.p2,.p3,.p4,.sel){border-width:1.5px}
 #hint{margin:0;padding-top:8px;border-top:1px solid var(--border);font-size:13.5px;line-height:1.4;color:var(--hint)}
 #hint b{color:var(--text)}
 /* safe center plus a scroll, so a card taller than a landscape phone can still be reached. */

@@ -390,7 +390,22 @@ function list(): void {
   if (!state.puzzle) return;
   renderList(els, state.puzzle, state, justFound);
   revealBtn.disabled = state.foundOrder.length === state.puzzle.words.length;
+  fitWords();
 }
+
+/** The deal's widest word in em of the list's type, in the face, case and spacing the theme sets it in,
+ * for styles.css to size the type, and a landscape phone's rail, to it (--wide) rather than to the
+ * widest any word of its letter count could be (--ch, --ch0), which takes room from the board for
+ * nothing. Layout widths, so a found word's pop does not count; 1px and 2% over, for the type's own
+ * rounding at the size it then gets. Measured again when the theme or a face changes. */
+function fitWords(): void {
+  const size = parseFloat(getComputedStyle(els.list).fontSize);
+  let wide = 0;
+  for (const t of els.list.querySelectorAll<HTMLElement>('.t')) wide = Math.max(wide, (t.offsetWidth + 1) / size);
+  if (wide && size) els.app.style.setProperty('--wide', (wide * 1.02).toFixed(3));
+}
+new MutationObserver(fitWords).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+document.fonts.addEventListener('loadingdone', fitWords);
 
 let missTimer = 0;
 /** Briefly show the attempted selection as a red miss pill, then clear it. */

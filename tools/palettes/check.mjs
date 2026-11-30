@@ -14,7 +14,7 @@ function tokens(theme, mode) {
   return Object.fromEntries(body.split(';').map(d => d.split(/:(.*)/s)).filter(d => d.length > 1).map(([k, v]) => [k.trim(), v.trim()]));
 }
 const KEYS = { bg: '--bg', surface: '--surface', border: '--border', text: '--text', strong: '--text-strong', muted: '--muted',
-  label: '--label', hint: '--hint', accent: '--accent', accentText: '--accent-text', accentInk: '--accent-ink', sel: '--pill-sel',
+  label: '--label', hint: '--hint', accent: '--accent', accentText: '--accent-text', accentInk: '--accent-ink',
   foundText: '--found-text', edge: '--edge', wash: '--accent-wash' };
 const hex = h => { h = h.replace('#', ''); if (h.length === 3) h = [...h].map(c => c + c).join(''); return [0, 2, 4].map(i => parseInt(h.slice(i, i + 2), 16)); };
 const parse = c => c.startsWith('#') ? [...hex(c), 1] : c.match(/[\d.]+/g).map(Number);
@@ -43,7 +43,7 @@ for (const t of THEMES) for (const m of ['light', 'dark']) {
   const S = parse(p.surface), B = parse(p.bg);
   const checks = [['text/surface', parse(p.text), S, 4.5], ['text/bg', parse(p.text), B, 4.5], ['strong/bg', parse(p.strong), B, 4.5], ['muted/bg', parse(p.muted), B, 4.5], ['muted/surface', parse(p.muted), S, 4.5],
     ['label/bg', parse(p.label), B, 4.5], ['hint/bg', parse(p.hint), B, 4.5], ['hint/surface (the Settings card)', parse(p.hint), S, 4.5], ['accentText/bg', parse(p.accentText), B, 4.5], ['accentText/surface', parse(p.accentText), S, 4.5], ['accentInk/accent', parse(p.accentInk), parse(p.accent), 4.5],
-    ['accent/surface (control edge)', parse(p.accent), S, 3], ['strong/surface (counts and card labels)', parse(p.strong), S, 4.5], ['text on sel', parse(p.text), over(p.sel, p.surface), 4.5],
+    ['accent/surface (control edge)', parse(p.accent), S, 3], ['strong/surface (counts and card labels)', parse(p.strong), S, 4.5], ['strong on the drag (the accent 34% into the surface)', parse(p.strong), mix(parse(p.accent), .34, S), 4.5],
     // --edge outlines the selects, the Settings rows, the tiles and the fields, so it must stand out
     // from the card and the ground.
     ['edge/surface', parse(p.edge), S, 3], ['edge/bg', parse(p.edge), B, 3],

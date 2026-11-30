@@ -100,6 +100,10 @@ async function run(job, math) {
   await page.waitForTimeout(1200);   // the find's glow and confetti
   await page.evaluate(() => document.querySelectorAll('.w').forEach((e, i) => { if (i % 2) e.className = 'w done'; }));
   const sel = ROLES.join(',');
+  // A Marker find sits in its own colour on an opaque swipe, which tools/palettes/check.mjs covers, and
+  // the passes below cannot hide (a pseudo-element): every word is measured as plain ink on the glass,
+  // the most a word asks of it, as an Index word is found or not.
+  await page.addStyleTag({ content: '.t::before{content:none!important}.t{color:inherit!important}' });
   const tag = (css) => page.addStyleTag({ content: css });
   const ground = (c) => page.evaluate((c) => { document.documentElement.style.background = c; document.body.style.background = c; }, c);
   if (process.env.NOHALO) await tag('*{text-shadow:none!important}');

@@ -84,9 +84,12 @@ export function renderList(els: Els, puzzle: Puzzle, state: GameState, justFound
   sr.textContent = state.foundOrder.length + ' of ' + puzzle.words.length + ' found';
   els.count.replaceChildren(shown, sr);
   puzzle.words.forEach((w) => {
-    const s = document.createElement('span');
+    const s = document.createElement('span'), t = document.createElement('span');
     s.className = 'w';
-    s.textContent = cap(w);
+    // The text alone, which styles.css strikes through or swipes without the word's mark.
+    t.className = 't';
+    t.textContent = cap(w);
+    s.append(t);
     // A found word's mark takes its pill's colour on the board.
     if (state.found[w]) s.className = `w ${w === justFound ? 'glow' : 'done'} ${PILL_CLASS[state.foundOrder.indexOf(w) % 4]}`;
     els.list.appendChild(s);
