@@ -1,6 +1,5 @@
-// The built URL of each lazily loaded module (tools/vite/lazy-chunks.ts). main.ts imports the map
-// statically, so it is in the entry chunk; here the import is dynamic, so the modules naming it
-// still import under Node, where no bundler resolves it.
+// The built URL of each lazy module (tools/vite/lazy-chunks.ts). Imported dynamically here so modules
+// naming it still import under Node, where no bundler resolves it.
 import { retryingImport } from './importer.js';
 
 export type LazyGroup = 'backgrounds' | 'icons' | 'subjects';
@@ -14,8 +13,6 @@ export async function importLazy<T>(group: LazyGroup, name: string, query: strin
 
 /** A category's icon drawings file (icons/flat/<category>.ts). */
 export type IconFile = { ICONS: Readonly<Record<string,string>>; HEROES: Readonly<Record<string,string>>; };
-/** The one loader of drawings files, for the title card's badge and the icon backgrounds alike. Each
- * retry must name a `?retry=N` URL no caller has failed on yet (importer.ts), and two counters for
- * one file handed the second caller a URL the first had already poisoned offline: back online the
- * badge drew and the background never did. */
+/** The one loader of drawings files, for the badge and the icon backgrounds alike: one retry counter
+ * per file, so no caller is handed a `?retry=N` URL another already failed on. */
 export const importIcons: (file: string) => Promise<IconFile> = retryingImport((file, query) => importLazy<IconFile>('icons', file, query));

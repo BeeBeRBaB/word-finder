@@ -1,6 +1,5 @@
-// Word Finder — wiring. Owns the board's state, reads the URL and the page's events, and
-// joins the pure modules (rng, puzzle, layout, scoring, levels…) to the ones that draw a
-// part of the page (view, effects, picker, account, scorecard…).
+// Word Finder wiring: owns the board's state, reads the URL and page events, and joins the pure
+// modules (rng, puzzle, layout, scoring, levels…) to the ones that draw (view, effects, picker…).
 import { CATEGORIES, categoryOf } from './catalog.js';
 import { loadCategory, loadSubject, SubjectLoadError } from './subjects.js';
 import { makeRng, resolveSeed, resolveTarget } from './rng.js';
@@ -91,10 +90,8 @@ const state: State = {
 
 const store = makeStorage();
 const progress = makeProgress();
-// Installed status is a documented grant heuristic in both Chrome and WebKit, and a
-// home-screen web app is exempt from WebKit's 7-day cap on script-writable storage.
-// Optional chaining and a swallowed rejection: support is inconsistent and a storage
-// request must never reach the game.
+// Installed apps are granted persistence more readily, and WebKit's 7-day storage cap spares them.
+// Support varies, so the call is optional and its rejection swallowed.
 void navigator.storage?.persist?.().catch(() => {});
 let currentSeed: number;
 let subjectId: string;
@@ -112,9 +109,8 @@ let categoryName = '';
 // The word mid-glow in the list. Only ever set by a live find, never by a restore.
 let justFound: string|null = null;
 
-/** One phosphor pass across the grid as a puzzle appears. Restarting a CSS animation
- * needs the class gone, a forced reflow, then the class back — without the reflow the
- * browser coalesces remove+add into no change at all. */
+/** One phosphor pass across the grid. Restarting a CSS animation needs class off, a forced
+ * reflow, class on: without the reflow the browser coalesces the two into no change. */
 function sweep(): void {
   if (prefersReducedMotion()) return;
   els.gridbox.classList.remove('sweep');
@@ -122,19 +118,8 @@ function sweep(): void {
   els.gridbox.classList.add('sweep');
 }
 
-/** Every puzzle is built from its own fresh rng seeded by `seed`, so a `?seed=`
- * reproduces its grid. `shape` is an argument, not DEAL: a restored save may have been
- * dealt at a different size (a phone's 10x10, before 2026-11-30).
- * @param useBag false for a restored board and for a URL-pinned puzzle. Both
- *   must REPRODUCE a grid rather than consume coverage: a restored board was already
- *   dealt, so recording it again would advance the bag twice for one puzzle, and letting
- *   player state pick the words would mean one `?seed=` dealt different grids to
- *   different players. rng.ts keeps its pinned branches away from the rng for exactly
- *   that second reason.
- * @param dealt a saved board to put back instead of building one
- * @param level the level this board is; start timing it once its finds are back
- * @param bg the board's Random pick, when it has one already (a restored save)
- * @param style its Random style, likewise */
+/** Build a puzzle from a fresh rng seeded by `seed`, at `shape` (a restored save keeps its own size).
+ * `useBag` is false for restored and URL-pinned boards, which must reproduce a grid, not consume coverage. */
 function newPuzzle(seed: number, subject: import('./subjects.js').Subject, shape: Preset, useBag: boolean = true, dealt?: Puzzle, level: Deal|null = null, bg?: string, style?: string): void {
   const puzzle = dealt ?? buildPuzzle({
     name: subject.name, pool: subject.words, rng: makeRng(seed),
@@ -143,9 +128,7 @@ function newPuzzle(seed: number, subject: import('./subjects.js').Subject, shape
     mix: useBag ? mixFor(shape, cfg.get().difficulty) : shape.mix,
     undrawn: useBag ? progress.bagFor(subject.id, subject.words) : undefined,
   });
-  // At deal time, not at the win: the bag records what you were SHOWN. Solving is a
-  // separate fact, counted by addSolve, so an abandoned puzzle still advances coverage —
-  // you saw those words either way.
+  // The bag records what was shown, so an abandoned puzzle still advances coverage.
   if (useBag) progress.noteDraw(subject.id, subject.words, puzzle.words);
   // Random picks again for a new deal, never the last pick; the same board dealt again keeps its own.
   const same = boardBg && seed === currentSeed && subject.id === subjectId;
@@ -183,9 +166,8 @@ function showBoard(b: Snapshot): void {
   persist();
 }
 
-/** The board as dealt, with the seed, the subject, the board's shape and each found
- * word's selection. The cells, not just the seed: a deal the coverage bag steered does
- * not regenerate from its seed, because the deal itself moved the bag on. */
+/** Save the board as dealt. The cells, not just the seed: a bag-steered deal does not
+ * regenerate from its seed. */
 function persist(): void {
   if (!state.puzzle) return;   // nothing to save before the first deal
   store.save({
@@ -204,11 +186,8 @@ function persist(): void {
   });
 }
 
-/** The name's widths in em of its own font, the whole of it and its longest word, for styles.css to
- * set it no larger than its column holds (--name-em on one line, --word-em where it may wrap): a
- * single word cannot wrap, and a two-line clamp cuts it mid-letter. Laid out on one line in a hidden
- * copy of its font (a canvas's widths differ by a percent in Chromium, and the name's own text, once
- * clamped, has its ellipsis's fragments too), and measured again once the display font has loaded. */
+/** The name's width in em, whole and longest word (--name-em, --word-em), so styles.css sizes it to fit.
+ * Measured in a hidden span (canvas widths differ in Chromium), again once the display font loads. */
 const nameRuler = document.createElement('span');
 nameRuler.setAttribute('aria-hidden', 'true');
 nameRuler.style.cssText = 'position:absolute;left:0;top:0;visibility:hidden;white-space:pre;pointer-events:none';
@@ -240,17 +219,8 @@ function fitName(): void {
   void document.fonts.load(font, name).then(fitName, () => {});
 }
 
-/** The title card's badge: the subject's hero icon, from its category's drawings file (a lazy chunk,
- * as the subject backgrounds load it). It never holds up the deal. The owner saw it arrive after the
- * card on an iPhone (2026-11-29), so: the icons of the last subjects shown are remembered and painted
- * with the card (the board the app opens on is the last one shown); a deal starts the drawings file
- * loading beside its word pool (`fetchCategory`), not after it; and the badge keeps its disc while
- * the file loads, so the name never shifts when the icon lands. The file still loads under a
- * remembered icon, which it replaces if a build redrew it. The badge goes only while the file
- * cannot load (offline), to try again on the next deal or once online, and with nothing remembered
- * it is not shown at all while offline or after the file's last try failed. Remembered markup is
- * painted only if it is an icon's (storage.ts's isIconMarkup), since any site on the origin can
- * write it. */
+/** The title card's badge: the subject's hero icon, from its category's lazy drawings file. Recent icons
+ * are remembered and painted with the card; remembered markup must pass isIconMarkup (the origin is shared). */
 const badge = must('badge');
 const badgeMemory = makeBadgeMemory();
 let badgeFor = '';
@@ -296,9 +266,8 @@ function showCategory(): void {
   levelTag.hidden = !levelBoard;
 }
 
-/** Time the level on screen. Finds the account already has for it go back on the board, and
- * finds the board has that the account lacks are recorded. A level the account has moved past
- * leaves an ordinary board. */
+/** Time the level on screen, syncing finds both ways with the account. A level the account
+ * has moved past leaves an ordinary board. */
 function startLevel(deal: Deal): void {
   const puzzle = state.puzzle;
   if (!puzzle) return;
@@ -311,10 +280,8 @@ function startLevel(deal: Deal): void {
   play.carry(state.foundOrder.map(w => ({ word: w, revealed: !!state.found[w].revealed })));
   if (state.foundOrder.length === puzzle.words.length) completeLevel(deal, won);
 }
-/** Every word of the level on the board is found, the last not by a find here while it was the
- * level: the account's finds completed it, or (`won`) it was won here while it was an ordinary
- * board, as when signed out, and its win card has been. Banked either way; only the first is a
- * solve to count and a score card to show. */
+/** Bank a level completed other than by a find here (account finds, or `won` as an ordinary
+ * board). Only a find-driven completion counts a solve and shows a score card. */
 function completeLevel(deal: Deal, won: boolean): void {
   const finished = play.finish();
   // A sync can complete it with Levels open, whose saving line then waits on this save.
@@ -324,10 +291,8 @@ function completeLevel(deal: Deal, won: boolean): void {
   if (finished) showLevelCard(finished, deal.level, paneOpen());
 }
 
-/** Put recorded finds (a level's, or a save's) on the board where the board places them,
- * reveals as reveals, skipping words already there, then redraw and save. Never raises the
- * win card: a board that comes back complete is shown as it was left.
- * @returns whether any were added */
+/** Put recorded finds back on the board, skipping words already there, then redraw and save.
+ * Never raises the win card. @returns whether any were added */
 function addFinds(events: { word: string; revealed?: boolean; }[]): boolean {
   const puzzle = state.puzzle;
   if (!puzzle) return false;
@@ -368,9 +333,8 @@ function render(): void {
 const SETTLE_QUIET = 500, SETTLE_CAP = 1500;
 
 let resizeFrame = 0;
-/** An open pane follows the header's buttons, which a resize moves; the board needs nothing.
- * Once a frame, cancel-and-reschedule rather than a pending flag, which would latch shut for
- * good if a frame scheduled in a hidden tab were dropped. */
+/** An open pane follows the header's buttons. Cancel-and-reschedule each frame: a pending flag
+ * would latch shut if a frame scheduled in a hidden tab were dropped. */
 function onResize(): void {
   cancelAnimationFrame(resizeFrame);
   resizeFrame = requestAnimationFrame(() => {
@@ -393,11 +357,8 @@ function list(): void {
   fitWords();
 }
 
-/** The deal's widest word in em of the list's type, in the face, case and spacing the theme sets it in,
- * for styles.css to size the type, and a landscape phone's rail, to it (--wide) rather than to the
- * widest any word of its letter count could be (--ch, --ch0), which takes room from the board for
- * nothing. Layout widths, so a found word's pop does not count; 1px and 2% over, for the type's own
- * rounding at the size it then gets. Measured again when the theme or a face changes. */
+/** The deal's widest word in em of the list's type (--wide), so styles.css sizes the type and a landscape
+ * rail to it. Layout widths, plus 1px and 2% for rounding; re-measured when the theme or a face changes. */
 function fitWords(): void {
   const size = parseFloat(getComputedStyle(els.list).fontSize);
   let wide = 0;
@@ -480,9 +441,8 @@ function claim(hit: string, s: Selection, revealed: boolean = false): void {
     // Unless signed out since the find: the score card went with the account.
     if (finished && level && levelBoard === level) { showLevelCard(finished, level.level, covered); return; }
     els.winmsg.textContent = 'You found every ' + cap(puzzle.name) + ' word.';
-    // Written here rather than in the markup so the live region is empty until there is
-    // something to announce. The count is the only number shown anywhere — no
-    // fractions, which are what turn a record into a target.
+    // Written here so the live region stays empty until there is something to announce.
+    // The count is the only number shown: no fractions, which turn a record into a target.
     const n = progress.get().puzzles;
     const counting = !covered && startAutoNext();
     els.winstats.textContent = `${n} ${n === 1 ? 'puzzle' : 'puzzles'} solved`;
@@ -536,27 +496,22 @@ els.gridbox.addEventListener('pointercancel', (e) => {
   state.drag = null; state.sel = null; pills();
 });
 
-/** Say why a deal failed, in the one place a subject name would otherwise sit. Shared by
- * every caller that can hit a rejected load, so a failure reads identically wherever it
- * happens. */
+/** Say why a deal failed, where the subject name would sit, the same for every caller. */
 function reportLoadFailure(err: unknown): void {
   const offline = err instanceof SubjectLoadError && err.reason === 'unavailable';
-  // Recorded here as well as in fetchCategory: restore() and every loadSubject call reach
-  // the loader without it, and a failure there used to be shown and then forgotten.
-  // Only 'unavailable' — 'unknown' means an id nothing offers anyway.
+  // Also recorded here: restore() and loadSubject reach the loader without fetchCategory.
+  // Only 'unavailable'; 'unknown' is an id nothing offers.
   if (offline) unavailableCategories.add(categoryOf(err.id));
   els.subject.textContent = offline ? 'Offline' : 'Unavailable';
   els.category.textContent = '';
 }
 
-// Category ids whose module has failed to load this session. One shared record, read by
-// newGame's random draw and by the picker's `isUnavailable`, so the win card — which
-// bypasses the dialog entirely — still never repeats a draw already proven to fail.
+// Categories whose module failed to load this session, shared by newGame's random draw and
+// the picker's `isUnavailable` so the win card never repeats a failing draw.
 const unavailableCategories: Set<string> = new Set();
 
-/** loadCategory, recorded: a failure marks the category unavailable, and a success clears
- * that (cache warmed, network back; the loader retries on a fresh URL so this can happen)
- * and notes its size. Every deal goes through here: boot's, newGame's and a level's. */
+/** loadCategory, recorded: a failure marks the category unavailable, a success clears that and
+ * notes its size. Every deal goes through here. */
 async function fetchCategory(id: string): Promise<import('./subjects.js').CategoryData> {
   // The badge's drawings file, loading beside the word pool rather than after the deal. showBadge
   // reports its failure; this one need not.
@@ -564,10 +519,8 @@ async function fetchCategory(id: string): Promise<import('./subjects.js').Catego
   try {
     const cat = await loadCategory(id);
     unavailableCategories.delete(id);
-    // A category's size is only knowable once its module is imported, and importing all 25
-    // to label a dropdown would defeat loading word pools only when played (they are lazy
-    // chunks, cached on first use). Learning it on load is enough, and it persists: a category can only be
-    // completed by playing it, and playing it loads it.
+    // A category's size is known only once its module loads; it persists, and a category can
+    // only be completed by playing (so loading) it.
     progress.noteSize(cat.id, cat.subjectIds.length);
     return cat;
   } catch (err) {
@@ -576,13 +529,8 @@ async function fetchCategory(id: string): Promise<import('./subjects.js').Catego
   }
 }
 
-/** A fresh subject is a player-facing surprise, so it stays on Math.random() rather than
- * the seeded sequence: `?seed=` pins the puzzle you land on, not every one after. It also
- * gets a fresh seed, or newPuzzle would reproduce the same choices verbatim.
- * @param categoryId restrict the pick to one category
- * @param stillWanted checked after the loads, before dealing: a win-card
- *   deal the player has since moved on from must not replace their board, or record a draw
- * @returns whether it dealt */
+/** Deal a fresh subject (Math.random, not the seeded sequence) with a fresh seed, optionally within one
+ * category. `stillWanted` is checked before dealing, so a stale win-card deal is dropped. @returns whether it dealt */
 async function newGame(categoryId?: string|null, stillWanted: () => boolean = () => true): Promise<boolean> {
   // The exclusion narrows the RANDOM draw only; an explicit categoryId is attempted
   // regardless. Falls back to the full catalog if everything is somehow marked bad.
@@ -590,9 +538,7 @@ async function newGame(categoryId?: string|null, stillWanted: () => boolean = ()
   const drawPool = candidates.length ? candidates : CATEGORIES;
   const id = categoryId ?? drawPool[Math.floor(Math.random() * drawPool.length)].id;
   const cat = await fetchCategory(id);
-  // Least-seen first, still avoiding the subject already on screen. This generalises the
-  // filter that used to live here: chooseSubject drops `current` last and only when
-  // something else remains, so it can never empty the pool and dead-end.
+  // Least-seen first; chooseSubject drops `current` only when something else remains.
   const seen = new Map(cat.subjectIds.map(s => [s, progress.coverage(s)]));
   const pick = chooseSubject(cat.subjectIds, seen, subjectId ?? null,
     progress.get().favourLeastSeen, Math.random);
@@ -601,10 +547,8 @@ async function newGame(categoryId?: string|null, stillWanted: () => boolean = ()
   newPuzzle(Date.now() >>> 0, subject, DEAL);
   return true;
 }
-/** Deal the account's level: the one in progress, else the next. No coverage bag, so every
- * device deals one level the same board at one size. Rejects as newGame does.
- * @returns whether it dealt; null when there is no level to deal, as when
- *   the session lapsed before or during the deal */
+/** Deal the account's level (in progress, else next), without the bag, so every device deals it alike.
+ * @returns whether it dealt; null when there is no level (as when the session lapsed) */
 async function dealLevel(stillWanted: () => boolean = () => true): Promise<boolean|null> {
   const deal = await play.deal(CATEGORIES.map(c => c.id), fetchCategory, cfg.get().difficulty);
   if (!deal) return null;
@@ -653,10 +597,8 @@ const picker = makePicker({
 });
 // Where Settings is a full-screen page rather than a card. Must match styles.css.
 const SETTINGS_PAGE = '(max-width:599px), (max-height:420px)';
-/** On a wide screen a pane opens beside the dock's column, which in landscape is the rail rather
- * than the window's edge: Settings drops from under the title card, New game from the dock, rising
- * above it where the dock is low on the screen. Phones keep the CSS sheets, and a short landscape
- * screen keeps its CSS top offset. */
+/** On a wide screen, open a pane beside the dock's column (the rail in landscape). Phones keep the
+ * CSS sheets, and a short landscape screen keeps its CSS top offset. */
 function anchorPane(pane: HTMLElement): void {
   pane.style.paddingRight = pane.style.paddingTop = pane.style.paddingBottom = '';
   delete pane.dataset.rise;
@@ -764,9 +706,8 @@ function advance(level: boolean = false): void {
     showToast(LOAD_FAILED, false);
   }).finally(() => { if (dealingGen === gen) dealingGen = -1; });
 }
-/** Start counting down, unless the player turned it off or is looking elsewhere.
- * Timed from a deadline rather than by counting ticks, so a throttled timer cannot drift.
- * @returns whether it started */
+/** Start the auto-next countdown unless off or the page is hidden. Timed from a deadline, so a
+ * throttled timer cannot drift. @returns whether it started */
 function startAutoNext(): boolean {
   cancelAutoNext();
   if (!cfg.get().autoNext || document.hidden || paneOpen()) return false;
@@ -812,14 +753,11 @@ const UNDO_MS = 6000;
 /** bg and style: the board's Random picks. */
 export type Snapshot = {puzzle:Puzzle, found:State['found'], foundOrder:string[], seed:number,
   subjectId:string, size:number, minCell:number, category:string, level:Deal|null, bg:string, style:string};
-/**
- * A board exactly as it stood, held in memory.
- */
+/** A board exactly as it stood, held in memory. */
 let undoSnap: Snapshot|null = null;
 let toastTimer: ReturnType<typeof setTimeout>|null = null;
-// Its own generation and guard, apart from the win card's: closing a pane or pressing
-// Escape must not cancel a deal the player asked for with this button. quickDealingGen is the
-// one in flight, so a bump of quickGen drops that deal and frees the button at once.
+// Its own generation, apart from the win card's: closing a pane must not cancel this deal.
+// Bumping quickGen drops quickDealingGen's deal and frees the button.
 let quickGen = 0;
 let quickDealingGen = -1;
 
@@ -913,9 +851,8 @@ els.win.addEventListener('click', (e) => { if (e.target === els.win) hideWin(); 
 let updated = false;
 /** Nothing is up that a reload would drop: a pane, the win card, or a toast and its Undo. */
 const reloadable = (): boolean => !paneOpen() && !winShown() && !state.winTimer && toast.hidden;
-// Cancel rather than pause: a player coming back to the tab should find the board they
-// left, not one dealt behind their back. Play is still there. A level's clock stops while
-// the page is hidden, and saving it then lets another device carry on.
+// Cancel rather than pause, so a returning player finds the board they left. A level's clock
+// stops while hidden, and is saved so another device can carry on.
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) {
     cancelAutoNext();
@@ -935,9 +872,8 @@ function catchUp(): void {
   else if (levelBoard) afterSync();
 }
 
-// appearance.ts owns the preference and resolves it onto <html>; this callback is the
-// page-shaped half. The status-bar colour is read back off the resolved look rather than
-// duplicated here, so a colour edit has exactly one home.
+// appearance.ts resolves the preference onto <html>; this is the page-side half. The status-bar
+// colour is read off the resolved look, so it has one home.
 const themeColorMeta = document.querySelector('meta[name="theme-color"]');
 const settings = must('settings');
 // Safari there never offers to install, so Settings says how until it is installed.
@@ -973,10 +909,8 @@ let motionScene = { subject: '', id: '' };
 function showBackdrop(): void {
   const id = shownBg(), pref = appearance.get();
   syncBg();
-  // The glass this background needs in this flavour, which over most is far less than the look's.
-  // The old one stops at once and the new one draws once loaded, so the two never meet under it.
-  // Subject motion runs another background, whose glass it takes once that has started; until
-  // then, '' leaves the look's own, which holds over every background.
+  // The glass this background needs in this flavour. Subject motion takes its background's glass once
+  // that has started; until then '' leaves the look's own, which holds over every background.
   const glass = (bg: string) => { for (const [k, v] of glassVars(bg, pref)) document.documentElement.style.setProperty(k, v); };
   glass(id !== 'motion' ? id : motionScene.subject === subjectId ? motionScene.id : '');
   if (!subjectId) return;   // nothing dealt yet; the deal calls again
@@ -992,9 +926,8 @@ function showBackdrop(): void {
   });
 }
 globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').addEventListener?.('change', showBackdrop);
-// The Theme page: the Dark mode switch, and a swatch per theme, its light half and its dark half
-// each a miniature of the game in that look. The stylesheet never changes under a running page,
-// so a look's tokens are read once: the row's on first need, the rest on the page's first open.
+// The Theme page: the Dark mode switch and a light/dark swatch per theme. The stylesheet never
+// changes under a running page, so each look's tokens are read once.
 const lookTiles = must('theme-tiles'), lookNow = must('settings-theme-now');
 const darkBoxes = [...settings.querySelectorAll('input.darkswitch')] as HTMLInputElement[];
 lookTiles.innerHTML = lookTilesMarkup();
@@ -1155,9 +1088,8 @@ function signedOut(): void {
   if (wincard.dataset.level) hideWin();
   accountChanged();
 }
-/** After the account's progress changed under the board: link the board to the level it is,
- * pick up finds another device made on it, or let it go once the account is past it.
- * Not while the win card shows, or waits to: that board is done. */
+/** Reconcile the board with the account's progress: link it to its level, pick up other devices'
+ * finds, or let it go. Not while the win card shows or waits to. */
 function reconcileLevel(): void {
   const puzzle = state.puzzle;
   if (!puzzle || winShown() || state.winTimer) return;
@@ -1221,9 +1153,8 @@ function closeSettings(): void {
 els.appearance.addEventListener('click', () => {
   if (settingsPane.isOpen()) closeSettings(); else openSettings();
 });
-/** Show the stored settings in the pane's controls. Every control under [data-setting] is a
- * settings.ts field: a checkbox (data-on/data-off map it to a two-value choice), a select, or
- * a .seg group of buttons. */
+/** Show stored settings in the pane. Each [data-setting] control is a settings.ts field: a checkbox
+ * (data-on/data-off name its two values), a select, or a .seg button group. */
 function syncSettings(): void {
   const now = (cfg.get() as Record<string, unknown>);
   for (const el of settings.querySelectorAll('[data-setting]')) {
@@ -1307,10 +1238,8 @@ document.addEventListener('keydown', (e) => {
 window.addEventListener('load', () => { onResize(); syncThemeColor(); showBackdrop(); });
 window.addEventListener('resize', onResize);
 
-/** Explicit `?seed=` / `?subject=` / `?category=` always wins, even over a saved game —
- * that is the point of pinning a puzzle by URL. Otherwise prefer the save, and only deal
- * fresh when there is nothing to restore. A board the player deals from New game while this
- * loads (a slow launch, or one tried again once back online) is theirs, and stays. */
+/** A `?seed=`/`?subject=`/`?category=` URL wins over a save; otherwise restore, else deal fresh.
+ * A board dealt from New game while this loads stays. */
 async function boot(): Promise<void> {
   const stillWanted = () => !state.puzzle;
   const params = new URLSearchParams(location.search);
@@ -1318,20 +1247,15 @@ async function boot(): Promise<void> {
   try {
     if (params.has('seed') || params.has('subject') || params.has('category')) {
       const seed = resolveSeed(location.search);
-      // One rng for the whole resolution, so a given ?seed= always lands on the same
-      // subject: resolveTarget draws from it only when the URL did not pin a category,
-      // and the subject draw below continues the same stream.
+      // One rng for the whole resolution, so a given ?seed= always lands on the same subject.
       const rng = makeRng(seed);
       const target = resolveTarget(location.search, CATEGORIES, rng);
       const cat = await fetchCategory(target.category);
       const id = target.subject && cat.subjectIds.includes(target.subject)
         ? target.subject
         : cat.subjectIds[rng.int(cat.subjectIds.length)];
-      // Only an explicit ?seed= bypasses the bag. That is the case that must reproduce a
-      // grid identically for every player, so it cannot let coverage pick the words.
-      // ?subject= or ?category= on their own are seeded by the clock and are therefore
-      // ordinary play of that subject — bypassing them too would mean anyone who
-      // bookmarks a subject link never accrues coverage at all.
+      // Only ?seed= bypasses the bag, since it must reproduce a grid for every player;
+      // ?subject= or ?category= alone is ordinary play and accrues coverage.
       const subject = await loadSubject(id);
       if (stillWanted()) newPuzzle(seed, subject, DEAL, !params.has('seed'));
       return;
@@ -1340,9 +1264,8 @@ async function boot(): Promise<void> {
     try {
       if (saved) { await restore(saved, stillWanted); return; }
     } catch (err) {
-      // A save that cannot be put back (a subject the catalog no longer has, a board that
-      // cannot be rebuilt) fails the same way on every launch, so it gives way to a new deal.
-      // Offline is not that: the save waits for the network.
+      // A save that cannot be put back fails on every launch, so it gives way to a new deal;
+      // offline, it waits for the network.
       if (err instanceof SubjectLoadError && err.reason === 'unavailable') throw err;
     }
     await newGame(null, stillWanted);
@@ -1382,11 +1305,8 @@ function reveal(): void {
   window.addEventListener('resize', onSize);
 }
 
-/** Put back the exact board a save holds, then replay the found words on top. A save
- * written before boards were stored is regenerated from its seed instead, which is exact
- * only for a deal the bag did not steer. The saved shape wins over DEAL — a phone's 10x10
- * board saved before every device dealt 13x13 plays out at 10x10, and the next deal is 13x13. A word the restored puzzle doesn't
- * contain, or one already replayed, is skipped rather than crashing. */
+/** Put back a save's exact board at its saved shape (an old save without cells regenerates from its seed),
+ * then replay its finds, skipping any it lacks or already has. */
 async function restore(saved: import('./storage.js').SaveData, stillWanted: () => boolean): Promise<void> {
   const shape = shapeOf(saved.size);
   const subject = await loadSubject(saved.subjectId);
@@ -1398,9 +1318,7 @@ async function restore(saved: import('./storage.js').SaveData, stillWanted: () =
   const dealt = cells && placements
     ? { name: subject.name, cells: [...cells], words: placements.map(p => p.word), placements }
     : level ? levelPuzzle(level, subject, shape) : undefined;
-  // useBag=false: this board was already dealt and its draw already recorded. Recording
-  // it again would advance the bag twice for one puzzle, silently, on every reload.
-  // Its Random pick as saved; a save from before it was kept picks again by its seed.
+  // useBag=false: this draw is already recorded. A save without a Random pick picks again by its seed.
   const bg = saved.bg && RANDOM_POOL.includes(saved.bg) ? saved.bg : undefined;
   const style = savedStyle(saved.style);
   newPuzzle(saved.seed, subject, {
@@ -1414,9 +1332,7 @@ syncLevelKey();
 // The account's progress, once the cloud has answered; and again whenever the device is back online.
 void booted.then(afterSync);
 window.addEventListener('online', () => {
-  // What failed to load may load now, so New game and the random draw offer it again, a
-  // background that could not load draws, and a launch that could not put its board back
-  // (offline) tries again rather than wait for a tap.
+  // What failed may load now: offer it again, and retry a launch that could not restore offline.
   unavailableCategories.clear();
   picker.refresh(true);
   showBackdrop();   // a running one is left as it is
@@ -1441,10 +1357,8 @@ if (import.meta.env.PROD && 'serviceWorker' in navigator) {
     checked = Date.now();
     void navigator.serviceWorker.getRegistration().then((r) => r?.update()).catch(() => {});
   });
-  // A first visit loads its word pool and background before the worker controls the page, so
-  // neither passed through the worker's caches: the next launch offline said "Offline", or came
-  // back without its background. Each such load, including one still arriving when the worker
-  // takes over, is fetched again through the worker once it controls the page.
+  // Lazy loads made before the worker controlled the page skipped its caches, so they are fetched
+  // again through the worker once it does.
   const here = import.meta.url, lazy = new URL('./lazy/', here).href;
   // Once each: the re-fetch is a resource load too, and an engine that reports it with no
   // workerStart would otherwise send it round again for as long as the page is open.

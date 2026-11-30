@@ -1,21 +1,11 @@
-// Word coverage. Pure aside from the store it's handed, like storage.ts — but with the
-// OPPOSITE validation rule. A board save is all-or-nothing because half a grid is worse
-// than a fresh one; this record is merged field by field, because one bad counter must
-// never cost a player 600 shuffle bags.
-//
-// The unit of progress is word coverage, not "solved". A subject's pool holds 40-105 words
-// and a puzzle draws 12, so one win covers 27% of an average subject — calling that solved
-// would claim 105 words on the evidence of 12. Each subject instead carries a bag of the
-// words not yet drawn this cycle; drawing the last one refills it and counts a cycle. That
-// is also why there is no "max word usage" threshold to tune: no word can be drawn twice
-// until every word has been drawn once.
+// Word coverage: each subject keeps a bag of words not yet drawn this cycle, so no word repeats
+// until all have been drawn. Merged field by field, so one bad counter never costs every bag.
 import { safeStore, isRecord } from './storage.js';
 
 export const KEY = 'wordfinder-progress-v1';
 
-/** n: the pool length this bag was built for — the drift guard.
- * c: completed cycles through the whole pool.
- * d: base64 bitmask of words drawn this cycle, indexed by position in the pool. */
+/** n: pool length the bag was built for (drift guard); c: completed cycles;
+ * d: base64 bitmask of words drawn this cycle, by pool position. */
 export type Bag = {n:number, c:number, d:string};
 export type Progress = {v:number, puzzles:number, favourLeastSeen:boolean,
            bags:Record<string,Bag>, sizes:Record<string,number>};
@@ -65,9 +55,8 @@ function popcount(b: Uint8Array, bits: number): number {
   return n;
 }
 
-/** Merge whatever survived the read onto the defaults. Never returns null: there is no
- * "reject the record" outcome, only fields that could not be trusted. A bag whose `n`,
- * `c` or `d` is unusable is dropped on its own, so the other 599 survive it. */
+/** Merge what survived the read onto the defaults; never null. An unusable bag is dropped on its
+ * own, so the others survive it. */
 export function parseProgress(raw: string|null): Progress {
   const out = empty();
   if (!raw) return out;
@@ -92,13 +81,8 @@ export function parseProgress(raw: string|null): Progress {
   return out;
 }
 
-/** The next subject to deal. With `favourLeastSeen`, draws among those tied for the LOWEST
- * coverage; otherwise draws from the whole list. `current` is dropped last, and only if
- * something else remains — so a fully-covered category still avoids dealing the same
- * subject twice running.
- *
- * There is deliberately no exhaustion case. A minimum always exists, so unlike a binary
- * "skip what you have already solved" filter this can never empty the pool and dead-end. */
+/** The next subject: among the least-covered with `favourLeastSeen`, else any. `current` is dropped
+ * only if something else remains, so this never empties the pool. */
 export function chooseSubject(subjectIds: string[], seen: Map<string,number>, current: string|null, favourLeastSeen: boolean, rand: () => number): string {
   let pool = subjectIds;
   if (favourLeastSeen) {
@@ -117,10 +101,8 @@ export function makeProgress(store?: ProgressStore|null) {
 
   const flush = (): void => kv.set(KEY, JSON.stringify(data));
 
-  /** The bag for a subject, discarding it when the pool length has changed since it was
-   * written. That guard catches an inserted or deleted word; a same-length substitution
-   * is accepted as one cycle of slightly-off distribution, which self-corrects at the
-   * next refill and is not worth a per-subject digest. */
+  /** A subject's bag, discarded when the pool length changed. A same-length substitution is accepted;
+   * it self-corrects at the next refill. */
   function bagOf(id: string, n: number): Bag {
     const b = data.bags[id];
     if (!b || b.n !== n) data.bags[id] = { n, c: 0, d: '' };
@@ -168,14 +150,8 @@ export function makeProgress(store?: ProgressStore|null) {
 
     setFavourLeastSeen(on: boolean): void { data.favourLeastSeen = !!on; flush(); },
 
-    /** Every subject in the category through at least one full cycle.
-     *
-     * Counted from the record itself — bags whose id carries this category's prefix —
-     * rather than from a list of subject ids the caller happens to hold. That matters:
-     * subject ids only exist once a category module has been imported, so asking for them
-     * would have limited the mark to whichever single category was loaded this session,
-     * while `sizes` and `bags` both persist. False when the size is unknown; never guess
-     * a completion the record cannot support. */
+    /** Every subject in the category through at least one cycle, counted from the persisted bags and
+     * sizes (subject ids exist only once a category loads). False when the size is unknown. */
     isComplete(catId: string): boolean {
       const n = data.sizes[catId];
       if (!n) return false;

@@ -1,9 +1,5 @@
-// The Theme page: one wide swatch per theme, split down the middle into its light half and its dark
-// half, each a miniature of the game in that look (its ground, a board with letters and two found
-// words, its edges, corners, shadow and texture, and a strip of the word band). Tapping a half picks
-// that theme in that flavour. The tokens are read off the live stylesheet and set on each half under
-// their own names, so the miniature is drawn by the same tokens as the game and a theme edit needs
-// no change here.
+// The Theme page: per theme, a swatch split into light and dark halves, each a miniature of the game in
+// that look; tapping a half picks it. Drawn by the live stylesheet's own tokens, so theme edits need nothing here.
 import { THEMES, PREFS, themeName, prefName } from './appearance.js';
 
 /** The tokens a miniature is drawn with, set on its half under their own names. */
@@ -43,12 +39,8 @@ export function summaryMarkup(theme: string, light: string, dark: string): strin
 /** @returns the miniature's properties for the look `cs` is in */
 export const varsOf = (cs: CSSStyleDeclaration): string => KEYS.map(k => `--${k}:${cs.getPropertyValue(`--${k}`).trim()}`).join(';');
 
-/**
- * Every look's miniature properties, by trying each on `root` in turn. All in one task, so no
- * frame shows a borrowed look, and `root` is left as it was.
- * @param style getComputedStyle, or a fake
- * @returns look id (theme/flavour) to properties
- */
+/** Every look's miniature properties (look id to properties), read by trying each on `root` within one
+ * task so no frame shows a borrowed look; `root` is restored. `style` is getComputedStyle or a fake. */
 export function readLooks(root: { dataset: DOMStringMap; }, style: (el: any) => CSSStyleDeclaration, themes: readonly string[] = THEMES, prefs: readonly string[] = PREFS): Map<string,string> {
   const was = { theme: root.dataset.theme, appearance: root.dataset.appearance };
   const out = new Map<string,string>();

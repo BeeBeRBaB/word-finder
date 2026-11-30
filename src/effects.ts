@@ -2,12 +2,8 @@
 
 import type { Selection } from './puzzle.js';
 
-/**
- * Confetti from the middle of a found selection. Math.random on purpose — a reproducible
- * puzzle means a reproducible grid, not identical confetti. The caller decides whether
- * motion is wanted at all.
- * @param cell the board's cell size at this moment, in px
- * @param colors the look's six confetti colours */
+/** Confetti from the middle of a found selection; Math.random, since only the grid need reproduce.
+ * @param cell the board's current cell size in px @param colors the look's six confetti colours */
 export function burst(fxEl: HTMLElement, s: Selection, count: number, cell: number, pad: number, colors: string[]): void {
   const cx = pad + ((s.x0 + s.x1) / 2 + 0.5) * cell, cy = pad + ((s.y0 + s.y1) / 2 + 0.5) * cell;
   for (let i = 0; i < count; i++) {
@@ -24,9 +20,7 @@ export function burst(fxEl: HTMLElement, s: Selection, count: number, cell: numb
   }
 }
 
-// The AudioContext is created on first use and reused forever after; browsers cap
-// how many a page may open. It lives here because `pop(win)` takes no handle —
-// audio is this module's business and nobody else's.
+// Created on first use and reused: browsers cap how many AudioContexts a page may open.
 let ac: AudioContext|null = null;
 
 /** A short arpeggio: two notes for a find, four for the win. */

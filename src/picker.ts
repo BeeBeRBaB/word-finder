@@ -1,21 +1,16 @@
-// The New game dialog, on one of two sides: the category list (the dock's Category key) or Levels,
-// the account and its level (the Levels key). Owns no game state: it reports a chosen category id,
-// or that the level was asked for, and lets main.ts decide what that means.
+// The New game dialog: the category list or the Levels side. Owns no game state: it reports
+// a chosen category or a level request and main.ts decides.
 import { makePane } from './pane.js';
 
 import type { Category } from './catalog.js';
 export type Side = 'category'|'levels';
-/** The Levels side, offered while `enabled()`: `render` fills its pane and says what Start reads
- * and whether there is a level to start; `onLevel` deals the level. Its failures are handled like a
- * category's. */
+/** The Levels side, offered while `enabled()`: `render` fills its pane and reports Start's label and
+ * readiness; `onLevel` deals the level. */
 export type LevelSide = {enabled:() => boolean, render:(host:HTMLElement) => {ready:boolean, start:string},
   onLevel:() => Promise<void>, opener?:HTMLElement};
 
-/**
- * @param deps `opener` is the Category key and `levels.opener` the Levels key, each marked expanded
- *   while it has the dialog open; `behind` is the page under the dialog, inert while it is open;
- *   `onClose` runs once it closes.
- */
+/** `opener`/`levels.opener` are marked expanded while their side is open; `behind` is inert while
+ * the dialog is open; `onClose` runs once it closes. */
 export function makePicker({ root, heading, select, warning, error, start, cancel, categories, isUnavailable, isComplete, onStart, opener, levels, behind = [], onClose }: {
 root: HTMLElement; heading: HTMLElement; select: HTMLSelectElement; warning: HTMLElement; error: HTMLElement;
 start: HTMLElement; cancel: HTMLElement; categories: Category[];
@@ -75,9 +70,8 @@ opener?: HTMLElement; levels?: LevelSide; behind?: HTMLElement[]; onClose?: () =
     warning.style.display = atStake && startable ? '' : 'none';
   }
 
-  // True while a deal is in flight. Without it, Start twice deals two puzzles, and
-  // Cancel closes over a pending deal that then replaces the board and overwrites the
-  // save. Cancel must mean cancel, so the dialog refuses to close instead.
+  // True while a deal is in flight: Start cannot deal twice, and the dialog refuses to close
+  // rather than let a pending deal replace the board after Cancel.
   let pending = false;
   function setBusy(on: boolean): void {
     pending = on;
@@ -89,25 +83,15 @@ opener?: HTMLElement; levels?: LevelSide; behind?: HTMLElement[]; onClose?: () =
   const modal = makePane({ root, heading, opener: [opener, levels?.opener].filter((o): o is HTMLElement => !!o), behind, onClose });
   const close = () => { if (!pending) modal.close(); };
 
-  // Derived from main.ts's shared failure record on every call, never tracked here, so
-  // a category the random draw found dead is disabled even though this dialog never
-  // showed it failing. Start follows the select: nothing chosen, nothing to start; and nothing
-  // while a deal is in flight, whatever is chosen meanwhile.
+  // Derived from main.ts's shared failure record on every call, so a category the random draw found
+  // dead is disabled here too. Start needs a choice and no deal in flight.
   function syncDisabled(): void {
     for (const o of select.options) if (o.value) o.disabled = isUnavailable(o.value);
     start.toggleAttribute('disabled', pending || (onLevels() ? !levelReady : !select.value));
   }
 
-  /** Rewrite the option labels, marking categories the player has fully covered.
-   *
-   * Called from open(), before the dialog takes focus, and never while the control is live.
-   * Changing a focused control's accessible name is not reliably announced — JAWS+Chrome
-   * and NVDA+Firefox have both been measured failing on it, and devtools hide the bug by
-   * showing the new name while the screen reader still reports the old one. Rewriting
-   * before focus is a fresh render rather than a rename.
-   *
-   * The mark is text, not a tick glyph: <option> permits only text content, and a check
-   * character is announced inconsistently across screen readers. */
+  /** Mark fully covered categories in the option labels, before the dialog takes focus: screen readers miss a
+   * focused control's rename. Text, not a tick: <option> holds only text and glyphs read inconsistently. */
   function labelOptions(): void {
     for (const o of select.options) {
       if (!o.value) continue;
@@ -119,9 +103,7 @@ opener?: HTMLElement; levels?: LevelSide; behind?: HTMLElement[]; onClose?: () =
   /** @param inProgress a deal would throw away finds; @param on the side to show, Levels only
    *   while levels are on offer */
   function open(inProgress: boolean, on: Side = 'category'): void {
-    // Reset on every open. Choosing a category is an act, not a setting: a remembered
-    // choice would silently narrow every later game to it. (Least-seen IS a setting, which
-    // is why it lives in Settings rather than here.)
+    // Reset on every open: a remembered choice would silently narrow every later game.
     side = on;
     atStake = inProgress;
     select.value = '';
@@ -145,17 +127,15 @@ opener?: HTMLElement; levels?: LevelSide; behind?: HTMLElement[]; onClose?: () =
       setBusy(false);
       close();
     } catch {
-      // Offline with an uncached category or level. Stay open and say so: closing would leave
-      // a half-built board with nothing explaining it. A session that lapsed meanwhile is no
-      // network failure: the Levels side is drawn again, and asks the player to sign in.
+      // Offline with an uncached category or level: stay open and say so. A lapsed session redraws
+      // the Levels side, which asks the player to sign in.
       if (lv) showSide();
       error.hidden = lv && !levelReady;
       error.textContent = lv ? "This level isn't available offline yet. Try again once you're back online."
         : `${label} isn't available offline yet. Try another category.`;
       if (!lv && select.value === chosen) select.value = '';   // not a choice made while it loaded
       setBusy(false);
-      // Disabling Start for the deal dropped focus out of the dialog. Back on Start to try the
-      // level again, else on the side's own key (Sign in, once a session lapsed), else on the
+      // Disabling Start dropped focus. Restore it to the level's key, else the side's own, else the
       // heading: focusing the select opens it on an iPhone.
       ((lv && !levelReady ? pane.querySelector('.acct-go') : null) as HTMLElement|null ?? fallback()).focus({ preventScroll: true });
       // A short screen scrolls the card: keep the message and the buttons under it in view.
@@ -164,9 +144,7 @@ opener?: HTMLElement; levels?: LevelSide; behind?: HTMLElement[]; onClose?: () =
   }
 
   select.addEventListener('change', syncDisabled);
-  // The label from `categories`, not from the option's text: labelOptions() may have
-  // appended "(done)" to that, which would then read back in the failure message as
-  // "Nature (done) isn't available offline yet."
+  // The label from `categories`, not the option text, which labelOptions() may have marked "(done)".
   start.addEventListener('click', () => {
     const id = select.value;
     void deal(id, categories.find(c => c.id === id)?.name ?? '');
@@ -174,11 +152,8 @@ opener?: HTMLElement; levels?: LevelSide; behind?: HTMLElement[]; onClose?: () =
   cancel.addEventListener('click', close);
   root.addEventListener('click', (e) => { if (e.target === root) close(); });
 
-  /** Redraw the Levels pane and the offered categories, as when the account or the network
-   * has changed. A failed deal's message goes with what it was about: any, back `online`;
-   * a level's, once the pane reads differently. Focus inside the pane stays on the key that does
-   * what it did (Sign out on Sign out), else moves to the pane's accent key, else to Start, else
-   * to the heading, never to the page. */
+  /** Redraw the Levels pane and categories after an account or network change, clearing a failure
+   * message once moot. Focus stays on the same key, else the accent key, Start, or heading. */
   function refresh(online: boolean = false): void {
     if (!modal.isOpen() || pending) return;
     const active = doc.activeElement;

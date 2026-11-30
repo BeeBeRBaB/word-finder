@@ -53,9 +53,8 @@ export function renderPills(els: Els, state: GameState): void {
   state.foundOrder.forEach((w, i) => els.pills.appendChild(pillDiv(state.found[w].sel, PILL_CLASS[i % 4])));
 }
 
-/** Mark the letters of found words, which take the found text colour where the style puts them on
- * colour. Reapplied from `state` because renderGrid rebuilds cells wholesale. Kept out of
- * renderPills, which runs on every pointermove. */
+/** Mark found words' letters (the found text colour where the style puts them on colour). Reapplied
+ * from `state` since renderGrid rebuilds cells; kept out of renderPills, which runs on every pointermove. */
 export function renderFoundCells(els: Els, state: GameState, size: number): void {
   const cells = els.letters.children;
   for (let i = 0; i < cells.length; i++) cells[i].className = 'cell';
@@ -71,10 +70,8 @@ export function renderSolvedShape(els: Els, state: GameState, size: number): voi
   state.foundOrder.forEach((w, i) => els.solved.appendChild(pillDiv(state.found[w].sel, PILL_CLASS[i % 4])));
 }
 
-/**
- * The word list, and the title card's progress as a "3/12" bubble ("3 of 12 found" to a screen reader).
- * This module keeps no state of its own. `justFound` renders
- * `glow` instead of `done` so it animates before being struck through. */
+/** The word list and the title card's "3/12" bubble (read as "3 of 12 found"). Stateless; `justFound`
+ * renders `glow` instead of `done` so it animates before being struck through. */
 export function renderList(els: Els, puzzle: Puzzle, state: GameState, justFound?: string|null): void {
   els.list.innerHTML = '';
   const shown = document.createElement('span'), sr = document.createElement('span');

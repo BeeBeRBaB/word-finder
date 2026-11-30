@@ -1,9 +1,8 @@
 import type { Bucket } from './puzzle.js';
 export type Preset = {size:number, count:number, minCell:number, mix:Bucket[]};
 
-// size, count and mix travel together: a 9-12 letter bucket is nonsense on a 10x10 grid.
-// minCell is a legibility floor — below it the board scrolls rather than shrinking (styles.css,
-// --min-cell). Where the board goes and how big it is otherwise is styles.css's alone.
+// Size, count and mix travel together. minCell is a legibility floor: below it the board
+// scrolls (styles.css --min-cell); placement and size are otherwise styles.css's.
 export const PRESETS: { full: Preset; compact: Preset; } = {
   full: {
     // 20, not 30 (owner 2026-11-30: one 13x13 board on every device): an iPhone's cells are 25-34px,
@@ -29,10 +28,8 @@ export function shapeOf(size: number|undefined): Preset {
   return size === PRESETS.compact.size ? PRESETS.compact : PRESETS.full;
 }
 
-// Difficulty is the words, not their directions: Easy leans short, Hard leans long. Every
-// subject can fill each mix (thinnest pools: 8 of 3-5, 12 of 6-8, 8 of 9-12 letters), and
-// pickWords backfills a short bucket anyway. Normal is each preset's own mix. The compact mixes
-// stay to rebuild a level begun on a 10x10 board, which is dealt again from its seed.
+// Difficulty is the word lengths: Easy leans short, Hard long; Normal is the preset's mix. The
+// compact mixes stay to rebuild a level begun on a 10x10 board.
 export const MIXES: Record<'easy'|'hard',{ full: Bucket[]; compact: Bucket[]; }> = {
   easy: {
     full: [{ min: 3, max: 5, take: 6 }, { min: 6, max: 8, take: 6 }],
@@ -50,16 +47,14 @@ export function mixFor(shape: { size: number; mix: Bucket[]; }, difficulty: 'eas
   return MIXES[difficulty][shape.size === PRESETS.compact.size ? 'compact' : 'full'];
 }
 
-/** Whether this DEVICE is a tablet or larger: the shorter side of its `screen` 480px or more. `screen`,
- * not the viewport, so an iPad in Slide Over is still one; `min()` because iOS reports portrait values
- * in both orientations and Android swaps them. */
+/** Whether this device is a tablet or larger (shorter `screen` side >= 480px). `screen`, so Slide Over
+ * counts; `min()` because iOS reports portrait in both orientations and Android swaps them. */
 export function largeScreen({ screenW, screenH }: { screenW: number; screenH: number; }): boolean {
   return Math.min(screenW, screenH) >= 480;
 }
 
-/**
- * Whether the window is the whole screen, held the way `orientation` says when it is known: where
- * an iPad Home Screen app's launch ends. `screen` is portrait in both orientations on iOS. */
+/** Whether the window fills the screen in the given orientation (where an iPad Home Screen app's
+ * launch ends). iOS reports `screen` as portrait in both orientations. */
 export function fillsScreen({ vw, vh, screenW, screenH, landscape }: { vw: number; vh: number; screenW: number; screenH: number; landscape?: boolean; }): boolean {
   const near = (a: number, b: number) => Math.abs(a - b) <= 1;
   return near(Math.max(vw, vh), Math.max(screenW, screenH)) && near(Math.min(vw, vh), Math.min(screenW, screenH))

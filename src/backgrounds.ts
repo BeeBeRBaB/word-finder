@@ -5,17 +5,13 @@ import { importLazy } from './lazy.js';
 import { makeRng } from './rng.js';
 import { normalizeTheme } from './appearance.js';
 
-/** `colors` are the background's own six colours and `dark` whether its ground is dark (`lookOf`),
- * the same in every theme; `subject` and `seed` are the dealt puzzle's. `ground` is painted on the
- * host when the background starts (left as it is when absent: Subject motion paints its motion's,
- * through `lookOf`, passed in so an older copy of this file cannot break its import). Subject
- * motion calls `onScene` with the id of the background it runs, once that has started. */
+/** `colors`/`dark` are the background's own look (`lookOf`), the same in every theme; `subject`/`seed` the deal's.
+ * `ground` is painted on the host at start if given; Subject motion calls `onScene(id)` once its background runs. */
 export type BackgroundOptions = {colors:string[], dark:boolean, reducedMotion:boolean, subject:string, seed:number, ground?:string,
   lookOf?:(id:string, pref?:string) => Look, onScene?:(id:string) => void};
 export type BackgroundModule = {start:(host:HTMLElement, opts:BackgroundOptions)=>()=>void};
-/** `file` is the module under src/backgrounds/; `glyph` is the picker tile's picture, the inner
- * markup of a 48x32 SVG whose g1..g4 classes take its look's first four colours. `perDeal`
- * restarts it for every new subject or seed; the others keep running across deals. */
+/** `file` is the module under src/backgrounds/; `glyph` the picker tile's inner 48x32 SVG markup (g1..g4 take
+ * the look's first four colours). `perDeal` restarts it on every new subject or seed. */
 export type Background = {id:string, name:string, file:string, glyph:string, perDeal?:boolean};
 
 export const BACKGROUNDS: readonly Background[] = Object.freeze([
@@ -349,9 +345,8 @@ export const BACKGROUNDS: readonly Background[] = Object.freeze([
     glyph: '<path class="g3" opacity=".45" d="M13 6.5 47 1v12z"/><path class="ln" d="M0 27.5h7l3-1h9q4 0 6 4.5M28 21.5h18" opacity=".55"/><path class="ln" opacity=".4" d="M31 25.5h7M41 29h5M33 31h4"/><path class="g1" d="M8.6 26.5h8.8l-.6-5.5H9.2zM9.6 16.5h6.8l-.4-4.5H10z"/><path class="ln" d="M9.2 21l.4-4.5M16.8 21l-.4-4.5M8.5 10.3h9M10 4.6q3-3 6 0"/><rect class="g3" x="10.5" y="5" width="5" height="4.2" rx="1"/><g class="g2"><circle cx="40" cy="17" r="1.5"/><circle cx="4" cy="6" r="1.2"/></g>' },
 ]);
 
-/** A background's own colours: `ground` is #bg's CSS background, `dark` whether it is a dark one,
- * and `colors` the six a background draws in. Each family has a dark and a light one, worn with
- * the theme's flavour, so a ground never fights the game's own colours. */
+/** A background's own colours: `ground` is #bg's CSS background, `colors` the six it draws in. Each family
+ * has a dark and a light one, worn with the theme's flavour. */
 export type Look = {ground:string, dark:boolean, colors:readonly string[]};
 const dk: (ground: string,...colors: string[]) => Look = (ground, ...colors): Look => ({ ground, dark: true, colors });
 const lt: (ground: string,...colors: string[]) => Look = (ground, ...colors): Look => ({ ground, dark: false, colors });
@@ -466,9 +461,8 @@ export function findBackground(id: unknown, list: readonly Background[] = BACKGR
   return list.find(b => b.id === id) ?? list[0];
 }
 
-/** Each theme's own background, the same in both flavours: what the Theme mode shows. The six
- * restored themes have the ones they had before 2026-11-29; every background stays in the
- * registry for Manual and Random whether or not a theme claims it. */
+/** Each theme's own background, the same in both flavours (the Theme mode). Every background stays
+ * available to Manual and Random either way. */
 export const THEME_BACKGROUNDS: Readonly<Record<string,string>> = Object.freeze({
   phosphor: 'galaxy', graphite: 'constellation', broadsheet: 'halftone', drafting: 'blueprint',
   sticker: 'motion', grove: 'leaves',
@@ -479,12 +473,8 @@ export const THEME_BACKGROUNDS: Readonly<Record<string,string>> = Object.freeze(
 /** What Random picks from: every background. */
 export const RANDOM_POOL: readonly string[] = Object.freeze(BACKGROUNDS.map(b => b.id));
 
-/**
- * The background a deal shows. Manual is the player's pick; Theme is the theme's own; Random is
- * picked by the deal's seed, never `previous` (the last pick), so a new game always changes it.
- * @param mode 'theme' | 'random' | 'manual' @param art the Manual pick
- * @returns an id
- */
+/** The background id a deal shows: Manual's pick, the theme's own, or (Random) one picked by the seed,
+ * never `previous`, so a new game always changes it. */
 export function resolveBackground(mode: string, art: string, theme: string, seed: number, previous: string = '', pool: readonly string[] = RANDOM_POOL): string {
   if (mode === 'theme') return THEME_BACKGROUNDS[normalizeTheme(theme)];
   if (mode !== 'random') return findBackground(art).id;
@@ -493,15 +483,11 @@ export function resolveBackground(mode: string, art: string, theme: string, seed
   return from[makeRng(seed).int(from.length)];
 }
 
-/** A background's module, by its registry `file` (the module's name in src/backgrounds/, which
- * names its chunk in the virtual:lazy-chunks map), tried again under a new URL after a failure
- * (importer.ts says why). */
+/** A background's module by its registry `file`, retried under a new URL after a failure (see importer.ts). */
 export const importBackground: (file: string) => Promise<BackgroundModule> = retryingImport((file, query) => importLazy('backgrounds', file, query));
 
-/**
- * Runs at most one background at a time. show() resolves once the new one is drawing; a
- * show() overtaken by a later call never starts. A module that fails to load (offline, say)
- * leaves nothing running. */
+/** Runs at most one background. show() resolves once the new one draws; one overtaken by a later
+ * call never starts, and one that fails to load leaves nothing running. */
 export function makeBackdrop(deps: { importFn?: (file: string) => Promise<BackgroundModule>; list?: readonly Background[]; } = {}) {
   const importFn = deps.importFn ?? importBackground;
   const loaded: Map<string,Promise<BackgroundModule>> = new Map();

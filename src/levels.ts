@@ -1,7 +1,5 @@
-// Level mode: an account plays levels 1, 2, 3, ... forever. Pure — the store is injected.
-// Level n's category, subject and puzzle seed are a function of (account seed, n) and the
-// catalog, so every device deals the same level. Changing a hash here, or adding a category
-// or subject, re-deals every account's unplayed levels.
+// Level mode: levels 1, 2, 3... forever. Pure; the store is injected. A level is a function of
+// (account seed, n) and the catalog, so changing a hash or the catalog re-deals unplayed levels.
 import { makeRng, fnv1a } from './rng.js';
 import { safeStore, isRecord } from './storage.js';
 import { DIFFICULTY_NAMES } from './scoring.js';
@@ -86,9 +84,8 @@ function toCurrent(c: unknown): LevelCurrent|null {
   return { level, subject, difficulty, events: out, elapsedMs, ...(size === undefined ? {} : { size }) };
 }
 
-/** A fresh, trusted copy, or null without a v:1 record and a uint32 seed. Otherwise lenient:
- * bad history entries are dropped singly, a bad or stale `current` is dropped, and level and
- * points are clamped to integers (>= 1, >= 0). */
+/** A fresh, trusted copy, or null without a v:1 record and uint32 seed. Lenient otherwise: bad history
+ * entries and a bad `current` are dropped, level (>= 1) and points (>= 0) clamped to integers. */
 export function normalizeProgress(raw: unknown): LevelProgress|null {
   if (!isRecord(raw) || raw.v !== 1) return null;
   const { seed } = raw;
@@ -135,10 +132,8 @@ export function levelCategory(accountSeed: number, level: number, categoryIds: s
   return cycleOrder(accountSeed, Math.floor(i / n), [...categoryIds].sort())[i % n];
 }
 
-/** Level n's subject, once its category module has loaded. `categoryCount` is the length of
- * the list given to levelCategory: it says how many times this category came up before, and
- * is a parameter so this module never imports the catalog. No subject repeats until every
- * subject in the category has been dealt. */
+/** Level n's subject once its category has loaded; no subject repeats until all in the category have.
+ * `categoryCount` (from levelCategory's list) is a parameter so this module never imports the catalog. */
 export function levelSubject(accountSeed: number, level: number, categoryId: string, subjectIds: string[], categoryCount: number): string {
   checkLevel(level);
   const m = checkList(subjectIds, 'subjectIds');
@@ -176,11 +171,8 @@ const eventCount = (p: LevelProgress): number => (p.current ? p.current.events.l
  * 0 when there is none, or it does not say (builds before 2026-10-03 did not keep it) */
 const boardOf = (p: LevelProgress): number => p.current?.size ?? 0;
 
-/** Pick one whole record, never splice two. Different seeds: remote, since the account's seed
- * is authoritative. Same seed: higher level, then points, then of two games of the level on boards
- * of different sizes the one on the smaller board, which every device can deal (a phone, which
- * cannot deal the large one, starts such a level over on its own), then events in `current`, then
- * remote. Both sides are normalized, so garbage counts as null; null only when both are. */
+/** Pick one whole record. Different seeds: remote. Same seed: higher level, points, the smaller board
+ * (every device can deal it), more events in `current`, then remote. Null only when both are invalid. */
 export function mergeProgress(local: unknown, remote: unknown): LevelProgress|null {
   const l = normalizeProgress(local), r = normalizeProgress(remote);
   if (!l || !r) return r ?? l;

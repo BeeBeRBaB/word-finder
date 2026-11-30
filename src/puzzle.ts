@@ -17,29 +17,16 @@ const BOARD_TRIES = 25, SWAP_TRIES = 100;
 /** Which of the four lines a direction runs along: a word and its reverse share one. */
 const axisOf = (d: number): number => d >> 1;
 
-/**
- * Where a word goes. Least-used directions are tried first, ties in random order: drawing a
- * direction at random and retrying on failure let long words pile into whichever directions
- * still had room — 4.5 of 12 words shared one direction on the average full board. Within
- * the direction, every position the word fits is equally likely, except one that touches a
- * word running along the same line: `halo[axis]` marks every cell within one step of those.
- * Only when nothing fits anywhere under that rule is it dropped, so a word is never lost. */
+/** Where a word goes: least-used directions first (ties random), any fitting position equally likely
+ * except beside a parallel word on its line (`halo[axis]`). Dropped only when nothing fits at all. */
 function choosePlacement(g: (string|null)[][], w: string, size: number, used: number[], rng: Rng, halo: Uint8Array[]): { x0: number; y0: number; d: number; }|null {
   return placeIn(g, w, size, used, rng, halo, true) ?? placeIn(g, w, size, used, rng, halo, false);
 }
 
-/** Lay every word on an empty grid. 'strict' keeps every rule and fails the whole layout
- * (null) when a word has no legal spot, so the caller can start over. 'swap' keeps every
- * rule too, but first trades that word for a spare of the same length. 'relaxed' is only
- * reached by a pool outside the content contract: a word may touch a parallel one, and one
- * with no spot at all is swapped, never dropped — dropping made boards one word short.
- * A swap stays made for the layouts that follow, and 'swap' gives up after half the swaps
- * 'relaxed' may make. Both are how the first build with levels dealt, and a level has to deal
- * the same board on every build: either changed re-deals some seeds (tests/unit/puzzle.test.ts). */
+/** Lay every word. 'strict' fails (null) when a word has no legal spot; 'swap' first trades it for a same-length
+ * spare; 'relaxed' lets it touch parallels. Levels need these unchanged (tests/unit/puzzle.test.ts). */
 export type Laid = {g:(string|null)[][], placements:Placement[]};
-/**
- * @param words swapped in place
- * @param spare likewise */
+/** @param words swapped in place @param spare likewise */
 function lay(words: string[], spare: string[], size: number, rng: Rng, mode: 'strict'|'swap'|'relaxed', name: string): Laid|null {
   const strict = mode !== 'relaxed';
   const g: (string|null)[][] = Array.from({ length: size }, () => new Array(size).fill(null));
@@ -82,9 +69,8 @@ function lay(words: string[], spare: string[], size: number, rng: Rng, mode: 'st
   return { g, placements };
 }
 
-/** @param share strict layouts only: no direction past this many words
- * @param left strict layouts only: words still to place after this one. A used
- *   direction is allowed only while enough remain to reach every unused one. */
+/** @param share strict only: no direction past this many words @param left strict only: words still
+ * to place; a used direction is allowed only while enough remain to reach every unused one. */
 function placeIn(g: (string|null)[][], w: string, size: number, used: number[], rng: Rng, halo: Uint8Array[], apart: boolean, share: number = Infinity, left: number = Infinity): { x0: number; y0: number; d: number; }|null {
   const unused = ALL_DIRS.filter(d => used[d] === 0).length;
   // Stable sort after a shuffle: ties keep their shuffled order.
@@ -124,25 +110,15 @@ function distanceTo(len: number, b: Bucket): number {
   return 0;
 }
 
-/** Move the words a player has not seen this cycle to the front, keeping the shuffled
- * order within each half. Ordering, not filtering: the caller still takes the first N, so
- * a bag too small to fill a bucket is topped up from seen words instead of shipping a
- * board a word short. `undefined` returns the list untouched. */
+/** Move words not seen this cycle to the front, keeping shuffled order within each half. Ordering, not
+ * filtering, so a small bag is topped up from seen words. `undefined` returns the list untouched. */
 function prefer<T extends string>(shuffled: T[], undrawn: Set<string>|undefined): T[] {
   if (!undrawn) return shuffled;
   return [...shuffled.filter(w => undrawn.has(w)), ...shuffled.filter(w => !undrawn.has(w))];
 }
 
-/**
- * Draw `count` words spread across the length buckets in `mix`, or a deal is as likely
- * to be twelve nine-letter words as twelve four-letter ones. A short bucket is
- * backfilled nearest-length-first rather than throwing — the scarce bucket is always
- * the short words, and that subject is still worth playing.
- *
- * `undrawn` is the subject's shuffle bag — the words the player has not seen this cycle.
- * It only ORDERS each bucket, never filters it, so a bag that cannot fill a bucket still
- * yields a full board rather than a short one. Omitting it reproduces the draw exactly,
- * which is what keeps a pinned `?seed=` reproducible for every player. */
+/** Draw `count` words across the length buckets in `mix`, backfilling a short bucket nearest-length-first.
+ * `undrawn` only orders each bucket; omitting it reproduces the draw exactly (pinned `?seed=`). */
 export function pickWords(pool: string[], rng: import('./rng.js').Rng, { count, mix, undrawn }: { count: number; mix: Bucket[]; undrawn?: Set<string>; }): string[] {
   const lo = Math.min(...mix.map(b => b.min)), hi = Math.max(...mix.map(b => b.max));
   const eligible = pool.filter(w => w.length >= lo && w.length <= hi);
@@ -158,9 +134,7 @@ export function pickWords(pool: string[], rng: import('./rng.js').Rng, { count, 
     if (cands.length < b.take) unfilled.push(b);
   }
   if (out.length < count) {
-    // Nearest length first. Shuffled before sorting so ties stay random — sort is
-    // stable in every engine this ships to, which is also what lets the bag's ordering
-    // survive as the tie-break within a distance band.
+    // Nearest length first; shuffled before a stable sort so ties stay random behind the bag's order.
     const rest = prefer(rng.shuffle(eligible.filter(w => !used.has(w))), undrawn)
       .sort((a, b2) =>
         Math.min(...unfilled.map(u => distanceTo(a.length, u))) -
@@ -174,10 +148,8 @@ export function pickWords(pool: string[], rng: import('./rng.js').Rng, { count, 
 // in eight swaps is a broken subject, not an unlucky seed.
 const MAX_SWAPS = 8;
 
-/**
- * Generate a puzzle from a resolved pool. `placements` records where each word landed so
- * a test can assert the grid contains what the list claims. Knows nothing about
- * categories or the catalog, so it can be tested against a synthetic pool. */
+/** Generate a puzzle from a resolved pool; `placements` records where each word landed.
+ * Knows nothing of the catalog, so it tests against a synthetic pool. */
 export function buildPuzzle({ name, pool, rng, size, count, mix, undrawn }: {
 name: string; pool: string[]; rng: Rng; size: number; count: number; mix: Bucket[];
 undrawn?: Set<string>;
@@ -189,9 +161,8 @@ undrawn?: Set<string>;
   const words = chosen.slice().sort((a, b) => b.length - a.length);
   const spare = rng.shuffle(fits.filter(w => !chosen.includes(w)));
 
-  // Parallel words never touch, every direction is used, and none takes more than its even
-  // share. Fresh layouts first, then fresh layouts that may trade a stuck word for a spare
-  // of the same length; only a pool with no spares (outside the content contract) relaxes.
+  // Fresh strict layouts first, then ones that may swap in a same-length spare; only a pool
+  // with no spares relaxes.
   let laid = null;
   for (let t = 0; t < BOARD_TRIES && !laid; t++) laid = lay(words, spare, size, rng, 'strict', name);
   for (let t = 0; t < SWAP_TRIES && !laid; t++) laid = lay(words, spare, size, rng, 'swap', name);
@@ -204,9 +175,8 @@ undrawn?: Set<string>;
   return { name, cells, words: placements.map(p => p.word), placements };
 }
 
-/**
- * Snap a pointer offset to one of 8 directions and a whole number of cells. Length is
- * the PROJECTION onto that direction; raw distance overshoots on diagonals. */
+/** Snap a pointer offset to one of 8 directions and a whole number of cells. Length is the
+ * projection onto that direction; raw distance overshoots on diagonals. */
 export function snap(sx: number, sy: number, fx: number, fy: number, size: number): { x1: number; y1: number; } {
   const dx = fx - sx, dy = fy - sy;
   if (Math.abs(dx) < 0.5 && Math.abs(dy) < 0.5) return { x1: sx, y1: sy };
@@ -227,22 +197,14 @@ export function lineIndices(size: number, sel: Selection): number[] {
   return out;
 }
 
-/** A cell run's identity: its two endpoints, unordered. Two points determine exactly one
- * straight run, so this is an exact key rather than a heuristic, and a word dragged
- * backwards keys the same as forwards. */
+/** A cell run's key: its two endpoints, unordered, so a word dragged backwards keys the same. */
 export function runKey(size: number, sel: Selection): string {
   const a = sel.y0 * size + sel.x0, b = sel.y1 * size + sel.x1;
   return a < b ? `${a}:${b}` : `${b}:${a}`;
 }
 
-/** The not-yet-found word whose placement occupies exactly the selected cells.
- *
- * Identity is the CELL RUN, not the letters. Matching on letters alone marked a word found
- * wherever its letters happened to read — inside a longer word (WOOD inside HARDWOOD), or
- * by chance in the filler — and its real placement then failed to match and flashed as a
- * miss on a word that is genuinely there. 581 of 600 subjects contain a word inside another
- * of their own words, and 30% of dealt puzzles contain at least one word readable off its
- * placement, so this was the common case rather than a curiosity. */
+/** The unfound word whose placement occupies exactly the selected cells. By cell run, not letters:
+ * a word can also read inside another word or the filler. */
 export function matchWord(placements: Placement[], found: Record<string,unknown>, size: number, sel: Selection): string|null {
   const want = runKey(size, sel);
   for (const p of placements) {

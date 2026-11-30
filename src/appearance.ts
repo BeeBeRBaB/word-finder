@@ -1,10 +1,5 @@
-// Appearance: the theme and its flavour, light or dark (a Theme page half, or its Dark mode
-// switch). Split like storage.ts: the decisions
-// are pure functions any unit test can call, and every side effect goes through an injectable
-// dependency, so nothing here needs a browser.
-//
-// This module knows nothing about the Theme page or the theme-color meta tag; those are
-// page shape, and reach it through the `onApply` callback.
+// Appearance: the theme and its flavour (light or dark). Decisions are pure and side effects
+// injected, so nothing here needs a browser; page-shaped work reaches it through `onApply`.
 import { safeStore } from './storage.js';
 
 export const PREF_KEY = 'wordfinder-appearance';
@@ -12,19 +7,15 @@ export const PREF_KEY = 'wordfinder-appearance';
 export const PREFS: readonly ['light','dark'] = ['light', 'dark'];
 
 export const THEME_KEY = 'wordfinder-theme';
-/** Every theme, default first, in Theme page order: two to a row, so neighbours are kin (two
- * screens, two papers, two prints, two charts, two inks, two soft ones, two boards). Each has its
- * own colours and its own shape in a dark and a light block in styles.css, except the default,
- * which is the base blocks themselves. */
+/** Every theme, default first, in Theme page order (kin share a row). Each has a dark and a light block
+ * in styles.css, except the default, which is the base blocks. */
 export const THEMES: readonly string[] = ['phosphor', 'arcade', 'scratchpad', 'graphite', 'broadsheet', 'poster',
   'drafting', 'atlas', 'sticker', 'comic', 'papercraft', 'grove', 'chalkboard', 'cardtable'];
 
 /** A theme's display name where it is not its id with a capital. */
 const NAMES: Readonly<Record<string,string>> = Object.freeze({ cardtable: 'Card table' });
 
-/** Retired themes, each the nearest theme now. The seven colour-named ones (2026-11-29) go back to
- * the themes they replaced; Plum, named for a colour, and Lagoon, which replaced it, go to the
- * nearest in spirit. */
+/** Retired themes, each mapped to its nearest current theme. */
 export const RETIRED_THEMES: Readonly<Record<string,string>> = Object.freeze({
   tangerine: 'phosphor', slate: 'graphite', sunny: 'broadsheet', cobalt: 'drafting',
   berry: 'sticker', meadow: 'grove', lagoon: 'arcade', plum: 'papercraft',
@@ -36,9 +27,8 @@ export type Root = {dataset:{appearance?:string, theme?:string}};
 
 const title = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);
 
-/** Anything unrecognised (a null read, a hand-edited value, or the `system` setting this app
- * once had) falls back to `dark`, matching styles.css (its default palette block is also the
- * dark one) and index.html's inline resolver. That fallback is the migration: the allowlist rejects what it cannot honour. */
+/** Anything unrecognised (null, hand-edited, the old `system`) falls back to `dark`, matching styles.css's
+ * default block and index.html's inline resolver. */
 export function normalizePref(pref: string|null|undefined): Pref {
   return PREFS.some(p => p === pref) ? (pref as Pref) : 'dark';
 }

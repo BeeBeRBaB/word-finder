@@ -1,6 +1,5 @@
-// Seeding. Pure — the query string arrives as an argument, not read from `location`.
-// `?seed=N` pins the sequence and `?subject=`/`?category=` pin what is dealt; with
-// neither, the clock seeds it. This is the shipped path, not a test-only branch.
+// Seeding. Pure: the query string is an argument. `?seed=N` pins the sequence, `?subject=`/`?category=`
+// what is dealt; otherwise the clock seeds it.
 
 export type Rng = {random:()=>number, int:(n:number)=>number, sign:()=>number, shuffle:<T>(a:T[])=>T[]};
 
@@ -51,11 +50,8 @@ export function resolveSeed(search: string): number {
 export type CategoryRef = {id:string, name:string};
 export type Target = {subject:string|null, category:string};
 
-/**
- * What to deal, from the URL. `?subject=` is accepted on shape alone; whether the slug
- * exists is only knowable once the module loads, and loadSubject reports that. The
- * pinned branches must NOT touch `rng`, or one `?seed=` would deal different grids with
- * and without the parameter. An unknown id falls through to a random pick. */
+/** What to deal, from the URL. `?subject=` is checked on shape only (loadSubject reports a missing one).
+ * Pinned branches must not touch `rng`, or one `?seed=` would deal different grids. */
 export function resolveTarget(search: string, categories: CategoryRef[], rng: Rng): Target {
   const p = new URLSearchParams(search);
   const ids = new Set(categories.map(c => c.id));

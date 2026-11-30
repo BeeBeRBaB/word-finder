@@ -1,6 +1,5 @@
-// Player preferences other than the look (appearance.ts) and least-seen (progress.ts):
-// one record, validated field by field, stored under one key. Pure: the store is injected,
-// and a missing, throwing or garbled one degrades to the defaults, never into the game.
+// Player preferences other than the look and least-seen: one record, validated field by field, under one
+// key. Pure: the store is injected, and a bad one degrades to the defaults.
 import { safeStore } from './storage.js';
 import { BACKGROUNDS } from './backgrounds.js';
 import { makeRng } from './rng.js';
@@ -9,9 +8,8 @@ export const SETTINGS_KEY = 'wordfinder-settings-v1';
 // The standalone key auto-start was stored under before this record existed.
 const LEGACY_AUTO_KEY = 'wordfinder-autonext';
 
-/** bgmode: how the background is chosen (backgrounds.ts resolveBackground); art is Manual's pick.
- * There is no board setting since every device deals one board (2026-11-30): a stored `board` is dropped.
- * style: how found words and the cards are drawn (STYLES), or Random, which picks one per deal. */
+/** bgmode: how the background is chosen; art: Manual's pick; style: found words' and cards' drawing (STYLES)
+ * or Random. A stored `board` is dropped: every device deals one board. */
 export type Settings = {bgmode:'theme'|'random'|'manual', art:string,
   difficulty:'normal'|'easy'|'hard', letters:'normal'|'large', motion:'system'|'reduce',
   sound:boolean, vibrate:boolean, reveal:boolean, autoNext:boolean,
@@ -47,9 +45,8 @@ export function savedStyle(s: unknown): string|undefined {
   return typeof s === 'string' && STYLES.includes(s) ? s : undefined;
 }
 
-/** The style a deal shows: the setting, or under Random one picked by the deal's seed, never
- * `previous`, so a new game always changes it. Off by one from the seed so it does not move in step
- * with a Random background, which picks from the same seed. */
+/** The style a deal shows: the setting, or under Random one picked by the seed, never `previous`.
+ * Offset by one from the seed so it does not move in step with a Random background. */
 export function pickStyle(setting: string, seed: number, previous: string = ''): string {
   if (setting !== 'random') return STYLES.includes(setting) ? setting : STYLES[0];
   const from = STYLES.filter(s => s !== previous);

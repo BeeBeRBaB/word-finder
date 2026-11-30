@@ -2,10 +2,8 @@
 // countdown to the next level. Every timer and frame is owned here and stops on cancel().
 
 import type { Breakdown } from './scoring.js';
-/** countdownMs: 0, negative or Infinity means no countdown — the Next button only.
- * footnote: a quiet line under the total, shown and read out with it.
- * scope: the dialog the card sits in, the host by default. Next takes focus once the card is
- * done only from inside it, or from nowhere. */
+/** countdownMs: 0, negative or Infinity means Next only. footnote: a quiet line under the total.
+ * scope: the card's dialog (default the host); Next takes focus at the end only from inside it, or from nowhere. */
 export type PlayOptions = {reduceMotion?:boolean, countdownMs?:number, footnote?:string, onNext:() => void,
   scope?:HTMLElement};
 /** hold: no countdown from now on, as when the player has opened something over the card.
@@ -13,9 +11,8 @@ export type PlayOptions = {reduceMotion?:boolean, countdownMs?:number, footnote?
 export type Playback = {skip():void, cancel():void, hold():void, rearm():void};
 export type Row = {el:HTMLElement, num:HTMLElement, points:number, shown:boolean};
 
-// Points count up from part-way into a line's wipe (sc-wipe in styles.css), so the number is
-// mostly uncovered while it runs and whole before it settles; the next line starts GAP_MS
-// after the count ends.
+// Points count up from part-way into a line's wipe (styles.css sc-wipe), so the number is whole before
+// it settles; the next line starts GAP_MS after the count ends.
 const COUNT_DELAY_MS = 150, COUNT_MS = 300, GAP_MS = 120;
 const STEP_MS = COUNT_DELAY_MS + COUNT_MS + GAP_MS;
 // Late enough that the live region is in the accessibility tree before it changes.
