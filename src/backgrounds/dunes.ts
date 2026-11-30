@@ -1,20 +1,14 @@
-// Dunes: sand dunes with sharp brinks, gentle windward slopes and shaded slip faces, sand
-// streaming off them downwind, in the look's colours. The seed picks the variant: an erg seen from
-// the side, ridge behind ridge to a far horizon, panning slowly, plumes blowing off the near
-// crests; barchans seen from above, crescent dunes creeping downwind over a rippled floor, small
-// ones faster, sand whipping off their horns; or great dune, one tall dune close up, ripples
-// climbing its windward face and a long plume of sand streaming off its brink.
+// Dunes: sharp-brinked dunes with shaded slip faces and sand streaming downwind. Layouts: an erg of
+// panning ridges seen from the side; crescent barchans from above; one great dune close up.
 
 import { stage, TAU, clamp, byArea, smoothstep } from './stage.js';
-import { rgbOf, hash01 } from './paint.js';
+import { rgbOf, hash01, radial } from './paint.js';
 
 export type Grain = {x:number, y:number, vx:number, vy:number, life:number, age:number, layer:number};
 export type Ridge = {base:number, h:number, L:number, pan:number, u:number, c:number, grad:CanvasGradient|string, depth:number, acc:number};
 export type Barchan = {x:number, y:number, R:number, c:number};
+/** A sand snake skimming the ground downwind: head X in the wind frame, lane d, length L. */
 export type Streamer = {X:number, d:number, L:number, v:number, ph:number, lane:number, age:number, life:number};
-/**
- * A sand snake skimming the ground downwind: head X in the wind frame, lane d, length L.
- */
 
 const MAX_GRAINS = 800;
 
@@ -38,7 +32,10 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
     let clouds: { x: number; y: number; r: number; }[] = [];
     /** Grainflows sliding down the great dune's slip face: where across it they run, and how far. */
     let flows: { a: number; age: number; life: number; }[] = [];
-    const shadow = shadowSprite(s.dark ? 0.3 : 0.14);
+    const sa = s.dark ? 0.3 : 0.14;
+    const shadow = radial(128, [[0, `rgba(0,0,0,${sa})`], [0.6, `rgba(0,0,0,${sa * 0.6})`], [1, 'rgba(0,0,0,0)']]);
+    /** Colour c's sand, lifted `u` toward white in the dark. */
+    const sand = (c: number, u: number) => s.dark ? tint(rgb[c], u) : s.colors[c];
 
     // ---- Side view (layout 0) ----
 
@@ -48,8 +45,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       return [k * r.L + (hash01(k * 31 + i * 7 + salt) - 0.5) * 0.4 * r.L, r.base - r.h * (0.55 + 0.55 * hash01(k * 17 + i * 3 + salt))];
     }
 
-    /** The ridge's surface height at wind-frame x: a steep slip face falls from each brink to a
-     * trough, then a long windward slope climbs to the next brink. */
+    /** The ridge's height at wind-frame x: a steep slip face from each brink, a long slope up to the next. */
     function profile(r: Ridge, i: number, wx: number): number {
       let k = Math.floor(wx / r.L);
       let a = crest(r, k, i), b = crest(r, k + 1, i);
@@ -89,11 +85,14 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
 
     function drawRidge(r: Ridge, i: number) {
       const { ctx } = s, step = 6;
-      ctx.beginPath();
-      for (let x = -step; x <= s.W + step; x += step) {
-        const y = profile(r, i, wxOf(r, x));
-        if (x === -step) ctx.moveTo(x, y); else ctx.lineTo(x, y);
-      }
+      const line = () => {
+        ctx.beginPath();
+        for (let x = -step; x <= s.W + step; x += step) {
+          const y = profile(r, i, wxOf(r, x));
+          if (x === -step) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+        }
+      };
+      line();
       ctx.lineTo(s.W + step, r.base + r.depth); ctx.lineTo(-step, r.base + r.depth); ctx.closePath();
       ctx.globalAlpha = 1; ctx.fillStyle = r.grad; ctx.fill();
       // Slip faces in shadow: from each brink down its face, back under it to the brink.
@@ -109,12 +108,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         ctx.closePath();
       }
       ctx.fillStyle = shade; ctx.fill();
-      // The ridge line.
-      ctx.beginPath();
-      for (let x = -step; x <= s.W + step; x += step) {
-        const y = profile(r, i, wxOf(r, x));
-        if (x === -step) ctx.moveTo(x, y); else ctx.lineTo(x, y);
-      }
+      line();
       ctx.globalAlpha = s.dark ? 0.5 : 0.55; ctx.strokeStyle = s.colors[r.c]; ctx.lineWidth = 1 + r.u * 1.2;
       ctx.stroke();
     }
@@ -145,25 +139,24 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       ctx.fillStyle = lit; ctx.fill();
       ctx.globalAlpha = s.dark ? 0.4 : 0.45; ctx.lineWidth = 1 / R; ctx.strokeStyle = s.colors[b.c]; ctx.stroke();
       ctx.globalAlpha = 1;
-      ctx.beginPath();
-      ctx.moveTo(0.95, -0.68);
-      ctx.bezierCurveTo(0.2, -0.55, -0.1, -0.3, -0.1, 0);
-      ctx.bezierCurveTo(-0.1, 0.3, 0.2, 0.55, 0.95, 0.68);
+      const brink = () => {
+        ctx.beginPath();
+        ctx.moveTo(0.95, -0.68);
+        ctx.bezierCurveTo(0.2, -0.55, -0.1, -0.3, -0.1, 0);
+        ctx.bezierCurveTo(-0.1, 0.3, 0.2, 0.55, 0.95, 0.68);
+      };
+      brink();
       ctx.bezierCurveTo(0.6, 0.5, 0.33, 0.35, 0.3, 0);
       ctx.bezierCurveTo(0.33, -0.35, 0.6, -0.5, 0.95, -0.68);
       ctx.fillStyle = shade; ctx.fill();
-      ctx.beginPath();
-      ctx.moveTo(0.95, -0.68);
-      ctx.bezierCurveTo(0.2, -0.55, -0.1, -0.3, -0.1, 0);
-      ctx.bezierCurveTo(-0.1, 0.3, 0.2, 0.55, 0.95, 0.68);
+      brink();
       ctx.globalAlpha = s.dark ? 0.65 : 0.7; ctx.lineWidth = 1.6 / R; ctx.stroke();
       ctx.restore();
     }
 
     // ---- Wind ripples (the floor of layout 1) ----
 
-    /** Ripple crests across the wind, migrating downwind; about one in three runs only part way
-     * and ends against its neighbours, as real ripples fork. @param lam spacing */
+    /** Ripple crests `lam` apart migrating downwind; one in three runs only part way, as ripples fork. */
     function drawRipples(lam: number, alpha: number) {
       const { ctx } = s, step = 10;
       const n = Math.ceil(s.W / lam) + 3, run = s.t * 14 * dir, laps = Math.floor(run / lam), drift = run - laps * lam;
@@ -192,8 +185,11 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
     let x0 = 0, foot = 0, cx = 0, cy = 0, slip = 0;
     /** Screen x of a wind-frame x. */
     const mx = (X: number) => dir > 0 ? X : s.W - X;
-    /** The windward surface: steep low down, rounding over toward the brink. */
-    const face = (X: number) => { const v = clamp((X - x0) / (cx - x0), 0, 1); return foot + (cy - foot) * (1 - Math.pow(1 - v, 1.7)); };
+    /** A windward surface from (a, bot) to its brink (c, top): steep low down, rounding over. */
+    const rise = (X: number, a: number, c: number, top: number, bot: number) => {
+      const v = clamp((X - a) / (c - a), 0, 1); return bot + (top - bot) * (1 - Math.pow(1 - v, 1.7));
+    };
+    const face = (X: number) => rise(X, x0, cx, cy, foot);
 
     function layGreat() {
       x0 = -0.05 * s.W; foot = s.H * 0.95;
@@ -216,8 +212,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       const { ctx } = s;
       // A paler dune behind, its brink up and to the upwind side.
       const fx0 = -0.3 * s.W, fcx = s.W * 0.24, fcy = cy + (s.H - cy) * 0.22, ffoot = s.H * 1.1;
-      const far = (X: number) => { const v = clamp((X - fx0) / (fcx - fx0), 0, 1); return ffoot + (fcy - ffoot) * (1 - Math.pow(1 - v, 1.7)); };
-      outline(far, fx0, fcx, fcy, s.W * 0.4);
+      outline((X) => rise(X, fx0, fcx, fcy, ffoot), fx0, fcx, fcy, s.W * 0.4);
       ctx.globalAlpha = s.dark ? 0.16 : 0.2; ctx.fillStyle = s.colors[1 % C]; ctx.fill();
       ctx.globalAlpha = s.dark ? 0.35 : 0.4; ctx.strokeStyle = s.colors[1 % C]; ctx.lineWidth = 1.2; ctx.stroke();
       // The great dune, its slip face in shadow.
@@ -370,7 +365,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
     /** Tongues of sand running down the slip face from the brink, speeding up as they go. */
     function drawFlows() {
       const { ctx } = s;
-      ctx.strokeStyle = s.dark ? tint(rgb[0], 0.5) : s.colors[0]; ctx.lineWidth = 2; ctx.lineCap = 'round';
+      ctx.strokeStyle = sand(0, 0.5); ctx.lineWidth = 2; ctx.lineCap = 'round';
       for (const f of flows) {
         const v = f.age / f.life, head = v * v, tail = Math.max(0, head - 0.25);
         const bx = cx + slip * (f.a * 1.15 - 0.15);
@@ -417,38 +412,26 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
           ridges.forEach((r, i) => {
             drawRidge(r, i);
             if (i === ridges.length - 2) drawClouds();
-            const c = s.dark ? tint(rgb[r.c], 0.5) : s.colors[r.c];
+            const c = sand(r.c, 0.5);
             drawStreamers(i, c); drawGrains(i, c);
           });
         } else if (layout === 1) {
           drawRipples(clamp(m * 0.035, 12, 28), s.dark ? 0.12 : 0.15);
-          drawStreamers(0, s.dark ? tint(rgb[0], 0.4) : s.colors[0]);
+          drawStreamers(0, sand(0, 0.4));
           for (const b of barchans) drawBarchan(b);
           drawClouds();
-          drawGrains(0, s.dark ? tint(rgb[0], 0.5) : s.colors[0]);
+          drawGrains(0, sand(0, 0.5));
         } else {
           drawGreat();
           drawClouds();
           drawFlows();
-          drawStreamers(0, s.dark ? tint(rgb[0], 0.6) : s.colors[0]);
-          drawGrains(0, s.dark ? tint(rgb[0], 0.6) : s.colors[0]);
+          drawStreamers(0, sand(0, 0.6));
+          drawGrains(0, sand(0, 0.6));
         }
         ctx.globalAlpha = 1;
       },
     };
   });
-}
-
-/** A soft round shadow, dark at the middle and gone at the rim. */
-function shadowSprite(a: number): HTMLCanvasElement {
-  const c = document.createElement('canvas');
-  c.width = c.height = 128;
-  const g = c.getContext('2d');
-  if (!g) return c;
-  const r = g.createRadialGradient(64, 64, 0, 64, 64, 64);
-  r.addColorStop(0, `rgba(0,0,0,${a})`); r.addColorStop(0.6, `rgba(0,0,0,${a * 0.6})`); r.addColorStop(1, 'rgba(0,0,0,0)');
-  g.fillStyle = r; g.fillRect(0, 0, 128, 128);
-  return c;
 }
 
 /** The colour taken `u` of the way to white. */
