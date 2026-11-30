@@ -2,10 +2,7 @@
 // rows below high wisps; storybook, outlined cartoon clouds bobbing along lanes both ways.
 
 import { stage, TAU, clamp, mix, byArea } from './stage.js';
-import { rgbOf, hash01, offscreen } from './paint.js';
-
-export type Sprite = {cv:HTMLCanvasElement, w:number, h:number};
-export type Cloud = {x:number, y:number, v:number, sp:number, layer:number, ph:number, slot:number};
+import { rgbOf, hash01, offscreen, css } from './paint.js';
 
 export function start(host: HTMLElement, opts: import('./stage.js').StageOptions): () => void {
   return stage(host, opts, (s) => {
@@ -13,78 +10,41 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
     const C = s.colors.length;
     const rgb = s.colors.map(rgbOf);
     const dir = rng.random() < 0.5 ? 1 : -1;
-    let sprites: Sprite[][] = [];
-    let clouds: Cloud[] = [];
+    const LAYERS = layout === 1 ? 0 : 3;
+    let sprites: ReturnType<typeof cloudSprite>[][] = [];
+    let clouds: ReturnType<typeof cloud>[] = [];
     let builtFor = 0, m = 1;
     // Cloud sea: rows of puffs; the sky's wisps.
-    let rows: { y: number; r: number; v: number; c: number; grad: CanvasGradient|string; depth: number; u: number; }[] = [];
+    let rows: ReturnType<typeof seaRow>[] = [];
     let wisps: { x: number; y: number; len: number; v: number; bend: number; }[] = [];
 
-    const LAYERS = layout === 1 ? 0 : 3;
-
-    /** Builds each layer's sprites for the current size. */
-    function build() {
-      sprites = [];
-      for (let L = 0; L < LAYERS; L++) {
-        const list = [];
-        const base = layout === 2 ? m * (0.16 + 0.05 * L) : m * (0.13 + 0.17 * L);
-        for (let i = 0; i < 4; i++) {
-          const w = clamp(base * (0.8 + rng.random() * 0.5), 50, 520);
-          list.push(cloudSprite(w, rgb[(L * 2 + i) % C], layout === 2, s.dark, s.dpr, rng.random));
-        }
-        sprites.push(list);
-      }
-    }
-
-    /** A new cloud of layer L, its height from its slot so a layer spreads down the host. */
-    function cloud(L: number, slot: number, of: number): Cloud {
+    /** A new cloud of layer L; settle() gives it its height. */
+    function cloud(L: number) {
       const v = layout === 2 ? (L % 2 ? -1 : 1) * (6 + L * 2) : dir * (3 + L * L * 3);
-      return { x: rng.random() * s.W, y: 0, v, sp: rng.int(4), layer: L, ph: rng.random() * TAU, slot: (slot + 0.5) / of };
+      return { x: rng.random() * s.W, y: 0, v, sp: rng.int(4), layer: L, ph: rng.random() * TAU, slot: 0 };
     }
 
-    /** Puts a cloud at its slot's height. */
-    function settle(c: Cloud) {
+    /** Puts a cloud at its slot's height, so a layer spreads down the host; in the cartoon sky each
+     * layer is one lane, a band of the host, its clouds spread along it. */
+    function settle(c: ReturnType<typeof cloud>) {
       const sp = sprites[c.layer][c.sp];
-      if (layout === 2) {
-        // Lanes: each layer is one band of the host, its clouds spread along it.
-        const lane = (c.layer + 0.5) / LAYERS;
-        c.y = lane * s.H - sp.h * 0.55 + (c.slot - 0.5) * s.H / LAYERS * 0.5;
-      } else {
-        c.y = c.slot * (s.H + sp.h * 0.3) - sp.h * 0.7 + (rng.random() - 0.5) * sp.h * 0.4;
-      }
+      c.y = layout === 2 ? (c.layer + 0.5) / LAYERS * s.H - sp.h * 0.55 + (c.slot - 0.5) * s.H / LAYERS * 0.5
+        : c.slot * (s.H + sp.h * 0.3) - sp.h * 0.7 + (rng.random() - 0.5) * sp.h * 0.4;
     }
 
-    /** Lays out the cloud sea's rows and the wisps above them. */
-    function laySea() {
-      const R = clamp(Math.round(s.H / 110), 4, 8);
-      const top = s.H * 0.42;
-      rows = [];
-      for (let j = 0; j < R; j++) {
-        const u = R > 1 ? j / (R - 1) : 1;
-        rows.push({ y: top + (s.H - top) * Math.pow(j / R, 1.1), r: m * (0.03 + 0.06 * u), v: dir * (2 + 7 * u),
-          c: j % C, grad: '', depth: 0, u });
-      }
-      for (let j = 0; j < R; j++) {
-        const w = rows[j];
-        const next = j + 1 < R ? rows[j + 1].y : s.H + 60;
-        w.depth = (next - w.y) * 1.8 + w.r;
-        const g = s.ctx.createLinearGradient(0, w.y - w.r * 1.4, 0, w.y + w.depth);
-        const a = (s.dark ? 0.17 : 0.22) + 0.08 * w.u;
-        g.addColorStop(0, rgba(rgb[w.c], a));
-        g.addColorStop(0.3, rgba(rgb[w.c], a * 0.7));
-        g.addColorStop(1, rgba(rgb[w.c], 0));
-        w.grad = g;
-      }
-      const nw = clamp(Math.round(s.W / 300), 3, 7);
-      while (wisps.length < nw) {
-        wisps.push({ x: rng.random(), y: 0.06 + rng.random() * 0.28, len: 0.25 + rng.random() * 0.3, v: dir * (2 + rng.random() * 3),
-          bend: (rng.random() - 0.5) * 0.08 });
-      }
-      wisps.length = nw;
+    /** Cloud-sea row j of R: puffs of radius r riding line y at speed v, a gradient fading depth below. */
+    function seaRow(j: number, R: number) {
+      const top = s.H * 0.42, at = (j: number) => top + (s.H - top) * Math.pow(j / R, 1.1);
+      const u = j / (R - 1), y = at(j), r = m * (0.03 + 0.06 * u), c = j % C;
+      const depth = ((j + 1 < R ? at(j + 1) : s.H + 60) - y) * 1.8 + r;
+      const grad = s.ctx.createLinearGradient(0, y - r * 1.4, 0, y + depth);
+      const a = (s.dark ? 0.17 : 0.22) + 0.08 * u;
+      for (const [o, k] of [[0, 1], [0.3, 0.7], [1, 0]]) grad.addColorStop(o, rgba(rgb[c], a * k));
+      return { y, r, v: dir * (2 + 7 * u), c, grad, depth };
     }
 
     /** One cloud-sea row: puffs riding the row line, their tops billowing slowly. */
-    function seaRow(w: typeof rows[number]) {
+    function drawRow(w: typeof rows[number]) {
       const { ctx } = s;
       const gap = w.r * 1.15, off = s.t * w.v;
       const first = Math.floor((-off - w.r * 2) / gap), last = Math.ceil((s.W - off + w.r * 2) / gap);
@@ -110,13 +70,84 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       ctx.fill();
     }
 
+    /** A cloud of width w as a sprite: puffs over a flat base, lit from above (soft), or outlined (cartoon). */
+    function cloudSprite(w: number, c: number[]) {
+      const h = w * 0.55, d = Math.min(2, s.dpr);
+      const [cv, g] = offscreen(Math.ceil(w * d), Math.ceil(h * d));
+      if (!g) return { cv, w, h };
+      g.scale(d, d);
+      const pad = w * 0.06, base = h * 0.82;
+      const puffs: number[][] = [];
+      const n = 4 + Math.floor(rng.random() * 3);
+      for (let i = 0; i < n; i++) {
+        const u = (i + 0.5) / n;
+        const r = h * (0.17 + 0.15 * Math.sin(Math.PI * u)) * (0.85 + rng.random() * 0.3);
+        puffs.push([mix(pad + r, w - pad - r, u), base - r * 0.55, r]);
+      }
+      const big = h * (0.26 + rng.random() * 0.06);
+      puffs.push([w * (0.38 + rng.random() * 0.14), base - big * 1.05 - h * 0.08, big]);
+      if (n > 4) puffs.push([w * (0.62 + rng.random() * 0.1), base - big * 0.85, big * 0.8]);
+      const body = () => {
+        g.beginPath();
+        for (const [x, y, r] of puffs) { g.moveTo(x + r, y); g.arc(x, y, r, 0, TAU); }
+        g.rect(puffs[0][0], base - h * 0.2, puffs[n - 1][0] - puffs[0][0], h * 0.2);
+      };
+      g.save();
+      g.beginPath(); g.rect(0, 0, w, base); g.clip();
+      const col = css(c);
+      if (layout === 2) {
+        // Every puff outlined thick, then the insides cut out and refilled faintly: only the outer edge stays.
+        body(); g.strokeStyle = col; g.lineWidth = Math.max(4, w * 0.025); g.stroke();
+        g.globalCompositeOperation = 'destination-out'; body(); g.fill();
+        g.globalCompositeOperation = 'source-over'; g.globalAlpha = 0.35; g.fillStyle = col; body(); g.fill();
+        g.globalAlpha = 0.6;
+        g.lineWidth = Math.max(2, w * 0.012); g.lineCap = 'round';
+        const [x, y, r] = puffs[n];
+        g.beginPath(); g.arc(x, y, r * 0.62, Math.PI * 1.15, Math.PI * 1.45); g.stroke();
+        g.restore();
+        g.beginPath(); g.moveTo(puffs[0][0] - puffs[0][2] * 0.9, base - 1); g.lineTo(puffs[n - 1][0] + puffs[n - 1][2] * 0.9, base - 1);
+        g.globalAlpha = 1; g.strokeStyle = col; g.lineWidth = Math.max(4, w * 0.025) / 2; g.stroke();
+      } else {
+        g.fillStyle = col; body(); g.fill();
+        // Light from above: raised, smaller puffs paler; the base a little darker.
+        g.globalCompositeOperation = 'source-atop';
+        g.fillStyle = s.dark ? tint(c, 0.55) : tint(c, 0.75);
+        g.globalAlpha = 0.75;
+        g.beginPath();
+        for (const [x, y, r] of puffs) { g.moveTo(x + r * 0.78, y - r * 0.22); g.arc(x, y - r * 0.22, r * 0.78, 0, TAU); }
+        g.fill();
+        g.globalAlpha = 1;
+        const shade = g.createLinearGradient(0, base - h * 0.35, 0, base);
+        shade.addColorStop(0, 'rgba(0,0,0,0)');
+        shade.addColorStop(1, s.dark ? 'rgba(0,0,0,.3)' : 'rgba(0,0,0,.12)');
+        g.fillStyle = shade; g.fillRect(0, 0, w, base);
+        g.restore();
+      }
+      return { cv, w, h };
+    }
+
     return {
       lay() {
         m = Math.min(s.W, s.H);
-        if (layout === 1) { laySea(); return; }
-        if (Math.abs(m - builtFor) > builtFor * 0.15 || !sprites.length) { build(); builtFor = m; }
-        const per = [byArea(s, 90000, 5, 14), byArea(s, 160000, 3, 9), byArea(s, 260000, 2, 6)];
-        if (layout === 2) per.fill(clamp(Math.round(s.W / 260), 2, 6));
+        if (layout === 1) {
+          const R = clamp(Math.round(s.H / 110), 4, 8), nw = clamp(Math.round(s.W / 300), 3, 7);
+          rows = Array.from({ length: R }, (_, j) => seaRow(j, R));
+          while (wisps.length < nw) {
+            wisps.push({ x: rng.random(), y: 0.06 + rng.random() * 0.28, len: 0.25 + rng.random() * 0.3, v: dir * (2 + rng.random() * 3),
+              bend: (rng.random() - 0.5) * 0.08 });
+          }
+          wisps.length = nw;
+          return;
+        }
+        if (Math.abs(m - builtFor) > builtFor * 0.15 || !sprites.length) {
+          sprites = Array.from({ length: LAYERS }, (_, L) => {
+            const base = layout === 2 ? m * (0.16 + 0.05 * L) : m * (0.13 + 0.17 * L);
+            return [0, 1, 2, 3].map((i) => cloudSprite(clamp(base * (0.8 + rng.random() * 0.5), 50, 520), rgb[(L * 2 + i) % C]));
+          });
+          builtFor = m;
+        }
+        const per = layout === 2 ? Array<number>(3).fill(clamp(Math.round(s.W / 260), 2, 6))
+          : [byArea(s, 90000, 5, 14), byArea(s, 160000, 3, 9), byArea(s, 260000, 2, 6)];
         const kept = clouds;
         clouds = [];
         for (let L = 0; L < LAYERS; L++) {
@@ -124,7 +155,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
           // New clouds take shuffled columns, so a layer's heights and places are not in step.
           const order = rng.shuffle([...Array(per[L]).keys()]);
           for (let i = 0; i < per[L]; i++) {
-            const c = old[i] ?? cloud(L, i, per[L]);
+            const c = old[i] ?? cloud(L);
             if (!old[i]) c.x = (order[i] + rng.random() * 0.8) / per[L] * (s.W + 200) - 100;
             c.slot = (i + 0.5) / per[L];
             c.sp = c.sp % sprites[L].length;
@@ -155,9 +186,9 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         const { ctx } = s;
         if (layout === 1) {
           ctx.lineCap = 'round';
+          ctx.strokeStyle = s.colors[0];
           for (const w of wisps) {
             const x = w.x * s.W, y = w.y * s.H, len = w.len * s.W;
-            ctx.strokeStyle = s.colors[0];
             for (let k = 0; k < 3; k++) {
               ctx.globalAlpha = (s.dark ? 0.16 : 0.22) * (1 - k * 0.25);
               ctx.lineWidth = 2.5 - k * 0.6;
@@ -167,80 +198,22 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
               ctx.stroke();
             }
           }
-          for (const w of rows) seaRow(w);
-          ctx.globalAlpha = 1;
-          return;
-        }
-        for (let L = 0; L < LAYERS; L++) {
-          ctx.globalAlpha = layout === 2 ? (s.dark ? 0.5 : 0.6) : (s.dark ? 0.24 : 0.32) + L * 0.07;
-          for (const c of clouds) {
-            if (c.layer !== L) continue;
-            const sp = sprites[L][c.sp];
-            const bob = layout === 2 ? Math.sin(s.t * 0.5 + c.ph) * m * 0.008 : 0;
-            ctx.drawImage(sp.cv, c.x, c.y + bob, sp.w, sp.h);
+          for (const w of rows) drawRow(w);
+        } else {
+          for (let L = 0; L < LAYERS; L++) {
+            ctx.globalAlpha = layout === 2 ? (s.dark ? 0.5 : 0.6) : (s.dark ? 0.24 : 0.32) + L * 0.07;
+            for (const c of clouds) {
+              if (c.layer !== L) continue;
+              const sp = sprites[L][c.sp];
+              const bob = layout === 2 ? Math.sin(s.t * 0.5 + c.ph) * m * 0.008 : 0;
+              ctx.drawImage(sp.cv, c.x, c.y + bob, sp.w, sp.h);
+            }
           }
         }
         ctx.globalAlpha = 1;
       },
     };
   });
-}
-
-/** A cloud of width w as a sprite: puffs over a flat base, lit from above (soft), or outlined
- * (cartoon). */
-function cloudSprite(w: number, c: number[], cartoon: boolean, dark: boolean, dpr: number, rand: () => number): Sprite {
-  const h = w * 0.55, d = Math.min(2, dpr);
-  const [cv, g] = offscreen(Math.ceil(w * d), Math.ceil(h * d));
-  if (!g) return { cv, w, h };
-  g.scale(d, d);
-  const pad = w * 0.06, base = h * 0.82;
-  const puffs: number[][] = [];
-  const n = 4 + Math.floor(rand() * 3);
-  for (let i = 0; i < n; i++) {
-    const u = (i + 0.5) / n;
-    const r = h * (0.17 + 0.15 * Math.sin(Math.PI * u)) * (0.85 + rand() * 0.3);
-    puffs.push([mix(pad + r, w - pad - r, u), base - r * 0.55, r]);
-  }
-  const big = h * (0.26 + rand() * 0.06);
-  puffs.push([w * (0.38 + rand() * 0.14), base - big * 1.05 - h * 0.08, big]);
-  if (n > 4) puffs.push([w * (0.62 + rand() * 0.1), base - big * 0.85, big * 0.8]);
-  const body = () => {
-    g.beginPath();
-    for (const [x, y, r] of puffs) { g.moveTo(x + r, y); g.arc(x, y, r, 0, TAU); }
-    g.rect(puffs[0][0], base - h * 0.2, puffs[n - 1][0] - puffs[0][0], h * 0.2);
-  };
-  g.save();
-  g.beginPath(); g.rect(0, 0, w, base); g.clip();
-  const col = `rgb(${c.join(',')})`;
-  if (cartoon) {
-    // Every puff outlined thick, then the insides cut out and refilled faintly: only the outer edge stays.
-    body(); g.strokeStyle = col; g.lineWidth = Math.max(4, w * 0.025); g.stroke();
-    g.globalCompositeOperation = 'destination-out'; body(); g.fill();
-    g.globalCompositeOperation = 'source-over'; g.globalAlpha = 0.35; g.fillStyle = col; body(); g.fill();
-    g.globalAlpha = 0.6;
-    g.lineWidth = Math.max(2, w * 0.012); g.lineCap = 'round';
-    const [x, y, r] = puffs[n];
-    g.beginPath(); g.arc(x, y, r * 0.62, Math.PI * 1.15, Math.PI * 1.45); g.stroke();
-    g.restore();
-    g.beginPath(); g.moveTo(puffs[0][0] - puffs[0][2] * 0.9, base - 1); g.lineTo(puffs[n - 1][0] + puffs[n - 1][2] * 0.9, base - 1);
-    g.globalAlpha = 1; g.strokeStyle = col; g.lineWidth = Math.max(4, w * 0.025) / 2; g.stroke();
-    return { cv, w, h };
-  }
-  g.fillStyle = col; body(); g.fill();
-  // Light from above: raised, smaller puffs paler; the base a little darker.
-  g.globalCompositeOperation = 'source-atop';
-  g.fillStyle = dark ? tint(c, 0.55) : tint(c, 0.75);
-  g.globalAlpha = 0.75;
-  g.beginPath();
-  for (const [x, y, r] of puffs) { g.moveTo(x + r * 0.78, y - r * 0.22); g.arc(x, y - r * 0.22, r * 0.78, 0, TAU); }
-  g.fill();
-  g.globalAlpha = 1;
-  const shade = g.createLinearGradient(0, base - h * 0.35, 0, base);
-  shade.addColorStop(0, 'rgba(0,0,0,0)');
-  shade.addColorStop(1, dark ? 'rgba(0,0,0,.3)' : 'rgba(0,0,0,.12)');
-  g.fillStyle = shade; g.fillRect(0, 0, w, base);
-  g.restore();
-  return { cv, w, h };
 }
 
 /** The colour taken `u` of the way to white. */
