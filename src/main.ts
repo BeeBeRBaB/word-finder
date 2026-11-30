@@ -380,12 +380,12 @@ function onResize(): void {
 }
 
 const pills = () => renderPills(els, state);
-/** The cells' inset inside the board's border this moment: #gridbox's --pad, which styles.css sets per
- * shape (0 on an iPhone, where the cells run edge to edge, 10px elsewhere), so it is read from the board,
- * not repeated here. */
-const boardPad = (): number => parseFloat(getComputedStyle(els.gridbox).getPropertyValue('--pad')) || 0;
-/** The board's cell size this moment, read from the board: styles.css sizes it, --pad inside the border. */
-const cellSize = (): number => (els.gridbox.clientWidth - 2 * boardPad()) / state.size;
+/** The cells' square this moment, as laid out: styles.css sizes and places it inside the board. */
+const cellsBox = (): DOMRect => els.letters.getBoundingClientRect();
+/** The board's cell size this moment, read from the cells' square. */
+const cellSize = (): number => cellsBox().width / state.size;
+/** The cells' inset inside the board's border, where the effects layer starts. */
+const boardPad = (): number => cellsBox().left - els.gridbox.getBoundingClientRect().left - els.gridbox.clientLeft;
 function list(): void {
   if (!state.puzzle) return;
   renderList(els, state.puzzle, state, justFound);
@@ -403,12 +403,8 @@ function flashMiss(s: Selection): void {
 }
 
 function cellXY(e: PointerEvent): { fx: number; fy: number; } {
-  // The cells sit inside the board's border; the rect's edge is the border's.
-  const gb = els.gridbox, r = gb.getBoundingClientRect(), cell = cellSize(), pad = boardPad();
-  return {
-    fx: (e.clientX - r.left - gb.clientLeft - pad) / cell - 0.5,
-    fy: (e.clientY - r.top - gb.clientTop - pad) / cell - 0.5,
-  };
+  const r = cellsBox(), cell = r.width / state.size;
+  return { fx: (e.clientX - r.left) / cell - 0.5, fy: (e.clientY - r.top) / cell - 0.5 };
 }
 const clampI = (v: number): number => Math.max(0, Math.min(state.size - 1, Math.round(v)));
 

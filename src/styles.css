@@ -33,7 +33,10 @@
      --board-margin             a vertical line down the board's left inset (Scratchpad's margin)
      --band-texture, --col-rule the word band's texture, a tile a row tall, and a rule between its columns
      --thread                   Beads: the thread's height between the round beads
-     --fab-r, --fab-shadow      the raised New game key's shape and its ring */
+     --fab-r, --fab-shadow      the raised New game key's shape and its ring
+     --reach-t, -r, -b          how far a hard shadow or rule shows past a piece's top, end and bottom
+                                beyond the 4px seam's worth: the landscape pieces keep that far from
+                                the screen's edges so it is never cut (tests/viewport.ts frames()) */
 :root, :root[data-appearance="dark"]{
   color-scheme:dark; --bg:#100a05; --surface:#241a15; --border:#3d2b21;
   --text:#f0e0d2; --text-strong:#fdf4ea; --muted:#bfa694; --label:#e0913f; --hint:#bfa694;
@@ -45,7 +48,7 @@
   --pill-edge:rgba(255,255,255,.22);
   --confetti-1:#ff8c3a; --confetti-2:#ffb74d; --confetti-3:#78cdc8; --confetti-4:#ff828c; --confetti-5:#e8c77a; --confetti-6:#fdf4ea;
   --line:rgba(255,140,58,.34); --line-2:rgba(255,140,58,.16); --tint:rgba(255,170,90,.05);
-  --float-r:18px; --float-r2:18px; --radius-ctl:12px; --radius-pill:999px; --card-edge:1px solid var(--line);
+  --float-r:18px; --float-r2:18px; --radius-ctl:12px; --radius-pill:999px; --card-edge:1px solid var(--line); --reach-t:0px; --reach-r:0px; --reach-b:0px;
   --board-outline:2px solid var(--line-2); --board-outline-offset:5px; --board-texture:repeating-linear-gradient(var(--tint) 0 1px,transparent 1px 3px); --tex:1; --board-margin:none;
   --band-texture:repeating-linear-gradient(var(--tint) 0 1px,transparent 1px 3px); --col-rule:none; --thread:26%; --fab-r:50%; --fab-shadow:0 0 0 4px var(--surface),0 0 18px var(--glow);
   --edge:#7a695d;
@@ -63,7 +66,7 @@
   --pill-edge:rgba(0,0,0,.14);
   --confetti-1:#b84e0d; --confetti-2:#efc782; --confetti-3:#a0d0cb; --confetti-4:#f2b3b8; --confetti-5:#e3d39a; --confetti-6:#24140b;
   --line:rgba(184,78,13,.3); --line-2:rgba(184,78,13,.16); --tint:rgba(150,80,20,.05);
-  --float-r:18px; --float-r2:18px; --radius-ctl:12px; --radius-pill:999px; --card-edge:1px solid var(--line);
+  --float-r:18px; --float-r2:18px; --radius-ctl:12px; --radius-pill:999px; --card-edge:1px solid var(--line); --reach-t:0px; --reach-r:0px; --reach-b:0px;
   --board-outline:2px solid var(--line-2); --board-outline-offset:5px; --board-texture:repeating-linear-gradient(var(--tint) 0 1px,transparent 1px 3px); --tex:1; --board-margin:none;
   --band-texture:repeating-linear-gradient(var(--tint) 0 1px,transparent 1px 3px); --col-rule:none; --thread:26%; --fab-r:50%; --fab-shadow:0 0 0 4px var(--surface),0 0 18px var(--glow);
   --edge:#907a6a;
@@ -85,7 +88,7 @@
   --pill-edge:rgba(255,255,255,.22);
   --confetti-1:#ff4fa3; --confetti-2:#3fe4ff; --confetti-3:#ffe14d; --confetti-4:#ff6fb0; --confetti-5:#7dff9a; --confetti-6:#ffffff;
   --line:#3fe4ff; --line-2:rgba(63,228,255,.42); --tint:rgba(63,228,255,.06);
-  --float-r:8px; --float-r2:8px; --radius-ctl:6px; --radius-pill:3px; --card-edge:2px solid var(--line);
+  --float-r:8px; --float-r2:8px; --radius-ctl:6px; --radius-pill:3px; --card-edge:2px solid var(--line); --reach-t:0px; --reach-r:0px; --reach-b:0px;
   --board-outline:none; --board-outline-offset:0px; --board-texture:none; --tex:1; --board-margin:none;
   --band-texture:none; --col-rule:none; --thread:26%; --fab-r:8px; --fab-shadow:0 0 0 2px var(--line),0 0 0 5px var(--surface);
   --edge:#6b76b0;
@@ -103,7 +106,7 @@
   --pill-edge:rgba(0,0,0,.14);
   --confetti-1:#c2185b; --confetti-2:#5fd8f5; --confetti-3:#ffe066; --confetti-4:#ff9cc8; --confetti-5:#8ff0a8; --confetti-6:#060a1c;
   --line:#0a8db3; --line-2:rgba(10,141,179,.34); --tint:rgba(10,141,179,.06);
-  --float-r:8px; --float-r2:8px; --radius-ctl:6px; --radius-pill:3px; --card-edge:2px solid var(--line);
+  --float-r:8px; --float-r2:8px; --radius-ctl:6px; --radius-pill:3px; --card-edge:2px solid var(--line); --reach-t:0px; --reach-r:0px; --reach-b:0px;
   --board-outline:none; --board-outline-offset:0px; --board-texture:none; --tex:1; --board-margin:none;
   --band-texture:none; --col-rule:none; --thread:26%; --fab-r:8px; --fab-shadow:0 0 0 2px var(--line),0 0 0 5px var(--surface);
   --edge:#6f7b96;
@@ -122,7 +125,7 @@
   --pill-edge:rgba(255,255,255,.22);
   --confetti-1:#8fb6ff; --confetti-2:#f2e05a; --confetti-3:#8fe08c; --confetti-4:#ff98c6; --confetti-5:#82ccff; --confetti-6:#fbfcff;
   --line:rgba(200,208,224,.5); --line-2:rgba(255,120,120,.5); --tint:rgba(140,180,255,.16);
-  --float-r:6px; --float-r2:6px; --radius-ctl:6px; --radius-pill:2px; --card-edge:1.5px dashed var(--line);
+  --float-r:6px; --float-r2:6px; --radius-ctl:6px; --radius-pill:2px; --card-edge:1.5px dashed var(--line); --reach-t:0px; --reach-r:0px; --reach-b:0px;
   --board-outline:none; --board-outline-offset:0px; --board-texture:linear-gradient(transparent calc(100% - 1px),var(--tint) 0); --tex:1; --board-margin:3px double var(--line-2);
   --band-texture:linear-gradient(transparent calc(100% - 1px),var(--tint) 0); --col-rule:none; --thread:40%; --fab-r:12px; --fab-shadow:0 0 0 4px var(--surface);
   --edge:#7c8496;
@@ -140,7 +143,7 @@
   --pill-edge:rgba(0,0,0,.14);
   --confetti-1:#2457c5; --confetti-2:#fff06a; --confetti-3:#aef0a4; --confetti-4:#ffb2d4; --confetti-5:#a2dcff; --confetti-6:#10141f;
   --line:rgba(60,70,90,.55); --line-2:rgba(220,70,70,.55); --tint:rgba(64,120,200,.24);
-  --float-r:6px; --float-r2:6px; --radius-ctl:6px; --radius-pill:2px; --card-edge:1.5px dashed var(--line);
+  --float-r:6px; --float-r2:6px; --radius-ctl:6px; --radius-pill:2px; --card-edge:1.5px dashed var(--line); --reach-t:0px; --reach-r:0px; --reach-b:0px;
   --board-outline:none; --board-outline-offset:0px; --board-texture:linear-gradient(transparent calc(100% - 1px),var(--tint) 0); --tex:1; --board-margin:3px double var(--line-2);
   --band-texture:linear-gradient(transparent calc(100% - 1px),var(--tint) 0); --col-rule:none; --thread:40%; --fab-r:12px; --fab-shadow:0 0 0 4px var(--surface);
   --edge:#7a8396;
@@ -159,7 +162,7 @@
   --pill-edge:rgba(255,255,255,.22);
   --confetti-1:#ff9878; --confetti-2:#afce00; --confetti-3:#ffa747; --confetti-4:#91c1ff; --confetti-5:#ffa098; --confetti-6:#f9fafc;
   --line:#6a6e75; --line-2:#6a6e75; --tint:rgba(230,232,235,.22);
-  --float-r:4px; --float-r2:4px; --radius-ctl:4px; --radius-pill:2px; --card-edge:1px solid var(--line);
+  --float-r:4px; --float-r2:4px; --radius-ctl:4px; --radius-pill:2px; --card-edge:1px solid var(--line); --reach-t:0px; --reach-r:0px; --reach-b:0px;
   --board-outline:none; --board-outline-offset:0px; --board-texture:radial-gradient(circle at 0 0,var(--tint) 1.3px,transparent 1.8px); --tex:1; --board-margin:none;
   --band-texture:none; --col-rule:none; --thread:18%; --fab-r:6px; --fab-shadow:0 0 0 1.5px var(--line),0 0 0 4px var(--surface);
   --edge:#7e8187;
@@ -177,7 +180,7 @@
   --pill-edge:rgba(0,0,0,.14);
   --confetti-1:#d63600; --confetti-2:#c2e233; --confetti-3:#ffc392; --confetti-4:#b3d4ff; --confetti-5:#ffbeb8; --confetti-6:#0d1013;
   --line:#5b6065; --line-2:#5b6065; --tint:rgba(31,34,37,.28);
-  --float-r:4px; --float-r2:4px; --radius-ctl:4px; --radius-pill:2px; --card-edge:1px solid var(--line);
+  --float-r:4px; --float-r2:4px; --radius-ctl:4px; --radius-pill:2px; --card-edge:1px solid var(--line); --reach-t:0px; --reach-r:0px; --reach-b:0px;
   --board-outline:none; --board-outline-offset:0px; --board-texture:radial-gradient(circle at 0 0,var(--tint) 1.3px,transparent 1.8px); --tex:1; --board-margin:none;
   --band-texture:none; --col-rule:none; --thread:18%; --fab-r:6px; --fab-shadow:0 0 0 1.5px var(--line),0 0 0 4px var(--surface);
   --edge:#5b6065;
@@ -196,7 +199,7 @@
   --pill-edge:rgba(255,255,255,.22);
   --confetti-1:#f1ecd3; --confetti-2:#fad71e; --confetti-3:#3cbeeb; --confetti-4:#f564a5; --confetti-5:#78d250; --confetti-6:#fffbea;
   --line:#d9d2ae; --line-2:#d9d2ae; --tint:rgba(241,236,211,.11);
-  --float-r:2px; --float-r2:2px; --radius-ctl:2px; --radius-pill:2px; --card-edge:1px solid var(--line);
+  --float-r:2px; --float-r2:2px; --radius-ctl:2px; --radius-pill:2px; --card-edge:1px solid var(--line); --reach-t:0px; --reach-r:0px; --reach-b:0px;
   --board-outline:1px solid var(--line); --board-outline-offset:3px; --board-texture:radial-gradient(circle,var(--tint) 24%,transparent 30%); --tex:.25; --board-margin:none;
   --band-texture:none; --col-rule:1px solid var(--line); --thread:26%; --fab-r:2px; --fab-shadow:0 0 0 1.5px var(--line),0 0 0 4px var(--surface);
   --edge:#e0dab9;
@@ -214,7 +217,7 @@
   --pill-edge:rgba(0,0,0,.14);
   --confetti-1:#1c1a10; --confetti-2:#ffbf76; --confetti-3:#8fd9e8; --confetti-4:#faabc5; --confetti-5:#abe18b; --confetti-6:#0d0c06;
   --line:#1c1a10; --line-2:#1c1a10; --tint:rgba(28,26,16,.1);
-  --float-r:2px; --float-r2:2px; --radius-ctl:2px; --radius-pill:2px; --card-edge:1px solid var(--line);
+  --float-r:2px; --float-r2:2px; --radius-ctl:2px; --radius-pill:2px; --card-edge:1px solid var(--line); --reach-t:0px; --reach-r:0px; --reach-b:0px;
   --board-outline:1px solid var(--line); --board-outline-offset:3px; --board-texture:radial-gradient(circle,var(--tint) 24%,transparent 30%); --tex:.25; --board-margin:none;
   --band-texture:none; --col-rule:1px solid var(--line); --thread:26%; --fab-r:2px; --fab-shadow:0 0 0 1.5px var(--line),0 0 0 4px var(--surface);
   --edge:#1c1a10;
@@ -233,7 +236,7 @@
   --pill-edge:rgba(255,255,255,.22);
   --confetti-1:#ff4a3d; --confetti-2:#ff4a3d; --confetti-3:#e0e0e0; --confetti-4:#9c9c9c; --confetti-5:#ffb4ab; --confetti-6:#ffffff;
   --line:#f2f2f2; --line-2:#ff4a3d; --tint:transparent;
-  --float-r:0px; --float-r2:0px; --radius-ctl:0px; --radius-pill:0px; --card-edge:0 none;
+  --float-r:0px; --float-r2:0px; --radius-ctl:0px; --radius-pill:0px; --card-edge:0 none; --reach-t:7px; --reach-r:0px; --reach-b:0px;
   --board-outline:none; --board-outline-offset:0px; --board-texture:none; --tex:1; --board-margin:none;
   --band-texture:none; --col-rule:3px solid var(--line); --thread:44%; --fab-r:0px; --fab-shadow:0 0 0 4px var(--surface);
   --edge:#8a8a8a;
@@ -251,7 +254,7 @@
   --pill-edge:rgba(0,0,0,.14);
   --confetti-1:#d0211a; --confetti-2:#ff5a4e; --confetti-3:#d4d4d4; --confetti-4:#a8a8a8; --confetti-5:#ffb4ab; --confetti-6:#000000;
   --line:#111111; --line-2:#d0211a; --tint:transparent;
-  --float-r:0px; --float-r2:0px; --radius-ctl:0px; --radius-pill:0px; --card-edge:0 none;
+  --float-r:0px; --float-r2:0px; --radius-ctl:0px; --radius-pill:0px; --card-edge:0 none; --reach-t:7px; --reach-r:0px; --reach-b:0px;
   --board-outline:none; --board-outline-offset:0px; --board-texture:none; --tex:1; --board-margin:none;
   --band-texture:none; --col-rule:3px solid var(--line); --thread:44%; --fab-r:0px; --fab-shadow:0 0 0 4px var(--surface);
   --edge:#6e6e6e;
@@ -270,7 +273,7 @@
   --pill-edge:rgba(255,255,255,.22);
   --confetti-1:#ff9a5f; --confetti-2:#db9400; --confetti-3:#00b9cf; --confetti-4:#fd7562; --confetti-5:#83b83f; --confetti-6:#f6fbff;
   --line:#5a8fbc; --line-2:rgba(127,211,255,.5); --tint:rgba(127,211,255,.12);
-  --float-r:3px; --float-r2:3px; --radius-ctl:4px; --radius-pill:4px; --card-edge:1px solid var(--line);
+  --float-r:3px; --float-r2:3px; --radius-ctl:4px; --radius-pill:4px; --card-edge:1px solid var(--line); --reach-t:0px; --reach-r:0px; --reach-b:0px;
   --board-outline:1px dashed var(--line-2); --board-outline-offset:6px; --board-texture:linear-gradient(var(--tint) 1px,transparent 1px),linear-gradient(90deg,var(--tint) 1px,transparent 1px),linear-gradient(transparent calc(50% - .5px),color-mix(in srgb,var(--tint) 45%,transparent) 0 calc(50% + .5px),transparent 0),linear-gradient(90deg,transparent calc(50% - .5px),color-mix(in srgb,var(--tint) 45%,transparent) 0 calc(50% + .5px),transparent 0); --tex:1; --board-margin:none;
   --band-texture:linear-gradient(transparent calc(100% - 1px),var(--tint) 0); --col-rule:1px dashed var(--line-2); --thread:18%; --fab-r:4px; --fab-shadow:0 0 0 1.5px var(--line),0 0 0 4px var(--surface);
   --edge:#668fb1;
@@ -288,7 +291,7 @@
   --pill-edge:rgba(0,0,0,.14);
   --confetti-1:#c64a14; --confetti-2:#ffc166; --confetti-3:#77e0f2; --confetti-4:#ffbaae; --confetti-5:#b2df82; --confetti-6:#00121c;
   --line:#4b81a5; --line-2:rgba(10,95,138,.55); --tint:rgba(10,95,138,.14);
-  --float-r:3px; --float-r2:3px; --radius-ctl:4px; --radius-pill:4px; --card-edge:1px solid var(--line);
+  --float-r:3px; --float-r2:3px; --radius-ctl:4px; --radius-pill:4px; --card-edge:1px solid var(--line); --reach-t:0px; --reach-r:0px; --reach-b:0px;
   --board-outline:1px dashed var(--line-2); --board-outline-offset:6px; --board-texture:linear-gradient(var(--tint) 1px,transparent 1px),linear-gradient(90deg,var(--tint) 1px,transparent 1px),linear-gradient(transparent calc(50% - .5px),color-mix(in srgb,var(--tint) 45%,transparent) 0 calc(50% + .5px),transparent 0),linear-gradient(90deg,transparent calc(50% - .5px),color-mix(in srgb,var(--tint) 45%,transparent) 0 calc(50% + .5px),transparent 0); --tex:1; --board-margin:none;
   --band-texture:linear-gradient(transparent calc(100% - 1px),var(--tint) 0); --col-rule:1px dashed var(--line-2); --thread:18%; --fab-r:4px; --fab-shadow:0 0 0 1.5px var(--line),0 0 0 4px var(--surface);
   --edge:#396582;
@@ -307,7 +310,7 @@
   --pill-edge:rgba(255,255,255,.22);
   --confetti-1:#6fc2c9; --confetti-2:#e0b066; --confetti-3:#79bfb3; --confetti-4:#e3907a; --confetti-5:#a9bd76; --confetti-6:#fbf3e3;
   --line:rgba(230,200,150,.55); --line-2:rgba(230,200,150,.4); --tint:rgba(230,200,150,.1);
-  --float-r:10px; --float-r2:10px; --radius-ctl:8px; --radius-pill:999px; --card-edge:1.5px dashed var(--line);
+  --float-r:10px; --float-r2:10px; --radius-ctl:8px; --radius-pill:999px; --card-edge:1.5px dashed var(--line); --reach-t:0px; --reach-r:0px; --reach-b:0px;
   --board-outline:1px solid var(--line); --board-outline-offset:4px; --board-texture:linear-gradient(var(--tint) 1px,transparent 1px),linear-gradient(90deg,var(--tint) 1px,transparent 1px); --tex:3; --board-margin:none;
   --band-texture:none; --col-rule:none; --thread:26%; --fab-r:50%; --fab-shadow:0 0 0 1.5px var(--line),0 0 0 4px var(--surface);
   --edge:#8c7556;
@@ -325,7 +328,7 @@
   --pill-edge:rgba(0,0,0,.14);
   --confetti-1:#1f6474; --confetti-2:#ebbd78; --confetti-3:#a2d4ca; --confetti-4:#eca896; --confetti-5:#c2d196; --confetti-6:#24180b;
   --line:rgba(110,80,40,.6); --line-2:rgba(110,80,40,.45); --tint:rgba(110,80,40,.12);
-  --float-r:10px; --float-r2:10px; --radius-ctl:8px; --radius-pill:999px; --card-edge:1.5px dashed var(--line);
+  --float-r:10px; --float-r2:10px; --radius-ctl:8px; --radius-pill:999px; --card-edge:1.5px dashed var(--line); --reach-t:0px; --reach-r:0px; --reach-b:0px;
   --board-outline:1px solid var(--line); --board-outline-offset:4px; --board-texture:linear-gradient(var(--tint) 1px,transparent 1px),linear-gradient(90deg,var(--tint) 1px,transparent 1px); --tex:3; --board-margin:none;
   --band-texture:none; --col-rule:none; --thread:26%; --fab-r:50%; --fab-shadow:0 0 0 1.5px var(--line),0 0 0 4px var(--surface);
   --edge:#8a704a;
@@ -344,7 +347,7 @@
   --pill-edge:rgba(255,255,255,.22);
   --confetti-1:#ffc75e; --confetti-2:#ffb547; --confetti-3:#5fd4b4; --confetti-4:#ff86ab; --confetti-5:#8fadff; --confetti-6:#ffffff;
   --line:#f3efe6; --line-2:rgba(0,0,0,.6); --tint:transparent;
-  --float-r:28px; --float-r2:28px; --radius-ctl:14px; --radius-pill:999px; --card-edge:3px solid var(--line);
+  --float-r:28px; --float-r2:28px; --radius-ctl:14px; --radius-pill:999px; --card-edge:3px solid var(--line); --reach-t:0px; --reach-r:5px; --reach-b:5px;
   --board-outline:none; --board-outline-offset:0px; --board-texture:none; --tex:1; --board-margin:none;
   --band-texture:none; --col-rule:none; --thread:40%; --fab-r:50%; --fab-shadow:0 0 0 3px var(--line),0 0 0 5px var(--surface);
   --edge:#8d98a6;
@@ -362,7 +365,7 @@
   --pill-edge:rgba(0,0,0,.14);
   --confetti-1:#c42a63; --confetti-2:#ffc54d; --confetti-3:#6fe0c0; --confetti-4:#ff9fc0; --confetti-5:#9fc0ff; --confetti-6:#0d0d14;
   --line:#1a1a24; --line-2:#1a1a24; --tint:transparent;
-  --float-r:28px; --float-r2:28px; --radius-ctl:14px; --radius-pill:999px; --card-edge:3px solid var(--line);
+  --float-r:28px; --float-r2:28px; --radius-ctl:14px; --radius-pill:999px; --card-edge:3px solid var(--line); --reach-t:0px; --reach-r:5px; --reach-b:5px;
   --board-outline:none; --board-outline-offset:0px; --board-texture:none; --tex:1; --board-margin:none;
   --band-texture:none; --col-rule:none; --thread:40%; --fab-r:50%; --fab-shadow:0 0 0 3px var(--line),0 0 0 5px var(--surface);
   --edge:#1a1a24;
@@ -381,7 +384,7 @@
   --pill-edge:rgba(255,255,255,.22);
   --confetti-1:#ffd84d; --confetti-2:#ff6b6b; --confetti-3:#4dc3ff; --confetti-4:#7ee07e; --confetti-5:#ffa64d; --confetti-6:#ffffff;
   --line:#ffd84d; --line-2:#03060c; --tint:rgba(77,195,255,.22);
-  --float-r:6px; --float-r2:6px; --radius-ctl:6px; --radius-pill:6px; --card-edge:2.5px solid var(--line);
+  --float-r:6px; --float-r2:6px; --radius-ctl:6px; --radius-pill:6px; --card-edge:2.5px solid var(--line); --reach-t:0px; --reach-r:0px; --reach-b:0px;
   --board-outline:none; --board-outline-offset:0px; --board-texture:radial-gradient(circle,var(--tint) 26%,transparent 30%); --tex:.34; --board-margin:none;
   --band-texture:none; --col-rule:none; --thread:40%; --fab-r:12px; --fab-shadow:0 0 0 2.5px var(--line),0 0 0 5px var(--surface);
   --edge:#7d8fb0;
@@ -399,7 +402,7 @@
   --pill-edge:rgba(0,0,0,.14);
   --confetti-1:#c8101e; --confetti-2:#ff7a7a; --confetti-3:#6fd0ff; --confetti-4:#8fe68f; --confetti-5:#ffb366; --confetti-6:#000000;
   --line:#111111; --line-2:#111111; --tint:rgba(230,40,60,.3);
-  --float-r:6px; --float-r2:6px; --radius-ctl:6px; --radius-pill:6px; --card-edge:2.5px solid var(--line);
+  --float-r:6px; --float-r2:6px; --radius-ctl:6px; --radius-pill:6px; --card-edge:2.5px solid var(--line); --reach-t:0px; --reach-r:0px; --reach-b:0px;
   --board-outline:none; --board-outline-offset:0px; --board-texture:radial-gradient(circle,var(--tint) 26%,transparent 30%); --tex:.34; --board-margin:none;
   --band-texture:none; --col-rule:none; --thread:40%; --fab-r:12px; --fab-shadow:0 0 0 2.5px var(--line),0 0 0 5px var(--surface);
   --edge:#3d3d3d;
@@ -418,7 +421,7 @@
   --pill-edge:rgba(255,255,255,.22);
   --confetti-1:#ff9e80; --confetti-2:#ff9e80; --confetti-3:#7fcfbf; --confetti-4:#f59fbd; --confetti-5:#d8c26a; --confetti-6:#fff6f3;
   --line:#523a3d; --line-2:#6a4d50; --tint:rgba(0,0,0,.4);
-  --float-r:14px; --float-r2:14px; --radius-ctl:12px; --radius-pill:8px; --card-edge:0 none;
+  --float-r:14px; --float-r2:14px; --radius-ctl:12px; --radius-pill:8px; --card-edge:0 none; --reach-t:0px; --reach-r:8px; --reach-b:10px;
   --board-outline:none; --board-outline-offset:0px; --board-texture:none; --tex:1; --board-margin:none;
   --band-texture:none; --col-rule:none; --thread:26%; --fab-r:50%; --fab-shadow:0 0 0 4px var(--surface),0 4px 10px var(--tint);
   --edge:#8f7276;
@@ -436,7 +439,7 @@
   --pill-edge:rgba(0,0,0,.14);
   --confetti-1:#b5432c; --confetti-2:#f6b48f; --confetti-3:#9fd3c7; --confetti-4:#f2a6b8; --confetti-5:#d2da92; --confetti-6:#23130f;
   --line:#f5c6b6; --line-2:#e8a491; --tint:rgba(120,60,40,.2);
-  --float-r:14px; --float-r2:14px; --radius-ctl:12px; --radius-pill:8px; --card-edge:0 none;
+  --float-r:14px; --float-r2:14px; --radius-ctl:12px; --radius-pill:8px; --card-edge:0 none; --reach-t:0px; --reach-r:8px; --reach-b:10px;
   --board-outline:none; --board-outline-offset:0px; --board-texture:none; --tex:1; --board-margin:none;
   --band-texture:none; --col-rule:none; --thread:26%; --fab-r:50%; --fab-shadow:0 0 0 4px var(--surface),0 4px 10px var(--tint);
   --edge:#8a685f;
@@ -455,7 +458,7 @@
   --pill-edge:rgba(255,255,255,.22);
   --confetti-1:#e0825a; --confetti-2:#96d26e; --confetti-3:#e6825a; --confetti-4:#e6c85a; --confetti-5:#6ec8be; --confetti-6:#f5f3e4;
   --line:transparent; --line-2:transparent; --tint:transparent;
-  --float-r:34px; --float-r2:10px; --radius-ctl:18px; --radius-pill:14px 4px 14px 4px; --card-edge:0 none;
+  --float-r:34px; --float-r2:10px; --radius-ctl:18px; --radius-pill:14px 4px 14px 4px; --card-edge:0 none; --reach-t:0px; --reach-r:0px; --reach-b:0px;
   --board-outline:none; --board-outline-offset:0px; --board-texture:none; --tex:1; --board-margin:none;
   --band-texture:none; --col-rule:none; --thread:26%; --fab-r:50% 14%; --fab-shadow:0 0 0 4px var(--surface);
   --edge:#6d8770;
@@ -473,7 +476,7 @@
   --pill-edge:rgba(0,0,0,.14);
   --confetti-1:#a94d2c; --confetti-2:#9fd47e; --confetti-3:#f2b48f; --confetti-4:#efd06a; --confetti-5:#9ed2c8; --confetti-6:#132111;
   --line:transparent; --line-2:transparent; --tint:transparent;
-  --float-r:34px; --float-r2:10px; --radius-ctl:18px; --radius-pill:14px 4px 14px 4px; --card-edge:0 none;
+  --float-r:34px; --float-r2:10px; --radius-ctl:18px; --radius-pill:14px 4px 14px 4px; --card-edge:0 none; --reach-t:0px; --reach-r:0px; --reach-b:0px;
   --board-outline:none; --board-outline-offset:0px; --board-texture:none; --tex:1; --board-margin:none;
   --band-texture:none; --col-rule:none; --thread:26%; --fab-r:50% 14%; --fab-shadow:0 0 0 4px var(--surface);
   --edge:#627f5b;
@@ -492,7 +495,7 @@
   --pill-edge:rgba(255,255,255,.22);
   --confetti-1:#f6e27a; --confetti-2:#f6e27a; --confetti-3:#9fd8f0; --confetti-4:#f4a8b8; --confetti-5:#b8e6a0; --confetti-6:#ffffff;
   --line:rgba(240,240,228,.72); --line-2:#6e4b2e; --tint:transparent;
-  --float-r:8px; --float-r2:8px; --radius-ctl:8px; --radius-pill:999px; --card-edge:2px dashed var(--line);
+  --float-r:8px; --float-r2:8px; --radius-ctl:8px; --radius-pill:999px; --card-edge:2px dashed var(--line); --reach-t:0px; --reach-r:0px; --reach-b:0px;
   --board-outline:7px solid var(--line-2); --board-outline-offset:0px; --board-texture:none; --tex:1; --board-margin:none;
   --band-texture:none; --col-rule:none; --thread:26%; --fab-r:50%; --fab-shadow:0 0 0 4px var(--surface);
   --edge:#7f8f88;
@@ -510,7 +513,7 @@
   --pill-edge:rgba(0,0,0,.14);
   --confetti-1:#2f6f57; --confetti-2:#ffe680; --confetti-3:#a9dcf2; --confetti-4:#f8b4c2; --confetti-5:#bfe8a8; --confetti-6:#101814;
   --line:rgba(40,52,48,.7); --line-2:#b08356; --tint:transparent;
-  --float-r:8px; --float-r2:8px; --radius-ctl:8px; --radius-pill:999px; --card-edge:2px dashed var(--line);
+  --float-r:8px; --float-r2:8px; --radius-ctl:8px; --radius-pill:999px; --card-edge:2px dashed var(--line); --reach-t:0px; --reach-r:0px; --reach-b:0px;
   --board-outline:7px solid var(--line-2); --board-outline-offset:0px; --board-texture:none; --tex:1; --board-margin:none;
   --band-texture:none; --col-rule:none; --thread:26%; --fab-r:50%; --fab-shadow:0 0 0 4px var(--surface);
   --edge:#5f6e67;
@@ -529,7 +532,7 @@
   --pill-edge:rgba(255,255,255,.22);
   --confetti-1:#f2c14e; --confetti-2:#ff8080; --confetti-3:#f2c14e; --confetti-4:#8fc3f2; --confetti-5:#e8e2d0; --confetti-6:#ffffff;
   --line:#f4efe1; --line-2:rgba(242,193,78,.55); --tint:rgba(255,255,255,.06);
-  --float-r:12px; --float-r2:12px; --radius-ctl:10px; --radius-pill:999px; --card-edge:2.5px solid var(--line);
+  --float-r:12px; --float-r2:12px; --radius-ctl:10px; --radius-pill:999px; --card-edge:2.5px solid var(--line); --reach-t:0px; --reach-r:0px; --reach-b:0px;
   --board-outline:1px solid var(--line-2); --board-outline-offset:-7px; --board-texture:linear-gradient(45deg,transparent calc(50% - .6px),var(--tint) 0 calc(50% + .6px),transparent 0),linear-gradient(-45deg,transparent calc(50% - .6px),var(--tint) 0 calc(50% + .6px),transparent 0); --tex:.5; --board-margin:none;
   --band-texture:none; --col-rule:none; --thread:26%; --fab-r:12px; --fab-shadow:0 0 0 2px var(--line),0 0 0 4px var(--surface);
   --edge:#7fa892;
@@ -547,7 +550,7 @@
   --pill-edge:rgba(0,0,0,.14);
   --confetti-1:#1f6b48; --confetti-2:#ff9a9a; --confetti-3:#ffd36b; --confetti-4:#a9d2f5; --confetti-5:#ddd5bd; --confetti-6:#0b1d12;
   --line:#ffffff; --line-2:rgba(180,40,30,.55); --tint:rgba(31,107,72,.07);
-  --float-r:12px; --float-r2:12px; --radius-ctl:10px; --radius-pill:999px; --card-edge:2.5px solid var(--line);
+  --float-r:12px; --float-r2:12px; --radius-ctl:10px; --radius-pill:999px; --card-edge:2.5px solid var(--line); --reach-t:0px; --reach-r:0px; --reach-b:0px;
   --board-outline:1px solid var(--line-2); --board-outline-offset:-7px; --board-texture:linear-gradient(45deg,transparent calc(50% - .6px),var(--tint) 0 calc(50% + .6px),transparent 0),linear-gradient(-45deg,transparent calc(50% - .6px),var(--tint) 0 calc(50% + .6px),transparent 0); --tex:.5; --board-margin:none;
   --band-texture:none; --col-rule:none; --thread:26%; --fab-r:12px; --fab-shadow:0 0 0 2px var(--line),0 0 0 4px var(--surface);
   --edge:#4a6654;
@@ -559,8 +562,10 @@
    the pieces' own rules further down, whose order they need not know. */
 #app :is(#hdr,#side,#dock,#gridbox){border:var(--card-edge);border-radius:var(--float-r) var(--float-r2)}
 /* The board's texture is a tile --tex cells wide, set at the first cell's corner, so ruled lines and
-   grids fall between the letters. The cells sit --pad inside the padding box, n to a side. */
-#app #gridbox{background-size:calc((100% - 2 * var(--pad)) / var(--n,10) * var(--tex)) calc((100% - 2 * var(--pad)) / var(--n,10) * var(--tex));
+   grids fall between the letters. The cells sit --pad inside the content box, n to a side: the content
+   box, as a width-bound landscape board's leftover height is padding below it. */
+#app #gridbox{background-origin:content-box;
+  background-size:calc((100% - 2 * var(--pad)) / var(--n,10) * var(--tex)) calc((100% - 2 * var(--pad)) / var(--n,10) * var(--tex));
   background-position:var(--pad) var(--pad)}
 /* A margin line down the board's start edge (its inset, where a board has one). */
 #gridbox::before{content:'';position:absolute;top:0;bottom:0;left:max(0px,calc(var(--pad) - 7px));border-left:var(--board-margin);pointer-events:none}
@@ -598,13 +603,14 @@ body{position:fixed;inset:0;width:100%;height:100%;container:page/size}
 :root[data-booting] #app,:root[data-booting] #bg{visibility:hidden}
 /* Float, edge to edge on every device (owner 2026-11-30: "make sure all devices have it edge to edge"):
    the board, a title card, the words on a band of glass and a dock of every control, with 4px seams
-   between them and no other background showing. Upright, the board's cells span the screen's width and
-   the band takes every pixel down to the dock; on its side, the board is the full height of the safe
-   area at the start edge and the rail of the other three fills the rest of the width. A piece on a
-   screen edge reaches that edge and keeps its content inside the safe area: the dock runs under the
-   home indicator, the rail under a landscape iPhone's notch, a landscape board under the home indicator
-   and the notch (a transparent border of its glass). Only the status bar's strip is bare. A piece on an
-   edge drops the theme's edge and corners there; the board has no inset, border, frame or corners.
+   between them and no other background showing. Upright, each piece spans the screen's width with no
+   side edges, the board's cells span it too, and the band takes every pixel down to the dock, which sits
+   on the bottom edge. On its side every piece is a whole card, its theme's edge on all four sides (owner
+   2026-11-30: edges running off the screen looked cut off), 4px from each screen edge as from each other
+   (from the safe area's edge beside a notch or under the status bar): the board the full height at the
+   start, the rail of the other three filling the rest of the width. At the bottom the pieces reach into
+   the home indicator's inset, their content stopping --home short of the screen's edge, clear of the
+   indicator itself (owner, same day: the inset left a gap under the board and a band under the dock).
    The layout is CSS alone: no script measures anything, so a resize or a turn runs none. main.ts sets
    --n, the board's size, --min-cell, its legibility floor, and from the deal the band's rows at one to
    four columns (--words, --rows, --rows3, --rows4) and --longest, its longest word's letters. Where the
@@ -613,13 +619,15 @@ body{position:fixed;inset:0;width:100%;height:100%;container:page/size}
   /* The largest cell: a big monitor would otherwise deal letters the size of the rail's headings. */
   --max-board:calc(var(--n,10) * 96px);
   --pad-x:calc(env(safe-area-inset-left) + env(safe-area-inset-right));
-  --pad-y:calc(env(safe-area-inset-top) + env(safe-area-inset-bottom));
   /* The band (#list's rules): --cols columns of --band-rows rows, each row --row-min to --row-max tall,
      spread to fill the band, with --pt-min of padding at least, and under the last row --raise more,
      the room New game takes where it rises out of the dock. The words are --wf-k of a row, no less than
      --wf-floor (19px is large text, which the glass shares assume: tools/sims/backgrounds/glass.mjs),
      no more than --wf-cap, and never wider than their column. A phone held upright: */
-  --gap:4px;--hdr-h:56px;--bar-h:50px;--inset-r:0px;
+  --gap:4px;--hdr-h:56px;--bar-h:50px;
+  /* What the bottom row of anything keeps clear of the screen's bottom edge: the home indicator, about
+     about 5px tall and 8px up, where there is one; the rest of its inset holds content. */
+  --home:min(env(safe-area-inset-bottom),14px);
   --cols:2;--band-rows:var(--rows,6);--row-min:16px;--row-max:56px;--pt-min:4px;--raise:14px;
   --band-px:16px;--mark:18px;--col-gap:14px;--wf-floor:19px;--wf-k:.5;--wf-cap:24px;
   /* Upright the title card, the band's floor and the dock have fixed heights, so the board takes the
@@ -627,19 +635,20 @@ body{position:fixed;inset:0;width:100%;height:100%;container:page/size}
      edge (3px a side) on the band, whose box includes it. */
   --band-min:calc(var(--band-rows) * var(--row-min) + 2 * var(--pt-min) + var(--raise) + 6px);
   --board:max(var(--min-board),min(var(--max-board),100cqw - var(--pad-x),
-    100cqh - var(--pad-y) - var(--hdr-h) - var(--band-min) - var(--bar-h) - 3 * var(--gap)));
+    100cqh - env(safe-area-inset-top) - var(--home) - var(--hdr-h) - var(--band-min) - var(--bar-h) - 3 * var(--gap)));
   height:100%;display:grid;box-sizing:border-box;overflow:auto;
   padding:env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left);
   grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(var(--min-board),var(--board)) minmax(var(--band-min),1fr) auto;
   grid-template-areas:"hdr" "stage" "side" "bar";gap:var(--gap)}
-/* The board: edge to edge, with no inset, border, frame or corners. With no inset, a found word's ends
-   (a round bead, Ribbon's tails, Brush's bristles) would reach past the screen's edge and scroll the
-   page sideways: they stop at the board's. */
+/* The board: upright edge to edge, with no inset, border, frame or corners (landscape gives it its edge,
+   corners and inset back). A found word's ends (a round bead, Ribbon's tails, Brush's bristles) would
+   reach past the screen's edge and scroll the page sideways, or past a rounded corner: they stop at the
+   board's edge and corners. */
 #app #gridbox{--pad:0px;border:0;border-radius:0;outline:none}
-#app #pills{overflow:clip}
+#app #pills{overflow:clip;border-radius:inherit}
 /* The board fills its stage, its cells a square in it: the rest, on a shape where the other axis bounds it
-   (none of the targets upright), is its glass as a transparent border, so hit-testing, which reads
-   clientLeft, clientTop and clientWidth, is unchanged. */
+   (none of the targets upright), is its glass as a transparent border. Hit-testing reads the cells' own
+   rect (#letters), wherever they sit. */
 #app #gridbox{width:100cqw;height:100cqh;aspect-ratio:auto;border-style:solid;border-color:transparent;
   border-width:0 max(0px,(100cqw - 100cqh) / 2)}
 /* A tablet held upright: three columns of words (four past 960px), as large as a tall rail's. */
@@ -655,18 +664,25 @@ body{position:fixed;inset:0;width:100%;height:100%;container:page/size}
    the board gives up height. The words are one column, as large as the rail holds. */
 @media (min-aspect-ratio:27/25){
   #app{--rail:336px;
-    --board:max(var(--min-board),min(var(--max-board),100cqh - var(--pad-y),100cqw - var(--pad-x) - var(--gap) - var(--rail)));
-    padding:env(safe-area-inset-top) 0 0;--inset-r:env(safe-area-inset-right);
-    grid-template-columns:calc(var(--board) + env(safe-area-inset-left)) minmax(0,1fr);
+    --edge-t:max(env(safe-area-inset-top),var(--gap),var(--reach-t));--edge-r:max(env(safe-area-inset-right),var(--gap),var(--reach-r));
+    --edge-l:max(env(safe-area-inset-left),var(--gap));--edge-b:max(var(--gap),var(--reach-b));
+    --board:max(var(--min-board),min(var(--max-board),100cqh - var(--edge-t) - var(--edge-b),
+      100cqw - var(--edge-l) - var(--edge-r) - var(--gap) - var(--rail)));
+    padding:var(--edge-t) var(--edge-r) var(--edge-b) var(--edge-l);
+    grid-template-columns:var(--board) minmax(0,1fr);
     grid-template-rows:auto minmax(0,1fr) auto;grid-template-areas:"stage hdr" "stage side" "stage bar";
     --cols:1;--band-rows:var(--words,12);--row-min:22px;--row-max:80px;
     --band-px:18px;--mark:22px;--col-gap:20px;--wf-floor:22px;--wf-k:.6;--wf-cap:32px}
-  /* The stage is the board's column, the full height, and the board fills it: its cells' square, and below
-     it the home indicator's inset, or whatever a width-bound board leaves (a rail at its floor, a board at
-     its cap). (--board here would resolve against the stage, a container itself.) */
-  #app #gridbox{width:100cqw;height:100cqh;
-    border-width:0 0 max(0px,100cqh - 100cqw + env(safe-area-inset-left)) env(safe-area-inset-left)}
-  #app :is(#hdr,#side){border-right:0;border-radius:0}
+  /* The stage is the board's column, the full height, and the board fills it, a whole card: its cells a
+     square --pad inside its edge, at least --home above the screen's bottom, and below them whatever a
+     width-bound board leaves (no target shape; a rail at its floor, a board at its cap). (--board here
+     would resolve against the stage, a container itself.) */
+  #app #gridbox{width:100cqw;height:100cqh;border:var(--card-edge);border-radius:var(--float-r) var(--float-r2);
+    --pad:max(6px,var(--home) - var(--edge-b));padding-bottom:max(0px,100cqh - 100cqw)}
+  /* The two corners in the screen's bottom corners round at least 10px, inside a display's or window's own
+     rounded corner (an iPad's is 18-21.5px), where a squarer edge would be cut. */
+  #app #gridbox{border-bottom-left-radius:max(var(--float-r2),10px)}
+  #app #dock{border-bottom-right-radius:max(var(--float-r),10px)}
 }
 /* A landscape phone: two columns of words, the dock its glyphs alone, the pieces tighter. The rail's
    floor is what two columns of the longest word take at 19px, so the twelve words stay two columns of
@@ -685,9 +701,8 @@ body{position:fixed;inset:0;width:100%;height:100%;container:page/size}
    its top, centred across, `safe` so a board at its floor overflows to the end. */
 #stage{grid-area:stage;container:stage/size;min-width:0;min-height:0;display:grid;place-items:start safe center}
 /* The largest square the stage holds, between the floor and the cap. Border-box, so the 1px hairline
-   is inside it: the cells sit --pad inside the border (10px; 0 on an iPhone, which has no border either), so a cell is
-   (clientWidth - 2 * --pad) / n, which hit-testing reads from here (main.ts boardPad: keep --pad in px). An inline-size container, so what is
-   on the board sizes itself by its width (--cell). */
+   is inside it: the cells sit --pad inside the border, so a cell is (content width - 2 * --pad) / n.
+   An inline-size container, so what is on the board sizes itself by its width (--cell). */
 #gridbox{position:relative;box-sizing:border-box;width:max(var(--min-board),min(var(--max-board),100cqw,100cqh));aspect-ratio:1;
   container:board/inline-size;--pad:10px;--cell:calc((100cqw - 2 * var(--pad)) / var(--n,10));
   background:var(--surface);background-image:var(--board-texture);background-size:9px 9px;border:1px solid var(--hairline);border-radius:var(--float-r);box-shadow:var(--card-shadow);
@@ -696,8 +711,10 @@ body{position:fixed;inset:0;width:100%;height:100%;container:page/size}
 /* Confetti flies past the board: layout containment makes that ink overflow, so it never gives #app
    a scrollbar (and the board a jolt as the scrollbar takes its width). */
 #fx{contain:layout}
-/* The letters, one per cell of an n x n grid, --pad inside the border. */
-#letters{position:absolute;inset:var(--pad);display:grid;
+/* The letters, one per cell of an n x n grid, --pad inside the border: a square as wide as the board's
+   content (100cqw, the board's own), or as tall as the stage (100cqh) where whole-pixel borders leave
+   that a hair shorter, so a board with room below its cells (a landscape board's padding) keeps them square. */
+#letters{position:absolute;inset:var(--pad) var(--pad) auto;height:calc(min(100cqw,100cqh) - 2 * var(--pad));display:grid;
   grid-template:repeat(var(--n,10),minmax(0,1fr)) / repeat(var(--n,10),minmax(0,1fr))}
 /* Backgrounds (backgrounds.ts): #bg fills the page behind #app. z-index:-1 puts it under the
    page's content and over the body's ground; a module fills its host, so it needs a box even while empty. */
@@ -749,7 +766,7 @@ body{position:fixed;inset:0;width:100%;height:100%;container:page/size}
 }
 /* In the rail the card takes its content's height, and a name too long for one line takes two. */
 @media (min-aspect-ratio:27/25){
-  #hdr{height:auto;padding:10px calc(16px + env(safe-area-inset-right)) 10px 10px;container:hdr/inline-size}
+  #hdr{height:auto;padding:10px 16px 10px 10px;container:hdr/inline-size}
   #badge{width:56px;height:56px}
   #badge svg{width:40px;height:40px}
   #subject{--name-size:22px;line-height:26px}
@@ -759,7 +776,7 @@ body{position:fixed;inset:0;width:100%;height:100%;container:page/size}
   #subject{--name-size:26px;line-height:30px}
 }
 @media (min-aspect-ratio:27/25) and (max-height:500px){
-  #hdr{padding:7px calc(14px + env(safe-area-inset-right)) 7px 8px}
+  #hdr{padding:7px 14px 7px 8px}
   #badge{width:44px;height:44px}
   #category{font-size:12px;line-height:14px}
   #leveltag{line-height:14px}
@@ -781,10 +798,10 @@ body{position:fixed;inset:0;width:100%;height:100%;container:page/size}
   --band-pt:max(var(--pt-min),(100cqh - var(--band-rows) * var(--row-h) - var(--raise) - 1px) / 2)}
 #list{
   /* 1px short of the most --cols columns of the longest word take, so they never fall to fewer. */
-  --fit:calc((100cqw - 2 * var(--band-px) - var(--inset-r) - (var(--cols) - 1) * var(--col-gap) - var(--cols) * var(--mark) - 1px)
+  --fit:calc((100cqw - 2 * var(--band-px) - (var(--cols) - 1) * var(--col-gap) - var(--cols) * var(--mark) - 1px)
     / (var(--cols) * (.56 * var(--longest,9) + .95)));
   --wf:clamp(min(var(--wf-floor),var(--row-h)),min(var(--row-h) * var(--wf-k),var(--fit)),var(--wf-cap));
-  padding:var(--band-pt) calc(var(--band-px) + var(--inset-r)) 0 var(--band-px);
+  padding:var(--band-pt) var(--band-px) 0;
   column-count:var(--cols);column-gap:var(--col-gap);font-size:var(--wf)}
 /* The words are plain text in the look's strongest ink, each after a mark in the style's shape
    (a round bead by default). A found word is struck through in the same ink, and its mark takes its beads' colour on
@@ -828,9 +845,8 @@ body{position:fixed;inset:0;width:100%;height:100%;container:page/size}
    26px glyph box over the label). New game, a 46px round accent key, rises 15px out of it over the
    band's foot, which keeps that room (--raise) clear of words. #app #dock matches the Theme character
    rule's weight. */
-#bar{grid-area:bar;display:flex;min-width:0;height:calc(var(--bar-h) + env(safe-area-inset-bottom));box-sizing:border-box;align-self:end}
-#dock{flex:1;display:flex;justify-content:space-around;align-items:flex-end;min-width:0;padding:3px 6px calc(3px + env(safe-area-inset-bottom))}
-#app #dock{border-radius:0;border-bottom:none}
+#bar{grid-area:bar;display:flex;min-width:0;height:calc(var(--bar-h) + var(--home));box-sizing:border-box;align-self:end}
+#dock{flex:1;display:flex;justify-content:space-around;align-items:flex-end;min-width:0;padding:3px 6px calc(3px + var(--home))}
 #dock > button{flex:1 1 0;min-width:44px;max-width:96px;min-height:44px;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:1px;
   margin:0;padding:2px 0 1px;border:none;border-radius:16px;background:none;color:var(--text-strong);
   font-family:var(--display);font-weight:700;font-size:12px;line-height:14px;white-space:nowrap}
@@ -846,18 +862,17 @@ body{position:fixed;inset:0;width:100%;height:100%;container:page/size}
 /* Upright, the dock spans the screen, out over #app's side padding. */
 @media (aspect-ratio < 27/25){
   #bar{justify-self:center;width:100vw}
-  #app #dock{border-left:none;border-right:none}
+  #app #dock{border-left:none;border-right:none;border-bottom:none;border-radius:0}
 }
-/* In the rail, it reaches the screen's end edge, under a landscape iPhone's notch. */
+/* In the rail, a whole card like the rest, its keys centred in it, clear of the home indicator. */
 @media (min-aspect-ratio:27/25){
   #bar{height:auto}
-  #dock{padding-right:calc(6px + env(safe-area-inset-right))}
-  #app #dock{border-right:none}
+  #dock{padding:max(6px,var(--home) - var(--edge-b)) 6px;align-items:center}
 }
 /* A landscape phone has no height for labels: the glyphs alone (each key's aria-label names it), New
    game level with the rest. */
 @media (min-aspect-ratio:27/25) and (max-height:500px){
-  #dock{padding:4px calc(6px + env(safe-area-inset-right)) calc(4px + env(safe-area-inset-bottom)) 6px;align-items:center}
+  #dock{padding:max(4px,var(--home) - var(--edge-b)) 6px}
   #dock .keylabel{display:none}
   #dock > button{padding:0;justify-content:center}
   #dock .ico{width:34px;height:34px}

@@ -2,7 +2,7 @@ import { test, expect } from '@playwright/test';
 
 import type { Page } from '@playwright/test';
 
-import { DEVICES, OTHER_SHAPES, applyInsets, edges, measure } from '../viewport.js';
+import { DEVICES, OTHER_SHAPES, applyInsets, edges, frames, measure } from '../viewport.js';
 import { openBoard, findAndDrag } from './helpers.js';
 import { buildPuzzle, spanOf } from '../../src/puzzle.js';
 import { makeRng } from '../../src/rng.js';
@@ -42,7 +42,9 @@ for (const d of DEVICES) {
     // Edge to edge (owner 2026-11-30: "make sure all devices have it edge to edge"): no background shows
     // between the pieces and the screen's edges, or between pieces past their 4px seam, with the
     // shape's safe areas set (Chromium; WebKit checks the shape without them). A long name, which
-    // takes the rail's title card to two lines, moves nothing.
+    // takes the rail's title card to two lines, moves nothing. And nothing is cut off (owner, same day:
+    // "the edges of borders are cutoff"): no edge runs off the screen, nothing sits past the display's
+    // rounded corners, under an inset or on the home indicator. Every theme: frames-themes.mjs.
     test('edge to edge', async ({ page }) => {
       await applyInsets(page, d);
       for (const subject of ['nature/birds', 'history/industrial-revolution']) {
@@ -50,6 +52,7 @@ for (const d of DEVICES) {
         await page.evaluate(() => document.fonts.ready);
         const off = Object.entries((await edges(page)).gaps).filter(([, v]) => Math.abs(v) > 0.5);
         expect(off.map(([k, v]) => `${k}: ${v}px`), `${subject}: background showing`).toEqual([]);
+        expect(await frames(page, d), `${subject}: cut off or clipped`).toEqual([]);
       }
     });
 
@@ -141,9 +144,9 @@ test('a turn re-fits the board with no script', async ({ page }) => {
   expect(m.offscreenCells, 'grid cells off screen').toBe(0);
   expect(m.clippedY + m.clippedX, 'content clipped by #app').toBe(0);
   expect(m.overlap, 'the board runs over the rail').toBe(0);
-  // Landscape: the board is the phone's full height, top to bottom, and sits beside the rail.
-  expect(m.grid).toBe(390);
-  expect((await page.locator('#gridbox').boundingBox())?.y).toBe(0);
+  // Landscape: the board is the phone's full height but the 4px seams above and below it, beside the rail.
+  expect(m.grid).toBe(390 - 8);
+  expect((await page.locator('#gridbox').boundingBox())?.y).toBe(4);
   expect(before?.y).toBeGreaterThan(0);
   await expect(page.locator('.cell[data-dealt]')).toHaveCount(1);
   expect(await page.locator('#gridbox, #letters, .cell').evaluateAll(els => els.filter(e => e.getAttribute('style')).length)).toBe(0);

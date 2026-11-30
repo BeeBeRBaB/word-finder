@@ -1,11 +1,12 @@
 // Edge to edge: for every target shape, with its safe-area insets (Chromium, through CDP), prints the bare
 // background between each piece and the screen's edges, and between pieces (tests/viewport.ts edges()),
-// and saves a PNG per shape to OUT (default .shots/edges/). Any gap over 0.5px either way is flagged.
+// and whatever is cut off or clipped (frames()), and saves a PNG per shape to OUT (default .shots/edges/).
+// Any gap over 0.5px either way is flagged.
 //   node --import tsx tools/sims/layout/edges.mjs [shape filter...] [--other] [--webkit] [--dark] [--theme=<id>]
 import { chromium, webkit } from '@playwright/test';
 import fs from 'node:fs';
 import { serve, REPO, NAME_SHIM } from '../site.mjs';
-import { DEVICES, OTHER_SHAPES, applyInsets, edges, measure } from '../../../tests/viewport.ts';
+import { DEVICES, OTHER_SHAPES, applyInsets, edges, frames, measure } from '../../../tests/viewport.ts';
 
 const args = process.argv.slice(2);
 const engine = args.includes('--webkit') ? webkit : chromium;
@@ -37,11 +38,14 @@ for (const d of shapes) {
   for (const [k, v] of Object.entries({ offscreenWords: m.offscreenWords.length, offscreenCells: m.offscreenCells,
     offscreenKeys: m.offscreenKeys.length, overlap: m.overlap, cardOverlap: m.cardOverlap, wordsOutside: m.wordsOutside.length,
     underKey: m.underKey.length, clippedX: m.clippedX, clippedY: m.clippedY })) if (v) off.push([k, v]);
+  // And nothing cut off or clipped: no edge running off the screen, nothing past the display's corners,
+  // under an inset or on the home indicator (tests/viewport.ts frames()).
+  for (const f of await frames(page, d)) off.push([f, '']);
   bad += off.length;
   const ins = Object.values(e.insets).join('/');
   const wf = await page.$eval('#list', (el) => [getComputedStyle(el).fontSize, getComputedStyle(el).getPropertyValue('--row-h')].join(' in '));
   console.log(`${d.name.padEnd(30)} ${d.w}x${d.h} insets ${ins}  cell ${m.cell}  words ${wf}${off.length ? '' : '  edge to edge'}`);
-  for (const [k, v] of off) console.log(`    ${k}: ${v}px`);
+  for (const [k, v] of off) console.log(v === '' ? `    ${k}` : `    ${k}: ${v}px`);
   await page.screenshot({ path: `${OUT}${d.name.replace(/\s+/g, '-').toLowerCase()}.png` });
   await ctx.close();
 }

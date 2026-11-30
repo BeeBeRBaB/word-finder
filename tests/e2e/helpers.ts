@@ -16,10 +16,10 @@ async function gridGeometry(page: Page): Promise<{ left: number; top: number; ce
     if (!gb) throw new Error('missing #gridbox');
     const n = Math.round(Math.sqrt(document.querySelectorAll('.cell').length));
     if (!n) throw new Error('grid has not rendered yet');
-    // Inside the board's border, where the cells are placed from.
-    const r = gb.getBoundingClientRect();
-    const pad = parseFloat(getComputedStyle(gb).getPropertyValue('--pad'));
-    return { left: r.left + gb.clientLeft, top: r.top + gb.clientTop, cell: (gb.clientWidth - 2 * pad) / n, pad, n };
+    // Inside the board's border, where the cells are placed from: the cells' square as laid out.
+    const r = gb.getBoundingClientRect(), c = (document.getElementById('letters') as HTMLElement).getBoundingClientRect();
+    const left = r.left + gb.clientLeft;
+    return { left, top: c.top - (c.left - left), cell: c.width / n, pad: c.left - left, n };
   });
 }
 
