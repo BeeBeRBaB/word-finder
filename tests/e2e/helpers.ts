@@ -1,4 +1,4 @@
-import { expect, type Page } from '@playwright/test';
+import { expect, type Page, type Route } from '@playwright/test';
 import { readdirSync } from 'node:fs';
 import type { Selection } from '../../src/puzzle.js';
 import type { LazyGroup } from '../../src/lazy.js';
@@ -217,6 +217,115 @@ export async function pickBackground(page: Page, id: string) {
   const drop = page.locator('#bgdrop');
   if (await drop.getAttribute('aria-expanded') !== 'true') await drop.click();
   await page.locator(`#bgmenu .bgtile[data-bg="${id}"]`).click();
+}
+
+/** Hide or show the page, as switching tabs does. */
+export const setHidden = (page: Page, hidden: boolean): Promise<void> => page.evaluate((h) => {
+  Object.defineProperty(document, 'hidden', { value: h, configurable: true });
+  document.dispatchEvent(new Event('visibilitychange'));
+}, hidden);
+
+/** The browser's `online` event, which makes the page sync and retry what failed offline. */
+export const goOnline = (page: Page): Promise<void> => page.evaluate(() => { window.dispatchEvent(new Event('online')); });
+
+/** Whether the canvas `sel` (by default the background's first) has anything drawn on it. */
+export const painted = (page: Page, sel = '#bg canvas'): Promise<boolean> => page.locator(sel).first().evaluate(c => {
+  const cv = (c as HTMLCanvasElement);
+  return !!cv.getContext('2d')?.getImageData(0, 0, cv.width, cv.height).data.some((v, i) => i % 4 === 3 && v > 0);
+});
+
+/** Open Settings and its Theme page if they are not showing, and wear `theme` in `mode`. */
+export async function wearTheme(page: Page, theme: string, mode: string): Promise<void> {
+  if (!(await page.locator('#settings').isVisible())) await page.locator('#appearance').click();
+  if (!(await page.locator('#settings-themepage').isVisible())) await page.locator('#settings-theme').click();
+  await page.locator(`.half[data-look="${theme}/${mode}"]`).click();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
+  await expect(page.locator('html')).toHaveAttribute('data-appearance', mode);
+}
+
+const FIREBASE = /^https:\/\/(identitytoolkit|securetoken|firestore)\.googleapis\.com\//;
+const SESSION_HOSTS = /^https:\/\/(securetoken|firestore)\.googleapis\.com\//;
+const CORS = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'authorization,content-type',
+  'Access-Control-Allow-Methods': 'GET,POST,PATCH,OPTIONS' };
+const send = (route: Route, status: number, body: unknown) =>
+  route.fulfill({ status, headers: { ...CORS, 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+/** The domain src/cloud.ts gives a username's synthetic email. */
+export const EMAIL_DOMAIN = 'users.word-finder.invalid';
+
+/** A stand-in for Firebase, answered in the page's routes so nothing reaches the real project:
+ * Auth's sign-up, sign-in and token refresh, and one Firestore document per uid. Block the service
+ * worker in a test that uses it, so every request reaches page.route. */
+export function fakeFirebase() {
+  const users: Map<string,{ password: string; uid: string; }> = new Map();
+  const docs: Map<string,Record<string,any>> = new Map();
+  let next = 1;
+  const tokens = (uid: string) => ({ localId: uid, idToken: `tok-${uid}`, refreshToken: `ref-${uid}`, expiresIn: '3600' });
+  const fb = {
+    users, docs,
+    /** The progress saved for `uid`, parsed. */
+    progress: (uid: string) => { const d = docs.get(uid); return d ? JSON.parse(d.data.stringValue) : null; },
+    put(uid: string, progress: object) { docs.set(uid, { data: { stringValue: JSON.stringify(progress) } }); },
+    /** @returns uid */
+    add(username: string, password: string): string { const uid = `uid${next++}`; users.set(`${username}@${EMAIL_DOMAIN}`, { password, uid }); return uid; },
+    async install(page: Page) {
+      await page.route(FIREBASE, async (route) => {
+        const req = route.request();
+        if (req.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: CORS });
+        const url = new URL(req.url());
+        if (url.hostname === 'identitytoolkit.googleapis.com') {
+          const { email, password } = JSON.parse(req.postData() || '{}');
+          const known = users.get(email);
+          if (url.pathname.endsWith(':signUp')) {
+            if (known) return send(route, 400, { error: { message: 'EMAIL_EXISTS' } });
+            const uid = `uid${next++}`;
+            users.set(email, { password, uid });
+            return send(route, 200, tokens(uid));
+          }
+          if (!known || known.password !== password) return send(route, 400, { error: { message: 'INVALID_LOGIN_CREDENTIALS' } });
+          return send(route, 200, tokens(known.uid));
+        }
+        if (url.hostname === 'securetoken.googleapis.com') {
+          const uid = String(new URLSearchParams(req.postData() || '').get('refresh_token')).replace(/^ref-/, '');
+          return send(route, 200, { id_token: `tok-${uid}`, refresh_token: `ref-${uid}`, expires_in: '3600' });
+        }
+        const uid = decodeURIComponent(url.pathname.split('/').pop() || '');
+        if (req.headers().authorization !== `Bearer tok-${uid}`) return send(route, 403, { error: { status: 'PERMISSION_DENIED' } });
+        if (req.method() === 'GET') {
+          const d = docs.get(uid);
+          return d ? send(route, 200, { fields: d }) : send(route, 404, { error: { status: 'NOT_FOUND' } });
+        }
+        const { fields } = JSON.parse(req.postData() || '{}');
+        docs.set(uid, fields);
+        return send(route, 200, { fields });
+      });
+    },
+    /** Refuse this tab's session from here on: every document request is a 401 and the refresh
+     * token has expired, so the next request signs the device out. */
+    async refuse(page: Page) {
+      await page.route(SESSION_HOSTS, (route) => {
+        if (route.request().method() === 'OPTIONS') return route.fulfill({ status: 204, headers: CORS });
+        const expired = route.request().url().includes('securetoken');
+        return send(route, expired ? 400 : 401, { error: expired ? { message: 'TOKEN_EXPIRED' } : { status: 'UNAUTHENTICATED' } });
+      });
+    },
+    /** Answer the session again after refuse(). */
+    async honour(page: Page) {
+      await page.unroute(SESSION_HOSTS);
+      await fb.install(page);
+    },
+  };
+  return fb;
+}
+export type FakeFirebase = ReturnType<typeof fakeFirebase>;
+
+/** Sign this device in to `uid` before the page loads, as a returning player. Once per tab, so a
+ * reload keeps what the game wrote. */
+export async function signedInAs(page: Page, uid: string, username: string): Promise<void> {
+  await page.addInitScript(({ uid, username }) => {
+    if (sessionStorage.getItem('seeded')) return;
+    sessionStorage.setItem('seeded', '1');
+    localStorage.setItem('wordfinder-session-v1', JSON.stringify({ uid, username, idToken: `tok-${uid}`, refreshToken: `ref-${uid}`, expiresAt: Date.now() + 3600e3 }));
+  }, { uid, username });
 }
 
 /** Runs a test in the `dev` project, on the Vite dev server: for a test that imports one of the
