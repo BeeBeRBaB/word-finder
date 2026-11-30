@@ -112,7 +112,7 @@ test('Theme mode shows each theme\'s own background, in either flavour, and foll
   await expect(page.locator('#bgmode-note')).toHaveText('Each theme comes with its own background. Now: Constellation.');
 });
 
-test('a pick in the menu shows and closes it, and outlasts a new theme, Theme mode and a reload', async ({ page }) => {
+test('a pick in the menu shows and closes it, outlasts a new theme, Theme mode and a reload, and runs behind the page taking no clicks', async ({ page }) => {
   await page.goto('/?seed=1&subject=space/jupiter');
   await openPage(page);
   await setMode(page, 'manual');
@@ -139,6 +139,19 @@ test('a pick in the menu shows and closes it, and outlasts a new theme, Theme mo
   await expect(page.locator('#settings-bg')).toHaveAccessibleName('Background Constellation');
   await page.locator('#settings-bg').click();
   await expect(page.getByRole('button', { name: 'Background Constellation' })).toBeVisible();
+  // Under the page: it takes no clicks, and the board still paints over it.
+  await page.keyboard.press('Escape');
+  expect(await page.locator('#bg').evaluate(el => getComputedStyle(el).pointerEvents)).toBe('none');
+  const top = await page.evaluate(() => {
+    // Hit testing skips what takes no clicks, so the background takes them for this one look.
+    const bg = (document.getElementById('bg') as HTMLElement), r = (document.getElementById('gridbox') as HTMLElement).getBoundingClientRect();
+    bg.style.pointerEvents = 'auto';
+    // Mid-edge rather than a corner, which the board's corner radius rounds off and hit testing follows.
+    const hit = document.elementFromPoint(r.x + r.width / 2, r.y + 5)?.closest('#gridbox') !== null;
+    bg.style.pointerEvents = '';
+    return hit;
+  });
+  expect(top).toBe(true);
 });
 
 // A player who had picked a still background before they were removed gets the theme's own.
@@ -197,22 +210,6 @@ test('Random picks again for every new game, and Undo and a reload keep the boar
   await page.reload();
   await page.locator('.cell').first().waitFor();
   expect(await checked(page)).toBe(resolveBackground('random', '', '', (await saved(page)).seed));
-});
-
-test('a background runs behind the whole page and takes no clicks', async ({ page }) => {
-  await page.goto('/?seed=1&subject=space/jupiter');
-  await openPage(page);
-  await pickBackground(page, 'snow');
-  await expect(page.locator('#bg canvas')).toHaveCount(1);
-  // Under the page: it takes no clicks, and the board still paints over it.
-  await page.keyboard.press('Escape');
-  expect(await page.locator('#bg').evaluate(el => getComputedStyle(el).pointerEvents)).toBe('none');
-  const top = await page.evaluate(() => {
-    const r = (document.getElementById('gridbox') as HTMLElement).getBoundingClientRect();
-    // Mid-edge rather than a corner, which the board's corner radius rounds off and hit testing follows.
-    return document.elementFromPoint(r.x + r.width / 2, r.y + 5)?.closest('#gridbox') !== null;
-  });
-  expect(top).toBe(true);
 });
 
 // The board and the words are clear glass, a light blur under the look's own share of the surface
