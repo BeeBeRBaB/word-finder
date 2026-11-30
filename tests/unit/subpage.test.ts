@@ -1,23 +1,7 @@
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import { makeSubpage } from '../../src/subpage.js';
-
-/** A stand-in element: just the attributes, focus and click listeners subpage.ts uses. */
-function el(name: string) {
-  const attrs: Record<string,string> = {};
-  const clicks: (() => void)[] = [];
-  const e = {
-    name, hidden: true, scrollTop: 40, dataset: ({} as Record<string, string>), attrs, checked: (null as any),
-    setAttribute: (k: string, v: string) => { attrs[k] = v; },
-    hasAttribute: (k: string) => k in attrs,
-    addEventListener: (type: string, fn: () => void) => { if (type === 'click') clicks.push(fn); },
-    click: () => { for (const f of clicks) f(); },
-    focus: () => { focused = e; },
-    querySelector: () => e.checked,
-  };
-  return e;
-}
-let focused: any = null;
+import { focus, stubEl as el } from './helpers.js';
 
 function setup() {
   const card = el('card'), page = el('page'), row = el('row'), back = el('back');
@@ -35,14 +19,14 @@ test('the row opens the page in the card, scrolled to the top, focus on the curr
   assert.equal(page.hidden, false);
   assert.equal(card.scrollTop, 0);
   assert.equal(row.attrs['aria-expanded'], 'true');
-  assert.equal(focused, choice);
+  assert.equal(focus.el, choice);
   assert.equal(sp.isOpen(), true);
 });
 
 test('with nothing chosen, focus goes to Back', () => {
   const { row, back } = setup();
   row.click();
-  assert.equal(focused, back);
+  assert.equal(focus.el, back);
 });
 
 test('Back returns to the main page and to the row', () => {
@@ -52,21 +36,21 @@ test('Back returns to the main page and to the row', () => {
   assert.equal(card.dataset.page, undefined);
   assert.equal(page.hidden, true);
   assert.equal(row.attrs['aria-expanded'], 'false');
-  assert.equal(focused, row);
+  assert.equal(focus.el, row);
   assert.equal(sp.isOpen(), false);
 });
 
 test('closing with the pane leaves focus alone, and closing twice is harmless', () => {
   const { card, row, back, sp } = setup();
   row.click();
-  focused = null;
+  focus.el = null;
   sp.close(false);
-  assert.equal(focused, null);
+  assert.equal(focus.el, null);
   assert.equal(card.dataset.page, undefined);
   sp.close();
-  assert.equal(focused, null, 'a closed page does not grab focus');
+  assert.equal(focus.el, null, 'a closed page does not grab focus');
   back.click();
-  assert.equal(focused, null);
+  assert.equal(focus.el, null);
 });
 
 test('another page being open does not count as this one', () => {
@@ -93,12 +77,12 @@ test('a re-rendered row is looked up each time and never bound; focus can be pic
   row.click();
   assert.equal(sp.isOpen(), false, 'main.js opens it');
   sp.open();
-  assert.equal(focused, field);
+  assert.equal(focus.el, field);
   assert.equal(row.attrs['aria-expanded'], 'true');
   row = el('second');   // the section re-rendered while the page was open, as Sign in again
   row.setAttribute('aria-expanded', 'false');
   back.click();
-  assert.equal(focused, row, 'Back lands on the row as it is now');
+  assert.equal(focus.el, row, 'Back lands on the row as it is now');
   assert.equal(row.attrs['aria-expanded'], 'false');
   // Re-rendered as a button that opens nothing (Sign out, once signed in): left without one.
   sp.open();
@@ -108,10 +92,10 @@ test('a re-rendered row is looked up each time and never bound; focus can be pic
   // No row at all, and a focus pick that finds nothing: Back takes focus, closing is harmless.
   const sp2 = makeSubpage(({ card, page, row: () => null, back, name: 'signin', focus: () => null } as any));
   sp2.open();
-  assert.equal(focused, back);
-  focused = null;
+  assert.equal(focus.el, back);
+  focus.el = null;
   sp2.close();
-  assert.equal(focused, null);
+  assert.equal(focus.el, null);
 });
 
 test('a page opened from outside Settings can send Back elsewhere', () => {

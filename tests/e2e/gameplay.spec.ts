@@ -6,9 +6,8 @@ import { findDiagonalWord, findAndDrag, findRunsInGrid, dragCells, touchDrag, ce
 
 test('dragging across a word finds it', async ({ page }) => {
   await page.goto('/?subject=nature/birds');
-  // findAndDrag, not findWordInGrid: a word's letters can read at several runs but it is
-  // placed at exactly one, and these boards are clock-seeded, so taking the first match
-  // would fail on whichever run happened to be a ghost.
+  // findAndDrag, not findWordInGrid: on a clock-seeded board the first run that reads a word can be a
+  // ghost, not its placement.
   const first = (await page.locator('.w').first().textContent() as string);
   await findAndDrag(page, first.toUpperCase());
   const total = await page.locator('.w').count();
@@ -50,9 +49,8 @@ test('a found word glows, then crosses out', async ({ page }) => {
   const first = (await page.locator('.w').first().textContent() as string);
   const sel = await findAndDrag(page, first.toUpperCase());
   const chip = page.locator('.w', { hasText: new RegExp(`^${sel.word}$`, 'i') });
-  // The glow is applied synchronously on pointerup, so it is already
-  // present by the time dragCells resolves; the strike-through follows GLOW_MS
-  // later. Both assertions auto-retry, so they observe the two states in order.
+  // The glow is set on pointerup, so it is there when dragCells resolves; the strike-through follows
+  // GLOW_MS later, and both assertions retry, so they see the two states in order.
   await expect(chip).toHaveClass(/\bglow\b/);
   await expect(chip).toHaveClass(/\bdone\b/);
 });
@@ -73,7 +71,7 @@ test('a drag the browser cancels claims nothing', async ({ page }) => {
   await expect(page.locator('#pills .pill')).toHaveCount(0);
 });
 
-// A second finger lifting off the board mid-drag used to end the first finger's drag there.
+// A second finger lifting off the board mid-drag leaves the first finger's drag running.
 test('a second pointer lifting mid-drag leaves the drag to the first', async ({ page }) => {
   await page.goto('/?seed=1&subject=nature/birds');
   const word = (await page.locator('.w').first().textContent() as string).toUpperCase();
@@ -112,9 +110,8 @@ test('finding every word raises the win overlay', async ({ page }) => {
 });
 
 test('a diagonal word is selectable without overshoot', async ({ page }) => {
-  // Seed 1 with Birds is pinned because it is known to contain a diagonally-placed
-  // word; findDiagonalWord throws if none exist, and an unseeded puzzle only has a
-  // diagonal word most of the time (not always).
+  // Seed 1 with Birds has a diagonally placed word; findDiagonalWord throws without one, and an
+  // unseeded deal only usually has one.
   await page.goto('/?seed=1&subject=nature/birds');
   const sel = await findDiagonalWord(page);
   await dragCells(page, sel);

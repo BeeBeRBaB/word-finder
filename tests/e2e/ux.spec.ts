@@ -6,17 +6,8 @@ import { makeRng } from '../../src/rng.js';
 import { PRESETS } from '../../src/layout.js';
 import { WORDS as NATURE } from '../../src/subjects/nature.js';
 
-// Regression: the win card's button used to call newGame() with no error handling,
-// so a rejected loadCategory()/loadSubject() became a silent unhandled rejection --
-// the win overlay stayed open, #subject/#category never changed, and the player was
-// simply stuck. Forces that exact rejection deterministically: pins Math.random() so
-// newGame()'s category pick lands on a specific, known category, then aborts that
-// category's module request the same way an offline network or an evicted cache
-// would. The seeded initial puzzle (nature/birds) is unaffected -- its module is
-// fetched before the route is even relevant, and boot()'s own subject resolution
-// never touches Math.random() (it draws from the seeded rng instead).
-
-// The solved board stays, so its header does too: the toast says what happened, as New game's does.
+// The win card's draw is pinned to the last category, whose load is aborted. The solved board stays,
+// so its header does too: the toast says what happened, as New game's does.
 test('a failed deal from the win card tells the player, rather than leaving a stale overlay', async ({ page }) => {
   const target = CATEGORIES[CATEGORIES.length - 1].id;
   await blockServiceWorker(page);
@@ -40,17 +31,8 @@ test('a failed deal from the win card tells the player, rather than leaving a st
 
 test('progress and puzzle survive a reload', async ({ page }) => {
   await page.context().clearCookies();
-  // no seed -> newGame() deals from the whole catalog, then reload restores from
-  // localStorage -- pinning a subject here would defeat the test, since the pin
-  // would still be in the URL on reload and boot() would take the URL branch
-  // again instead of the restore-from-save branch this test exists to exercise.
-  // One attempt, no retry. This used to loop up to 50 times because the catalog
-  // listed more categories than had a module on disk, so a random draw could 404 to
-  // "Offline". content.test.ts now fails if any of the 25 lacks a module, so that
-  // cannot happen -- and the loop had become actively harmful: an unpinned boot
-  // failing half the time would be retried away into a green tick, which is exactly
-  // the regression this test is positioned to catch, since it is the only one that
-  // exercises the default path a real visitor takes.
+  // Unpinned, with no retry: a visitor's default path, restored from the save on reload. A pinned
+  // subject would still be in the URL and deal afresh.
   await page.goto('/');
   await expect(page.locator('#subject')).not.toHaveText(/^(Offline|Unavailable|Loading…)$/);
   const grid1 = await page.locator('.cell').allTextContents();
@@ -64,9 +46,8 @@ test('progress and puzzle survive a reload', async ({ page }) => {
   await expect(page.locator('.w.done')).toHaveCount(1);   // still crossed out
 });
 
-// The reload above only ever restores a subject's first deal, whose bag is full. A save
-// used to hold just the seed, and a deal the bag steered regenerates differently from its
-// seed alone — so the reload swapped the grid and silently dropped the found word.
+// A deal the coverage bag steered differs from its seed's, so a reload brings back the saved board
+// itself, find and all; the reload above only restores a first deal, whose bag is full.
 test('a board the coverage bag steered comes back identical after a reload', async ({ page }) => {
   await page.goto('/?seed=1&subject=nature/birds');
   // Loading the category saves progress, so a late load would overwrite the fixture below.
@@ -86,7 +67,7 @@ test('a board the coverage bag steered comes back identical after a reload', asy
   const reseeded = buildPuzzle({ name: '', pool: NATURE['nature/birds'].split(','), rng: makeRng(seed), size, count, mix: shape.mix });
   expect(reseeded.cells.join(''), 'the fixture bag must steer this deal').not.toBe(board);
 
-  // Find a word only the steered board has, where there is one: the word the reload lost.
+  // Find a word only the steered board has, where there is one: the word a seed-only restore loses.
   const words = (await page.locator('.w').allTextContents()).map(w => w.toUpperCase());
   await findAndDrag(page, words.find(w => !reseeded.words.includes(w)) ?? words[0]);
   await expect(page.locator('.w.done')).toHaveCount(1);
@@ -97,10 +78,8 @@ test('a board the coverage bag steered comes back identical after a reload', asy
   await expect(page.locator('.w.done')).toHaveCount(1);
 });
 
-// "Topic" named the internal concept twice over: once for the word list, once for
-// the UI's appearance. Pinned as a test because both meanings have now moved on.
-// "Theme" is now the Settings pane's word for a colour scheme, by request, so it is
-// allowed there and nowhere else: a subject is still never a theme.
+// No visible "topic" anywhere, and "theme" only in Settings, as its word for a colour scheme: a subject
+// is never a theme.
 test('the visible copy talks about games and subjects, never topics or themes', async ({ page }) => {
   await page.goto('/?seed=1&subject=nature/birds');
   await expect(page.locator('#newbtn')).toHaveText(/New game/);
@@ -117,11 +96,8 @@ test('the visible copy talks about games and subjects, never topics or themes', 
   await expect(page.locator('body')).not.toContainText(/topic/i);
 });
 
-// The boot gate holds the first paint until the board is laid out, which took CLS from
-// 0.66 to 0.002 — the shell used to paint portrait with a 0-size grid, then JS flipped
-// orientation and sized it, moving #gridbox, #hdr and #side at once. The gate is only
-// safe if it opens even when main.ts never arrives, or a degraded page becomes a blank
-// one. The inline script's own timeout is what guarantees that, so pin it here.
+// The boot gate holds the first paint until the board is laid out. The inline script's own timeout
+// opens it when main.ts never arrives, so a degraded page is never a blank one.
 test('the boot gate opens even when the module never loads', async ({ page }) => {
   await blockServiceWorker(page);
   await page.route(ENTRY, route => route.abort());
@@ -131,11 +107,8 @@ test('the boot gate opens even when the module never loads', async ({ page }) =>
   await expect(page.locator('#subject')).toHaveText('Loading…');
 });
 
-// The same gate must open on a failed deal too — that path goes through boot()'s catch,
-// and the reveal lives in its finally precisely so the failure text is seen at once.
-// The timeout here is deliberately well under the inline script's 3s fallback: without
-// it this passed on the fallback alone, in 3.1s instead of 276ms, proving nothing about
-// the finally it is supposed to guard.
+// A failed deal opens the gate from boot()'s finally, so the reason shows at once. The timeout is well
+// under the inline script's 3s fallback, which would pass this on its own.
 test('the boot gate opens when the deal fails, showing the reason', async ({ page }) => {
   await blockServiceWorker(page);
   await page.route(lazyChunk('subjects', 'nature'), route => route.abort());

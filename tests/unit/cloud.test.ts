@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {
   makeCloud, normalizeUsername, CloudError, FIREBASE, SESSION_KEY, EMAIL_DOMAIN,
 } from '../../src/cloud.js';
-import { memStore } from './helpers.js';
+import { memStore, storeWith, throwingStore } from './helpers.js';
 
 const CONFIG = { apiKey: 'test-key', projectId: 'demo-proj' };
 const PASSWORD = 'correct-horse-7';
@@ -87,8 +87,7 @@ test('an empty config hides accounts and every call is unconfigured', async () =
     await rejectsWith(makeCloud({ fetch: f, store: null }).signIn('alice', PASSWORD), 'credentials');
     assert.ok(f.calls[0].url.endsWith(`?key=${encodeURIComponent(FIREBASE.apiKey)}`), 'the default key is FIREBASE\'s');
   }
-  const store = memStore();
-  store.setItem(SESSION_KEY, JSON.stringify({ uid: 'u', username: 'alice', idToken: 'i', refreshToken: 'r', expiresAt: T0 }));
+  const store = storeWith(SESSION_KEY, { uid: 'u', username: 'alice', idToken: 'i', refreshToken: 'r', expiresAt: T0 });
   const fetch = fakeFetch();
   const cloud = makeCloud({ config: { apiKey: '', projectId: '' }, fetch, store });
   assert.equal(cloud.enabled, false);
@@ -105,35 +104,25 @@ test('an empty config hides accounts and every call is unconfigured', async () =
   assert.equal(makeCloud({ config: CONFIG, fetch, store: null }).enabled, true);
 });
 
-test('sign up posts the synthetic email and password as JSON, and keeps the session', async () => {
-  const { cloud, fetch, store, clock } = setup([authOk()]);
-  assert.deepEqual(await cloud.signUp(' Alice ', PASSWORD), { uid: 'uid-1', username: 'alice' });
-  assert.equal(fetch.calls.length, 1);
-  const c = fetch.calls[0];
-  assert.equal(c.url, SIGN_UP);
-  assert.equal(c.method, 'POST');
-  assert.deepEqual(c.headers, { 'Content-Type': 'application/json' });
-  assert.deepEqual(JSON.parse(String(c.body)),
-    { email: `alice@${EMAIL_DOMAIN}`, password: PASSWORD, returnSecureToken: true });
-  assert.deepEqual(cloud.session(), { uid: 'uid-1', username: 'alice' });
-  const saved = String(store.getItem(SESSION_KEY));
-  assert.deepEqual(JSON.parse(saved),
-    { uid: 'uid-1', username: 'alice', idToken: 'id-1', refreshToken: 'rt-1', expiresAt: clock.t + 3_600_000 });
-  assert.ok(!saved.includes(PASSWORD), 'the password is never stored');
-});
-
-test('sign in posts to signInWithPassword and a new instance restores the session', async () => {
-  const { cloud, fetch, store } = setup([authOk()]);
-  assert.deepEqual(await cloud.signIn('BOB_1', PASSWORD), { uid: 'uid-1', username: 'bob_1' });
-  const c = fetch.calls[0];
-  assert.equal(c.url, SIGN_IN);
-  assert.equal(c.method, 'POST');
-  assert.deepEqual(c.headers, { 'Content-Type': 'application/json' });
-  assert.deepEqual(JSON.parse(String(c.body)),
-    { email: `bob_1@${EMAIL_DOMAIN}`, password: PASSWORD, returnSecureToken: true });
-
-  const again = makeCloud({ config: CONFIG, fetch: fakeFetch(docOk({ level: 1 })), store, now: () => T0 });
-  assert.deepEqual(again.session(), { uid: 'uid-1', username: 'bob_1' });
+test('sign up and sign in post the synthetic email and password as JSON, keep the session and restore it', async () => {
+  for (const [how, url, typed, username] of [['signUp', SIGN_UP, ' Alice ', 'alice'], ['signIn', SIGN_IN, 'BOB_1', 'bob_1']] as const) {
+    const { cloud, fetch, store, clock } = setup([authOk()]);
+    assert.deepEqual(await cloud[how](typed, PASSWORD), { uid: 'uid-1', username }, how);
+    assert.equal(fetch.calls.length, 1);
+    const c = fetch.calls[0];
+    assert.equal(c.url, url);
+    assert.equal(c.method, 'POST');
+    assert.deepEqual(c.headers, { 'Content-Type': 'application/json' });
+    assert.deepEqual(JSON.parse(String(c.body)),
+      { email: `${username}@${EMAIL_DOMAIN}`, password: PASSWORD, returnSecureToken: true });
+    assert.deepEqual(cloud.session(), { uid: 'uid-1', username });
+    const saved = String(store.getItem(SESSION_KEY));
+    assert.deepEqual(JSON.parse(saved),
+      { uid: 'uid-1', username, idToken: 'id-1', refreshToken: 'rt-1', expiresAt: clock.t + 3_600_000 });
+    assert.ok(!saved.includes(PASSWORD), 'the password is never stored');
+    const again = makeCloud({ config: CONFIG, fetch: fakeFetch(), store, now: () => T0 });
+    assert.deepEqual(again.session(), { uid: 'uid-1', username }, 'a new instance restores it');
+  }
 });
 
 test('an unreadable or non-positive expiresIn is taken as an hour', async () => {
@@ -426,25 +415,17 @@ test('a garbled stored session is discarded', async () => {
     JSON.stringify({ ...good, expiresAt: null }),
   ];
   for (const raw of garbled) {
-    const store = memStore();
-    store.setItem(SESSION_KEY, raw);
+    const store = storeWith(SESSION_KEY, raw);
     const cloud = makeCloud({ config: CONFIG, fetch: fakeFetch(), store, now: () => T0 });
     assert.equal(cloud.session(), null, raw);
     assert.equal(store.getItem(SESSION_KEY), null, `${raw} is removed`);
     await rejectsWith(cloud.load(), 'expired');
   }
-  const store = memStore();
-  store.setItem(SESSION_KEY, JSON.stringify(good));
-  assert.deepEqual(makeCloud({ config: CONFIG, fetch: fakeFetch(), store }).session(), { uid: 'uid-1', username: 'alice' });
+  assert.deepEqual(makeCloud({ config: CONFIG, fetch: fakeFetch(), store: storeWith(SESSION_KEY, good) }).session(), { uid: 'uid-1', username: 'alice' });
 });
 
 test('a throwing or missing store still signs in, for this session only', async () => {
-  const bad = {
-    getItem() { throw new Error('blocked'); },
-    setItem() { throw new Error('blocked'); },
-    removeItem() { throw new Error('blocked'); },
-  };
-  for (const store of [bad, null]) {
+  for (const store of [throwingStore(), null]) {
     const { cloud } = setup([authOk(), docOk(7)], { store });
     assert.equal(cloud.session(), null);
     await cloud.signIn('alice', PASSWORD);
@@ -452,8 +433,7 @@ test('a throwing or missing store still signs in, for this session only', async 
     cloud.signOut();
     assert.equal(cloud.session(), null);
   }
-  const removeThrows = memStore();
-  removeThrows.setItem(SESSION_KEY, '{bad');
+  const removeThrows = storeWith(SESSION_KEY, '{bad');
   removeThrows.removeItem = () => { throw new Error('blocked'); };
   assert.equal(makeCloud({ config: CONFIG, fetch: fakeFetch(), store: removeThrows }).session(), null);
 });

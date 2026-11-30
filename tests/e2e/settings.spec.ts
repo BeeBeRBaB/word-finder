@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { skipAhead, openBoard, winNext, ENTRY, lazyChunk } from './helpers.js';
+import { skipAhead, openBoard, winNext, ENTRY, lazyChunk, wearTheme } from './helpers.js';
 
 import type { Page } from '@playwright/test';
 
@@ -9,16 +9,7 @@ test.use({ serviceWorkers: 'block' });
 
 const bgOf = (page: Page): Promise<string> => page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--bg').trim());
 
-/** Open Settings if it is closed, then the Theme page, and pick a theme in one flavour. */
-async function pickLook(page: Page, theme: string, mode: 'light'|'dark' = 'dark') {
-  if (!(await page.locator('#settings').isVisible())) await page.locator('#appearance').click();
-  if (!(await page.locator('#settings-themepage').isVisible())) await page.locator('#settings-theme').click();
-  await page.locator(`.half[data-look="${theme}/${mode}"]`).click();
-  await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
-  await expect(page.locator('html')).toHaveAttribute('data-appearance', mode);
-}
-
-// Both panes say aria-modal; Tab used to walk out of them onto the board's controls behind.
+// Both panes say aria-modal, so Tab stays inside them and never reaches the board's controls behind.
 test('Tab stays inside Settings, New game and Levels while they are open', async ({ page }) => {
   await page.goto('/?seed=1&subject=nature/birds');
   for (const opener of ['#appearance', '#catbtn', '#levelbtn']) {
@@ -55,7 +46,7 @@ test('every theme repaints in both flavours, and no two looks share a background
   const seen: Set<string> = new Set();
   for (const mode of (['dark', 'light'] as const)) {
     for (const t of themes) {
-      await pickLook(page, (t as string), mode);
+      await wearTheme(page, (t as string), mode);
       const bg = await bgOf(page);
       expect(seen.has(bg), `${t}/${mode} repeats background ${bg}`).toBe(false);
       seen.add(bg);
@@ -65,7 +56,7 @@ test('every theme repaints in both flavours, and no two looks share a background
 
 test('a chosen theme is applied at first paint, before any module runs', async ({ page }) => {
   await page.goto('/?seed=1&subject=nature/birds');
-  await pickLook(page, 'grove');
+  await wearTheme(page, 'grove', 'dark');
   const groveBg = await bgOf(page);
   await page.route(ENTRY, route => route.abort());
   await page.reload();
@@ -234,8 +225,8 @@ async function pick(page: Page, key: string, value: string) {
   await expect(page.locator(`.seg[data-setting="${key}"] button[data-value="${value}"]`)).toHaveAttribute('aria-pressed', 'true');
 }
 
-// Every device deals one board since 2026-11-30, so Settings has no Board row, and a Board choice
-// stored before then is ignored quietly.
+// Every device deals one board, so Settings has no Board row, and a stored Board choice is ignored
+// quietly.
 test('there is no Board setting, and a stored one deals nothing smaller', async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('wordfinder-settings-v1', JSON.stringify({ board: 'compact', sound: false })));
   await openBoard(page, '/?seed=1&subject=nature/birds');

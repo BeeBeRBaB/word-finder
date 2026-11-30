@@ -1,19 +1,15 @@
 import { test, vi } from 'vitest';
 import assert from 'node:assert/strict';
 import { stage, remakes } from '../../src/backgrounds/stage.js';
+import { stubFrames } from './helpers.js';
 
 /** A host of `size` with stubbed canvas, observer and frames; `resize()` fires the observer. */
 function setup(size: [number, number]) {
-  let observed: (() => void) | null = null;
   const ctx = new Proxy({}, { get: (_, k) => (k === 'getTransform' ? () => ({}) : () => {}), set: () => true });
   const cv = { getContext: () => ctx, setAttribute() {}, remove() {}, style: {}, width: 0, height: 0 };
-  vi.stubGlobal('document', { createElement: () => cv, addEventListener() {}, removeEventListener() {}, hidden: false });
-  vi.stubGlobal('ResizeObserver', class { constructor(f: () => void) { observed = f; } observe() {} disconnect() {} });
-  vi.stubGlobal('requestAnimationFrame', () => 1);
-  vi.stubGlobal('cancelAnimationFrame', () => {});
-  vi.stubGlobal('devicePixelRatio', 1);
+  const stub = stubFrames({ createElement: () => cv });
   const host = { appendChild() {}, get clientWidth() { return size[0]; }, get clientHeight() { return size[1]; } };
-  return { host: host as unknown as HTMLElement, resize: (w: number, h: number) => { size = [w, h]; observed?.(); } };
+  return { host: host as unknown as HTMLElement, resize: (w: number, h: number) => { size = [w, h]; stub.resize(); } };
 }
 
 test('remakes past REMAKE on either side, and not within it', () => {

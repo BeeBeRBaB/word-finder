@@ -7,7 +7,7 @@ import {
 import type { LevelResult, LevelCurrent, LevelProgress } from '../../src/levels.js';
 import { CATEGORIES } from '../../src/catalog.js';
 import { WORDS as NATURE } from '../../src/subjects/nature.js';
-import { memStore } from './helpers.js';
+import { fnv, memStore, storeWith, throwingStore } from './helpers.js';
 
 const IDS = CATEGORIES.map(c => c.id);
 const NATURE_IDS = Object.keys(NATURE);
@@ -54,15 +54,14 @@ test('the deal for a known account is pinned', () => {
 // so also pin a checksum of 200 accounts' first 30 levels.
 test('the deal across many accounts is pinned', () => {
   const cats = ['a', 'b', 'c', 'd', 'e', 'f', 'g'], subs = ['s/1', 's/2', 's/3', 's/4', 's/5'];
-  let h = 0x811c9dc5;
-  const eat = (s: string) => { for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 0x01000193); };
+  const h = fnv();
   for (let seed = 0; seed < 200; seed++) {
     for (let level = 1; level <= 30; level++) {
       const c = levelCategory(seed, level, cats);
-      eat(`${c}${levelSubject(seed, level, c, subs, cats.length)}${levelSeed(seed, level)};`);
+      h.eat(`${c}${levelSubject(seed, level, c, subs, cats.length)}${levelSeed(seed, level)};`);
     }
   }
-  assert.equal(h >>> 0, 3481867511);
+  assert.equal(h.value, 3481867511);
 });
 
 test('the listing order of the ids does not change the deal', () => {
@@ -346,13 +345,9 @@ test('the store round-trips a record and forgets it on clear', () => {
 });
 
 test('a missing, throwing or garbled store degrades to null and never throws', () => {
-  const garbled = memStore(); garbled.setItem(LEVELS_KEY, '{not json');
-  assert.equal(makeLevelStore({ store: garbled }).load(), null);
-  const wrong = memStore(); wrong.setItem(LEVELS_KEY, JSON.stringify({ v: 1, seed: -3 }));
-  assert.equal(makeLevelStore({ store: wrong }).load(), null);
-  const boom = () => { throw new Error('blocked'); };
-  for (const s of [makeLevelStore({ store: { getItem: boom, setItem: boom, removeItem: boom } }),
-    makeLevelStore({ store: null }), makeLevelStore()]) {
+  assert.equal(makeLevelStore({ store: storeWith(LEVELS_KEY, '{not json') }).load(), null);
+  assert.equal(makeLevelStore({ store: storeWith(LEVELS_KEY, { v: 1, seed: -3 }) }).load(), null);
+  for (const s of [makeLevelStore({ store: throwingStore() }), makeLevelStore({ store: null }), makeLevelStore()]) {
     assert.equal(s.load(), null);
     assert.doesNotThrow(() => s.save(newProgress(1)));
     assert.doesNotThrow(() => s.clear());

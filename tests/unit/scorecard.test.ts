@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { playBreakdown, formatPoints } from '../../src/scorecard.js';
 
+const css = readFileSync(new URL('../../src/styles.css', import.meta.url), 'utf8');
+
 // A DOM big enough for scorecard.ts and a test-driven window: frames every 16ms, timers firing
 // in order, `late` ms after they are due.
 
@@ -455,7 +457,6 @@ test('the bar and the colour follow the sign of the total', () => {
   const env = makeEnv();
   play(env, NEGATIVE);
   assert.ok(env.host.one('sc').classes.has('sc-neg'));
-  const css = readFileSync(new URL('../../src/styles.css', import.meta.url), 'utf8');
   assert.match(css, /\.sc-bar i\{[^}]*transform-origin:left center/);
   assert.match(css, /\.sc-neg \.sc-bar i\{[^}]*transform-origin:right center/);
   const pos = /\.sc-bar i\{[^}]*background:(var\(--[\w-]+\))/.exec(css);
@@ -517,7 +518,6 @@ test('reduced motion renders the finished card at once, without the bar', () => 
   assert.equal(calls.next, 0);
   env.advance(20);
   assert.equal(calls.next, 1);
-  const css = readFileSync(new URL('../../src/styles.css', import.meta.url), 'utf8');
   assert.match(css, /:root\[data-motion="reduce"\] \.sc-bar[^{]*\{display:none\}/);
   assert.match(css, /:root\[data-motion="reduce"\] \.sc-row\.sc-in\{animation:none\}/);
   assert.match(css, /\.sc-still \.sc-bar\{display:none\}/);
@@ -645,7 +645,6 @@ test('with no lines, the total is the first and only row to wipe in', () => {
 });
 
 test('the stylesheet agrees with the module and stays inside its own classes', () => {
-  const css = readFileSync(new URL('../../src/styles.css', import.meta.url), 'utf8');
   const m = /\.sc-row\.sc-in\{[^}]*animation:sc-wipe ([\d.]+)s/.exec(css);
   assert.ok(m, 'no sc-wipe animation on .sc-row.sc-in');
   const src = readFileSync(new URL('../../src/scorecard.ts', import.meta.url), 'utf8');

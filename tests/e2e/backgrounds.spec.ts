@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { openBoard, handPickedBackground, findAndDrag, pickBackground, lazyChunk, lazyChunkPath } from './helpers.js';
+import { openBoard, handPickedBackground, findAndDrag, pickBackground, lazyChunk, lazyChunkPath, painted, goOnline, wearTheme } from './helpers.js';
 import { BACKGROUNDS, findBackground, resolveBackground } from '../../src/backgrounds.js';
 import { MOTIONS } from '../../src/backgrounds/subject-motion.js';
 import { GLASS_SHARES } from '../../src/glass-shares.js';
@@ -10,12 +10,6 @@ import type { Page } from '@playwright/test';
 
 // The animated modules load on first use; a cached copy must not stand in for the one under test.
 test.use({ serviceWorkers: 'block' });
-
-/** Whether the canvas in `sel` has anything drawn on it. */
-const painted = (page: Page, sel: string) => page.locator(sel).evaluate(c => {
-  const cv = (c as HTMLCanvasElement);
-  return !!cv.getContext('2d')?.getImageData(0, 0, cv.width, cv.height).data.some((v, i) => i % 4 === 3 && v > 0);
-});
 
 async function openPage(page: Page) {
   await page.locator('#appearance').click();
@@ -118,7 +112,7 @@ test('Theme mode shows each theme\'s own background, in either flavour, and foll
   await expect(page.locator('#bgmode-note')).toHaveText('Each theme comes with its own background. Now: Constellation.');
 });
 
-test('a pick in the menu shows and closes it, and outlasts a new theme, Theme mode and a reload', async ({ page }) => {
+test('a pick in the menu shows and closes it, outlasts a new theme, Theme mode and a reload, and runs behind the page taking no clicks', async ({ page }) => {
   await page.goto('/?seed=1&subject=space/jupiter');
   await openPage(page);
   await setMode(page, 'manual');
@@ -129,8 +123,7 @@ test('a pick in the menu shows and closes it, and outlasts a new theme, Theme mo
   await page.locator('#bg-back').click();
   await expect(page.locator('#settings-bg')).toHaveAccessibleName('Background Snowfall');
   // A new theme leaves a Manual pick alone.
-  await page.locator('#settings-theme').click();
-  await wearLook(page, 'broadsheet/light');
+  await wearTheme(page, 'broadsheet', 'light');
   await page.locator('#theme-back').click();
   await expect(page.locator('#settings-bg')).toHaveAccessibleName('Background Snowfall');
   await expect(page.locator('#bg canvas')).toHaveCount(1);
@@ -146,6 +139,19 @@ test('a pick in the menu shows and closes it, and outlasts a new theme, Theme mo
   await expect(page.locator('#settings-bg')).toHaveAccessibleName('Background Constellation');
   await page.locator('#settings-bg').click();
   await expect(page.getByRole('button', { name: 'Background Constellation' })).toBeVisible();
+  // Under the page: it takes no clicks, and the board still paints over it.
+  await page.keyboard.press('Escape');
+  expect(await page.locator('#bg').evaluate(el => getComputedStyle(el).pointerEvents)).toBe('none');
+  const top = await page.evaluate(() => {
+    // Hit testing skips what takes no clicks, so the background takes them for this one look.
+    const bg = (document.getElementById('bg') as HTMLElement), r = (document.getElementById('gridbox') as HTMLElement).getBoundingClientRect();
+    bg.style.pointerEvents = 'auto';
+    // Mid-edge rather than a corner, which the board's corner radius rounds off and hit testing follows.
+    const hit = document.elementFromPoint(r.x + r.width / 2, r.y + 5)?.closest('#gridbox') !== null;
+    bg.style.pointerEvents = '';
+    return hit;
+  });
+  expect(top).toBe(true);
 });
 
 // A player who had picked a still background before they were removed gets the theme's own.
@@ -168,8 +174,7 @@ test('Random picks again for every new game, and Undo and a reload keep the boar
   await page.locator('#bg-back').click();
   await expect(page.locator('#settings-bg')).toHaveAccessibleName(new RegExp(` Random$`));
   // Not a new theme or a resize: only a new game picks again.
-  await page.locator('#settings-theme').click();
-  await wearLook(page, 'arcade/light');
+  await wearTheme(page, 'arcade', 'light');
   await page.locator('#theme-back').click();
   await page.locator('#settings-bg').click();
   await page.setViewportSize({ width: 1100, height: 760 });
@@ -207,25 +212,8 @@ test('Random picks again for every new game, and Undo and a reload keep the boar
   expect(await checked(page)).toBe(resolveBackground('random', '', '', (await saved(page)).seed));
 });
 
-test('a background runs behind the whole page and takes no clicks', async ({ page }) => {
-  await page.goto('/?seed=1&subject=space/jupiter');
-  await openPage(page);
-  await pickBackground(page, 'snow');
-  await expect(page.locator('#bg canvas')).toHaveCount(1);
-  // Under the page: it takes no clicks, and the board still paints over it.
-  await page.keyboard.press('Escape');
-  expect(await page.locator('#bg').evaluate(el => getComputedStyle(el).pointerEvents)).toBe('none');
-  const top = await page.evaluate(() => {
-    const r = (document.getElementById('gridbox') as HTMLElement).getBoundingClientRect();
-    // Mid-edge rather than a corner, which the board's corner radius rounds off and hit testing follows.
-    return document.elementFromPoint(r.x + r.width / 2, r.y + 5)?.closest('#gridbox') !== null;
-  });
-  expect(top).toBe(true);
-});
-
-// The board and the words are clear glass, a light blur under the look's own share of the surface
-// (tools/sims/backgrounds/glass.mjs measures those shares); the title card and the dock, whose text
-// is small, stay frosted (tools/palettes/check.mjs bounds them), in every style.
+// The board and the words are clear glass, a light blur under the look's share of the surface; the
+// title card and the dock, whose text is small, stay frosted, in every style.
 test('the board and the words are clear glass over the background, the title card and the dock frosted', async ({ page }) => {
   await page.goto('/?seed=1&subject=space/jupiter');
   /** The alpha of an element's background colour, its backdrop blur and its background image. */
@@ -262,9 +250,8 @@ test('the board and the words are clear glass over the background, the title car
   expect((await card('#list .w')).a).toBe(0);
 });
 
-// Each background brings its own glass in each flavour (src/glass-shares.ts), and the board and
-// the words take the lesser of that and the look's: over a calm background they sit on next to
-// nothing, over a busy one they keep the look's glass.
+// Each background brings its own glass in each flavour (src/glass-shares.ts), and the board and the
+// words take the lesser of that and the look's.
 test('each background brings its own glass, and the board and the words take the lesser', async ({ page }) => {
   await page.goto('/?seed=1&subject=space/jupiter');
   await page.locator('.cell').first().waitFor();
@@ -343,7 +330,7 @@ test('a background that could not load draws once the device is back online', as
   await page.unroute(lazyChunk('backgrounds', 'snowfall'));
   // Again until the failed load has settled: one asked for while it is still failing fails with it.
   await expect.poll(async () => {
-    await page.evaluate(() => dispatchEvent(new Event('online')));
+    await goOnline(page);
     return page.locator('#bg canvas').count();
   }).toBe(1);
 });
@@ -364,7 +351,7 @@ async function motionFailsOnce(page: Page) {
 test('Subject motion whose motion could not load draws once the device is back online', async ({ page }) => {
   await motionFailsOnce(page);
   await expect.poll(async () => {
-    await page.evaluate(() => dispatchEvent(new Event('online')));
+    await goOnline(page);
     return page.locator('#bg canvas').count();
   }).toBe(1);
 });
@@ -460,7 +447,7 @@ test('icons that failed to load offline draw once the device is back online', as
   await page.waitForTimeout(1000);
   expect(await painted(page, '#bg > canvas')).toBe(false);
   await page.unroute(lazyChunk('icons'));
-  await page.evaluate(() => window.dispatchEvent(new Event('online')));
+  await goOnline(page);
   await expect.poll(() => painted(page, '#bg > canvas')).toBe(true);
 });
 
@@ -474,7 +461,7 @@ test('the title card shows the subject\'s icon once its drawings load, and nothi
   await expect(page.locator('#badge')).toBeEmpty();
   await expect(page.locator('#badge')).toBeHidden();
   await page.unroute(lazyChunk('icons'));
-  await page.evaluate(() => window.dispatchEvent(new Event('online')));
+  await goOnline(page);
   await expect(page.locator('#badge svg')).toBeVisible();
   expect(await page.locator('#badge svg').innerHTML()).not.toBe('');
 });
@@ -509,8 +496,8 @@ test('the title card drops planted badge markup rather than running it', async (
   }
 });
 
-// The owner saw the icon arrive after the card on an iPhone: a subject shown before paints its icon
-// with the card, from memory, without waiting on its drawings file at all.
+// A subject shown before paints its icon with the card, from memory, without waiting on its drawings
+// file at all.
 test('the title card paints a remembered subject\'s icon with the card, before its drawings load', async ({ page }) => {
   await page.goto('/?seed=1&subject=animals/dogs');
   await expect(page.locator('#badge svg')).toBeVisible();
@@ -563,8 +550,7 @@ test('the Settings row shows the background in use and how it was chosen', async
   await row.click();
   await setMode(page, 'theme');
   await page.locator('#bg-back').click();
-  await page.locator('#settings-theme').click();
-  await wearLook(page, 'graphite/dark');
+  await wearTheme(page, 'graphite', 'dark');
   await page.locator('#theme-back').click();
   await expect(row.locator('.bgname')).toHaveText('Constellation');
   expect(await row.locator('.bgname').evaluate(n => n.scrollWidth <= n.clientWidth)).toBe(true);
@@ -659,9 +645,8 @@ test('flutter\'s flocks never leave a phone\'s screen bare for long', async ({ p
   expect(bare).toBeLessThan(2000);
 });
 
-// An iPad Home Screen app's window grows just after launch, and a rotation resizes too: a scene
-// that fixed its sizes, counts or places at the launch size stayed zoomed in, or stopped at the
-// old edge, until a new game. Each of these did; tools/sims/backgrounds/resize.mjs runs them all.
+// A window that grows after launch, or rotates, redraws each of these scenes as a start at the new size
+// would, not zoomed in or stopped at the old edge; tools/sims/backgrounds/resize.mjs runs them all.
 for (const file of ['cells', 'kites', 'cracks', 'automaton', 'sunflower', 'fireworks']) {
   test(`${file} grown from a small window draws what a start at the large one does`, async ({ page }) => {
     await page.goto('/?seed=1&subject=space/jupiter');

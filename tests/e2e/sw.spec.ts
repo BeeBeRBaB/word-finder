@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { readFileSync, readdirSync } from 'node:fs';
-import { openBoard, controlled, lazyChunkPath, ENTRY, precacheManifest } from './helpers.js';
+import { openBoard, controlled, lazyChunkPath, ENTRY, precacheManifest, controlledBoard } from './helpers.js';
 
 import type { Page } from '@playwright/test';
 
@@ -13,30 +13,29 @@ const cached = (page: Page): Promise<Record<string, string[]>> => page.evaluate(
   for (const k of await caches.keys()) out[k] = (await (await caches.open(k)).keys()).map((r) => r.url);
   return out;
 });
+/** The paths in the lazy chunks' cache. */
+const lazyCached = async (page: Page): Promise<string[]> => ((await cached(page))['wordfinder-lazy'] ?? []).map((u) => new URL(u).pathname);
 const stats = async (baseURL?: string): Promise<Record<string, number>> => (await fetch(`${baseURL}/__stats`)).json();
 
 // A word pool or background is cached when first used, not precached, and a retry's ?retry=N
 // (src/importer.ts) names the same file: offline it must find the copy cached without one.
 test('a lazy chunk is cached on first use, and loads with the server gone under any ?retry=N', async ({ page, context }) => {
-  await openBoard(page, '/?subject=nature/birds');
-  expect(await page.evaluate(controlled)).toBe(true);
+  await controlledBoard(page);
   // A pool the page has not loaded, so its first load goes through the worker.
   const url = lazyChunkPath('subjects', 'space');
   expect(await page.evaluate((u) => import(u).then((m) => Object.keys(m.WORDS).length), url)).toBeGreaterThan(0);
-  const path = (u: string) => new URL(u).pathname;
-  await expect.poll(async () => ((await cached(page))['wordfinder-lazy'] ?? []).map(path)).toContain(url);
+  await expect.poll(() => lazyCached(page)).toContain(url);
   await context.route('**/*', (route) => route.abort());
   expect(await page.evaluate((u) => import(`${u}?retry=3`).then((m) => Object.keys(m.WORDS).length), url)).toBeGreaterThan(0);
   expect(await page.evaluate((u) => fetch(`${u}?retry=4`).then((r) => r.status), url)).toBe(200);
   // One entry for the file, whatever query asked for it.
-  expect(((await cached(page))['wordfinder-lazy']).filter((u) => path(u) === url)).toHaveLength(1);
+  expect((await lazyCached(page)).filter((p) => p === url)).toHaveLength(1);
 });
 
 // Every navigation is the one page: a ?subject= link offline gets the precached index.html, and
 // no query ever makes an entry of its own.
 test('the shell launches offline after one visit, and a ?subject= navigation is the precached page', async ({ page, context }) => {
-  await openBoard(page, '/?subject=nature/birds');
-  expect(await page.evaluate(controlled)).toBe(true);
+  await controlledBoard(page);
   // Offline for the worker as well, so nothing it answers can have come from the server.
   await context.route('**/*', (route) => route.abort());
   await openBoard(page, '/?subject=nature/trees&seed=5');
@@ -58,8 +57,7 @@ test('cross-origin requests are left to the network and never cached', async ({ 
     hits[o] = (hits[o] ?? 0) + 1;
     return route.fulfill({ status: 200, headers: { 'Access-Control-Allow-Origin': '*', 'Cache-Control': 'max-age=600' }, body: 'ok' });
   });
-  await openBoard(page, '/?subject=nature/birds');
-  expect(await page.evaluate(controlled)).toBe(true);
+  await controlledBoard(page);
   for (let i = 0; i < 2; i++) {
     expect(await page.evaluate((hs) => Promise.all(hs.map((h) => fetch(`${h}/v1/x?key=k`).then((r) => r.text()))), hosts)).toEqual(['ok', 'ok', 'ok']);
   }
@@ -71,8 +69,7 @@ test('cross-origin requests are left to the network and never cached', async ({ 
 // The shell is precached and the fonts outside it are cached on first use, so none of them is
 // asked of the server again (Pages' max-age=600 would otherwise expire them every ten minutes).
 test('icons, the entry chunk and fonts come from cache without reaching the server again', async ({ page, baseURL }) => {
-  await openBoard(page, '/?subject=nature/birds');
-  expect(await page.evaluate(controlled)).toBe(true);
+  await controlledBoard(page);
   const sw = await (await fetch(`${baseURL}/sw.js`)).text();
   const precached = precacheManifest(sw).map((p) => `/${p}`);
   const entry = precached.find((u) => ENTRY.test(u));
@@ -94,9 +91,8 @@ test('icons, the entry chunk and fonts come from cache without reaching the serv
   for (const u of ['/icon-192.png', '/icon-512.png', entry as string, latin as string, extPath]) expect(after[u] ?? 0, u).toBe(before[u] ?? 0);
 });
 
-// Both directions. A file the page loads that is missing from the manifest works online and breaks
-// only offline; a listed path the server lacks fails the whole install (or, for a lazy chunk, the
-// fallback a renamed chunk gets), and offline with it.
+// Both directions: a loaded file missing from the manifest breaks only offline, and a listed path the
+// server lacks fails the whole install (for a lazy chunk, its renamed-chunk fallback).
 test('every same-origin file the app loads is precached or lazy, and every listed file exists', async ({ page, baseURL }) => {
   await page.goto('/?subject=nature/birds', { waitUntil: 'networkidle' });
   await page.locator('.cell').first().waitFor();
@@ -154,8 +150,7 @@ const legacyLeft = (page: Page) => page.evaluate(async () => (await caches.keys(
 test('the pre-Vite caches go once this build controls the only page, and other sites\' stay', async ({ page }) => {
   await seedCaches(page, LEGACY);
   expect(await legacyLeft(page)).toEqual(['other-site-v1', 'wordfinder-subjects', 'wordfinder-v31']);
-  await openBoard(page, '/?subject=nature/birds');
-  expect(await page.evaluate(controlled)).toBe(true);
+  await controlledBoard(page);
   await expect.poll(() => legacyLeft(page)).toEqual(['other-site-v1']);
 });
 
@@ -188,19 +183,16 @@ test('the pre-Vite caches stay while a second page is open, and go once it close
 // on the same origin may hold a file at the same path.
 test('the old /src/ route never answers from another site\'s cache', async ({ page }) => {
   await seedCaches(page, { 'other-site-v1': { '/src/foo.js': 'export const owner = "other";' } });
-  await openBoard(page, '/?subject=nature/birds');
-  expect(await page.evaluate(controlled)).toBe(true);
+  await controlledBoard(page);
   const res = await page.evaluate(() => fetch('/src/foo.js').then(async (r) => ({ status: r.status, body: await r.text() })));
   expect(res.body).not.toContain('other');
   expect(res.status).toBe(404);
 });
 
-// The navigation route answers the page itself; any other file opened as a page is that file. The
-// precached ones (the manifest, the icons) would be anyway, since the precache's route comes
-// first; a lazy chunk, an unprecached font or a 404 reaches the navigation route.
+// The navigation route answers the page; any other file opened as a page is that file, from the
+// precache (manifest, icons) or past the navigation route (a lazy chunk, an unprecached font, a 404).
 test('a navigation to a file other than the page gets that file, not index.html', async ({ page }) => {
-  await openBoard(page, '/?subject=nature/birds');
-  expect(await page.evaluate(controlled)).toBe(true);
+  await controlledBoard(page);
   const manifest = await page.goto('/manifest.webmanifest');
   expect(manifest?.headers()['content-type']).toContain('manifest+json');
   expect(JSON.parse(await manifest?.text() ?? '').name).toBeTruthy();
@@ -222,8 +214,7 @@ function olderName(): string {
 // A page of an older build asks for a chunk under the name that build gave it; once a deploy has
 // renamed it, the server 404s and the worker serves this build's chunk of the same module.
 test('a lazy chunk asked for under another build\'s hash loads this build\'s chunk', async ({ page }) => {
-  await openBoard(page, '/?subject=nature/birds');
-  expect(await page.evaluate(controlled)).toBe(true);
+  await controlledBoard(page);
   const old = olderName();
   const load = (u: string) => page.evaluate((u) => import(u).then((m) => Object.keys(m.WORDS).length, (e) => String(e)), u);
   expect(await load(old)).toBeGreaterThan(0);
@@ -234,8 +225,7 @@ test('a lazy chunk asked for under another build\'s hash loads this build\'s chu
 // An older build's copy already in the lazy cache can import shared chunks that left the precache
 // with that build, so while online this build's copy wins.
 test('an older build\'s cached chunk gives way to this build\'s', async ({ page }) => {
-  await openBoard(page, '/?subject=nature/birds');
-  expect(await page.evaluate(controlled)).toBe(true);
+  await controlledBoard(page);
   const words = await page.evaluate(async (u) => {
     const body = 'export const WORDS = { stale: "OLD" };';
     await (await caches.open('wordfinder-lazy')).put(new URL(u, location.href).href, new Response(body, { headers: { 'content-type': 'text/javascript' } }));
@@ -247,18 +237,16 @@ test('an older build\'s cached chunk gives way to this build\'s', async ({ page 
 
 // Offline, an older build's name still finds this build's copy once that is cached.
 test('offline, an older build\'s name loads this build\'s cached chunk', async ({ page, context }) => {
-  await openBoard(page, '/?subject=nature/birds');
-  expect(await page.evaluate(controlled)).toBe(true);
+  await controlledBoard(page);
   const url = lazyChunkPath('subjects', 'space');
   await page.evaluate((u) => import(u), url);
-  await expect.poll(async () => ((await cached(page))['wordfinder-lazy'] ?? []).map((u) => new URL(u).pathname)).toContain(url);
+  await expect.poll(() => lazyCached(page)).toContain(url);
   await context.route('**/*', (route) => route.abort());
   expect(await page.evaluate((u) => import(u).then((m) => Object.keys(m.WORDS).length, (e) => String(e)), olderName())).toBeGreaterThan(0);
 });
 
-// After a deploy an open page keeps its build's code, but the server and the new precache have
-// only the new build's. So a shell chunk may load another by name only when the entry already
-// loads it with the page; everything else lazy goes through the worker's renamed-chunk route.
+// An open page keeps its build's code after a deploy, so a shell chunk loads another by name only when
+// the entry loads it with the page; everything else lazy goes through the renamed-chunk route.
 test('the shell imports no chunk on demand that the page has not loaded at start', () => {
   const dist = new URL('../../dist/', import.meta.url);
   const html = readFileSync(new URL('index.html', dist), 'utf8');
@@ -272,14 +260,12 @@ test('the shell imports no chunk on demand that the page has not loaded at start
   expect(late).toEqual([]);
 });
 
-// A deploy changes index.html's revision. Installed with the browser's HTTP cache still holding
-// the old page for Pages' ten minutes, the new worker must fetch past it, and its activation must
-// leave one precache with only the new revision.
+// A deploy's new worker fetches index.html past the HTTP cache's old copy (Pages' ten minutes), and
+// its activation leaves one precache with only the new revision.
 test('a second build replaces the precache, with the new revision fetched past the HTTP cache', async ({ page, baseURL }) => {
   await fetch(`${baseURL}/__reset`);
   try {
-    await openBoard(page, '/?subject=nature/birds');
-    expect(await page.evaluate(controlled)).toBe(true);
+    await controlledBoard(page);
     const pageKeys = async () => Object.entries(await cached(page)).filter(([k]) => k.includes('precache'))
       .map(([k, urls]) => [k, urls.filter((u) => new URL(u).pathname === '/index.html')] as const);
     const [[, [before]]] = await pageKeys();

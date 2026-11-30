@@ -1,81 +1,28 @@
 import { test, expect } from '@playwright/test';
-import { findAndDrag, quickDrag, skipAhead, lazyChunk } from './helpers.js';
+import { findAndDrag, quickDrag, skipAhead, lazyChunk, setHidden, goOnline, fakeFirebase, signedInAs, EMAIL_DOMAIN } from './helpers.js';
 
 import type { Page } from '@playwright/test';
+import type { FakeFirebase } from './helpers.js';
 
-// Levels as a player meets them, against a stand-in for Firebase: Auth and Firestore are
-// answered here, so nothing reaches the real project. The service worker is blocked so every
-// request reaches page.route.
+// Levels as a player meets them, against a stand-in for Firebase. The service worker is blocked so
+// every request reaches page.route.
 test.use({ serviceWorkers: 'block' });
 
-const DOMAIN = 'users.word-finder.invalid';
+const PROGRESS = { v: 1, seed: 4242, level: 3, points: 420, history: [], current: null };
+/** PROGRESS once another device has finished its level 3. */
+const FINISHED = { ...PROGRESS, level: 4, points: 900, history: [{ level: 3, subject: 'x/y', difficulty: 'normal', score: 480, ms: 60000, reveals: 0, at: 1 }] };
+const MOVED = 'Another device carried on with this level on another board.';
+const SIGNED_OUT = "You've been signed out, so this game no longer counts as a level.";
 
-/** A fake Firebase for one test: accounts by email, and one Firestore document per uid. */
-function makeFirebase() {
-  const users: Map<string,{ password: string; uid: string; }> = new Map();
-  const docs: Map<string,Record<string,any>> = new Map();
-  let next = 1;
-  const saves: unknown[] = [];
-  const cors = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'authorization,content-type',
-    'Access-Control-Allow-Methods': 'GET,POST,PATCH,OPTIONS' };
-  const send = (route: import('@playwright/test').Route, status: number, body: unknown) => route.fulfill({ status, headers: { ...cors, 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
-  const tokens = (uid: string) => ({ localId: uid, idToken: `tok-${uid}`, refreshToken: `ref-${uid}`, expiresIn: '3600' });
-  return {
-    users, docs, saves,
-    /** The progress saved for `uid`, parsed. */
-    progress: (uid: string) => { const d = docs.get(uid); return d ? JSON.parse(d.data.stringValue) : null; },
-    put(uid: string, progress: object) { docs.set(uid, { data: { stringValue: JSON.stringify(progress) } }); },
-    /** @returns uid */
-    add(username: string, password: string): string { const uid = `uid${next++}`; users.set(`${username}@${DOMAIN}`, { password, uid }); return uid; },
-    async install(page: Page) {
-      await page.route(/^https:\/\/(identitytoolkit|securetoken|firestore)\.googleapis\.com\//, async (route) => {
-        const req = route.request();
-        if (req.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: cors });
-        const url = new URL(req.url());
-        if (url.hostname === 'identitytoolkit.googleapis.com') {
-          const { email, password } = JSON.parse(req.postData() || '{}');
-          const known = users.get(email);
-          if (url.pathname.endsWith(':signUp')) {
-            if (known) return send(route, 400, { error: { message: 'EMAIL_EXISTS' } });
-            const uid = `uid${next++}`;
-            users.set(email, { password, uid });
-            return send(route, 200, tokens(uid));
-          }
-          if (!known || known.password !== password) return send(route, 400, { error: { message: 'INVALID_LOGIN_CREDENTIALS' } });
-          return send(route, 200, tokens(known.uid));
-        }
-        if (url.hostname === 'securetoken.googleapis.com') {
-          const uid = String(new URLSearchParams(req.postData() || '').get('refresh_token')).replace(/^ref-/, '');
-          return send(route, 200, { id_token: `tok-${uid}`, refresh_token: `ref-${uid}`, expires_in: '3600' });
-        }
-        const uid = decodeURIComponent(url.pathname.split('/').pop() || '');
-        if (req.headers().authorization !== `Bearer tok-${uid}`) return send(route, 403, { error: { status: 'PERMISSION_DENIED' } });
-        if (req.method() === 'GET') {
-          const d = docs.get(uid);
-          return d ? send(route, 200, { fields: d }) : send(route, 404, { error: { status: 'NOT_FOUND' } });
-        }
-        const { fields } = JSON.parse(req.postData() || '{}');
-        docs.set(uid, fields);
-        saves.push(JSON.parse(fields.data.stringValue));
-        return send(route, 200, { fields });
-      });
-    },
-  };
-}
-
-/** Sign this device in as `username` before the page loads, as a returning player. */
-async function signedInAs(page: Page, uid: string, username: string) {
-  await page.addInitScript(({ uid, username }) => {
-    if (sessionStorage.getItem('seeded')) return;   // once, so a reload keeps what the game wrote
-    sessionStorage.setItem('seeded', '1');
-    localStorage.setItem('wordfinder-session-v1', JSON.stringify({ uid, username, idToken: `tok-${uid}`, refreshToken: `ref-${uid}`, expiresAt: Date.now() + 3600e3 }));
-  }, { uid, username });
-}
-
-/** Find every word still on the list, each with a real drag (in one move: see quickDrag), so the
- * level is played and timed as a player plays it. */
-async function findTheRest(page: Page) {
-  for (const w of await page.locator('#list .w:not(.done):not(.glow)').allTextContents()) await findAndDrag(page, w.trim().toUpperCase(), quickDrag);
+/** ana_reads, signed in on this device with PROGRESS in the cloud, on a board of nature/birds. */
+async function returning(page: Page): Promise<{ fb: FakeFirebase; uid: string; }> {
+  const fb = fakeFirebase();
+  const uid = fb.add('ana_reads', 'hunter22');
+  fb.put(uid, PROGRESS);
+  await fb.install(page);
+  await signedInAs(page, uid, 'ana_reads');
+  await page.goto('/?subject=nature/birds');
+  return { fb, uid };
 }
 
 /** The dock's Levels key: the dialog on the account and its level. */
@@ -84,16 +31,62 @@ async function levelsSide(page: Page) {
   await expect(page.locator('#picker-level')).toBeVisible();
 }
 
-/** Hide or show the page, as switching tabs does. */
-const setHidden = (page: Page, hidden: boolean) => page.evaluate((h) => {
-  Object.defineProperty(document, 'hidden', { value: h, configurable: true });
-  document.dispatchEvent(new Event('visibilitychange'));
-}, hidden);
+/** Levels' Start, from the board: PROGRESS's level 3. */
+async function playLevel3(page: Page) {
+  await levelsSide(page);
+  await page.click('#picker-start');
+  await expect(page.locator('#leveltag')).toHaveText('Level 3');
+}
 
-const PROGRESS = { v: 1, seed: 4242, level: 3, points: 420, history: [], current: null };
+/** The words on the list, as the grid spells them. */
+const listWords = async (page: Page) => (await page.locator('#list .w').allTextContents()).map(w => w.trim().toUpperCase());
+
+/** Find every word still on the list, each with a real drag (in one move: see quickDrag), so the
+ * level is played and timed as a player plays it. */
+async function findTheRest(page: Page) {
+  for (const w of await page.locator('#list .w:not(.done):not(.glow)').allTextContents()) await findAndDrag(page, w.trim().toUpperCase(), quickDrag);
+}
+
+/** Every word on the list but the last, found; returns the list. */
+async function findAllButOne(page: Page): Promise<string[]> {
+  const words = await listWords(page);
+  for (const w of words.slice(0, -1)) await findAndDrag(page, w, quickDrag);
+  return words;
+}
+
+/** The first word on the list still to find, found. */
+async function findFirst(page: Page): Promise<string> {
+  const word = ((await page.locator('#list .w:not(.done):not(.glow)').first().textContent()) ?? '').trim().toUpperCase();
+  await findAndDrag(page, word, quickDrag);
+  return word;
+}
+
+/** This device's copy of the account's levels. */
+const levelsSave = (page: Page): Promise<any> => page.evaluate(() => JSON.parse(localStorage.getItem('wordfinder-levels-v1') ?? 'null'));
+/** This device's stored session, or null once signed out. */
+const session = (page: Page) => page.evaluate(() => localStorage.getItem('wordfinder-session-v1'));
+/** The puzzles this device has solved. */
+const solves = (page: Page) => page.evaluate(() => JSON.parse(localStorage.getItem('wordfinder-progress-v1') ?? '{}').puzzles ?? 0);
+/** How many finds the cloud holds for the level in progress. */
+const cloudFinds = (fb: FakeFirebase, uid: string) => () => fb.progress(uid)?.current?.events?.length;
+
+/** Another device's finds of `words` on the level in progress, saved to the cloud. */
+function foundElsewhere(fb: FakeFirebase, uid: string, words: string[]) {
+  const p = fb.progress(uid);
+  fb.put(uid, { ...p, current: { ...p.current, events: [...p.current.events, ...words.map((word, i) => ({ word, at: p.current.elapsedMs + 1 + i, revealed: false }))] } });
+}
+
+/** From the Levels dialog signed out: Sign in as ana_reads, which comes back to Levels. */
+async function signInAgain(page: Page) {
+  await page.locator('#picker-level').getByRole('button', { name: 'Sign in' }).click();
+  await page.getByLabel('Username').fill('ana_reads');
+  await page.getByLabel('Password').fill('hunter22');
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+  await expect(page.locator('#picker-level .acct-name')).toHaveText('ana_reads');
+}
 
 test('signing up from Levels comes back to it, and a level plays through to its score card and is saved online', async ({ page }) => {
-  const fb = makeFirebase();
+  const fb = fakeFirebase();
   await fb.install(page);
   await page.goto('/?subject=nature/birds');
   await expect(page.locator('#levelbtn')).toHaveAccessibleName('Levels');
@@ -135,7 +128,7 @@ test('signing up from Levels comes back to it, and a level plays through to its 
   // The title card keeps the category, with the level's tag after it.
   await expect(page.locator('#leveltag')).toHaveText('Level 1');
   await expect(page.locator('#category')).toHaveText(/^(?!Level)\S/);
-  const uid = fb.users.get(`ana_reads@${DOMAIN}`)?.uid ?? '';
+  const uid = fb.users.get(`ana_reads@${EMAIL_DOMAIN}`)?.uid ?? '';
   await findTheRest(page);
   // The level's score card, not the plain one.
   const card = page.locator('#wincard');
@@ -157,37 +150,22 @@ test('signing up from Levels comes back to it, and a level plays through to its 
   await expect(card.locator('h2')).toHaveText('Puzzle solved!');
 });
 
-/** The first word on the list, found. */
-async function findFirst(page: Page): Promise<string> {
-  const word = ((await page.locator('#list .w:not(.done):not(.glow)').first().textContent()) ?? '').trim().toUpperCase();
-  await findAndDrag(page, word, quickDrag);
-  return word;
-}
-
-// Every device deals 13x13 since 2026-11-30. A phone's game of a level on the 10x10 board it dealt
-// before then is still the level on every device (of two games of one level, the smaller board's
-// wins), and plays out at 10x10, through a reload, to its end; the level after it is 13x13.
+// A level's game on a 10x10 board is the level on every device (of two games, the smaller board's
+// wins) and plays out at 10x10, through a reload, to its end; the level after it is 13x13.
 test('a level begun on the old 10x10 board plays out at 10x10 on any device, and the next level is 13x13', async ({ page }) => {
-  const fb = makeFirebase();
-  const uid = fb.add('ana_reads', 'hunter22');
-  fb.put(uid, PROGRESS);
-  await fb.install(page);
-  await signedInAs(page, uid, 'ana_reads');
-  await page.goto('/?subject=nature/birds');
-  await levelsSide(page);
-  await page.click('#picker-start');
-  await expect(page.locator('#leveltag')).toHaveText('Level 3');
+  const { fb, uid } = await returning(page);
+  await playLevel3(page);
   await expect(page.locator('#letters .cell')).toHaveCount(169);
   await findFirst(page);
-  const subject = await page.evaluate(() => JSON.parse(localStorage.getItem('wordfinder-levels-v1') ?? 'null')?.current?.subject);
-  // A phone's game of the level on its 10x10 board, from before.
+  const { subject } = (await levelsSave(page)).current;
+  // A game of the level on a 10x10 board. Dealt again, the level hears of it from the save on the way
+  // out, and lets this board go.
   fb.put(uid, { ...PROGRESS, current: { level: 3, subject, difficulty: 'normal', size: 10, elapsedMs: 50000, events: [] } });
   await levelsSide(page);
   await page.click('#picker-start');
   await expect(page.locator('#toast-msg')).toHaveText(MOVED);
-  await levelsSide(page);
-  await page.click('#picker-start');
-  await expect(page.locator('#leveltag')).toHaveText('Level 3');
+  await expect(page.locator('#leveltag')).not.toHaveText('Level 3');
+  await playLevel3(page);
   await expect(page.locator('#letters .cell')).toHaveCount(100);
   await expect(page.locator('#list .w')).toHaveCount(8);
   const board = await page.locator('#letters').textContent();
@@ -205,14 +183,12 @@ test('a level begun on the old 10x10 board plays out at 10x10 on any device, and
   await expect(page.locator('#list .w')).toHaveCount(12);
 });
 
-const MOVED = 'Another device carried on with this level on another board.';
-
 // The fixture closes only its own context; a second device's would run on into later tests.
 const devices: import('@playwright/test').BrowserContext[] = [];
 test.afterEach(async () => { await Promise.all(devices.splice(0).map(c => c.close())); });
 
 /** A second device signed in to the account: a phone, with its own storage. */
-async function phoneOf(browser: import('@playwright/test').Browser, baseURL: string|undefined, fb: ReturnType<typeof makeFirebase>, uid: string): Promise<Page> {
+async function phoneOf(browser: import('@playwright/test').Browser, baseURL: string|undefined, fb: FakeFirebase, uid: string): Promise<Page> {
   const context = await browser.newContext({ baseURL, viewport: { width: 390, height: 844 }, serviceWorkers: 'block' });
   devices.push(context);
   const phone = await context.newPage();
@@ -225,20 +201,13 @@ async function phoneOf(browser: import('@playwright/test').Browser, baseURL: str
 // Every device deals the level on one board, so a phone picks up a laptop's game of it, finds and
 // all, and the laptop's game hears the phone's finds rather than letting the level go.
 test('a phone picks up a level begun on a laptop on the same board, finds and all', async ({ page, browser, baseURL }) => {
-  const fb = makeFirebase();
-  const uid = fb.add('ana_reads', 'hunter22');
-  fb.put(uid, PROGRESS);
-  await fb.install(page);
-  await signedInAs(page, uid, 'ana_reads');
-  await page.goto('/?subject=nature/birds');
-  await levelsSide(page);
-  await page.click('#picker-start');
-  await expect(page.locator('#leveltag')).toHaveText('Level 3');
+  const { fb, uid } = await returning(page);
+  await playLevel3(page);
   await expect(page.locator('#letters .cell')).toHaveCount(169);
   const board = await page.locator('#letters').textContent();
   const found = [await findFirst(page)];
   await setHidden(page, true);
-  await expect.poll(() => fb.progress(uid)?.current?.events?.length).toBe(1);
+  await expect.poll(cloudFinds(fb, uid)).toBe(1);
   const phone = await phoneOf(browser, baseURL, fb, uid);
   await levelsSide(phone);
   await phone.click('#picker-start');
@@ -247,7 +216,7 @@ test('a phone picks up a level begun on a laptop on the same board, finds and al
   await expect(phone.locator('#list .w.done')).toHaveCount(1);
   found.push(await findFirst(phone));
   await setHidden(phone, true);
-  await expect.poll(() => fb.progress(uid)?.current?.events?.length).toBe(2);
+  await expect.poll(cloudFinds(fb, uid)).toBe(2);
   expect(fb.progress(uid).current.size).toBe(13);
   await setHidden(page, false);
   await expect(page.locator('#leveltag')).toHaveText('Level 3');
@@ -259,41 +228,13 @@ test('a phone picks up a level begun on a laptop on the same board, finds and al
     .toEqual([...found].sort());
 });
 
-test('a level dealt again from its own board hears what the save on the way out found', async ({ page }) => {
-  const fb = makeFirebase();
-  const uid = fb.add('ana_reads', 'hunter22');
-  fb.put(uid, PROGRESS);
-  await fb.install(page);
-  await signedInAs(page, uid, 'ana_reads');
-  await page.goto('/?subject=nature/birds');
-  await levelsSide(page);
-  await page.click('#picker-start');
-  await expect(page.locator('#leveltag')).toHaveText('Level 3');
-  await findFirst(page);
-  const subject = await page.evaluate(() => JSON.parse(localStorage.getItem('wordfinder-levels-v1') ?? 'null')?.current?.subject);
-  // A phone's game of the level, which this page has not synced since.
-  fb.put(uid, { ...PROGRESS, current: { level: 3, subject, difficulty: 'normal', size: 10, elapsedMs: 50000,
-    events: [{ word: 'NOVA', at: 1, revealed: false }] } });
-  await levelsSide(page);
-  await page.click('#picker-start');
-  await expect(page.locator('#toast-msg')).toHaveText(MOVED);
-  await expect(page.locator('#leveltag')).not.toHaveText('Level 3');
-});
-
 test('Undo does not take back a level another device carried on with on a smaller board', async ({ page }) => {
-  const fb = makeFirebase();
-  const uid = fb.add('ana_reads', 'hunter22');
-  fb.put(uid, PROGRESS);
-  await fb.install(page);
-  await signedInAs(page, uid, 'ana_reads');
-  await page.goto('/?subject=nature/birds');
-  await levelsSide(page);
-  await page.click('#picker-start');
-  await expect(page.locator('#leveltag')).toHaveText('Level 3');
+  const { fb, uid } = await returning(page);
+  await playLevel3(page);
   const subject = await page.locator('#subject').textContent();
   await findFirst(page);
   /** @returns this device's copy of the level in progress */
-  const local = (): Promise<any> => page.evaluate(() => JSON.parse(localStorage.getItem('wordfinder-levels-v1') ?? 'null')?.current);
+  const local = async (): Promise<any> => (await levelsSave(page)).current;
   const phone = { level: 3, subject: (await local()).subject, difficulty: 'normal', size: 10, elapsedMs: 50000,
     events: [{ word: 'NOVA', at: 1, revealed: false }] };
   fb.put(uid, { ...PROGRESS, current: phone });
@@ -307,19 +248,13 @@ test('Undo does not take back a level another device carried on with on a smalle
 });
 
 test('a level in progress survives a reload with its finds, then scores as the same level', async ({ page }) => {
-  const fb = makeFirebase();
-  const uid = fb.add('ana_reads', 'hunter22');
-  fb.put(uid, PROGRESS);
-  await fb.install(page);
-  await signedInAs(page, uid, 'ana_reads');
-  await page.goto('/?subject=nature/birds');
+  const { fb, uid } = await returning(page);
   await levelsSide(page);
   await expect(page.locator('#picker-level .acct-lvl')).toHaveText('Level 3');
   await expect(page.locator('#picker-level .acct-lvl-line')).toHaveText('Normal difficulty');
   await page.click('#picker-start');
   await expect(page.locator('#leveltag')).toHaveText('Level 3');
-  const words = await page.locator('#list .w').allTextContents();
-  for (const w of words.slice(0, 2)) await findAndDrag(page, w.trim().toUpperCase(), quickDrag);
+  for (const w of (await listWords(page)).slice(0, 2)) await findAndDrag(page, w, quickDrag);
   const before = await page.locator('#letters').textContent();
   // A plain visit, as a reload of one would be: ?subject= in the URL deals that subject afresh.
   await page.goto('/');
@@ -338,22 +273,15 @@ test('a level in progress survives a reload with its finds, then scores as the s
   expect(saved.points).toBeGreaterThan(420);
 });
 
-// Saves from before boards were stored hold only the seed, and a level's board is not the
-// random deal's: it is rebuilt at the level's own difficulty, or its finds miss the words.
+// A save holding only the seed rebuilds a level at the level's own difficulty, not the random deal's,
+// or its finds would miss the words.
 test('a level saved without its board is rebuilt as the level, at its difficulty', async ({ page }) => {
-  const fb = makeFirebase();
-  const uid = fb.add('ana_reads', 'hunter22');
-  fb.put(uid, PROGRESS);
-  await fb.install(page);
-  await signedInAs(page, uid, 'ana_reads');
   await page.addInitScript(() => {
     if (!localStorage.getItem('wordfinder-settings-v1')) localStorage.setItem('wordfinder-settings-v1', JSON.stringify({ difficulty: 'hard' }));
   });
-  await page.goto('/?subject=nature/birds');
-  await levelsSide(page);
-  await page.click('#picker-start');
-  await expect(page.locator('#leveltag')).toHaveText('Level 3');
-  await findAndDrag(page, (await page.locator('#list .w').first().textContent() ?? '').trim().toUpperCase());
+  await returning(page);
+  await playLevel3(page);
+  await findFirst(page);
   const before = await page.locator('#letters').textContent();
   await page.evaluate(() => {
     const { cells, placements, ...rest } = JSON.parse(localStorage.getItem('wordfinder-save-v1') ?? '{}');
@@ -366,23 +294,15 @@ test('a level saved without its board is rebuilt as the level, at its difficulty
 });
 
 test('a one-click New game leaves a level with its finds kept, and Undo or Levels brings it back', async ({ page }) => {
-  const fb = makeFirebase();
-  const uid = fb.add('ana_reads', 'hunter22');
-  fb.put(uid, PROGRESS);
-  await fb.install(page);
-  await signedInAs(page, uid, 'ana_reads');
-  await page.goto('/?subject=nature/birds');
-  await levelsSide(page);
-  await page.click('#picker-start');
-  await expect(page.locator('#leveltag')).toHaveText('Level 3');
-  const first = (await page.locator('#list .w').first().textContent())?.trim() ?? '';
-  await findAndDrag(page, first.toUpperCase());
+  const { fb, uid } = await returning(page);
+  await playLevel3(page);
+  const first = await findFirst(page);
   const board = await page.locator('#letters').textContent();
   await page.click('#newbtn');
   await expect(page.locator('#toast-undo')).toBeVisible();
   await expect(page.locator('#leveltag')).not.toHaveText('Level 3');
   // Saved online as the level in progress, with its find.
-  await expect.poll(() => fb.progress(uid)?.current?.events?.map((e: any) => e.word)).toEqual([first.toUpperCase()]);
+  await expect.poll(() => fb.progress(uid)?.current?.events?.map((e: any) => e.word)).toEqual([first]);
   await page.click('#toast-undo');
   await expect(page.locator('#leveltag')).toHaveText('Level 3');
   await expect(page.locator('#letters')).toHaveText(board ?? '');
@@ -399,16 +319,9 @@ test('a one-click New game leaves a level with its finds kept, and Undo or Level
 });
 
 test('leaving the page holds a level score card\'s countdown, as it cancels the plain card\'s, and Next level still deals', async ({ page }) => {
-  const fb = makeFirebase();
-  const uid = fb.add('ana_reads', 'hunter22');
-  fb.put(uid, PROGRESS);
-  await fb.install(page);
-  await signedInAs(page, uid, 'ana_reads');
   await page.clock.install();
-  await page.goto('/?subject=nature/birds');
-  await levelsSide(page);
-  await page.click('#picker-start');
-  await expect(page.locator('#leveltag')).toHaveText('Level 3');
+  await returning(page);
+  await playLevel3(page);
   await findTheRest(page);
   const card = page.locator('#wincard');
   await card.getByRole('button', { name: 'Skip' }).click();
@@ -423,16 +336,9 @@ test('leaving the page holds a level score card\'s countdown, as it cancels the 
 });
 
 test('closing a level\'s score card stops its countdown', async ({ page }) => {
-  const fb = makeFirebase();
-  const uid = fb.add('ana_reads', 'hunter22');
-  fb.put(uid, PROGRESS);
-  await fb.install(page);
-  await signedInAs(page, uid, 'ana_reads');
   await page.clock.install();
-  await page.goto('/?subject=nature/birds');
-  await levelsSide(page);
-  await page.click('#picker-start');
-  await expect(page.locator('#leveltag')).toHaveText('Level 3');
+  await returning(page);
+  await playLevel3(page);
   await findTheRest(page);
   const card = page.locator('#wincard');
   await card.getByRole('button', { name: 'Skip' }).click();
@@ -443,12 +349,7 @@ test('closing a level\'s score card stops its countdown', async ({ page }) => {
 });
 
 test('Levels shows the account, Settings no longer does, and signing out leaves an ordinary board', async ({ page }) => {
-  const fb = makeFirebase();
-  const uid = fb.add('ana_reads', 'hunter22');
-  fb.put(uid, PROGRESS);
-  await fb.install(page);
-  await signedInAs(page, uid, 'ana_reads');
-  await page.goto('/?subject=nature/birds');
+  await returning(page);
   await expect(page.locator('#levelbtn')).toHaveAccessibleName('Level 3');
   await expect(page.locator('#levelbtn .keylabel')).toHaveText('Level 3');
   await levelsSide(page);
@@ -476,17 +377,10 @@ test('Levels shows the account, Settings no longer does, and signing out leaves 
 });
 
 test('a level finished on another device lets go of this board when the account syncs', async ({ page }) => {
-  const fb = makeFirebase();
-  const uid = fb.add('ana_reads', 'hunter22');
-  fb.put(uid, PROGRESS);
-  await fb.install(page);
-  await signedInAs(page, uid, 'ana_reads');
-  await page.goto('/?subject=nature/birds');
-  await levelsSide(page);
-  await page.click('#picker-start');
-  await expect(page.locator('#leveltag')).toHaveText('Level 3');
-  fb.put(uid, { ...PROGRESS, level: 4, points: 900, history: [{ level: 3, subject: 'x/y', difficulty: 'normal', score: 480, ms: 60000, reveals: 0, at: 1 }] });
-  await page.evaluate(() => window.dispatchEvent(new Event('online')));
+  const { fb, uid } = await returning(page);
+  await playLevel3(page);
+  fb.put(uid, FINISHED);
+  await goOnline(page);
   await expect(page.locator('#toast-msg')).toHaveText('This level was finished on another device.');
   await expect(page.locator('#leveltag')).not.toHaveText('Level 3');
   await levelsSide(page);
@@ -494,19 +388,12 @@ test('a level finished on another device lets go of this board when the account 
 });
 
 test('a level let go under Settings says so once Settings closes, for the toast\'s full time', async ({ page }) => {
-  const fb = makeFirebase();
-  const uid = fb.add('ana_reads', 'hunter22');
-  fb.put(uid, PROGRESS);
-  await fb.install(page);
-  await signedInAs(page, uid, 'ana_reads');
   await page.clock.install();
-  await page.goto('/?subject=nature/birds');
-  await levelsSide(page);
-  await page.click('#picker-start');
-  await expect(page.locator('#leveltag')).toHaveText('Level 3');
+  const { fb, uid } = await returning(page);
+  await playLevel3(page);
   await page.click('#appearance');
-  fb.put(uid, { ...PROGRESS, level: 4, points: 900, history: [{ level: 3, subject: 'x/y', difficulty: 'normal', score: 480, ms: 60000, reveals: 0, at: 1 }] });
-  await page.evaluate(() => window.dispatchEvent(new Event('online')));
+  fb.put(uid, FINISHED);
+  await goOnline(page);
   const toast = page.locator('#toast');
   await expect(page.locator('#toast-msg')).toHaveText('This level was finished on another device.');
   await skipAhead(page, 7000);
@@ -519,18 +406,11 @@ test('a level let go under Settings says so once Settings closes, for the toast\
 });
 
 test('a level let go under New game is not news once the next level is dealt from it', async ({ page }) => {
-  const fb = makeFirebase();
-  const uid = fb.add('ana_reads', 'hunter22');
-  fb.put(uid, PROGRESS);
-  await fb.install(page);
-  await signedInAs(page, uid, 'ana_reads');
-  await page.goto('/?subject=nature/birds');
+  const { fb, uid } = await returning(page);
+  await playLevel3(page);
   await levelsSide(page);
-  await page.click('#picker-start');
-  await expect(page.locator('#leveltag')).toHaveText('Level 3');
-  await levelsSide(page);
-  fb.put(uid, { ...PROGRESS, level: 4, points: 900, history: [{ level: 3, subject: 'x/y', difficulty: 'normal', score: 480, ms: 60000, reveals: 0, at: 1 }] });
-  await page.evaluate(() => window.dispatchEvent(new Event('online')));
+  fb.put(uid, FINISHED);
+  await goOnline(page);
   await expect(page.locator('#toast-msg')).toHaveText('This level was finished on another device.');
   await expect(page.locator('#picker-start')).toHaveText('Play level 4');
   await page.click('#picker-start');
@@ -542,40 +422,26 @@ test('a level let go under New game is not news once the next level is dealt fro
 // cloud: the cloud's copy wins, and this level number is another board there.
 for (const [where, level] of [['at this level', 3], ['further on', 5]]) {
   test(`a level replaced by another device's progress ${where} says so, not that it was finished`, async ({ page }) => {
-    const fb = makeFirebase();
-    const uid = fb.add('ana_reads', 'hunter22');
-    fb.put(uid, PROGRESS);
-    await fb.install(page);
-    await signedInAs(page, uid, 'ana_reads');
-    await page.goto('/?subject=nature/birds');
-    await levelsSide(page);
-    await page.click('#picker-start');
-    await expect(page.locator('#leveltag')).toHaveText('Level 3');
+    const { fb, uid } = await returning(page);
+    await playLevel3(page);
     fb.put(uid, { ...PROGRESS, seed: 777, level });
-    await page.evaluate(() => window.dispatchEvent(new Event('online')));
+    await goOnline(page);
     await expect(page.locator('#toast-msg')).toHaveText('Your progress from another device replaced this level.');
     await expect(page.locator('#leveltag')).not.toHaveText('Level 3');
   });
 }
 
 test('Undo brings a level back as an ordinary board once another device\'s progress replaced it', async ({ page }) => {
-  const fb = makeFirebase();
-  const uid = fb.add('ana_reads', 'hunter22');
-  fb.put(uid, PROGRESS);
-  await fb.install(page);
-  await signedInAs(page, uid, 'ana_reads');
-  await page.goto('/?subject=nature/birds');
-  await levelsSide(page);
-  await page.click('#picker-start');
-  await expect(page.locator('#leveltag')).toHaveText('Level 3');
+  const { fb, uid } = await returning(page);
+  await playLevel3(page);
   const subject = await page.locator('#subject').textContent();
-  await findAndDrag(page, ((await page.locator('#list .w').first().textContent()) ?? '').trim().toUpperCase());
+  await findFirst(page);
   await page.click('#newbtn');
   await expect(page.locator('#toast-undo')).toBeVisible();
-  await expect.poll(() => fb.progress(uid)?.current?.events?.length).toBe(1);
+  await expect.poll(cloudFinds(fb, uid)).toBe(1);
   fb.put(uid, { ...PROGRESS, seed: 777 });
-  await page.evaluate(() => window.dispatchEvent(new Event('online')));
-  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('wordfinder-levels-v1') ?? 'null')?.seed)).toBe(777);
+  await goOnline(page);
+  await expect.poll(async () => (await levelsSave(page)).seed).toBe(777);
   await page.click('#toast-undo');
   await expect(page.locator('#subject')).toHaveText(subject ?? '');
   await expect(page.locator('#leveltag')).not.toHaveText('Level 3');
@@ -585,19 +451,11 @@ test('Undo brings a level back as an ordinary board once another device\'s progr
 });
 
 test('a tab coming back reads the cloud before it saves, so it never writes over a level finished elsewhere', async ({ page }) => {
-  const fb = makeFirebase();
-  const uid = fb.add('ana_reads', 'hunter22');
-  fb.put(uid, PROGRESS);
-  await fb.install(page);
-  await signedInAs(page, uid, 'ana_reads');
-  await page.goto('/?subject=nature/birds');
-  await levelsSide(page);
-  await page.click('#picker-start');
-  await expect(page.locator('#leveltag')).toHaveText('Level 3');
-  const first = (await page.locator('#list .w').first().textContent())?.trim() ?? '';
-  await findAndDrag(page, first.toUpperCase());
+  const { fb, uid } = await returning(page);
+  await playLevel3(page);
+  await findFirst(page);
   await setHidden(page, true);
-  await expect.poll(() => fb.progress(uid)?.current?.events?.length).toBe(1);
+  await expect.poll(cloudFinds(fb, uid)).toBe(1);
   // Meanwhile another device finishes levels 3 and 4.
   const ahead = { ...PROGRESS, level: 5, points: 1500, history: [3, 4].map(level => ({ level, subject: 'x/y', difficulty: 'normal', score: 540, ms: 60000, reveals: 0, at: 1 })) };
   fb.put(uid, ahead);
@@ -609,15 +467,8 @@ test('a tab coming back reads the cloud before it saves, so it never writes over
 });
 
 test('a reveal stays a reveal across a reload, and the level scores it as one', async ({ page }) => {
-  const fb = makeFirebase();
-  const uid = fb.add('ana_reads', 'hunter22');
-  fb.put(uid, PROGRESS);
-  await fb.install(page);
-  await signedInAs(page, uid, 'ana_reads');
-  await page.goto('/?subject=nature/birds');
-  await levelsSide(page);
-  await page.click('#picker-start');
-  await expect(page.locator('#leveltag')).toHaveText('Level 3');
+  const { fb, uid } = await returning(page);
+  await playLevel3(page);
   await page.click('#reveal');
   await expect(page.locator('#list .w.done, #list .w.glow')).toHaveCount(1);
   await page.goto('/');
@@ -637,7 +488,7 @@ test('a reveal stays a reveal across a reload, and the level scores it as one', 
 });
 
 test('a sign-in from Levels that lands after Settings was closed stays out of the way', async ({ page }) => {
-  const fb = makeFirebase();
+  const fb = fakeFirebase();
   await fb.install(page);
   // Hold Auth's answer until Settings is closed.
   let release: () => void = (): void => {};
@@ -659,18 +510,10 @@ test('a sign-in from Levels that lands after Settings was closed stays out of th
 });
 
 test('a session that lapses leaves an ordinary board, and Next level then deals a random game', async ({ page }) => {
-  const fb = makeFirebase();
-  const uid = fb.add('ana_reads', 'hunter22');
-  fb.put(uid, PROGRESS);
-  await fb.install(page);
-  await signedInAs(page, uid, 'ana_reads');
-  await page.goto('/?subject=nature/birds');
-  await levelsSide(page);
-  await page.click('#picker-start');
-  await expect(page.locator('#leveltag')).toHaveText('Level 3');
+  const { fb } = await returning(page);
+  await playLevel3(page);
   // The refresh token is refused from here on, and the stored session has run out.
-  await page.route(/securetoken/, (route) => route.fulfill({ status: 400, headers: { 'Access-Control-Allow-Origin': '*', 'Content-Type': 'application/json' },
-    body: JSON.stringify({ error: { message: 'TOKEN_EXPIRED' } }) }));
+  await fb.refuse(page);
   await page.evaluate(() => {
     const s = JSON.parse(localStorage.getItem('wordfinder-session-v1') || '{}');
     localStorage.setItem('wordfinder-session-v1', JSON.stringify({ ...s, expiresAt: 0 }));
@@ -680,48 +523,19 @@ test('a session that lapses leaves an ordinary board, and Next level then deals 
   await expect(page.locator('#letters .cell')).not.toHaveCount(0);
 });
 
-/** From the Levels dialog signed out: Sign in as ana_reads, which comes back to Levels. */
-async function signInAgain(page: Page) {
-  await page.locator('#picker-level').getByRole('button', { name: 'Sign in' }).click();
-  await page.getByLabel('Username').fill('ana_reads');
-  await page.getByLabel('Password').fill('hunter22');
-  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
-  await expect(page.locator('#picker-level .acct-name')).toHaveText('ana_reads');
-}
-
-/** Refuse this tab's session from here on: every document request is a 401 and the refresh token
- * has expired, so the next request signs the device out. */
-async function refuseSession(page: Page) {
-  const cors = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'authorization,content-type', 'Access-Control-Allow-Methods': 'GET,POST,PATCH,OPTIONS' };
-  await page.route(/^https:\/\/(securetoken|firestore)\.googleapis\.com\//, (route) => {
-    if (route.request().method() === 'OPTIONS') return route.fulfill({ status: 204, headers: cors });
-    const expired = route.request().url().includes('securetoken');
-    return route.fulfill({ status: expired ? 400 : 401, headers: { ...cors, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ error: expired ? { message: 'TOKEN_EXPIRED' } : { status: 'UNAUTHENTICATED' } }) });
-  });
-}
-
 test('a session refused mid-level says so when the player is back, and signing in again picks the level up', async ({ page }) => {
-  const fb = makeFirebase();
-  const uid = fb.add('ana_reads', 'hunter22');
-  fb.put(uid, PROGRESS);
-  await fb.install(page);
-  await signedInAs(page, uid, 'ana_reads');
-  await page.goto('/?subject=nature/birds');
-  await levelsSide(page);
-  await page.click('#picker-start');
-  await expect(page.locator('#leveltag')).toHaveText('Level 3');
-  const words = (await page.locator('#list .w').allTextContents()).map(w => w.trim().toUpperCase());
+  const { fb, uid } = await returning(page);
+  await playLevel3(page);
+  const words = await listWords(page);
   await findAndDrag(page, words[0]);
-  await refuseSession(page);
+  await fb.refuse(page);
   await setHidden(page, true);    // the save on the way out is refused, which signs this device out
   await setHidden(page, false);
-  await expect(page.locator('#toast-msg')).toHaveText("You've been signed out, so this game no longer counts as a level.");
+  await expect(page.locator('#toast-msg')).toHaveText(SIGNED_OUT);
   await expect(page.locator('#leveltag')).not.toHaveText('Level 3');
   await findAndDrag(page, words[1]);
   // Signing in again: the board is the level it was, with both finds on it.
-  await page.unroute(/^https:\/\/(securetoken|firestore)\.googleapis\.com\//);
-  await fb.install(page);
+  await fb.honour(page);
   await levelsSide(page);
   await signInAgain(page);
   await page.keyboard.press('Escape');
@@ -731,24 +545,16 @@ test('a session refused mid-level says so when the player is back, and signing i
 });
 
 test('a sign-out raised under Levels is not news once signing in again there picks the level up', async ({ page }) => {
-  const fb = makeFirebase();
-  const uid = fb.add('ana_reads', 'hunter22');
-  fb.put(uid, PROGRESS);
-  await fb.install(page);
-  await signedInAs(page, uid, 'ana_reads');
-  await page.goto('/?subject=nature/birds');
-  await levelsSide(page);
-  await page.click('#picker-start');
-  await expect(page.locator('#leveltag')).toHaveText('Level 3');
+  const { fb } = await returning(page);
+  await playLevel3(page);
   await findFirst(page);
-  await refuseSession(page);
+  await fb.refuse(page);
   await levelsSide(page);
   // The unsent find's sync, with Levels open, is refused, which signs this device out.
-  await page.evaluate(() => window.dispatchEvent(new Event('online')));
-  await expect(page.locator('#toast-msg')).toHaveText("You've been signed out, so this game no longer counts as a level.");
+  await goOnline(page);
+  await expect(page.locator('#toast-msg')).toHaveText(SIGNED_OUT);
   await expect(page.locator('#picker-level')).toContainText('Numbered puzzles');
-  await page.unroute(/^https:\/\/(securetoken|firestore)\.googleapis\.com\//);
-  await fb.install(page);
+  await fb.honour(page);
   await signInAgain(page);
   await expect(page.locator('#leveltag')).toHaveText('Level 3');
   await page.keyboard.press('Escape');
@@ -756,24 +562,16 @@ test('a sign-out raised under Levels is not news once signing in again there pic
 });
 
 test('a level dealt again as the session lapses says so, and signing in again picks it back up', async ({ page }) => {
-  const fb = makeFirebase();
-  const uid = fb.add('ana_reads', 'hunter22');
-  fb.put(uid, PROGRESS);
-  await fb.install(page);
-  await signedInAs(page, uid, 'ana_reads');
-  await page.goto('/?subject=nature/birds');
-  await levelsSide(page);
-  await page.click('#picker-start');
-  await expect(page.locator('#leveltag')).toHaveText('Level 3');
+  const { fb, uid } = await returning(page);
+  await playLevel3(page);
   await findFirst(page);
-  await refuseSession(page);
+  await fb.refuse(page);
   // Dealt again: leaving the board saves it, which is refused and signs this device out.
   await levelsSide(page);
   await page.click('#picker-start');
-  await expect(page.locator('#toast-msg')).toHaveText("You've been signed out, so this game no longer counts as a level.");
+  await expect(page.locator('#toast-msg')).toHaveText(SIGNED_OUT);
   await expect(page.locator('#leveltag')).not.toHaveText('Level 3');
-  await page.unroute(/^https:\/\/(securetoken|firestore)\.googleapis\.com\//);
-  await fb.install(page);
+  await fb.honour(page);
   await levelsSide(page);
   await signInAgain(page);
   await page.keyboard.press('Escape');
@@ -781,26 +579,21 @@ test('a level dealt again as the session lapses says so, and signing in again pi
   await expect(page.locator('#toast')).toBeHidden();
   await findFirst(page);
   await setHidden(page, true);
-  await expect.poll(() => fb.progress(uid)?.current?.events?.length).toBe(2);
+  await expect.poll(cloudFinds(fb, uid)).toBe(2);
 });
 
 // Level 3 of seed 4242 is in Space, a category this page has not loaded, so its deal waits on
 // the network while the session is refused.
 test('a session that lapses while Levels deals a level asks to sign in, not about the network', async ({ page }) => {
-  const fb = makeFirebase();
-  const uid = fb.add('ana_reads', 'hunter22');
-  fb.put(uid, PROGRESS);
-  await fb.install(page);
-  await signedInAs(page, uid, 'ana_reads');
-  await page.goto('/?subject=nature/birds');
+  const { fb } = await returning(page);
   await levelsSide(page);
   let release: () => void = (): void => {};
   const held = new Promise((r) => { release = () => r(undefined); });
   await page.route(lazyChunk('subjects', 'space'), async (route) => { await held; await route.continue(); });
   await page.click('#picker-start');
-  await refuseSession(page);
-  await page.evaluate(() => window.dispatchEvent(new Event('online')));   // its sync is refused
-  await expect.poll(() => page.evaluate(() => localStorage.getItem('wordfinder-session-v1'))).toBeNull();
+  await fb.refuse(page);
+  await goOnline(page);   // its sync is refused
+  await expect.poll(() => session(page)).toBeNull();
   release();
   await expect(page.locator('#picker-level').getByRole('button', { name: 'Sign in' })).toBeVisible();
   await expect(page.locator('#picker-error')).toBeHidden();
@@ -811,44 +604,29 @@ test('a session that lapses while Levels deals a level asks to sign in, not abou
 });
 
 test('Undo brings a level back as an ordinary board once the session has lapsed, and says why', async ({ page }) => {
-  const fb = makeFirebase();
-  const uid = fb.add('ana_reads', 'hunter22');
-  fb.put(uid, PROGRESS);
-  await fb.install(page);
-  await signedInAs(page, uid, 'ana_reads');
-  await page.goto('/?subject=nature/birds');
-  await levelsSide(page);
-  await page.click('#picker-start');
-  await expect(page.locator('#leveltag')).toHaveText('Level 3');
-  await findAndDrag(page, ((await page.locator('#list .w').first().textContent()) ?? '').trim().toUpperCase());
-  await refuseSession(page);
+  const { fb } = await returning(page);
+  await playLevel3(page);
+  await findFirst(page);
+  await fb.refuse(page);
   await page.click('#newbtn');   // the save on the way out is refused, which signs this device out
-  await expect.poll(() => page.evaluate(() => localStorage.getItem('wordfinder-session-v1'))).toBeNull();
+  await expect.poll(() => session(page)).toBeNull();
   await page.click('#toast-undo');
   await expect(page.locator('#list .w.done')).toHaveCount(1);
   await expect(page.locator('#leveltag')).not.toHaveText('Level 3');
-  await expect(page.locator('#toast-msg')).toHaveText("You've been signed out, so this game no longer counts as a level.");
+  await expect(page.locator('#toast-msg')).toHaveText(SIGNED_OUT);
 });
 
-// The score card comes up a moment after the last find. A sync landing in that moment used to let
-// go of the level, so the card read "Level 3 complete" over a header that no longer said Level 3.
+// The score card comes up a moment after the last find, and a sync landing in that moment keeps the
+// level, so the header still says Level 3 under "Level 3 complete".
 test('a sync between the last find and the score card leaves the level in the header', async ({ page }) => {
-  const fb = makeFirebase();
-  const uid = fb.add('ana_reads', 'hunter22');
-  fb.put(uid, PROGRESS);
-  await fb.install(page);
-  await signedInAs(page, uid, 'ana_reads');
   await page.clock.install();   // the card waits on the clock (paused below), so the sync is sure to land first
-  await page.goto('/?subject=nature/birds');
-  await levelsSide(page);
-  await page.click('#picker-start');
-  await expect(page.locator('#leveltag')).toHaveText('Level 3');
-  const words = (await page.locator('#list .w').allTextContents()).map(w => w.trim().toUpperCase());
-  for (const w of words.slice(0, -1)) await findAndDrag(page, w, quickDrag);
+  await returning(page);
+  await playLevel3(page);
+  const words = await findAllButOne(page);
   await page.clock.pauseAt(Date.now() + 1000);   // installed, the clock still runs: stop it
   await findAndDrag(page, words[words.length - 1], quickDrag);
   const synced = page.waitForResponse((r) => r.url().startsWith('https://firestore.') && r.request().method() === 'GET');
-  await page.evaluate(() => window.dispatchEvent(new Event('online')));
+  await goOnline(page);
   await synced;
   await page.waitForTimeout(300);
   await expect(page.locator('#leveltag')).toHaveText('Level 3');
@@ -858,18 +636,10 @@ test('a sync between the last find and the score card leaves the level in the he
 });
 
 test('signing out between the last find and the score card shows the plain win card', async ({ page }) => {
-  const fb = makeFirebase();
-  const uid = fb.add('ana_reads', 'hunter22');
-  fb.put(uid, PROGRESS);
-  await fb.install(page);
-  await signedInAs(page, uid, 'ana_reads');
   await page.clock.install();   // the card waits on the clock (paused below)
-  await page.goto('/?subject=nature/birds');
-  await levelsSide(page);
-  await page.click('#picker-start');
-  await expect(page.locator('#leveltag')).toHaveText('Level 3');
-  const words = (await page.locator('#list .w').allTextContents()).map(w => w.trim().toUpperCase());
-  for (const w of words.slice(0, -1)) await findAndDrag(page, w, quickDrag);
+  await returning(page);
+  await playLevel3(page);
+  const words = await findAllButOne(page);
   await page.clock.pauseAt(Date.now() + 1000);   // installed, the clock still runs: stop it
   await findAndDrag(page, words[words.length - 1], quickDrag);
   await levelsSide(page);
@@ -883,42 +653,28 @@ test('signing out between the last find and the score card shows the plain win c
 
 // A level won here was banked at its last find, so a session that lapses afterwards takes nothing.
 test('a level finished here goes quietly when the session lapses afterwards', async ({ page }) => {
-  const fb = makeFirebase();
-  const uid = fb.add('ana_reads', 'hunter22');
-  fb.put(uid, PROGRESS);
-  await fb.install(page);
-  await signedInAs(page, uid, 'ana_reads');
-  await page.goto('/?subject=nature/birds');
-  await levelsSide(page);
-  await page.click('#picker-start');
-  await expect(page.locator('#leveltag')).toHaveText('Level 3');
+  const { fb, uid } = await returning(page);
+  await playLevel3(page);
   await findTheRest(page);
   await expect(page.locator('#wincard h2')).toHaveText('Level 3 complete');
   await expect.poll(() => fb.progress(uid)?.level).toBe(4);
   await page.locator('#winclose').click();
-  await refuseSession(page);
-  await page.evaluate(() => window.dispatchEvent(new Event('online')));   // its sync is refused
-  await expect.poll(() => page.evaluate(() => localStorage.getItem('wordfinder-session-v1'))).toBeNull();
+  await fb.refuse(page);
+  await goOnline(page);   // its sync is refused
+  await expect.poll(() => session(page)).toBeNull();
   await expect(page.locator('#leveltag')).not.toHaveText(/^Level/);
   await expect(page.locator('#toast')).toBeHidden();
 });
 
 test('a session that lapses while a score card shows makes Next level deal a random game', async ({ page }) => {
-  const fb = makeFirebase();
-  const uid = fb.add('ana_reads', 'hunter22');
-  fb.put(uid, PROGRESS);
-  await fb.install(page);
-  await signedInAs(page, uid, 'ana_reads');
-  await page.goto('/?subject=nature/birds');
-  await levelsSide(page);
-  await page.click('#picker-start');
-  await expect(page.locator('#leveltag')).toHaveText('Level 3');
+  const { fb, uid } = await returning(page);
+  await playLevel3(page);
   await findTheRest(page);
   const card = page.locator('#wincard');
   await expect(card.locator('h2')).toHaveText('Level 3 complete');
   await expect.poll(() => fb.progress(uid)?.level).toBe(4);
-  await refuseSession(page);
-  await page.evaluate(() => window.dispatchEvent(new Event('online')));   // its sync is refused
+  await fb.refuse(page);
+  await goOnline(page);   // its sync is refused
   await card.getByRole('button', { name: 'Skip' }).click();
   await card.getByRole('button', { name: 'Next level' }).click();
   await expect(page.locator('#toast-msg')).toHaveText("You're signed out, so this is a random game.");
@@ -927,76 +683,46 @@ test('a session that lapses while a score card shows makes Next level deal a ran
 });
 
 test('when the finds of two devices together complete a level, the one being looked at shows its score card', async ({ page }) => {
-  const fb = makeFirebase();
-  const uid = fb.add('ana_reads', 'hunter22');
-  fb.put(uid, PROGRESS);
-  await fb.install(page);
-  await signedInAs(page, uid, 'ana_reads');
-  await page.goto('/?subject=nature/birds');
-  await levelsSide(page);
-  await page.click('#picker-start');
-  await expect(page.locator('#leveltag')).toHaveText('Level 3');
-  const words = (await page.locator('#list .w').allTextContents()).map(w => w.trim().toUpperCase());
-  for (const w of words.slice(0, -1)) await findAndDrag(page, w, quickDrag);
+  const { fb, uid } = await returning(page);
+  await playLevel3(page);
+  const words = await findAllButOne(page);
   await setHidden(page, true);
-  await expect.poll(() => fb.progress(uid)?.current?.events?.length).toBe(words.length - 1);
+  await expect.poll(cloudFinds(fb, uid)).toBe(words.length - 1);
   // Meanwhile another device found the last word.
-  const p = fb.progress(uid);
-  fb.put(uid, { ...p, current: { ...p.current, events: [...p.current.events, { word: words[words.length - 1], at: p.current.elapsedMs + 1, revealed: false }] } });
+  foundElsewhere(fb, uid, words.slice(-1));
   await setHidden(page, false);
   await expect(page.locator('#wincard h2')).toHaveText('Level 3 complete');
   await expect.poll(() => fb.progress(uid)?.level).toBe(4);
 });
 
 test('a level a sync completes while Levels is open ends with the next level there, saved', async ({ page }) => {
-  const fb = makeFirebase();
-  const uid = fb.add('ana_reads', 'hunter22');
-  fb.put(uid, PROGRESS);
-  await fb.install(page);
-  await signedInAs(page, uid, 'ana_reads');
-  await page.goto('/?subject=nature/birds');
-  await levelsSide(page);
-  await page.click('#picker-start');
-  await expect(page.locator('#leveltag')).toHaveText('Level 3');
-  const words = (await page.locator('#list .w').allTextContents()).map(w => w.trim().toUpperCase());
-  for (const w of words.slice(0, -1)) await findAndDrag(page, w, quickDrag);
+  const { fb, uid } = await returning(page);
+  await playLevel3(page);
+  const words = await findAllButOne(page);
   await setHidden(page, true);
-  await expect.poll(() => fb.progress(uid)?.current?.events?.length).toBe(words.length - 1);
+  await expect.poll(cloudFinds(fb, uid)).toBe(words.length - 1);
   await setHidden(page, false);
   await levelsSide(page);
   const line = page.locator('#picker-level .acct-line'), level = page.locator('#picker-level .acct-lvl');
   await expect(line).toHaveText(/ · saved$/);
   await expect(level).toHaveText('Level 3');
   // Another device finds the last word, and this one hears of it with Levels open.
-  const p = fb.progress(uid);
-  fb.put(uid, { ...p, current: { ...p.current, events: [...p.current.events, { word: words[words.length - 1], at: p.current.elapsedMs + 1, revealed: false }] } });
-  await page.evaluate(() => window.dispatchEvent(new Event('online')));
+  foundElsewhere(fb, uid, words.slice(-1));
+  await goOnline(page);
   await expect.poll(() => fb.progress(uid)?.level).toBe(4);
   await expect(level).toHaveText('Level 4');
   await expect(line).toHaveText(/ · saved$/);
   await expect(page.locator('#picker-start')).toHaveText('Play level 4');
 });
 
-/** The puzzles this device has solved. */
-const solves = (page: Page) => page.evaluate(() => JSON.parse(localStorage.getItem('wordfinder-progress-v1') ?? '{}').puzzles ?? 0);
-
 test('a level the account\'s finds complete when the page reloads shows its score card, as one solve', async ({ page }) => {
-  const fb = makeFirebase();
-  const uid = fb.add('ana_reads', 'hunter22');
-  fb.put(uid, PROGRESS);
-  await fb.install(page);
-  await signedInAs(page, uid, 'ana_reads');
-  await page.goto('/?subject=nature/birds');
-  await levelsSide(page);
-  await page.click('#picker-start');
-  await expect(page.locator('#leveltag')).toHaveText('Level 3');
-  const words = (await page.locator('#list .w').allTextContents()).map(w => w.trim().toUpperCase());
-  for (const w of words.slice(0, -1)) await findAndDrag(page, w, quickDrag);
+  const { fb, uid } = await returning(page);
+  await playLevel3(page);
+  const words = await findAllButOne(page);
   await setHidden(page, true);
-  await expect.poll(() => fb.progress(uid)?.current?.events?.length).toBe(words.length - 1);
+  await expect.poll(cloudFinds(fb, uid)).toBe(words.length - 1);
   // Another device found the last word, and this one comes back by a reload.
-  const p = fb.progress(uid);
-  fb.put(uid, { ...p, current: { ...p.current, events: [...p.current.events, { word: words[words.length - 1], at: p.current.elapsedMs + 1, revealed: false }] } });
+  foundElsewhere(fb, uid, words.slice(-1));
   await page.goto('/');
   await expect(page.locator('#wincard h2')).toHaveText('Level 3 complete');
   await expect(page.locator('#list .w.done')).toHaveCount(words.length);
@@ -1005,23 +731,15 @@ test('a level the account\'s finds complete when the page reloads shows its scor
 });
 
 test('a level the account\'s finds completed while another game was on shows its score card when played', async ({ page }) => {
-  const fb = makeFirebase();
-  const uid = fb.add('ana_reads', 'hunter22');
-  fb.put(uid, PROGRESS);
-  await fb.install(page);
-  await signedInAs(page, uid, 'ana_reads');
-  await page.goto('/?subject=nature/birds');
-  await levelsSide(page);
-  await page.click('#picker-start');
-  await expect(page.locator('#leveltag')).toHaveText('Level 3');
-  const words = (await page.locator('#list .w').allTextContents()).map(w => w.trim().toUpperCase());
+  const { fb, uid } = await returning(page);
+  await playLevel3(page);
+  const words = await listWords(page);
   await findAndDrag(page, words[0]);
   await page.click('#newbtn');
   await expect(page.locator('#leveltag')).not.toHaveText('Level 3');
-  await expect.poll(() => fb.progress(uid)?.current?.events?.length).toBe(1);
+  await expect.poll(cloudFinds(fb, uid)).toBe(1);
   // Another device finds the rest, and this one hears of it when the player comes back.
-  const p = fb.progress(uid);
-  fb.put(uid, { ...p, current: { ...p.current, events: words.map((word, i) => ({ word, at: i + 1, revealed: false })) } });
+  foundElsewhere(fb, uid, words.slice(1));
   await setHidden(page, true);
   await setHidden(page, false);
   await levelsSide(page);
@@ -1033,18 +751,11 @@ test('a level the account\'s finds completed while another game was on shows its
 });
 
 test('a level finished while signed out is banked on signing in again, and not counted twice', async ({ page }) => {
-  const fb = makeFirebase();
-  const uid = fb.add('ana_reads', 'hunter22');
-  fb.put(uid, PROGRESS);
-  await fb.install(page);
-  await signedInAs(page, uid, 'ana_reads');
-  await page.goto('/?subject=nature/birds');
-  await levelsSide(page);
-  await page.click('#picker-start');
-  await expect(page.locator('#leveltag')).toHaveText('Level 3');
-  const words = (await page.locator('#list .w').allTextContents()).map(w => w.trim().toUpperCase());
+  const { fb, uid } = await returning(page);
+  await playLevel3(page);
+  const words = await listWords(page);
   await findAndDrag(page, words[0]);
-  await refuseSession(page);
+  await fb.refuse(page);
   await setHidden(page, true);    // the save on the way out is refused, which signs this device out
   await setHidden(page, false);
   await expect(page.locator('#leveltag')).not.toHaveText('Level 3');
@@ -1052,8 +763,7 @@ test('a level finished while signed out is banked on signing in again, and not c
   await expect(page.locator('#win')).toBeVisible();
   expect(await solves(page)).toBe(1);
   await page.click('#winclose');   // the finished board stays, rather than the next game coming
-  await page.unroute(/^https:\/\/(securetoken|firestore)\.googleapis\.com\//);
-  await fb.install(page);
+  await fb.honour(page);
   await levelsSide(page);
   await signInAgain(page);
   // Banked as the account signs in, and Levels and its key say so.
@@ -1067,14 +777,8 @@ test('a level finished while signed out is banked on signing in again, and not c
 for (const [w, h] of [[852, 340]]) {
   test(`New game and a level's score card fit ${w}x${h} without scrolling`, async ({ page }) => {
     await page.setViewportSize({ width: w, height: h });
-    const fb = makeFirebase();
-    const uid = fb.add('ana_reads', 'hunter22');
-    fb.put(uid, PROGRESS);
-    await fb.install(page);
-    await signedInAs(page, uid, 'ana_reads');
-    await page.goto('/?subject=nature/birds');
-    const first = (await page.locator('#list .w').first().textContent())?.trim() ?? '';
-    await findAndDrag(page, first.toUpperCase());
+    const { fb, uid } = await returning(page);
+    await findFirst(page);
     // A game in progress, so the warning shows too.
     await page.click('#catbtn');
     await expect(page.locator('#picker-warning')).toBeVisible();

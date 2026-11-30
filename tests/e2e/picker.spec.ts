@@ -2,21 +2,28 @@ import { test, expect } from '@playwright/test';
 import { findWordInGrid, findAndDrag, dragCells, blockServiceWorker, openBoard, skipAhead, winNext, lazyChunk, DEV } from './helpers.js';
 import { CATEGORIES } from '../../src/catalog.js';
 
-test('New game opens the picker, and Cancel leaves the board alone', async ({ page }) => {
+test('the Category key opens the picker and reports it, and Cancel or Escape closes it, leaving the board alone', async ({ page }) => {
   await openBoard(page, '/?seed=1&subject=nature/birds');
-  const before = await page.locator('.cell').allTextContents();
-  await page.locator('#catbtn').click();
-  await expect(page.locator('#picker')).toBeVisible();
-  await page.locator('#picker-cancel').click();
-  await expect(page.locator('#picker')).toBeHidden();
-  expect((await page.locator('.cell').allTextContents()).join('')).toBe(before.join(''));
+  const before = await page.locator('#letters').textContent();
+  const chev = page.locator('#catbtn');
+  await expect(chev).toHaveAttribute('aria-expanded', 'false');
+  for (const close of [() => page.locator('#picker-cancel').click(), () => page.keyboard.press('Escape')]) {
+    await chev.click();
+    await expect(page.locator('#picker')).toBeVisible();
+    await expect(chev).toHaveAttribute('aria-expanded', 'true');
+    // The title, not the select: focusing a select from a tap opens it at once on an iPhone.
+    await expect(page.locator('#picker-title')).toBeFocused();
+    await expect(page.locator('#picker-warning')).toBeHidden();   // nothing found yet, so nothing to lose
+    await close();
+    await expect(page.locator('#picker')).toBeHidden();
+    await expect(chev).toHaveAttribute('aria-expanded', 'false');
+    await expect(chev).toBeFocused();
+    expect(await page.locator('#letters').textContent()).toBe(before);
+  }
 });
 
-// Cancel has to mean cancel even while a deal is in flight. `onStart` is async, so on a
-// slow connection the dialog sits open with every control live for as long as the module
-// fetch takes; before the busy guard, Cancel closed over the pending deal, which landed
-// seconds later and replaced the board -- and persist() then overwrote the save of the
-// game the player had just chosen to keep, past recovering by reload.
+// While a deal is in flight the dialog cannot be cancelled out from under it, so a late deal never
+// replaces the board, or the save, of a game the player chose to keep.
 test('Cancel during a slow deal leaves the board alone, and Start cannot deal twice', async ({ page }) => {
   await blockServiceWorker(page);
   let release: () => void = (): void => {};
@@ -47,7 +54,7 @@ test('Cancel during a slow deal leaves the board alone, and Start cannot deal tw
   await expect(page.locator('#category')).toHaveText('Food & Drink');
 });
 
-test('the picker lists every category behind a placeholder, with Start held back', async ({ page }) => {
+test('the picker lists every category behind a placeholder, with Start held back until one is chosen, which it deals', async ({ page }) => {
   await page.goto('/?seed=1&subject=nature/birds');
   await page.locator('#catbtn').click();
   const opts = await page.locator('#picker-select option').allTextContents();
@@ -61,12 +68,6 @@ test('the picker lists every category behind a placeholder, with Start held back
   await expect(page.locator('#picker-surprise')).toHaveCount(0);
   await page.locator('#picker-select').selectOption('food');
   await expect(page.locator('#picker-start')).toBeEnabled();
-});
-
-test('choosing a category deals a subject from it', async ({ page }) => {
-  await page.goto('/?seed=1&subject=nature/birds');
-  await page.locator('#catbtn').click();
-  await page.locator('#picker-select').selectOption('food');
   await page.locator('#picker-start').click();
   await expect(page.locator('#picker')).toBeHidden();
   await expect(page.locator('#category')).toHaveText('Food & Drink');
@@ -82,21 +83,6 @@ test('New game deals a random game in one click, without opening the picker', as
   await expect.poll(() => page.locator('#letters').textContent()).not.toBe(before);
   await expect(page.locator('#count')).toContainText('0 of');
   await expect(page.locator('#toast')).toBeHidden();   // nothing was in progress, so nothing to undo
-});
-
-test('a one-click deal over a board in progress offers Undo, which brings it back', async ({ page }) => {
-  await page.goto('/?seed=1&subject=nature/birds');
-  const first = (await page.locator('.w').first().textContent() as string).toUpperCase();
-  await dragCells(page, await findWordInGrid(page, first));
-  const board = await page.locator('#letters').textContent();
-  await page.locator('#newbtn').click();
-  await expect(page.locator('#toast')).toBeVisible();
-  await expect(page.locator('#toast-msg')).toHaveText('New game dealt.');
-  await page.locator('#toast-undo').click();
-  await expect(page.locator('#toast')).toBeHidden();
-  await expect.poll(() => page.locator('#letters').textContent()).toBe(board);
-  await expect(page.locator('.w.done')).toHaveCount(1);
-  await expect(page.locator('#subject')).toHaveText('Birds');
 });
 
 test('the Undo offer goes away on its own, waits while the pointer is on it, and goes on the first move', async ({ page }) => {
@@ -122,40 +108,14 @@ test('the Undo offer goes away on its own, waits while the pointer is on it, and
   await expect(toast).toBeHidden();
 });
 
-test('the category chevron opens the pane and reports it', async ({ page }) => {
+// An accidental tap mid-board says what a new game is about to cost.
+test('the warning shows when a board is in progress', async ({ page }) => {
   await page.goto('/?seed=1&subject=nature/birds');
-  const chev = page.locator('#catbtn');
-  await expect(chev).toHaveAttribute('aria-expanded', 'false');
-  await chev.click();
-  await expect(page.locator('#picker')).toBeVisible();
-  await expect(chev).toHaveAttribute('aria-expanded', 'true');
-  // The title, not the select: focusing a select from a tap opens it at once on an iPhone.
-  await expect(page.locator('#picker-title')).toBeFocused();
-  await page.locator('#picker-cancel').click();
-  await expect(chev).toHaveAttribute('aria-expanded', 'false');
-  await expect(chev).toBeFocused();
-});
-
-// The dialog replaces the old confirm, so the warning it absorbed has to survive:
-// an accidental tap mid-board must still say what it is about to cost.
-test('the warning shows only when a board is in progress', async ({ page }) => {
-  await page.goto('/?seed=1&subject=nature/birds');
-  await page.locator('#catbtn').click();
-  await expect(page.locator('#picker-warning')).toBeHidden();
-  await page.locator('#picker-cancel').click();
-
   const first = (await page.locator('.w').first().textContent() as string).toUpperCase();
   await dragCells(page, await findWordInGrid(page, first));
   await page.locator('#catbtn').click();
   await expect(page.locator('#picker-warning')).toBeVisible();
   await expect(page.locator('#picker-warning')).toHaveText('Start a new game? Your progress will be lost.');
-});
-
-test('Escape closes the picker', async ({ page }) => {
-  await page.goto('/?seed=1&subject=nature/birds');
-  await page.locator('#catbtn').click();
-  await page.keyboard.press('Escape');
-  await expect(page.locator('#picker')).toBeHidden();
 });
 
 // The win card deliberately bypasses the dialog: a winning streak should not be
@@ -168,9 +128,8 @@ test('the win card deals a game without opening the picker', async ({ page }) =>
   await expect(page.locator('#win')).toBeHidden();
 });
 
-// A category whose module cannot be fetched is the offline case, forced here with
-// page.route rather than by naming a category that happens to lack a file — so this
-// stays honest now that every category has one.
+// A category whose module cannot be fetched is the offline case, forced with page.route, since every
+// category has a file.
 test('a category that fails to load stays open, reports the failure inline, and disables the option', async ({ page }) => {
   await blockServiceWorker(page);
   await page.goto('/?seed=1&subject=nature/birds');
@@ -213,10 +172,9 @@ test('a category chosen while a failing deal loads is kept, ready to start', asy
   await expect(page.locator('#picker-start')).toBeEnabled();
 });
 
-// Undo used to regenerate the old board from its save. A deal steered by the coverage bag
-// does not regenerate identically, so Undo brought back different words. Five ordinary
-// deals of one subject leave its bag partly drawn, which is the case that broke.
-test('Undo brings back the exact board, even one the coverage bag steered', async ({ page }) => {
+// Undo puts back the board itself, which a deal the coverage bag steered would not regenerate from its
+// seed. Five ordinary deals of one subject leave its bag partly drawn.
+test('a one-click deal over a board in progress offers Undo, which brings back the exact board, even one the coverage bag steered', async ({ page }) => {
   for (let i = 0; i < 5; i++) await page.goto('/?subject=nature/birds');
   await page.waitForSelector('#letters .cell');
   const first = (await page.locator('.w').first().textContent() as string).toUpperCase();
@@ -225,10 +183,13 @@ test('Undo brings back the exact board, even one the coverage bag steered', asyn
   const board = await page.locator('#letters').textContent();
   await page.locator('#newbtn').click();
   await expect(page.locator('#toast')).toBeVisible();
+  await expect(page.locator('#toast-msg')).toHaveText('New game dealt.');
   await page.locator('#toast-undo').click();
+  await expect(page.locator('#toast')).toBeHidden();
   await expect.poll(() => page.locator('#letters').textContent()).toBe(board);
   expect(await page.locator('.w').allTextContents()).toEqual(words);
   await expect(page.locator('.w.done')).toHaveCount(1);
+  await expect(page.locator('#subject')).toHaveText('Birds');
   await expect(page.locator('#newbtn')).toBeFocused();
 });
 
@@ -293,9 +254,8 @@ test('New game works at once after the pane supersedes a one-click deal still lo
   await expect(page.locator('#category')).toHaveText('Food & Drink');
 });
 
-/** The real dialog, rebuilt by a second makePicker with a stand-in Levels side, so picker.ts
- * is tested in the page's own markup and CSS. The dock's Category and Levels keys are its openers.
- * Its tests are DEV, for /src/picker.ts. */
+/** The real dialog, rebuilt by a second makePicker with a stand-in Levels side, in the page's own markup
+ * and CSS; the dock's Category and Levels keys open it. DEV tests, for /src/picker.ts. */
 async function levelsPicker(page: import('@playwright/test').Page, o: { enabled?: boolean; side?: string; ready?: boolean; fail?: boolean; atStake?: boolean; } = {}) {
   await openBoard(page, '/?seed=1&subject=nature/birds');
   await page.evaluate(async ({ enabled = true, side = 'levels', ready = true, fail = false, atStake = false }) => {

@@ -2,6 +2,7 @@ import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import { buildPuzzle, pickWords, snap, lineIndices, matchWord, runKey, cap, spanOf } from '../../src/puzzle.js';
 import { makeRng } from '../../src/rng.js';
+import { fnv } from './helpers.js';
 
 const FULL_MIX = [
   { min: 3, max: 5, take: 3 },
@@ -41,18 +42,12 @@ test('pickWords never repeats a word', () => {
   }
 });
 
-test('pickWords varies its draw across seeds', () => {
-  const a = pickWords(POOL, makeRng(1), { count: 12, mix: FULL_MIX }).join(',');
-  const b = pickWords(POOL, makeRng(2), { count: 12, mix: FULL_MIX }).join(',');
-  assert.notEqual(a, b, 'a 56-word pool must not produce one canonical draw');
-});
-
 // The whole point of a deep pool is that the same subject deals differently. This
 // is the assertion that would catch a `slice(0, count)` creeping back in.
-test('pickWords is deterministic for one seed', () => {
-  const a = pickWords(POOL, makeRng(9), { count: 12, mix: FULL_MIX });
-  const b = pickWords(POOL, makeRng(9), { count: 12, mix: FULL_MIX });
-  assert.deepEqual(a, b);
+test('pickWords is deterministic for one seed and varies across seeds', () => {
+  const draw = (seed: number) => pickWords(POOL, makeRng(seed), { count: 12, mix: FULL_MIX }).join(',');
+  assert.equal(draw(9), draw(9));
+  assert.notEqual(draw(1), draw(2), 'a 56-word pool must not produce one canonical draw');
 });
 
 test('pickWords backfills a short bucket rather than returning fewer words', () => {
@@ -130,14 +125,13 @@ test('the board a seed deals is pinned, swap layouts included', () => {
     return `${p.cells.join('')}|${p.placements.map(q => `${q.word}${q.x0}${q.y0}${q.dx}${q.dy}`).join(',')}`;
   };
   assert.equal(deal(pools[0], 887559150), 'MEGNUOLKCJBDHQIMBLIOFUSBTMAKTLUMLXTRPRAESZZCIEHRMRIGYNTQDTOROSENGHAFRVNTHKIEGMHLFJWFBCBICUVSAXOPHONE|NIGHTCLUB89-1-1,CHROMATIC880-1,SAXOPHONE1910,CLARINET80-11,LOUNGE60-10,IMPROV4111,FUSION0201,BEAT481-1');
-  let h = 0x811c9dc5;
-  const eat = (s: string) => { for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 0x01000193); };
-  eat(deal(pools[1], 2493169476));
+  const h = fnv();
+  h.eat(deal(pools[1], 2493169476));
   for (let seed = 1; seed <= 60; seed++) {
-    for (const pool of pools) eat(deal(pool, seed));
-    eat(deal(POOL, seed, { size: 13, count: 12, mix: FULL_MIX }));
+    for (const pool of pools) h.eat(deal(pool, seed));
+    h.eat(deal(POOL, seed, { size: 13, count: 12, mix: FULL_MIX }));
   }
-  assert.equal(h >>> 0, 2136339958);
+  assert.equal(h.value, 2136339958);
 });
 
 test('buildPuzzle respects the maximum word length for its grid size', () => {
@@ -145,11 +139,6 @@ test('buildPuzzle respects the maximum word length for its grid size', () => {
     { min: 3, max: 4, take: 2 }, { min: 5, max: 6, take: 3 }, { min: 7, max: 9, take: 3 },
   ] });
   for (const w of p.words) assert.ok(w.length <= 9, `${w} is too long for a 10x10 grid`);
-});
-
-test('the same seed produces an identical grid', () => {
-  assert.deepEqual(build(123).cells, build(123).cells);
-  assert.notDeepEqual(build(123).cells, build(124).cells);
 });
 
 test('the grid is fully populated with A-Z', () => {
@@ -160,30 +149,14 @@ test('the grid is fully populated with A-Z', () => {
 
 // Regression for 5e2bbf6: a k-cell diagonal spans k*sqrt(2), so length must come
 // from the projection onto the snapped direction, not the Euclidean distance.
-test('a diagonal drag does not overshoot', () => {
-  assert.deepEqual(snap(0, 0, 3, 3, 13), { x1: 3, y1: 3 });
-  assert.deepEqual(snap(0, 0, 5, 5, 13), { x1: 5, y1: 5 });
-  assert.deepEqual(snap(6, 6, 3, 3, 13), { x1: 3, y1: 3 });
-});
-
-test('snap covers all eight directions', () => {
-  assert.deepEqual(snap(6, 6, 9, 6, 13), { x1: 9, y1: 6 });
-  assert.deepEqual(snap(6, 6, 3, 6, 13), { x1: 3, y1: 6 });
-  assert.deepEqual(snap(6, 6, 6, 9, 13), { x1: 6, y1: 9 });
-  assert.deepEqual(snap(6, 6, 6, 3, 13), { x1: 6, y1: 3 });
-  assert.deepEqual(snap(6, 6, 9, 3, 13), { x1: 9, y1: 3 });
-  assert.deepEqual(snap(6, 6, 3, 9, 13), { x1: 3, y1: 9 });
-});
-
-test('snap clamps to the grid instead of running off the edge', () => {
-  const r = snap(11, 11, 40, 40, 13);
-  assert.ok(r.x1 <= 12 && r.y1 <= 12, `escaped the grid: ${JSON.stringify(r)}`);
-  const l = snap(1, 1, -40, -40, 13);
-  assert.ok(l.x1 >= 0 && l.y1 >= 0, `escaped the grid: ${JSON.stringify(l)}`);
-});
-
-test('a tap with no movement selects a single cell', () => {
-  assert.deepEqual(snap(4, 4, 4.1, 4.1, 13), { x1: 4, y1: 4 });
+test('snap takes a drag to the cell it ends on, in all eight directions, on the grid', () => {
+  for (const [from, to, want] of [
+    [[0, 0], [3, 3], [3, 3]], [[0, 0], [5, 5], [5, 5]], [[6, 6], [3, 3], [3, 3]],   // diagonals do not overshoot
+    [[6, 6], [9, 6], [9, 6]], [[6, 6], [3, 6], [3, 6]], [[6, 6], [6, 9], [6, 9]],
+    [[6, 6], [6, 3], [6, 3]], [[6, 6], [9, 3], [9, 3]], [[6, 6], [3, 9], [3, 9]],
+    [[11, 11], [40, 40], [12, 12]], [[1, 1], [-40, -40], [0, 0]],                    // clamped to the grid
+    [[4, 4], [4.1, 4.1], [4, 4]],                                                    // a tap is one cell
+  ]) assert.deepEqual(snap(from[0], from[1], to[0], to[1], 13), { x1: want[0], y1: want[1] }, `${from} to ${to}`);
 });
 
 test('lineIndices walks a selection from its start, in any direction', () => {
@@ -197,34 +170,29 @@ test('spanOf runs a placement from its first letter to its last, in its directio
   assert.deepEqual(spanOf({ word: 'A', x0: 0, y0: 0, dx: 1, dy: 0 }), { x0: 0, y0: 0, x1: 0, y1: 0 });
 });
 
-test('matchWord matches a placement, and nothing for an empty run', () => {
-  // Replaces a string-based version of this test. matchWord no longer reads letters at
-  // all -- see the cell-run tests below for why that had to change.
-  const placements = [
-    { word: 'CAT', x0: 0, y0: 0, dx: 1, dy: 0 },
-    { word: 'DOG', x0: 0, y0: 2, dx: 1, dy: 0 },
-  ];
-  assert.equal(matchWord(placements, {}, 13, { x0: 0, y0: 0, x1: 2, y1: 0 }), 'CAT');
-  assert.equal(matchWord(placements, {}, 13, { x0: 2, y0: 0, x1: 0, y1: 0 }), 'CAT');
-  assert.equal(matchWord(placements, { CAT: true }, 13, { x0: 0, y0: 0, x1: 2, y1: 0 }), null);
-  assert.equal(matchWord(placements, {}, 13, { x0: 5, y0: 5, x1: 7, y1: 5 }), null);
-});
-
 test('cap title-cases a word', () => {
   assert.equal(cap('SUNSHINE'), 'Sunshine');
 });
 
 // A word's letters can also read inside a longer word or in the filler; only its placement counts.
-
-test('a word is not matched at a run that is not its placement', () => {
-  // HARDWOOD across the top row; WOOD placed on its own, five rows down.
+test('matchWord matches a word only at its own placement, either way along, until it is found', () => {
+  const at = (x0: number, y0: number, x1: number, y1: number) => ({ x0, y0, x1, y1 });
+  // HARDWOOD across the top row; WOOD placed on its own, five rows down; CAT down a diagonal.
   const placements = [
     { word: 'HARDWOOD', x0: 0, y0: 0, dx: 1, dy: 0 },
     { word: 'WOOD', x0: 0, y0: 5, dx: 1, dy: 0 },
+    { word: 'CAT', x0: 0, y0: 7, dx: 1, dy: 1 },
   ];
-  // Cells 4..7 of row 0 spell WOOD, but that is HARDWOOD's tail, not WOOD's placement.
-  assert.equal(matchWord(placements, {}, 13, { x0: 4, y0: 0, x1: 7, y1: 0 }), null);
-  assert.equal(matchWord(placements, {}, 13, { x0: 0, y0: 5, x1: 3, y1: 5 }), 'WOOD');
+  for (const [what, sel, found, want] of [
+    ['its placement', at(0, 5, 3, 5), {}, 'WOOD'],
+    ['dragged backwards', at(3, 5, 0, 5), {}, 'WOOD'],
+    ['a diagonal', at(0, 7, 2, 9), {}, 'CAT'],
+    ['HARDWOOD\'s tail, which spells WOOD', at(4, 0, 7, 0), {}, null],
+    ['same start and length, wrong direction', at(0, 7, 2, 7), {}, null],
+    ['found already', at(0, 5, 3, 5), { WOOD: true }, null],
+    ['one cell', at(0, 5, 0, 5), {}, null],
+    ['an empty run', at(9, 9, 11, 9), {}, null],
+  ] as const) assert.equal(matchWord(placements, found, 13, sel), want, what);
 });
 
 test('two words sharing cells are both findable, in either order', () => {
@@ -238,29 +206,6 @@ test('two words sharing cells are both findable, in either order', () => {
   found.WOOD = true;
   assert.equal(matchWord(placements, found, 13, { x0: 0, y0: 0, x1: 7, y1: 0 }), 'HARDWOOD',
     'finding the short word must not consume the long one');
-});
-
-test('a word dragged backwards is the same run as forwards', () => {
-  const placements = [{ word: 'STAR', x0: 2, y0: 3, dx: 1, dy: 0 }];
-  assert.equal(matchWord(placements, {}, 13, { x0: 2, y0: 3, x1: 5, y1: 3 }), 'STAR');
-  assert.equal(matchWord(placements, {}, 13, { x0: 5, y0: 3, x1: 2, y1: 3 }), 'STAR');
-});
-
-test('a diagonal placement matches only its own run', () => {
-  const placements = [{ word: 'CAT', x0: 0, y0: 0, dx: 1, dy: 1 }];
-  assert.equal(matchWord(placements, {}, 13, { x0: 0, y0: 0, x1: 2, y1: 2 }), 'CAT');
-  assert.equal(matchWord(placements, {}, 13, { x0: 0, y0: 0, x1: 2, y1: 0 }), null,
-    'same start, same length, wrong direction');
-});
-
-test('an already-found word is skipped', () => {
-  const placements = [{ word: 'CAT', x0: 0, y0: 0, dx: 1, dy: 0 }];
-  assert.equal(matchWord(placements, { CAT: true }, 13, { x0: 0, y0: 0, x1: 2, y1: 0 }), null);
-});
-
-test('a one-cell selection matches nothing on a real board', () => {
-  const placements = [{ word: 'CAT', x0: 0, y0: 0, dx: 1, dy: 0 }];
-  assert.equal(matchWord(placements, {}, 13, { x0: 0, y0: 0, x1: 0, y1: 0 }), null);
 });
 
 test('runKey is direction-independent and distinguishes different runs', () => {
@@ -307,17 +252,11 @@ test('pickWords tops up from drawn words rather than returning a short list', ()
   assert.ok(got.includes('AAA'), 'the undrawn word is used first');
 });
 
-test('omitting undrawn reproduces the previous behaviour for a seed', () => {
-  const a = pickWords(BAG_POOL, makeRng(7), { count: 6, mix: BAG_MIX });
-  const b = pickWords(BAG_POOL, makeRng(7), { count: 6, mix: BAG_MIX, undrawn: undefined });
-  assert.deepEqual(a, b, 'an absent bag must not change the draw');
-});
-
-test('an undrawn set holding the whole pool changes nothing', () => {
-  assert.deepEqual(
-    pickWords(BAG_POOL, makeRng(7), { count: 6, mix: BAG_MIX }),
-    pickWords(BAG_POOL, makeRng(7), { count: 6, mix: BAG_MIX, undrawn: new Set(BAG_POOL) }),
-  );
+test('omitting undrawn, or one holding the whole pool, reproduces the draw for a seed', () => {
+  const plain = pickWords(BAG_POOL, makeRng(7), { count: 6, mix: BAG_MIX });
+  for (const undrawn of [undefined, new Set(BAG_POOL)]) {
+    assert.deepEqual(pickWords(BAG_POOL, makeRng(7), { count: 6, mix: BAG_MIX, undrawn }), plain, `${undrawn?.size}`);
+  }
 });
 
 test('an empty undrawn set still deals a full board', () => {

@@ -1,21 +1,17 @@
 import { test, expect } from '@playwright/test';
-import { findAndDrag, leaveHidden, dragCells, openBoard, skipAhead, blockServiceWorker, lazyChunk, DEV, controlled } from './helpers.js';
+import { findAndDrag, leaveHidden, dragCells, openBoard, skipAhead, blockServiceWorker, lazyChunk, controlled, painted, goOnline, setHidden, controlledBoard } from './helpers.js';
 import { buildPuzzle, runKey, spanOf } from '../../src/puzzle.js';
 import { makeRng } from '../../src/rng.js';
 import { PRESETS } from '../../src/layout.js';
 import { WORDS } from '../../src/subjects/home.js';
 
-// Regression for 43c8402. Winning schedules the overlay on a 700ms timer. Starting
-// a new puzzle inside that window used to let the stale timer drop the overlay over
-// a fresh grid, where it swallowed every pointer event and made the game unplayable.
-// The new game goes through the category picker, picking the category already on
-// screen (nature).
+// Winning shows the card on a 700ms timer. A new game dealt inside that window, here through the
+// picker, must not get the stale card dropped over its grid, where it would swallow every pointer event.
 test('starting a new game during the win delay leaves the board playable', async ({ page }) => {
   await page.clock.install();
   await openBoard(page, '/?seed=1&subject=nature/birds');
   const [last] = await leaveHidden(page);
-  // Time stands still from here, so the new game really does start inside the window: at the
-  // speed a test drives the page, the 700ms used to run out before the picker was through.
+  // Time stands still from here, so the new game really does start inside the 700ms window.
   await page.clock.pauseAt(Date.now() + 1000);
   await findAndDrag(page, last);   // the winning find
 
@@ -28,14 +24,14 @@ test('starting a new game during the win delay leaves the board playable', async
   await expect(page.locator('#win')).toBeHidden();
   await expect(page.locator('#count')).toContainText(`0 of ${total} found`);
 
-  // The real symptom was a dead board, so prove it still accepts input.
+  // The symptom is a dead board, so prove it still accepts input.
   const any = (await page.locator('.w').first().textContent() as string);
   await findAndDrag(page, any.toUpperCase());
   await expect(page.locator('#count')).toContainText(`1 of ${total} found`);
 });
 
-// A save naming a subject the catalog no longer has, or a board no size can rebuild, booted to
-// "Unavailable" on every launch.
+// A save naming a subject the catalog no longer has, or a board no size can rebuild, is dropped for
+// a new deal rather than showing "Unavailable" on every launch.
 for (const [what, save] of ([
   ['a retired subject', { seed: 1, subjectId: 'nature/retired-subject', size: 10, count: 8, found: [] }],
   ['an impossible board', { seed: 1, subjectId: 'nature/birds', size: 0, count: 12, found: [] }],
@@ -46,8 +42,8 @@ for (const [what, save] of ([
   await expect(page.locator('#subject')).not.toHaveText(/^(Offline|Unavailable|Loading…)$/);
 });
 
-// Regression for 5e2bbf6. Selection length came from Euclidean distance, but a
-// k-cell diagonal spans k*sqrt(2), so diagonal drags selected too many cells.
+// A diagonal drag selects the cells it crosses, not its Euclidean length: a k-cell diagonal spans
+// k*sqrt(2).
 test('a diagonal drag selects exactly the cells under the pointer', async ({ page }) => {
   // Pinned: this only exercises grid geometry.
   await openBoard(page, '/?subject=nature/birds');
@@ -73,15 +69,11 @@ test('a diagonal drag selects exactly the cells under the pointer', async ({ pag
     ev('pointerup', b);
     return Math.round((w - h) / (cell * Math.SQRT2)) + 1;
   });
-  expect(len).toBe(4);   // (0,0)..(3,3) inclusive. Pre-fix this measured 5 or 6.
+  expect(len).toBe(4);   // (0,0)..(3,3) inclusive
 });
 
-// Regression for d468bd7, whose hand-written worker answered any failed request with index.html,
-// so a missing script offline came back as HTML ("Unexpected token '<'") instead of a network
-// error. The Workbox worker (src/sw.ts) serves index.html only from its NavigationRoute; this
-// guards that no catch-all or default handler ever answers a script request with the page. The
-// fetch has to fail at the network level, offline: a 404 is a response and never reaches a
-// fallback.
+// Offline, a missing script fails as a network error, never as index.html: only the NavigationRoute
+// serves the page. Offline, since a 404 would be a response, which never reaches a fallback.
 test('the service worker only falls back to index.html for navigations', async ({ page, context }) => {
   await page.goto('/');
   // Without control the offline fetch below rejects natively and proves nothing about the worker.
@@ -109,14 +101,8 @@ test('the service worker only falls back to index.html for navigations', async (
   expect(result.rejected).toBe(true);
 });
 
-/** Whether the background's canvas has anything drawn on it. */
-const painted = (page: import('@playwright/test').Page) => page.locator('#bg canvas').first().evaluate(c => {
-  const cv = (c as HTMLCanvasElement);
-  return !!cv.getContext('2d')?.getImageData(0, 0, cv.width, cv.height).data.some((v, i) => i % 4 === 3 && v > 0);
-});
-
-// A first visit deals before the worker controls the page, so nothing cached that board's word
-// pool or its background, and the next launch offline said "Offline", or lost the background.
+// A first visit deals before the worker controls the page, and the next launch offline still has
+// that board's word pool and its background.
 test('the board and background from a first visit come back offline', async ({ page, context }) => {
   await page.addInitScript(() => {
     if (!localStorage.getItem('wordfinder-settings-v1')) localStorage.setItem('wordfinder-settings-v1', JSON.stringify({ art: 'drift' }));
@@ -132,8 +118,8 @@ test('the board and background from a first visit come back offline', async ({ p
     return paths.some(p => p.startsWith('/assets/lazy/backgrounds/drifting-icons-')) && paths.some(p => p.startsWith('/assets/lazy/icons/'))
       && paths.some(p => p.startsWith('/assets/lazy/subjects/'));
   })).toBe(true);
-  // Offline for the worker as well: context.setOffline stops holding back the worker's own
-  // requests once the page reloads, so the board came back without anything having been cached.
+  // Offline for the worker as well: once the page reloads, context.setOffline no longer holds back
+  // the worker's own requests.
   await context.route('**/*', (route) => route.abort());
   await page.reload();
   await page.locator('.cell').first().waitFor();
@@ -144,13 +130,12 @@ test('the board and background from a first visit come back offline', async ({ p
 });
 
 // Each category's drawings are one file, so any subject of a category played online shows its
-// icons offline. Split by icon instead, most subjects needed files no other subject had loaded.
+// icons offline.
 test('another subject of a category played online shows its icons offline', async ({ page, context }) => {
   await page.addInitScript(() => {
     if (!localStorage.getItem('wordfinder-settings-v1')) localStorage.setItem('wordfinder-settings-v1', JSON.stringify({ bgmode: 'manual', art: 'drift' }));
   });
-  await openBoard(page, '/?subject=animals/dogs');
-  expect(await page.evaluate(controlled)).toBe(true);
+  await controlledBoard(page, '/?subject=animals/dogs');
   await expect.poll(() => painted(page)).toBe(true);
   await context.route('**/*', (route) => route.abort());
   await page.goto('/?subject=animals/bats');
@@ -158,23 +143,17 @@ test('another subject of a category played online shows its icons offline', asyn
   await expect.poll(() => painted(page)).toBe(true);
 });
 
-// An update that takes over an open page leaves the old build's modules running, and a background
-// they lack an export for draws nothing. So the page reloads when next hidden, but not before an
-// update, and not over Settings or an Undo offer.
+// An update leaves an open page on the old build's modules, which can lack a background, so the page
+// reloads when next hidden: not before an update, and not over Settings or an Undo offer.
 test('a page an update took over reloads when next hidden, keeping its board', async ({ page }) => {
-  await openBoard(page, '/?subject=nature/birds');
-  expect(await page.evaluate(controlled)).toBe(true);
+  await controlledBoard(page);
   const letters = await page.locator('#letters').textContent();
-  const hide = (hidden: boolean) => page.evaluate((h) => {
-    Object.defineProperty(document, 'hidden', { value: h, configurable: true });
-    document.dispatchEvent(new Event('visibilitychange'));
-  }, hidden);
   /** Hidden and shown again; whether the page is still the one marked. */
   const stays = async () => {
-    await hide(true);
+    await setHidden(page, true);
     await page.waitForTimeout(500);   // a reload, had one started, would have begun
     const same = await page.evaluate(() => (window as any).mark === 1);
-    await hide(false);
+    await setHidden(page, false);
     return same;
   };
   await page.evaluate(() => { (window as any).mark = 1; });
@@ -196,7 +175,7 @@ test('a page an update took over reloads when next hidden, keeping its board', a
   await page.locator('#toast-undo').click();
   await expect(page.locator('#toast')).toBeHidden();
   const reloaded = page.waitForEvent('load');
-  await hide(true);
+  await setHidden(page, true);
   await reloaded;
   await page.locator('.cell').first().waitFor();
   expect(await page.evaluate(() => (window as any).mark)).toBeUndefined();
@@ -220,7 +199,7 @@ test('a launch that failed offline is tried again online, and gives way to a boa
   };
   await offlineLaunch();
   await page.unroute(pool);
-  await page.evaluate(() => window.dispatchEvent(new Event('online')));
+  await goOnline(page);
   await page.locator('#picker-cancel').click();
   await expect.poll(() => page.locator('#letters').textContent()).toBe(letters);
   // Again, with the save's pool slow this time, and Food dealt from New game meanwhile.
@@ -230,7 +209,7 @@ test('a launch that failed offline is tried again online, and gives way to a boa
   let release: () => void = (): void => {};
   const held = new Promise((r) => { release = () => r(undefined); });
   await page.route(pool, async (route) => { await held; await route.continue(); });
-  await page.evaluate(() => window.dispatchEvent(new Event('online')));
+  await goOnline(page);
   await page.locator('#picker-select').selectOption('food');
   await page.locator('#picker-start').click();
   await expect(page.locator('#category')).toHaveText('Food & Drink');
@@ -257,17 +236,8 @@ test('a save waiting for the network is warned about before a new deal replaces 
   await expect(page.locator('#subject')).toHaveText('Offline');
 });
 
-// Regression for the WOOD-in-HARDWOOD class of bug. matchWord used to compare the dragged
-// LETTERS against the word list, so a word was marked found wherever its letters happened
-// to read -- inside a longer word, or by chance in the filler. Its real placement then
-// failed to match and flashed as a miss on a word that is genuinely there.
-//
-// Measured on the corpus when this was found: 581 of 600 subjects contain a word inside
-// another of their own words, and 30% of dealt puzzles contain at least one such run.
-//
-// Ground truth comes from rebuilding the pinned puzzle here in Node with the same pure
-// modules the page uses, because the DOM cannot say which of several readable runs is the
-// placement -- that is precisely the information matchWord was missing.
+// A run that only spells a word (WOOD in HARDWOOD, or in the filler) finds nothing. The pinned puzzle
+// is rebuilt in Node, since the DOM cannot say which of several readable runs is the placement.
 test('a run that only spells a word does not find it', async ({ page }) => {
   const SEED = 0, SUBJECT = 'home/carpentry';
   await page.goto(`/?seed=${SEED}&subject=${SUBJECT}`);
@@ -298,13 +268,12 @@ test('a run that only spells a word does not find it', async ({ page }) => {
   await expect(page.locator('#count')).toContainText(`0 of ${total} found`);
   await expect(page.locator('.w', { hasText: new RegExp(`^${g.word}$`, 'i') })).not.toHaveClass(/\bdone\b/);
 
-  // And the word is still findable at its real placement -- the half that used to break.
+  // And the word is still findable at its real placement.
   await findAndDrag(page, g.word);
   await expect(page.locator('#count')).toContainText(`1 of ${total} found`);
 });
 
-/** A straight run that reads one of the puzzle's words but is NOT that word's placement.
- * Extracted rather than inlined so its `null` return narrows cleanly at the call site.
+/** A straight run that reads one of the puzzle's words but is NOT that word's placement, or null.
  * @param placed run keys of the real placements */
 function findGhostRun(puzzle: import('../../src/puzzle.js').Puzzle, size: number, placed: Set<string>): { word: string; x0: number; y0: number; x1: number; y1: number; }|null {
   const rev = (s: string) => s.split('').reverse().join('');
