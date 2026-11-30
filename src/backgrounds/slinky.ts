@@ -4,10 +4,10 @@
 import { stage, clamp, mix, smoothstep } from './stage.js';
 
 /** the tread middles a spring stands on, in order */
-export type Flight = {x:number, y:number}[];
+type Flight = {x:number, y:number}[];
 /** On flight f, moving from tread i to i+1, u 0..1 of the way; flip when its coils lead from the
  * other end; seconds a step takes. */
-export type Spring = {f:number, i:number, u:number, flip:boolean, T:number};
+type Spring = {f:number, i:number, u:number, flip:boolean, T:number};
 
 const N = 22;          // coils
 const ARCH = 13;       // coils in the arch while it pours over
@@ -16,20 +16,16 @@ const arc = new Float32Array(SAMPLES + 1);
 
 export function start(host: HTMLElement, opts: import('./stage.js').StageOptions): () => void {
   return stage(host, opts, (s) => {
-    const { rng } = s;
-    const L = s.layout;
+    const { rng, layout: L } = s;
     const nc = s.colors.length;
     let flights: Flight[] = [];
     let springs: Spring[] = [];
     let run = 40, R = 12, key = '';
-    let stairs: Path2D = new Path2D(), solid = new Path2D();
-    // Whether a flight is open-ended (runs off screen) or fades its springs in and out.
-    const open = L === 0;
+    let stairs = new Path2D(), solid = new Path2D();
 
     /** Treads and the drawn stairs for this size. */
     function build(): void {
-      const m = Math.min(s.W, s.H);
-      run = clamp(m * 0.085, 34, 80);
+      run = clamp(Math.min(s.W, s.H) * 0.085, 34, 80);
       R = run * 0.22;
       flights = [];
       if (L === 0) {
@@ -95,11 +91,11 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         if (q && Math.sign(q.x - p.x) === d) pts.push([p.x + d * h, q.y]);
       }
       for (const pts of runs) {
-        stairs.moveTo(pts[0][0], pts[0][1]);
-        for (const p of pts) stairs.lineTo(p[0], p[1]);
-        // The stair's body, a band under the treads.
-        solid.moveTo(pts[0][0], pts[0][1]);
-        for (const p of pts) solid.lineTo(p[0], p[1]);
+        // The treads, then the stair's body: a band under them.
+        for (const path of [stairs, solid]) {
+          path.moveTo(pts[0][0], pts[0][1]);
+          for (const p of pts) path.lineTo(p[0], p[1]);
+        }
         for (let i = pts.length - 1; i >= 0; i--) solid.lineTo(pts[i][0], pts[i][1] + depth);
         solid.closePath();
       }
@@ -155,10 +151,10 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         const g = R * 2.4 / N;
         for (const sp of springs) {
           const f = flights[sp.f], A = f[sp.i], B = f[sp.i + 1];
-          const last = f.length - 2;
           let fade = 0;
-          if (!open) {
-            const a = sp.i === 0 ? sp.u : sp.i === last ? 1 - sp.u : 1;
+          // A flight that runs off screen needs no fade; the others fade springs in and out at their ends.
+          if (L !== 0) {
+            const a = sp.i === 0 ? sp.u : sp.i === f.length - 2 ? 1 - sp.u : 1;
             fade = a > 0.66 ? 0 : a > 0.33 ? 1 : 2;
             if (a < 0.08) continue;
           }
@@ -196,8 +192,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
               const ty = 3 * q * q * (c1y - sy) + 6 * q * p * (c2y - c1y) + 3 * p * p * (dy - c2y);
               rot = Math.atan2(ty, tx) + Math.PI / 2;
             }
-            const band = Math.floor((sp.flip ? N - 1 - k : k) / N * nc);
-            const path = rings[fade][band];
+            const path = rings[fade][Math.floor((sp.flip ? N - 1 - k : k) / N * nc)];
             path.moveTo(x + Math.cos(rot) * R, y + Math.sin(rot) * R);
             path.ellipse(x, y, R, R * 0.3, rot, 0, Math.PI * 2);
           }
