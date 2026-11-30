@@ -53,21 +53,27 @@ case "$rel" in
   *.ts) targets=("$rel") ;;
   *) targets=(tests/unit/tokens.test.ts tests/unit/scorecard.test.ts tests/unit/appearance.test.ts) ;;
 esac
-if ! out=$(./node_modules/.bin/vitest related --run --passWithNoTests "${targets[@]}" 2>&1); then
-  fail "unit tests failed (npm run test:unit):
-
-$out"
-fi
-
 # Types: the app and the service worker, each its own program; the build config is in the Node one.
 cfgs=(tsconfig.json tsconfig.sw.json)
 case "$rel" in vite.config.ts | tools/vite/*.ts) cfgs+=(tsconfig.node.json) ;; esac
-for cfg in "${cfgs[@]}"; do
-  if ! out=$(./node_modules/.bin/tsc --noEmit -p "$cfg" 2>&1); then
-    fail "typecheck failed ($cfg, npm run typecheck):
 
-$out"
-  fi
+# The unit tests and each tsc program run at once; each check's output goes to its own file.
+tmp=$(mktemp -d) || fail "verify.sh: could not make a temp dir. Refusing to report success without running the checks."
+trap 'rm -rf "$tmp"' EXIT
+./node_modules/.bin/vitest related --run --passWithNoTests "${targets[@]}" >"$tmp/unit" 2>&1 &
+pids=($!) names=(unit)
+for cfg in "${cfgs[@]}"; do
+  ./node_modules/.bin/tsc --noEmit -p "$cfg" >"$tmp/$cfg" 2>&1 &
+  pids+=($!) names+=("$cfg")
 done
+report=""
+for i in "${!pids[@]}"; do
+  wait "${pids[$i]}" && continue
+  case "${names[$i]}" in
+    unit) report+="unit tests failed (npm run test:unit):"$'\n\n'"$(cat "$tmp/unit")"$'\n\n' ;;
+    *) report+="typecheck failed (${names[$i]}, npm run typecheck):"$'\n\n'"$(cat "$tmp/${names[$i]}")"$'\n\n' ;;
+  esac
+done
+[ -z "$report" ] || fail "$report"
 
 exit 0

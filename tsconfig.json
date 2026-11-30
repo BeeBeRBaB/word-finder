@@ -5,6 +5,7 @@
 {
   "extends": "./tsconfig.base.json",
   "compilerOptions": {
+    "tsBuildInfoFile": "./node_modules/.cache/tsc/app.tsbuildinfo",
     "lib": ["ES2022", "DOM", "DOM.Iterable"],
     // Only Vite's own globals (import.meta.env, asset imports); no stray @types package.
     "types": ["vite/client"]

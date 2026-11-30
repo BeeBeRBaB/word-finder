@@ -1,6 +1,7 @@
 {
   "extends": "./tsconfig.base.json",
   "compilerOptions": {
+    "tsBuildInfoFile": "./node_modules/.cache/tsc/sw.tsbuildinfo",
     "lib": ["ES2022", "WebWorker"],
     "types": []
   },

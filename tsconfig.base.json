@@ -5,6 +5,8 @@
     "moduleResolution": "bundler",
     "strict": true,
     "noEmit": true,
+    // Rechecks only what changed; each program names its .tsbuildinfo, under node_modules/.cache.
+    "incremental": true,
     "skipLibCheck": true,
     "isolatedModules": true,
     "verbatimModuleSyntax": true,

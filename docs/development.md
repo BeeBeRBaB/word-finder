@@ -163,12 +163,16 @@ npm run preview             # serves dist/
 npm test                    # unit + end-to-end, against a local build
 npm run test:unit           # Vitest, no browser; fails any graded file under 90% coverage
 npm run test:e2e            # Playwright: builds dist/ and starts its servers for you
-npm run typecheck           # tsc over the app, the worker and Node; emits nothing
+npm run typecheck           # tsc over the app, the worker and Node at once; emits nothing
 npm run test:live           # against the deployed site, AFTER pushing
 ```
 
 `npm test` (unit + e2e) is offline and deploy-independent; run it in full once before a
-push. `npm run test:live` is separate and opt-in: it drives a
+push. The e2e suite runs on half the cores' worth of workers (`WORKERS=n` overrides it; more
+than that is slower, since each page's animated background keeps about a core busy), with
+`sw.spec.ts` in order on a server of its own, and takes about 8 min on a 4-core cloud thread.
+`tsc` keeps its incremental state in `node_modules/.cache/tsc`, so a repeat typecheck takes
+about 2s. `npm run test:live` is separate and opt-in: it drives a
 real browser against `https://beeberbab.github.io/word-finder/` to check the
 things only production can — that the service worker actually registers and
 takes control there, and that every asset the service worker precaches actually
