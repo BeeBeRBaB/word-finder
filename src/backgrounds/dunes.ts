@@ -6,6 +6,7 @@
 // climbing its windward face and a long plume of sand streaming off its brink.
 
 import { stage, TAU, clamp } from './stage.js';
+import { rgbOf, hash01 } from './paint.js';
 
 export type Grain = {x:number, y:number, vx:number, vy:number, life:number, age:number, layer:number};
 export type Ridge = {base:number, h:number, L:number, pan:number, u:number, c:number, grad:CanvasGradient|string, depth:number, acc:number};
@@ -44,7 +45,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
     /** Crest k of ridge r, in wind-frame x (wind toward +x): [x, y].
      * @param i the ridge's index */
     function crest(r: Ridge, k: number, i: number): number[] {
-      return [k * r.L + (hash(k * 31 + i * 7 + salt) - 0.5) * 0.4 * r.L, r.base - r.h * (0.55 + 0.55 * hash(k * 17 + i * 3 + salt))];
+      return [k * r.L + (hash01(k * 31 + i * 7 + salt) - 0.5) * 0.4 * r.L, r.base - r.h * (0.55 + 0.55 * hash01(k * 17 + i * 3 + salt))];
     }
 
     /** The ridge's surface height at wind-frame x: a steep slip face falls from each brink to a
@@ -53,7 +54,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       let k = Math.floor(wx / r.L);
       let a = crest(r, k, i), b = crest(r, k + 1, i);
       if (wx < a[0]) { k--; b = a; a = crest(r, k, i); } else if (wx >= b[0]) { k++; a = b; b = crest(r, k + 1, i); }
-      const xt = a[0] + (b[0] - a[0]) * 0.26, yt = r.base + r.h * 0.12 * hash(k * 5 + i + salt);
+      const xt = a[0] + (b[0] - a[0]) * 0.26, yt = r.base + r.h * 0.12 * hash01(k * 5 + i + salt);
       if (wx < xt) return a[1] + (yt - a[1]) * Math.sin((wx - a[0]) / (xt - a[0]) * Math.PI / 2);
       const v = (wx - xt) / (b[0] - xt);
       return yt + (b[1] - yt) * v * v * (3 - 2 * v);
@@ -169,12 +170,12 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       ctx.lineWidth = 1;
       for (let j = -2; j < n; j++) {
         const g = j - laps;   // the ripple's own index, so its wobble stays its own
-        const ph = hash(g * 13 + salt) * TAU, ph2 = hash(g * 29 + salt) * TAU;
+        const ph = hash01(g * 13 + salt) * TAU, ph2 = hash01(g * 29 + salt) * TAU;
         const x0 = j * lam + drift;
         let y0 = -step, y1 = s.H + step;
-        if (hash(g * 41 + salt) < 0.35) {
-          y0 = s.H * (hash(g * 43 + salt) * 1.2 - 0.3);
-          y1 = y0 + s.H * (0.25 + 0.45 * hash(g * 47 + salt));
+        if (hash01(g * 41 + salt) < 0.35) {
+          y0 = s.H * (hash01(g * 43 + salt) * 1.2 - 0.3);
+          y1 = y0 + s.H * (0.25 + 0.45 * hash01(g * 47 + salt));
         }
         ctx.beginPath();
         for (let y = y0; y <= y1; y += step) {
@@ -438,12 +439,6 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
   });
 }
 
-/** A stable pseudo-random 0..1 from an integer. */
-function hash(i: number): number {
-  const x = Math.sin(i * 127.1 + 311.7) * 43758.5453;
-  return x - Math.floor(x);
-}
-
 /** A soft round shadow, dark at the middle and gone at the rim. */
 function shadowSprite(a: number): HTMLCanvasElement {
   const c = document.createElement('canvas');
@@ -460,15 +455,3 @@ function shadowSprite(a: number): HTMLCanvasElement {
 function tint(c: number[], u: number): string { return `rgb(${c.map((v) => Math.round(v + (255 - v) * u)).join(',')})`; }
 
 function rgba(c: number[], a: number): string { return `rgba(${c[0]},${c[1]},${c[2]},${a.toFixed(3)})`; }
-
-/** Any CSS colour as [r, g, b], via a canvas's own parser. */
-function rgbOf(color: string): number[] {
-  const g = document.createElement('canvas').getContext('2d');
-  if (!g) return [128, 128, 128];
-  g.fillStyle = '#888';
-  g.fillStyle = color;
-  const v = String(g.fillStyle);
-  if (v[0] === '#') { const n = parseInt(v.slice(1, 7), 16); return [n >> 16, (n >> 8) & 255, n & 255]; }
-  const m = v.match(/[\d.]+/g);
-  return m ? m.slice(0, 3).map(Number) : [128, 128, 128];
-}

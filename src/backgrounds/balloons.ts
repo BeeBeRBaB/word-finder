@@ -6,8 +6,8 @@
 // the still water, slow ripples crossing its reflection.
 
 import { stage, TAU, clamp, mix } from './stage.js';
+import { rgbOf, nearestHue, type RGB } from './paint.js';
 
-export type RGB = [number, number, number];
 /** z its envelope height in CSS px, d its nearness 0..1; burn the burner's glow 0..1, fire how long
  * it still burns, next the seconds until it fires again; inf how inflated (layout 1), wait the
  * seconds before it lays out on the field again. */
@@ -278,20 +278,6 @@ function envelope(cols: RGB[], c: number, z: number, dpr: number, ink: string): 
   return cv;
 }
 
-/** Which colour's hue is nearest `deg`. */
-function nearestHue(cs: RGB[], deg: number): number {
-  let best = 0, bd = Infinity;
-  cs.forEach((c, i) => {
-    const [r, g, b] = c.map((v) => v / 255), mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn;
-    if (d < 0.05) return;
-    let h = mx === r ? ((g - b) / d) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4;
-    h = (h * 60 + 360) % 360;
-    const dist = Math.min(Math.abs(h - deg), 360 - Math.abs(h - deg));
-    if (dist < bd) { bd = dist; best = i; }
-  });
-  return best;
-}
-
 /** A warm round glow. */
 function glow(c: RGB): HTMLCanvasElement {
   const cv = document.createElement('canvas');
@@ -307,16 +293,4 @@ function glow(c: RGB): HTMLCanvasElement {
   g.fillStyle = grad;
   g.fillRect(0, 0, 64, 64);
   return cv;
-}
-
-/** A colour string's channels. */
-function rgbOf(color: string): RGB {
-  const g = document.createElement('canvas').getContext('2d');
-  if (!g) return [128, 128, 128];
-  g.fillStyle = '#888';
-  g.fillStyle = color;
-  const v = String(g.fillStyle);
-  if (v[0] === '#') { const n = parseInt(v.slice(1, 7), 16); return [n >> 16, (n >> 8) & 255, n & 255]; }
-  const m = v.match(/[\d.]+/g);
-  return m ? [Number(m[0]), Number(m[1]), Number(m[2])] : [128, 128, 128];
 }

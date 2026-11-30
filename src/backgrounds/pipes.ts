@@ -5,6 +5,7 @@
 // never clear at once but the old ones slowly fade behind the new.
 
 import { stage, clamp } from './stage.js';
+import { rgbOf } from './paint.js';
 
 /** A growing pipe: its leg runs from the middle of a..b, through b, to the middle of b..next
  * (only to b on its last leg, from a itself on its first); u 0..1 along it. */
@@ -310,16 +311,4 @@ function sphere(color: string): HTMLCanvasElement {
   g.fillStyle = shade;
   g.beginPath(); g.arc(32, 32, 31, 0, Math.PI * 2); g.fill();
   return c;
-}
-
-/** A CSS colour as [r, g, b]. */
-function rgbOf(color: string): number[] {
-  const g = document.createElement('canvas').getContext('2d');
-  if (!g) return [128, 128, 128];
-  g.fillStyle = '#888';
-  g.fillStyle = color;
-  const v = String(g.fillStyle);
-  if (v[0] === '#') { const n = parseInt(v.slice(1, 7), 16); return [n >> 16, (n >> 8) & 255, n & 255]; }
-  const m = v.match(/[\d.]+/g);
-  return m ? m.slice(0, 3).map(Number) : [128, 128, 128];
 }

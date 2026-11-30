@@ -6,11 +6,11 @@
 // winter arc, its windows lighting one by one at dusk and going out at dawn.
 
 import { stage, TAU, clamp, mix } from './stage.js';
+import { rgbOf, nearestHue, type RGB } from './paint.js';
 
 const DAY = 120;  // seconds a full cycle takes
 const NL = 3;     // land layers
 
-export type RGB = [number, number, number];
 export type Star = {u:number, v:number, r:number, f:number, ph:number};
 export type Tree = {u:number, s:number, k:number};
 export type House = {u:number, w:number, thr:number[]};
@@ -219,20 +219,6 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
   });
 }
 
-/** Which colour's hue is nearest `deg`. */
-function nearestHue(cs: RGB[], deg: number): number {
-  let best = 0, bd = Infinity;
-  cs.forEach((c, i) => {
-    const [r, g, b] = c.map((v) => v / 255), mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn;
-    if (d < 0.05) return;
-    let h = mx === r ? ((g - b) / d) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4;
-    h = (h * 60 + 360) % 360;
-    const dist = Math.min(Math.abs(h - deg), 360 - Math.abs(h - deg));
-    if (dist < bd) { bd = dist; best = i; }
-  });
-  return best;
-}
-
 /** A body as a sprite: a soft-rimmed disc, with a bite taken out for a crescent moon.
  * @param bite 0 for none, else the bite's offset in radii */
 function disc(color: string, bite: number): HTMLCanvasElement {
@@ -263,16 +249,4 @@ function glow(c: RGB): HTMLCanvasElement {
   g.fillStyle = grad;
   g.fillRect(0, 0, 64, 64);
   return cv;
-}
-
-/** A colour string's channels. */
-function rgbOf(color: string): RGB {
-  const g = document.createElement('canvas').getContext('2d');
-  if (!g) return [128, 128, 128];
-  g.fillStyle = '#888';
-  g.fillStyle = color;
-  const v = String(g.fillStyle);
-  if (v[0] === '#') { const n = parseInt(v.slice(1, 7), 16); return [n >> 16, (n >> 8) & 255, n & 255]; }
-  const m = v.match(/[\d.]+/g);
-  return m ? [Number(m[0]), Number(m[1]), Number(m[2])] : [128, 128, 128];
 }

@@ -5,7 +5,7 @@
 // 2: cradles of mixed sizes scattered about, each lifted and let go at its own time.
 
 import { stage, clamp } from './stage.js';
-import { roundRect } from './shapes.js';
+import { roundRect } from './paint.js';
 
 /** Middle x and rail y, string length L and ball radius r, n balls with k lifted, the frame ex
  * beyond each end string, most swing A0 (radians) and rate w; phase ph; colour c. A cycling one is at rest (mode 0) for wait seconds,

@@ -5,7 +5,7 @@
 // front chased by the rising one so pips appear and vanish; or side-on rows that grow, each
 // domino a little bigger than the one before, from a small end that swaps row to row.
 
-import { roundRect } from './shapes.js';
+import { roundRect } from './paint.js';
 import { stage, clamp } from './stage.js';
 
 const FALL = 0.55;     // s for a 50px domino to fall flat untouched

@@ -6,7 +6,7 @@
 
 import { stage, clamp, TAU } from './stage.js';
 import { makeRng } from '../rng.js';
-import { roundRect } from './shapes.js';
+import { roundRect } from './paint.js';
 
 export type Pt = {x:number, y:number};
 export type Route = {pts:Pt[], acc:number[], len:number, stops:number[], c:number, loop:boolean};

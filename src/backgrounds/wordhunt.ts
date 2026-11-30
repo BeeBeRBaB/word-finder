@@ -5,7 +5,7 @@
 // to word, the letters under it clearer, ringing each as it gets there.
 
 import { stage, clamp } from './stage.js';
-import { roundRect } from './shapes.js';
+import { roundRect } from './paint.js';
 
 /** x, y the first letter's cell (y counts global rows when scrolling); at is when its pill
  * started, -1 while unfound. */

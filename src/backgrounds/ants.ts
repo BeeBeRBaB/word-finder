@@ -5,6 +5,7 @@
 // foraging the same piles; or a nest across the host from its food, the trails winding round stones.
 
 import { stage, TAU, clamp } from './stage.js';
+import { rgbOf } from './paint.js';
 
 const LUT = 64;
 const SENSE_A = 0.6;    // sensor angle either side, radians
@@ -312,16 +313,4 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
 function angleTo(a: number, b: number): number {
   const d = (b - a) % TAU;
   return d > Math.PI ? d - TAU : d < -Math.PI ? d + TAU : d;
-}
-
-/** Any CSS colour as [r, g, b], via a canvas's own parser. */
-function rgbOf(color: string): number[] {
-  const g = document.createElement('canvas').getContext('2d');
-  if (!g) return [128, 128, 128];
-  g.fillStyle = '#888';
-  g.fillStyle = color;
-  const v = String(g.fillStyle);
-  if (v[0] === '#') { const n = parseInt(v.slice(1, 7), 16); return [n >> 16, (n >> 8) & 255, n & 255]; }
-  const m = v.match(/[\d.]+/g);
-  return m ? m.slice(0, 3).map(Number) : [128, 128, 128];
 }

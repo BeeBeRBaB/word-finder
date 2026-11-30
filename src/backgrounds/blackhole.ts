@@ -6,8 +6,8 @@
 // stream of gas that curls into the disk.
 
 import { stage, TAU, clamp, mix } from './stage.js';
+import { rgbOf, type RGB } from './paint.js';
 
-export type RGB = [number, number, number];
 /** a bit of the companion's stream: u how far along (0..1), off its sideways offset, v its speed */
 export type Puff = {u:number, off:number, v:number};
 
@@ -305,16 +305,4 @@ function jetSprite(c: RGB): HTMLCanvasElement {
   g.fillStyle = across;
   g.fillRect(0, 0, 32, 128);
   return cv;
-}
-
-/** A colour string's channels. */
-function rgbOf(color: string): RGB {
-  const g = document.createElement('canvas').getContext('2d');
-  if (!g) return [128, 128, 128];
-  g.fillStyle = '#888';
-  g.fillStyle = color;
-  const v = String(g.fillStyle);
-  if (v[0] === '#') { const n = parseInt(v.slice(1, 7), 16); return [n >> 16, (n >> 8) & 255, n & 255]; }
-  const m = v.match(/[\d.]+/g);
-  return m ? [Number(m[0]), Number(m[1]), Number(m[2])] : [128, 128, 128];
 }

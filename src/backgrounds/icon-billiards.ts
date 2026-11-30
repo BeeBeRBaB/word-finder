@@ -5,7 +5,7 @@
 
 import { iconStage } from './icon-stage.js';
 import { TAU, clamp } from './stage.js';
-import { roundRect } from './shapes.js';
+import { roundRect } from './paint.js';
 
 /** A ball: centre x, y and velocity in CSS px; radius r and mass m; turn rot and spin w. sx, sy is
  * where a re-rack (layout 1) starts it from and tx, ty where it goes. */

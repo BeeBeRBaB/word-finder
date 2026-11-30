@@ -4,7 +4,7 @@
 // clouds; a mountain lake, jagged peaks over glinting water and a pine shore; or a town at dusk,
 // rows of houses and distant blocks with lit windows under a moon.
 
-import { roundRect } from './shapes.js';
+import { roundRect } from './paint.js';
 import { stage, clamp } from './stage.js';
 
 const STEP = 6;        // px between ridge samples

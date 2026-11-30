@@ -5,10 +5,9 @@
 // glint shimmers on the crests below it.
 
 import { stage, TAU, clamp } from './stage.js';
+import { rgbOf, hash01 } from './paint.js';
 
 export type Swell = {base:number, A:number, k:number, w:number, ph:number, c:number, depth:number, u:number, grad:CanvasGradient|string};
-
-
 
 export function start(host: HTMLElement, opts: import('./stage.js').StageOptions): () => void {
   return stage(host, opts, (s) => {
@@ -139,9 +138,9 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
           const lo = Math.min(th0 - v.k * STEP, th0 + dir * span), hi = Math.max(th0 - v.k * STEP, th0 + dir * span);
           for (let m = Math.floor(lo / TAU); m <= Math.ceil(hi / TAU) + 1; m++) {
             for (let j = 0; j < 5; j++) {
-              const h = hash(m * 7 + j + v.c * 131);
+              const h = hash01(m * 7 + j + v.c * 131);
               at(v, (TAU * m - 0.25 - 1.1 * h - th0) / (v.k * dir), t);
-              const yy = py + (v.A * 0.5 + 2) * hash(m * 13 + j * 5 + 3);
+              const yy = py + (v.A * 0.5 + 2) * hash01(m * 13 + j * 5 + 3);
               ctx.moveTo(px + r, yy); ctx.arc(px, yy, r * (0.6 + h * 0.8), 0, TAU);
             }
           }
@@ -173,30 +172,12 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
   });
 }
 
-/** A stable pseudo-random 0..1 from an integer. */
-function hash(i: number): number {
-  const x = Math.sin(i * 127.1 + 311.7) * 43758.5453;
-  return x - Math.floor(x);
-}
-
 /** Foam on a dark page: the swell's colour most of the way to white. */
 function foamDark(c: number[]): string {
   return `rgb(${c.map((v) => Math.round(v + (255 - v) * 0.65)).join(',')})`;
 }
 
 function rgba(c: number[], a: number): string { return `rgba(${c[0]},${c[1]},${c[2]},${a.toFixed(3)})`; }
-
-/** Any CSS colour as [r, g, b], via a canvas's own parser. */
-function rgbOf(color: string): number[] {
-  const g = document.createElement('canvas').getContext('2d');
-  if (!g) return [128, 128, 128];
-  g.fillStyle = '#888';
-  g.fillStyle = color;
-  const v = String(g.fillStyle);
-  if (v[0] === '#') { const n = parseInt(v.slice(1, 7), 16); return [n >> 16, (n >> 8) & 255, n & 255]; }
-  const m = v.match(/[\d.]+/g);
-  return m ? m.slice(0, 3).map(Number) : [128, 128, 128];
-}
 
 /** A soft round glow, as a sprite. */
 function glow(color: string): HTMLCanvasElement {

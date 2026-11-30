@@ -4,6 +4,7 @@
 // as from a mountain; or storybook, outlined cartoon clouds bobbing along lanes both ways.
 
 import { stage, TAU, clamp, mix } from './stage.js';
+import { rgbOf, hash01 } from './paint.js';
 
 export type Sprite = {cv:HTMLCanvasElement, w:number, h:number};
 export type Cloud = {x:number, y:number, v:number, sp:number, layer:number, ph:number, slot:number};
@@ -92,7 +93,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       const puffs = (grow: number, lift: number) => {
         ctx.beginPath();
         for (let g = first; g <= last; g++) {
-          const h1 = hash(g * 3 + w.c * 17), h2 = hash(g * 7 + 1);
+          const h1 = hash01(g * 3 + w.c * 17), h2 = hash01(g * 7 + 1);
           const r = w.r * (0.7 + 0.55 * h1) * (1 + 0.07 * Math.sin(s.t * 0.25 + g * 1.7)) * grow;
           const x = g * gap + off + (h2 - 0.5) * gap * 0.6;
           const y = w.y - w.r * (0.15 + 0.6 * h2) - lift * r;
@@ -246,25 +247,7 @@ function cloudSprite(w: number, c: number[], cartoon: boolean, dark: boolean, dp
   return { cv, w, h };
 }
 
-/** A stable pseudo-random 0..1 from an integer. */
-function hash(i: number): number {
-  const x = Math.sin(i * 127.1 + 311.7) * 43758.5453;
-  return x - Math.floor(x);
-}
-
 /** The colour taken `u` of the way to white. */
 function tint(c: number[], u: number): string { return `rgb(${c.map((v) => Math.round(v + (255 - v) * u)).join(',')})`; }
 
 function rgba(c: number[], a: number): string { return `rgba(${c[0]},${c[1]},${c[2]},${a.toFixed(3)})`; }
-
-/** Any CSS colour as [r, g, b], via a canvas's own parser. */
-function rgbOf(color: string): number[] {
-  const g = document.createElement('canvas').getContext('2d');
-  if (!g) return [128, 128, 128];
-  g.fillStyle = '#888';
-  g.fillStyle = color;
-  const v = String(g.fillStyle);
-  if (v[0] === '#') { const n = parseInt(v.slice(1, 7), 16); return [n >> 16, (n >> 8) & 255, n & 255]; }
-  const m = v.match(/[\d.]+/g);
-  return m ? m.slice(0, 3).map(Number) : [128, 128, 128];
-}

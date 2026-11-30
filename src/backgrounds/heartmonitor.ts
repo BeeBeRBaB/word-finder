@@ -5,7 +5,7 @@
 // to the left; or a ward's wall of small monitors, each patient's heartbeat on its own rate.
 
 import { stage, TAU, clamp } from './stage.js';
-import { roundRect } from './shapes.js';
+import { roundRect, rgbOf, nearestHue } from './paint.js';
 
 const BANDS = 6;   // alpha steps along a trace's tail, each one stroked path
 
@@ -276,30 +276,3 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
 }
 
 const gauss = (x: number, c: number, w: number): number => Math.exp(-0.5 * ((x - c) / w) ** 2);
-
-/** Which colour's hue is nearest `deg`, other than those taken while others remain. */
-function nearestHue(cs: number[][], deg: number, taken: number[]): number {
-  let best = taken.length < cs.length ? cs.findIndex((_, i) => !taken.includes(i)) : 0, bd = Infinity;
-  cs.forEach((c, i) => {
-    if (taken.includes(i) && taken.length < cs.length) return;
-    const [r, g, b] = c.map((v) => v / 255), mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn;
-    if (d < 0.05) return;
-    let h = mx === r ? ((g - b) / d) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4;
-    h = (h * 60 + 360) % 360;
-    const dist = Math.min(Math.abs(h - deg), 360 - Math.abs(h - deg));
-    if (dist < bd) { bd = dist; best = i; }
-  });
-  return best;
-}
-
-/** A colour string's channels. */
-function rgbOf(color: string): number[] {
-  const g = document.createElement('canvas').getContext('2d');
-  if (!g) return [128, 128, 128];
-  g.fillStyle = '#888';
-  g.fillStyle = color;
-  const v = String(g.fillStyle);
-  if (v[0] === '#') { const n = parseInt(v.slice(1, 7), 16); return [n >> 16, (n >> 8) & 255, n & 255]; }
-  const mm = v.match(/[\d.]+/g);
-  return mm ? [Number(mm[0]), Number(mm[1]), Number(mm[2])] : [128, 128, 128];
-}

@@ -5,6 +5,7 @@
 // and worms in another, the map itself drifting so the textures morph into each other.
 
 import { stage, TAU, clamp } from './stage.js';
+import { rgbOf } from './paint.js';
 
 const LUT = 256;
 const ITERS = 6;     // reaction steps per frame: growth speed
@@ -150,16 +151,4 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       },
     };
   });
-}
-
-/** Any CSS colour as [r, g, b], via a canvas's own parser. */
-function rgbOf(color: string): number[] {
-  const g = document.createElement('canvas').getContext('2d');
-  if (!g) return [128, 128, 128];
-  g.fillStyle = '#888';
-  g.fillStyle = color;
-  const v = String(g.fillStyle);
-  if (v[0] === '#') { const n = parseInt(v.slice(1, 7), 16); return [n >> 16, (n >> 8) & 255, n & 255]; }
-  const m = v.match(/[\d.]+/g);
-  return m ? m.slice(0, 3).map(Number) : [128, 128, 128];
 }

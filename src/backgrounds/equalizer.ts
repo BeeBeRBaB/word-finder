@@ -4,7 +4,7 @@
 // mirrored up and down from a centre line; or bars radiating round a ring, mirrored side to side.
 
 import { stage, TAU, clamp } from './stage.js';
-import { roundRect } from './shapes.js';
+import { roundRect } from './paint.js';
 
 export function start(host: HTMLElement, opts: import('./stage.js').StageOptions): () => void {
   return stage(host, opts, (s) => {

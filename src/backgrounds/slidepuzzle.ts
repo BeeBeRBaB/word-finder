@@ -3,7 +3,7 @@
 // The seed picks the variant: one big fifteen puzzle; a scatter of small boards (eight, fifteen
 // and twenty-four), each on its own clock; or a wall of tiles over the whole page with a few gaps.
 
-import { roundRect } from './shapes.js';
+import { roundRect } from './paint.js';
 import { stage, clamp } from './stage.js';
 
 const PAUSE = 1.2;   // s between shuffled and solving

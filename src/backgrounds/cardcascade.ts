@@ -5,7 +5,7 @@
 // piles in both top corners, two cards crossing, a copy every few frames so each arc is a string
 // of separate cards; or piles spread along the top, cards from each in turn, ribbons fading as they go.
 
-import { roundRect } from './shapes.js';
+import { roundRect } from './paint.js';
 import { stage, clamp } from './stage.js';
 
 const RANKS = ['A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K'];

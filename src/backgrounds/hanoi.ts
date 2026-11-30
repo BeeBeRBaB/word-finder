@@ -4,7 +4,7 @@
 // side on; a grid of small ones, each on its own clock; or one seen from above, the discs as
 // rings round three pegs set in a triangle.
 
-import { roundRect } from './shapes.js';
+import { roundRect } from './paint.js';
 import { stage, TAU, clamp, mix } from './stage.js';
 
 const HOLD = 1.6;   // s a solved tower stands before it grows

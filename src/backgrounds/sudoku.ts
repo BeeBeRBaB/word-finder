@@ -4,7 +4,7 @@
 // one is dealt. The seed picks the variant: one big grid; several smaller ones, each on its own
 // clock; or one killer sudoku, its dashed cages each with their sum.
 
-import { roundRect } from './shapes.js';
+import { roundRect } from './paint.js';
 import { stage, clamp } from './stage.js';
 
 const MARK = 0.06;   // s between cells being pencilled in

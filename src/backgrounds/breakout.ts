@@ -5,6 +5,7 @@
 // with the paddle at the left keeping three balls in play.
 
 import { stage, clamp } from './stage.js';
+import { hash01 } from './paint.js';
 
 /** p is the paddle it rests on while waiting to be served, off where on it. */
 export type Ball = {x:number, y:number, vx:number, vy:number, wait:number, trail:number[], p:Paddle|null, off:number};
@@ -73,7 +74,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         if (!on[i]) continue;
         const x = gx + (i % cols + 0.5) * bw, y = gy + (Math.floor(i / cols) + 0.5) * bh;
         // Prefer near and reachable bricks, with a shuffle so the ball wanders.
-        const k = -Math.abs(x - at) / w - Math.abs(y - p.y) / h * 0.3 + hash(i + seed) * 0.6;
+        const k = -Math.abs(x - at) / w - Math.abs(y - p.y) / h * 0.3 + hash01(i + seed) * 0.6;
         if (k > score) { score = k; best = i; }
       }
       if (best < 0) return [w / 2, h / 2];
@@ -249,10 +250,4 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       },
     };
   });
-}
-
-/** A steady pseudo-random 0..1 for an integer. */
-function hash(n: number): number {
-  const x = Math.sin(n * 127.1 + 311.7) * 43758.5453;
-  return x - Math.floor(x);
 }

@@ -5,7 +5,7 @@
 // letter wheels whose tiles turn round a ring and then leap in to cross it as a word.
 
 import { stage, TAU, clamp, mix } from './stage.js';
-import { roundRect } from './shapes.js';
+import { roundRect } from './paint.js';
 
 /** k 0 a row slot, 1 its scatter spot, 2 a ring slot */
 export type Place = {k:number, slot:number};

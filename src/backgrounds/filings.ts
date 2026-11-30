@@ -5,7 +5,7 @@
 // whole page, each pointing the way it travels like a compass needle.
 
 import { stage, TAU, clamp } from './stage.js';
-import { roundRect } from './shapes.js';
+import { roundRect } from './paint.js';
 
 /** Centre x, y and angle a (CSS px, radians), half-length h, colour c; fx, fy, px, py, f, sp are
  * its own path's frequencies, phases and turn rate. */

@@ -4,7 +4,7 @@
 // dice over the whole page in several throws, each picked up (rising and fading) on its own
 // clock; or long lanes like a craps table, a pair thrown down each and raked back.
 
-import { roundRect } from './shapes.js';
+import { roundRect } from './paint.js';
 import { stage, clamp } from './stage.js';
 
 // Pips on a face, in its square from -1 to 1, for 1..6.

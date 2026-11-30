@@ -5,8 +5,7 @@
 // 2: a time-lapse arc across the sky over a low horizon, moons stepping along it waxing to full.
 
 import { stage, TAU, clamp, mix } from './stage.js';
-
-export type RGB = [number, number, number];
+import { rgbOf, type RGB } from './paint.js';
 
 /** Phase steps a moon is drawn at: each moon is repainted only when it moves on one. */
 const Q = 120;
@@ -309,16 +308,4 @@ function glow(): HTMLCanvasElement {
   g.fillStyle = grad;
   g.fillRect(0, 0, 64, 64);
   return cv;
-}
-
-/** A colour string's channels. */
-function rgbOf(color: string): RGB {
-  const g = document.createElement('canvas').getContext('2d');
-  if (!g) return [128, 128, 128];
-  g.fillStyle = '#888';
-  g.fillStyle = color;
-  const v = String(g.fillStyle);
-  if (v[0] === '#') { const n = parseInt(v.slice(1, 7), 16); return [n >> 16, (n >> 8) & 255, n & 255]; }
-  const m = v.match(/[\d.]+/g);
-  return m ? [Number(m[0]), Number(m[1]), Number(m[2])] : [128, 128, 128];
 }

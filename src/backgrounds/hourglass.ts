@@ -5,7 +5,7 @@
 // where it stands. 2: a few tall glasses, their streams falling grain by grain.
 
 import { stage, clamp } from './stage.js';
-import { roundRect } from './shapes.js';
+import { roundRect } from './paint.js';
 
 /** Neck at x, y; bulb height hb and half width rb; colour c; the upper bulb's outline (x, y pairs
  * about the neck; the lower bulb is its mirror) and its area cap; sand area a in the bulb drawn

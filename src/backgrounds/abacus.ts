@@ -4,7 +4,7 @@
 // pace; a school counting frame of ten beads a wire; or a grid of small two-and-five suanpans,
 // each counting in its own steps.
 
-import { roundRect } from './shapes.js';
+import { roundRect } from './paint.js';
 import { stage, clamp, mix } from './stage.js';
 
 const RIPPLE = 0.17;   // s for a carry to reach the next rod

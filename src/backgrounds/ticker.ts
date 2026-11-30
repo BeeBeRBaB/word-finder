@@ -6,7 +6,7 @@
 // different sizes, some crawling, some rolling one short message up and the next in.
 
 import { stage, clamp } from './stage.js';
-import { roundRect } from './shapes.js';
+import { roundRect } from './paint.js';
 
 // A 5x7 dot font: each glyph is seven rows, each row one base-32 digit of five bits, left high.
 // '^' and '_' are up and down triangles.

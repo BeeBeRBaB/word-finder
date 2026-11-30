@@ -4,7 +4,7 @@
 // each row in turn, or tiles at three depths sliding down a slope and tumbling end over end.
 
 import { stage, TAU, clamp } from './stage.js';
-import { roundRect } from './shapes.js';
+import { roundRect } from './paint.js';
 
 /** fl is flip progress 0..1, or -1 at rest; next counts down to the next flip; z is depth 0.55..1. */
 export type Tile = {x:number, y:number, a:number, va:number, vx:number, vy:number, ch:string, c:number,

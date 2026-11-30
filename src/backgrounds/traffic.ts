@@ -7,7 +7,7 @@
 
 import { stage, clamp, TAU } from './stage.js';
 import { makeRng } from '../rng.js';
-import { roundRect } from './shapes.js';
+import { roundRect } from './paint.js';
 
 export type Junction = {x:number, y:number, off:number, occ:Car|null};
 export type Lane = {h:boolean, sgn:number, c:number, L:number, js:{p:number, j:Junction}[], cars:Car[]};

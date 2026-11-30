@@ -5,7 +5,7 @@
 // written again; or larger diagrams scattered about, the oldest erased as each new one goes up.
 
 import { stage, clamp, mix } from './stage.js';
-import { roundRect } from './shapes.js';
+import { roundRect } from './paint.js';
 
 // A hand-drawn stroke font, 6 wide and 10 tall (y down); s: rounded strokes that are smoothed.
 const FONT: Record<string,{ k: number[][]; s?: boolean; }> = {

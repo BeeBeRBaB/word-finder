@@ -6,8 +6,8 @@
 // small moons shuttling along the ring plane, their shadow dots crossing the bands.
 
 import { stage, TAU, clamp, mix } from './stage.js';
+import { rgbOf, type RGB } from './paint.js';
 
-export type RGB = [number, number, number];
 export type Box = {x:number, y:number, w:number, h:number};
 export type Tile = {cv:HTMLCanvasElement, x:number, y:number};
 /** An orbit's half axes A, B (CSS px) turned by g, angular speed w, angle a; r the moon's radius.
@@ -460,16 +460,4 @@ function moonSprite(c: RGB, r: number, dpr: number, lv: [number,number,number], 
   g.globalCompositeOperation = 'destination-in';
   g.drawImage(lit, 0, 0);
   return cv;
-}
-
-/** A colour string's channels. */
-function rgbOf(color: string): RGB {
-  const g = document.createElement('canvas').getContext('2d');
-  if (!g) return [128, 128, 128];
-  g.fillStyle = '#888';
-  g.fillStyle = color;
-  const v = String(g.fillStyle);
-  if (v[0] === '#') { const n = parseInt(v.slice(1, 7), 16); return [n >> 16, (n >> 8) & 255, n & 255]; }
-  const m = v.match(/[\d.]+/g);
-  return m ? [Number(m[0]), Number(m[1]), Number(m[2])] : [128, 128, 128];
 }
