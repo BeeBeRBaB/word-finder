@@ -2,16 +2,16 @@
 // dense board of single traces; chips whose pins fan out; wide buses carrying whole words.
 
 import { stage, TAU, clamp, byArea } from './stage.js';
-import { offscreen, softDot } from './paint.js';
+import { offscreen, softDot, disc } from './paint.js';
 
 const DX = [1, 1, 0, -1, -1, -1, 0, 1];
 const DY = [0, 1, 1, 1, 0, -1, -1, -1];
 
 /** x, y the points in px, len the length run to each, k its colour, pa/pb the pads at its ends (-1 none) */
-export type Trace = {x:number[], y:number[], len:number[], k:number, pa:number, pb:number};
+type Trace = Record<'x' | 'y' | 'len', number[]> & Record<'k' | 'pa' | 'pb', number>;
 /** s px along trace t, dir +-1 */
-export type Pulse = {t:number, s:number, v:number, dir:number, l:number};
-export type Pad = {x:number, y:number, k:number, heat:number, rise:number};
+type Pulse = Record<'t' | 's' | 'v' | 'dir' | 'l', number>;
+type Pt = Record<'x' | 'y', number>;
 
 export function start(host: HTMLElement, opts: import('./stage.js').StageOptions): () => void {
   return stage(host, opts, (s) => {
@@ -20,22 +20,17 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
     const [board, gb] = offscreen(300, 150) as [HTMLCanvasElement, CanvasRenderingContext2D];
     const glows = s.colors.map((c) => softDot(c, 48, [[0, 1], [0.2, 0.75], [0.55, 0.2], [1, 0]]));
     let p = 20, R = 1, cols = 0, rows = 0, ox = 0, oy = 0, spawn = 0;
-    let occ = new Int16Array(0);
-    let traces: Trace[] = [];
-    let pads: Pad[] = [];
-    let pulses: Pulse[] = [];
-    let chips: { x: number; y: number; w: number; h: number; }[] = [];
-    let vias: { x: number; y: number; }[] = [];
+    let occ = new Int16Array(0), traces: Trace[] = [], pulses: Pulse[] = [], vias: Pt[] = [];
+    let pads: (Pt & Record<'k' | 'heat' | 'rise', number>)[] = [], chips: (Pt & Record<'w' | 'h', number>)[] = [];
     /** For buses: the traces of each, so a word crosses all of them. */
     let buses: number[][] = [];
 
     const free = (i: number, j: number) => i >= 0 && j >= 0 && i < cols && j < rows && !occ[j * cols + i];
-    const X = (i: number) => ox + i * p;
-    const Y = (j: number) => oy + j * p;
+    const X = (i: number) => ox + i * p, Y = (j: number) => oy + j * p;
 
     /** Walks a route from node i, j heading d, marking nodes with `id`; turn is the chance of a
      * 45-degree turn a step, after `straight` steps, halo the nodes kept clear round it. */
-    function walk(i: number, j: number, d: number, max: number, turn: number, id: number, straight: number = 0, halo: number = 0): number[] {
+    function walk(i: number, j: number, d: number, max: number, turn: number, id: number, straight = 0, halo = 0) {
       const at = [i, j];
       occ[j * cols + i] = id;
       for (let n = 0; n < max; n++) {
@@ -98,8 +93,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
     /** Turns a walked route into a trace, if long enough. */
     function keep(at: number[], k: number, padStart: boolean): boolean {
       if (at.length < 8) return false;
-      const xs: number[] = [];
-      const ys: number[] = [];
+      const xs: number[] = [], ys: number[] = [];
       for (let n = 0; n < at.length; n += 2) { xs.push(X(at[n])); ys.push(Y(at[n + 1])); }
       addTrace(xs, ys, k, padStart, true);
       for (let n = 4; n < at.length - 4; n += 2) if (rng.random() < 0.035) vias.push({ x: X(at[n]), y: Y(at[n + 1]) });
@@ -135,8 +129,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       const ids: number[] = [];
       for (let b = 0; b < n; b++) {
         const o = (b - (n - 1) / 2) * sp;
-        const xs: number[] = [];
-        const ys: number[] = [];
+        const xs: number[] = [], ys: number[] = [];
         for (let q = 0; q < m; q++) {
           // The mitred normal at this point, from the steps either side.
           const a0 = Math.max(0, q - 1), a1 = Math.min(m - 1, q + 1);
@@ -167,7 +160,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       const area = cols * rows;
       if (layout === 1) {
         const n = byArea(s, 300000, 2, 5);
-        const pins: [number,number,number][] = [];
+        const pins: number[][] = [];
         for (let c = 0, tries = 0; c < n && tries < 60; tries++) {
           const w = 4 + rng.int(5), h = 3 + rng.int(4);
           const i0 = 4 + rng.int(Math.max(1, cols - w - 8)), j0 = 4 + rng.int(Math.max(1, rows - h - 8));
@@ -178,8 +171,8 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
           chips.push({ x: X(i0), y: Y(j0), w: w * p, h: h * p });
           c++;
           // A pin at every node along each side, its trace leaving straight, then free.
-          for (let i = i0 + 1; i < i0 + w; i++) { pins.push([i, j0 - 1, 6], [i, j0 + h + 1, 2]); }
-          for (let j = j0 + 1; j < j0 + h; j++) { pins.push([i0 - 1, j, 4], [i0 + w + 1, j, 0]); }
+          for (let i = i0 + 1; i < i0 + w; i++) pins.push([i, j0 - 1, 6], [i, j0 + h + 1, 2]);
+          for (let j = j0 + 1; j < j0 + h; j++) pins.push([i0 - 1, j, 4], [i0 + w + 1, j, 0]);
         }
         // Every chip placed before any pin is routed, so the first chip's traces don't crowd out the rest.
         for (const [i, j, d] of rng.shuffle(pins)) {
@@ -205,6 +198,8 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       gb.setTransform(s.dpr, 0, 0, s.dpr, 0, 0);
       gb.lineCap = 'round'; gb.lineJoin = 'round';
       const A = s.dark ? 0.3 : 0.34;
+      /** Circles of radius r round each point, into the path. */
+      const dots = (list: Pt[], r: number) => { for (const d of list) { gb.moveTo(d.x + r, d.y); gb.arc(d.x, d.y, r, 0, TAU); } };
       gb.lineWidth = 1.8 * R;
       for (let k = 0; k < nc; k++) {
         gb.strokeStyle = s.colors[k];
@@ -220,19 +215,19 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         gb.globalAlpha = A * 1.4;
         gb.fillStyle = s.colors[k];
         gb.beginPath();
-        for (const d of pads) if (d.k === k) { gb.moveTo(d.x + 3.6 * R, d.y); gb.arc(d.x, d.y, 3.6 * R, 0, TAU); }
+        dots(pads.filter((d) => d.k === k), 3.6 * R);
         gb.fill();
       }
       gb.globalAlpha = A * 1.2;
       gb.fillStyle = s.ink;
       gb.beginPath();
-      for (const v of vias) { gb.moveTo(v.x + 2.6 * R, v.y); gb.arc(v.x, v.y, 2.6 * R, 0, TAU); }
+      dots(vias, 2.6 * R);
       gb.fill();
       gb.globalCompositeOperation = 'destination-out';
       gb.globalAlpha = 1;
       gb.beginPath();
-      for (const d of pads) { gb.moveTo(d.x + 1.5 * R, d.y); gb.arc(d.x, d.y, 1.5 * R, 0, TAU); }
-      for (const v of vias) { gb.moveTo(v.x + 1.1 * R, v.y); gb.arc(v.x, v.y, 1.1 * R, 0, TAU); }
+      dots(pads, 1.5 * R);
+      dots(vias, 1.1 * R);
       gb.fill();
       gb.globalCompositeOperation = 'source-over';
       for (const c of chips) {
@@ -245,10 +240,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         gb.lineWidth = 1.5 * R;
         gb.strokeRect(c.x - m, c.y - m, c.w + 2 * m, c.h + 2 * m);
         // The pin-1 dot.
-        gb.beginPath();
-        gb.arc(c.x + p * 0.4, c.y + p * 0.4, 2.4 * R, 0, TAU);
-        gb.fillStyle = s.ink;
-        gb.fill();
+        disc(gb, c.x + p * 0.4, c.y + p * 0.4, 2.4 * R);
       }
       gb.globalAlpha = 1;
     }
@@ -265,11 +257,10 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       }
       // Off a chip: out along the trace, or back in to the pin.
       go(rng.int(traces.length), rng.random() < 0.5 ? 1 : -1);
-
     }
 
     /** The point `d` px along trace t. */
-    function at(t: Trace, d: number): [number,number] {
+    function at(t: Trace, d: number) {
       const L = t.len;
       d = clamp(d, 0, L[L.length - 1]);
       let n = 1;
