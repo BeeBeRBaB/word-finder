@@ -6,12 +6,11 @@ import { hostSize } from './frame-loop.js';
 import { iconBase, type IconOptions } from './icon-scene.js';
 import { TAU } from './stage.js';
 
-/** One icon on its string: rope is its line (-1 for the top edge), u its place along it, x, y the
- * pivot in CSS px, len the string; th the swing in radians, w its rate, w0 the natural rate. */
-type Hang = {k:number, rope:number, u:number, x:number, y:number, len:number, base:number, size:number,
-  th:number, w:number, w0:number, alpha:number};
-/** A line across the host: its ends' heights, how far it sags in the middle, and its bob phase. */
-type Rope = {y0:number, y1:number, sag:number, ph:number};
+/** One icon on its string: rope is its line (-1 for the top edge), x where it hangs from it in CSS
+ * px, len the string; th the swing in radians, w its rate, w0 the natural rate. */
+type Hang = {k:number, rope:number, x:number, len:number, size:number, th:number, w:number, w0:number, alpha:number};
+/** A line across the host at height y, its ends tilt apart: how far it sags in the middle, and its bob phase. */
+const rope = (y: number, tilt: number, sag: number, ph: number) => ({ y0: y - tilt, y1: y + tilt, sag, ph });
 
 const SPRITE = 80;   // largest drawn edge in CSS px
 const G = 850;       // px/s²: a 60px pendulum swings about 0.6 times a second
@@ -40,17 +39,17 @@ export function start(host: HTMLElement, opts: IconOptions): () => void {
   const kit = iconBase(host, opts);
   if (!kit) return () => {};
   const { cv, ctx, reduced, seed, ids, rng, sprites, load, hue } = kit;
-  const st = STYLES[kit.layout] ?? STYLES[0];
+  const st = STYLES[kit.layout];
   const ropeColor = hue(0);
   // The wind blows one way for the whole deal, by seed.
   const side = rng.sign();
   let hangs: Hang[] = [];
-  let ropes: Rope[] = [];
+  let ropes: ReturnType<typeof rope>[] = [];
   let W = 0, H = 0, dpr = 1, t = 0;
   let gustAt = Infinity, gustLen = 1, gustPow = 0;
 
   /** Height of rope r at x, sagging between its ends or in scallops between pins. */
-  function ropeY(r: Rope, x: number): number {
+  function ropeY(r: ReturnType<typeof rope>, x: number): number {
     const u = Math.max(0, Math.min(1, x / W));
     const span = st.scallop ? W / Math.max(1, Math.round(W / st.scallop)) : W;
     const v = ((x % span) + span) % span / span;
@@ -67,15 +66,12 @@ export function start(host: HTMLElement, opts: IconOptions): () => void {
     for (let i = 0; i < n; i++) {
       // Evenly down the host, the first a little below the top, each tilted a little.
       const y = H * (i + 0.35) / n, tilt = (r2.random() - 0.5) * Math.min(60, H * 0.08);
-      ropes.push({ y0: y - tilt, y1: y + tilt, sag: H * st.drape * (0.8 + r2.random() * 0.4), ph: r2.random() * TAU });
+      ropes.push(rope(y, tilt, H * st.drape * (0.8 + r2.random() * 0.4), r2.random() * TAU));
     }
-    let k = 0;
-    const lines = n || 1;
-    for (let li = 0; li < lines; li++) {
+    for (let li = 0; li < (n || 1); li++) {
       const z = n ? (li + 0.5) / n : 0.5;   // lower ropes are nearer: bigger and stronger
       const size = lerp(st.size, z) * fit;
-      const pitch = size * st.gap;
-      const count = Math.max(2, Math.floor(W / pitch));
+      const pitch = size * st.gap, count = Math.max(2, Math.floor(W / pitch));
       const off = (W - (count - 1) * pitch) / 2;
       for (let j = 0; j < count; j++) {
         const x = off + j * pitch + (r2.random() - 0.5) * pitch * 0.18;
@@ -83,11 +79,10 @@ export function start(host: HTMLElement, opts: IconOptions): () => void {
         const len = n ? lerp(st.str, r2.random()) * fit
           : H * lerp(st.str, ((j * 0.618034 + r2.random() * 0.25) % 1));
         const s = n ? size * (0.9 + r2.random() * 0.2) : lerp(st.size, len / (H * st.str[1])) * fit;
-        const d = len + s / 2;
         const prev = old[hangs.length];
-        hangs.push({ k: k++ % ids.length, rope: n ? li : -1, u: x / W, x, y: 0, len, base: s, size: s,
+        hangs.push({ k: hangs.length % ids.length, rope: n ? li : -1, x, len, size: s,
           th: prev ? prev.th : (r2.random() - 0.5) * 0.3 + side * 0.08, w: prev ? prev.w : 0,
-          w0: Math.sqrt(G / d), alpha: lerp(st.alpha, n ? z : len / (H * st.str[1])) });
+          w0: Math.sqrt(G / (len + s / 2)), alpha: lerp(st.alpha, n ? z : len / (H * st.str[1])) });
       }
     }
   }
@@ -113,27 +108,25 @@ export function start(host: HTMLElement, opts: IconOptions): () => void {
   /** The wind at x: the breeze, a little flutter, and the gust as its front sweeps past.
    * @returns px/s² */
   function windAt(x: number): number {
-    const from = side > 0 ? x : W - x;
-    const u = (t - gustAt - from / SWEEP) / gustLen;
+    const u = (t - gustAt - (side > 0 ? x : W - x) / SWEEP) / gustLen;
     const g = u > 0 && u < 1 ? Math.sin(u * Math.PI) ** 2 : 0;
     const flutter = Math.sin(t * 1.7 + x * 0.013) * 0.5 + Math.sin(t * 2.9 - x * 0.007) * 0.3;
     return side * (st.breeze * (1 + flutter) + gustPow * g);
   }
 
-  /** @param dt seconds */
+  /** Advances dt seconds and draws. */
   function step(dt: number): void {
     t += dt;
     if (t > gustAt + gustLen + W / SWEEP) nextGust(t);
     // Two half steps keep a short, quick pendulum stable at the 0.1s worst case.
+    const h = dt / 2;
     for (let s = 0; s < 2; s++) {
-      const h = dt / 2;
       for (const p of hangs) {
-        const d = p.len + p.size / 2;
-        const acc = -p.w0 * p.w0 * Math.sin(p.th) - DAMP * p.w + windAt(p.x) * Math.cos(p.th) / d;
-        p.w += acc * h;
+        p.w += (-p.w0 * p.w0 * Math.sin(p.th) - DAMP * p.w + windAt(p.x) * Math.cos(p.th) / (p.len + p.size / 2)) * h;
         p.th = Math.max(-1.2, Math.min(1.2, p.th + p.w * h));
       }
     }
+    draw();
   }
 
   function draw(): void {
@@ -145,31 +138,29 @@ export function start(host: HTMLElement, opts: IconOptions): () => void {
     ctx.lineWidth = 1.6 * dpr;
     for (const r of ropes) {
       ctx.beginPath();
-      for (let x = -8; x <= W + 8; x += 12) {
-        const y = ropeY(r, x);
-        if (x < 0) ctx.moveTo(x * dpr, y * dpr); else ctx.lineTo(x * dpr, y * dpr);
-      }
+      ctx.moveTo(-8 * dpr, ropeY(r, -8) * dpr);
+      for (let x = 4; x <= W + 8; x += 12) ctx.lineTo(x * dpr, ropeY(r, x) * dpr);
       ctx.stroke();
     }
     for (const p of hangs) {
-      p.y = p.rope < 0 ? -2 : ropeY(ropes[p.rope], p.x);
+      const y = p.rope < 0 ? -2 : ropeY(ropes[p.rope], p.x);
       const spr = sprites[p.k];
       const sin = Math.sin(p.th), cos = Math.cos(p.th);
       // The string, from the pivot to the top of the icon.
       ctx.globalAlpha = 0.3;
       ctx.lineWidth = 1.2 * dpr;
       ctx.beginPath();
-      ctx.moveTo(p.x * dpr, p.y * dpr);
-      ctx.lineTo((p.x - sin * p.len) * dpr, (p.y + cos * p.len) * dpr);
+      ctx.moveTo(p.x * dpr, y * dpr);
+      ctx.lineTo((p.x - sin * p.len) * dpr, (y + cos * p.len) * dpr);
       ctx.stroke();
       if (p.rope >= 0) {
         // A peg or a knot where it meets the rope.
         ctx.globalAlpha = 0.5;
         ctx.fillStyle = ropeColor;
-        ctx.fillRect((p.x - 1.6) * dpr, (p.y - 3.5) * dpr, 3.2 * dpr, 7 * dpr);
+        ctx.fillRect((p.x - 1.6) * dpr, (y - 3.5) * dpr, 3.2 * dpr, 7 * dpr);
       }
       if (!spr) continue;
-      ctx.setTransform(cos * dpr, sin * dpr, -sin * dpr, cos * dpr, p.x * dpr, p.y * dpr);
+      ctx.setTransform(cos * dpr, sin * dpr, -sin * dpr, cos * dpr, p.x * dpr, y * dpr);
       ctx.globalAlpha = p.alpha;
       ctx.drawImage(spr, -p.size / 2, p.len, p.size, p.size);
       ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -179,9 +170,5 @@ export function start(host: HTMLElement, opts: IconOptions): () => void {
 
   resize();
   if (!reduced) { t = rng.random() * 10; nextGust(t - st.gapT[0] + 1.5); }
-  return kit.run(resize, (dt) => {
-    step(dt);
-    draw();
-  });
-
+  return kit.run(resize, step);
 }
