@@ -2,8 +2,7 @@
 // shows, which way they face, and their sprites.
 
 import { fnv1a } from '../rng.js';
-import { retryingImport } from '../importer.js';
-import { importLazy } from '../lazy.js';
+import { importIcons } from '../lazy.js';
 import { categoryOf } from '../catalog.js';
 import { CATEGORY_ICONS, CATEGORY_MOTION, FACING, SUBJECT_ICONS, SUBJECT_MOTION } from './subject-icons.js';
 
@@ -53,9 +52,6 @@ export function withHero(ids: string[], hero: number): string[] {
   return [ids[k], ...ids.filter((_, i) => i !== k)];
 }
 
-/** A drawings file, icons/flat/<category>.ts, tried again under a new URL after a failure
- * (importer.ts says why). */
-const importDrawings: (file: string) => Promise<{ ICONS: Readonly<Record<string,string>>; }> = retryingImport((file, query) => importLazy('icons', file, query));
 const drawings: Map<string,Promise<Readonly<Record<string,string>>>> = new Map();
 
 /** The drawings of every icon a subject's category maps, in their own flat colours: one file,
@@ -64,7 +60,7 @@ export function drawingsFor(subject: string): Promise<Readonly<Record<string,str
   const file = iconCategory(subject);
   let p = drawings.get(file);
   if (!p) {
-    p = importDrawings(file).then(m => m.ICONS, (e) => { drawings.delete(file); throw e; });
+    p = importIcons(file).then(m => m.ICONS, (e) => { drawings.delete(file); throw e; });
     drawings.set(file, p);
   }
   return p;

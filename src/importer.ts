@@ -9,6 +9,6 @@ export function retryingImport<T>(load: (key: string,query: string) => Promise<T
   const failures: Map<string,number> = new Map();
   return (key) => {
     const n = failures.get(key) ?? 0;
-    return load(key, n ? `?retry=${n}` : '').catch((err) => { failures.set(key, n + 1); throw err; });
+    return load(key, n ? `?retry=${n}` : '').catch((err) => { failures.set(key, Math.max(failures.get(key) ?? 0, n + 1)); throw err; });
   };
 }

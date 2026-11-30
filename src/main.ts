@@ -21,8 +21,7 @@ import { makePane } from './pane.js';
 import { tilesMarkup as lookTilesMarkup, summaryMarkup as lookSummaryMarkup, readLooks } from './lookpicker.js';
 import { tilesMarkup as styleTilesMarkup, summaryMarkup as styleSummaryMarkup } from './stylepicker.js';
 import { makeCloud } from './cloud.js';
-import { importLazy } from './lazy.js';
-import { retryingImport } from './importer.js';
+import { importIcons, type IconFile } from './lazy.js';
 // The lazy modules' URL map rides in this chunk, so lazy.ts's import of it never touches the
 // network and cannot fail on its own.
 import 'virtual:lazy-chunks';
@@ -255,14 +254,12 @@ function fitName(): void {
 const badge = must('badge');
 const badgeMemory = makeBadgeMemory();
 let badgeFor = '';
-type IconFile = { ICONS: Readonly<Record<string,string>>; HEROES: Readonly<Record<string,string>>; };
-/** A category's drawings file, through the lazy route rather than a shell chunk loaded on demand,
- * which a page an update took over could no longer fetch by its old name. */
-const loadBadge = retryingImport((file, query) => importLazy<IconFile>('icons', file, query));
 /** Categories whose drawings file failed to load at its last try (the deal's own try, beside its word
  * pool, usually settles first), so the badge does not hold a disc open for a file that cannot come. */
 const badgeFailed: Set<string> = new Set();
-const importBadge = (category: string): Promise<IconFile> => loadBadge(category).then(
+/** A category's drawings file, through the lazy route rather than a shell chunk loaded on demand,
+ * which a page an update took over could no longer fetch by its old name. */
+const importBadge = (category: string): Promise<IconFile> => importIcons(category).then(
   (file) => { badgeFailed.delete(category); return file; },
   (err: unknown) => { badgeFailed.add(category); throw err; });
 const paintBadge = (markup: string): void => { badge.innerHTML = `<svg viewBox="0 0 64 64">${markup}</svg>`; };
