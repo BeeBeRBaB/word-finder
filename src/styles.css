@@ -571,7 +571,7 @@
 #app #badge{border-radius:min(50%,var(--float-r))}
 /* The raised New game key: its shape and ring. Level with the rest on a landscape phone, ringless. */
 #app #dock #newbtn .ico{border-radius:var(--fab-r);box-shadow:var(--fab-shadow)}
-@media (min-aspect-ratio:8/3) and (max-height:420px){
+@media (min-aspect-ratio:27/25) and (max-height:500px){
   #app #dock #newbtn .ico{box-shadow:none}
 }
 
@@ -657,40 +657,68 @@ body{position:fixed;inset:0;width:100%;height:100%;container:page/size}
 @media (min-aspect-ratio:27/25) and (min-height:600px){
   #app{--wf:22px;--row-h:32px;--mark:22px;--col-gap:20px;--band-px:18px;--band-pt:14px}
 }
-/* A landscape phone: the pieces tighter, and the dock its glyphs alone. */
-@media (min-aspect-ratio:8/3) and (max-height:420px){
-  #app{--gap:8px;--row-h:24px;--band-px:14px;--band-pt:6px}
+/* A landscape phone (owner 2026-11-30: "use the width or height full on iPhone... height on
+   landscape"): the board is the full height, top to bottom, inside the safe area alone, flush with its
+   start edge, and the rail beside it from 8px down to 8px above the board's foot. The pieces are tighter
+   and the dock its glyphs alone, so twelve words in two columns fit beside the board: the rail's floor is
+   what those columns take (--rail from --longest), and only where the width runs short of the board and
+   that does the board give up height. Right of the rail, the safe area or 8px, whichever is more. */
+@media (min-aspect-ratio:27/25) and (max-height:500px){
+  #app{--gap:8px;--row-h:24px;--band-px:8px;--band-pt:6px;--mark:14px;--col-gap:8px;
+    --pad-x:calc(env(safe-area-inset-left) + max(8px,env(safe-area-inset-right)));
+    --pad-y:calc(env(safe-area-inset-top) + env(safe-area-inset-bottom));
+    --rail:calc(2 * var(--col-w) + var(--col-gap) + 2 * var(--band-px) + 6px);
+    --board:max(var(--min-board),min(var(--max-board),100cqh - var(--pad-y),100cqw - var(--pad-x) - 10px - var(--rail)));
+    --spare:max(0px,100cqw - var(--pad-x) - var(--board) - 10px - var(--rail-max));
+    padding:env(safe-area-inset-top) calc(max(8px,env(safe-area-inset-right)) + var(--spare) / 2)
+      env(safe-area-inset-bottom) calc(env(safe-area-inset-left) + var(--spare) / 2);
+    column-gap:10px}
+  #app #hdr{margin-top:8px}
+  #app #bar{margin-bottom:8px}
+  #app #gridbox{--pad:0px;border:0;border-radius:0;outline:none}
+  /* With no inset, a found word's ends (a round bead, Ribbon's tails, Brush's bristles) would reach
+     past the screen's edge and scroll the page sideways: they stop at the board's. */
+  #app #pills{overflow:clip}
 }
 /* A phone held upright (owner 2026-11-29: "Why so much gap at the bottom... the board is not fully
-   wide... Board can be made larger"): the board as wide as the screen allows, the pieces slimmer, and
-   the dock on the bottom edge with no bare background above it. The side margin and the gaps are 8px,
-   past the widest board frame's reach (7px: Chalkboard's, the default's bezel), and the board's own
-   inset 4px. The board is the width, or on a short Safari screen what a band of 26px rows leaves. The
-   band then takes all the height left down to the dock (--band-room): its rows spread to fill it, up
-   to 56px, and its words grow with them, to 24px, as large as two columns of the longest word fit.
-   Past 56px rows the band's padding takes the rest, half above and half below, so its ruled texture
-   still starts at its first row. The dock reaches the screen's bottom edge itself, so the bottom
-   padding is 0 and --pad-y counts the home indicator's inset, which the dock's height includes. */
+   wide... Board can be made larger"; 2026-11-30: "use the width or height full on iPhone... much more
+   square length based on width in portrait"): the board's cells span the screen edge to edge, the board
+   with no side margin, inset, border, frame or corners there, and the title card and the band as wide,
+   square-cornered, their side edges dropped; the dock on the bottom edge with no bare background above
+   it. The gaps are 4px. The board is the width, or on a screen too short for that and a band of 16px
+   rows, what that band leaves. The band then takes all the height left down to the dock (--band-room):
+   its padding gives way first, from 10px to 4px, then its rows, from 26px down to 16px; the other way
+   they spread to fill it, up to 56px, and its words grow with them, to 24px, as large as two columns
+   of the longest word fit. The words are 19px (large text, as the glass shares assume) wherever rows
+   are 19px or more, as at Safari's 393x659; a row is as tall as the word, all capitals, no less. Past
+   56px rows the band's padding takes the rest, half above and half below, so its ruled texture still
+   starts at its first row. The dock reaches the screen's bottom edge itself, so the bottom padding is 0
+   and --pad-y counts the home indicator's inset, which the dock's height includes. */
 @media (max-width:599px) and (aspect-ratio < 27/25){
-  #app{--gap:8px;--hdr-h:56px;--bar-h:66px;
-    --pad-x:calc(16px + env(safe-area-inset-left) + env(safe-area-inset-right));
-    --pad-y:calc(8px + env(safe-area-inset-top) + env(safe-area-inset-bottom));
-    /* The band at 26px rows and 10px padding: what the board leaves room for. */
-    --side-h0:calc(var(--rows,4) * 26px + 26px);
+  #app{--gap:4px;--hdr-h:56px;--bar-h:66px;--band-px:16px;
+    --pad-x:calc(env(safe-area-inset-left) + env(safe-area-inset-right));
+    --pad-y:calc(4px + env(safe-area-inset-top) + env(safe-area-inset-bottom));
+    /* The band at 16px rows and 4px padding: what the board leaves room for. */
+    --side-h0:calc(var(--rows,4) * 16px + 14px);
     --board:max(var(--min-board),min(var(--max-board),100cqw - var(--pad-x),
       100cqh - var(--pad-y) - var(--hdr-h) - var(--side-h0) - var(--bar-h) - 3 * var(--gap)));
     --band-room:calc(100cqh - var(--pad-y) - var(--hdr-h) - var(--board) - var(--bar-h) - 3 * var(--gap));
-    --row-h:clamp(26px,(var(--band-room) - 26px) / var(--rows,4),56px);
-    --band-pt:max(10px,(var(--band-room) - var(--rows,4) * var(--row-h) - 6px) / 2);
+    --row-h:clamp(16px,max((var(--band-room) - 26px) / var(--rows,4),min(26px,(var(--band-room) - 14px) / var(--rows,4))),56px);
+    --band-pt:max(4px,(var(--band-room) - var(--rows,4) * var(--row-h) - 6px) / 2);
     --col-w0:calc((.56 * var(--longest,9) + .95) * 19px + var(--mark));
-    --col:min(100cqw - var(--pad-x),max(var(--board),2 * var(--col-w0) + var(--col-gap) + 2 * var(--band-px) + 6px));
+    --col:calc(100cqw - var(--pad-x));
     /* 1px short of the most two columns take, so they never fall to one. */
-    --wf:clamp(19px,min(var(--row-h) * .5,(var(--col) - 2 * var(--band-px) - 6px - var(--col-gap) - 2 * var(--mark) - 1px)
+    --wf:clamp(min(19px,var(--row-h)),min(var(--row-h) * .5,(var(--col) - 2 * var(--band-px) - 6px - var(--col-gap) - 2 * var(--mark) - 1px)
       / (2 * (.56 * var(--longest,9) + .95))),24px);
-    padding:calc(8px + env(safe-area-inset-top)) calc(8px + env(safe-area-inset-right)) 0 calc(8px + env(safe-area-inset-left));
+    padding:calc(4px + env(safe-area-inset-top)) env(safe-area-inset-right) 0 env(safe-area-inset-left);
     grid-template-rows:auto minmax(var(--min-board),var(--board)) 1fr auto}
   #app #side{align-self:stretch}
-  #app #gridbox{--pad:4px}
+  #app :is(#hdr,#side){border-left:0;border-right:0;border-radius:0}
+  #app #hdr{padding-left:13px;padding-right:16px}
+  #app #gridbox{--pad:0px;border:0;border-radius:0;outline:none}
+  /* With no inset, a found word's ends (a round bead, Ribbon's tails, Brush's bristles) would reach
+     past the screen's edge and scroll the page sideways: they stop at the board's. */
+  #app #pills{overflow:clip}
 }
 /* The board's area. A size container, so the board can be the largest square in it. The board takes
    its top, centred across, `safe` so a board at its floor overflows to the end. */
@@ -765,7 +793,7 @@ body{position:fixed;inset:0;width:100%;height:100%;container:page/size}
 @media (min-aspect-ratio:27/25) and (min-height:600px){
   #subject{font-size:26px;line-height:30px}
 }
-@media (min-aspect-ratio:8/3) and (max-height:420px){
+@media (min-aspect-ratio:27/25) and (max-height:500px){
   #hdr{padding:7px 14px 7px 8px}
   #badge{width:44px;height:44px}
   #category{font-size:12px;line-height:14px}
@@ -846,7 +874,7 @@ body{position:fixed;inset:0;width:100%;height:100%;container:page/size}
 }
 /* A landscape phone has no height for labels: the glyphs alone (each key's aria-label names it), New
    game level with the rest. */
-@media (min-aspect-ratio:8/3) and (max-height:420px){
+@media (min-aspect-ratio:27/25) and (max-height:500px){
   #bar{padding-top:var(--gap)}
   #dock{padding:4px 6px;align-items:center}
   #dock .keylabel{display:none}
@@ -924,10 +952,12 @@ body{position:fixed;inset:0;width:100%;height:100%;container:page/size}
 #pills .sel{background-image:linear-gradient(var(--pill-sel),var(--pill-sel))}
 #pills .miss{background-image:linear-gradient(var(--pill-miss),var(--pill-miss))}
 /* A letter takes its cell's share of the board: .46 of it, or .58 under Large (main.ts sets
-   #app's data-letters). */
-.cell{position:relative;text-align:center;line-height:var(--cell);font-size:calc(var(--cell) * var(--letter-scale,.46));
+   #app's data-letters). On a phone's 13x13 board (cells 26-34px) that share is small, so a letter is
+   16px (19px under Large) where its cell has room, at most .6 of it (.72): about 2/3 of a bead. */
+.cell{position:relative;text-align:center;line-height:var(--cell);
+  font-size:max(var(--cell) * var(--letter-scale,.46),min(var(--cell) * var(--letter-cap,.6),var(--letter-min,16px)));
   font-weight:700;color:var(--text-strong);pointer-events:none}
-#app[data-letters="large"]{--letter-scale:.58}
+#app[data-letters="large"]{--letter-scale:.58;--letter-cap:.72;--letter-min:19px}
 /* A found letter sits on its bead in the found text colour, dark ink on the opaque colours. */
 .cell.found{color:var(--found-text)}
 /* One phosphor pass as a puzzle appears. Animating background-position keeps the

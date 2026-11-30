@@ -6,8 +6,8 @@ import type { LazyGroup } from '../../src/lazy.js';
 /** Waits for the board: the deal lands after `load`, so a navigation alone does not mean one. */
 const dealt = (page: Page): Promise<void> => page.locator('.cell').first().waitFor();
 
-/** Grid origin, cell size and board size, read from the live DOM. The board is 13x13
- * or 10x10 depending on the device, so nothing here may assume a size — `.cell` count
+/** Grid origin, cell size and board size, read from the live DOM. Every deal is 13x13, but a
+ * save or level from before 2026-11-30 can hold a phone's 10x10, so nothing here may assume a size — `.cell` count
  * is the source of truth, and it is a perfect square by construction. */
 async function gridGeometry(page: Page): Promise<{ left: number; top: number; cell: number; pad: number; n: number; }> {
   await dealt(page);

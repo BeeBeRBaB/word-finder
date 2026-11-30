@@ -6,7 +6,6 @@ import { memStore } from './helpers.js';
 test('a first visit gets the defaults', () => {
   assert.deepEqual(makeSettings({ store: memStore() }).get(), { ...DEFAULTS });
   assert.equal(DEFAULTS.art, 'drift');
-  assert.equal(DEFAULTS.board, 'auto');
   assert.equal(DEFAULTS.difficulty, 'normal');
   assert.equal(DEFAULTS.bgmode, 'theme', 'each theme brings its own background');
 });
@@ -58,11 +57,11 @@ test('a saved icon style from the old Icons switch is dropped', () => {
 test('a change persists and is read back', () => {
   const store = memStore();
   const s = makeSettings({ store });
-  s.set('board', 'compact');
+  s.set('letters', 'large');
   s.set('sound', false);
   s.set('difficulty', 'easy');
   const again = makeSettings({ store }).get();
-  assert.equal(again.board, 'compact');
+  assert.equal(again.letters, 'large');
   assert.equal(again.sound, false);
   assert.equal(again.difficulty, 'easy');
 });
@@ -70,17 +69,17 @@ test('a change persists and is read back', () => {
 test('an invalid value is ignored, never stored', () => {
   const store = memStore();
   const s = makeSettings({ store });
-  s.set('board', 'compact');
+  s.set('letters', 'large');
   s.set('sound', false);
-  s.set('board', ('huge' as never));
+  s.set('letters', ('huge' as never));
   s.set('sound', ('yes' as never));
-  assert.deepEqual([s.get().board, s.get().sound], ['compact', false], 'the choice before it stands');
-  assert.deepEqual([makeSettings({ store }).get().board, makeSettings({ store }).get().sound], ['compact', false]);
+  assert.deepEqual([s.get().letters, s.get().sound], ['large', false], 'the choice before it stands');
+  assert.deepEqual([makeSettings({ store }).get().letters, makeSettings({ store }).get().sound], ['large', false]);
 });
 
 test('one bad field never costs the others', () => {
-  const n = normalizeSettings({ board: 'full', letters: 'giant', vibrate: false, motion: 'reduce', extra: 1 });
-  assert.equal(n.board, 'full');
+  const n = normalizeSettings({ difficulty: 'hard', letters: 'giant', vibrate: false, motion: 'reduce', extra: 1 });
+  assert.equal(n.difficulty, 'hard');
   assert.equal(n.letters, 'normal');
   assert.equal(n.vibrate, false);
   assert.equal(n.motion, 'reduce');
@@ -160,4 +159,15 @@ test('the retired line and bar styles are gone: stored or saved, each is drawn a
     assert.equal(savedStyle(s), 'beads', s);
   }
   for (const s of ['blocks', 'hexes', 'diamonds', 'stars', 'wave', 'cloud', 'neon', 'brush', 'arrow', 'ribbon']) assert.ok(STYLES.includes(s), s);
+});
+
+// Every device deals one board since 2026-11-30: a Board choice stored before then is dropped quietly,
+// and the rest of the record stands.
+test('a stored board setting is dropped', () => {
+  const store = memStore();
+  store.setItem(SETTINGS_KEY, JSON.stringify({ board: 'compact', sound: false }));
+  const s = makeSettings({ store });
+  assert.equal('board' in s.get(), false);
+  assert.equal(s.get().sound, false);
+  assert.equal('board' in DEFAULTS, false);
 });

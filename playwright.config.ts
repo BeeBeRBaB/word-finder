@@ -36,12 +36,9 @@ export default defineConfig({
       stdout: 'ignore',
     },
   ],
-  // pickPreset reads window.screen, which in headless Chromium always mirrors the
-  // viewport — Playwright's `screen` option is accepted and then ignored. So each
-  // project's viewport is what selects its preset: desktop gets the 13x13 board,
-  // mobile the 10x10 one. The production behaviour this cannot reach — a real
-  // desktop screen staying 1440px wide while its window is dragged narrow — is
-  // covered by pickPreset's unit tests instead.
+  // Every device deals the 13x13 board; each project's viewport picks the layout it is played in.
+  // `window.screen` in headless Chromium always mirrors the viewport (Playwright's `screen` option is
+  // accepted and then ignored), so largeScreen's unit tests cover what it reads.
   projects: [
     { name: 'desktop', grepInvert: /@dev/, use: desktop },
     // account.ts, picker.ts and scoring.ts mounted on their own in the page, from /src/*.ts.
