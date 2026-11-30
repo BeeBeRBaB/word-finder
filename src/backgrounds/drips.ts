@@ -19,8 +19,8 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
      * time constant tau), stop when it stopped (-1 running), r its bead, pool its puddle's spread (0 none). */
     function drip(x: number, y0: number, at: number) {
       const long = rng.random() < (layout === 0 ? 0.3 : 0.16), w = dw * (0.55 + rng.random() * 0.9);
-      return { x, y0, w, len: 0, v: sp * (0.6 + rng.random() * 0.8) * (long ? 1.3 : 1), tau: long ? 9 + rng.random() * 6 : 0.8 + rng.random() * 2.6,
-        at, stop: -1, r: w * 0.5, pool: 0 };
+      return { x, y0, w, len: 0, v: sp * (0.6 + rng.random() * 0.8) * (long ? 1.3 : 1),
+        tau: long ? 9 + rng.random() * 6 : 0.8 + rng.random() * 2.6, at, stop: -1, r: w * 0.5, pool: 0 };
     }
     type Drip = ReturnType<typeof drip>;
     type Source = ReturnType<typeof source>;
@@ -42,7 +42,8 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       for (let i = 0; i <= N; i++) src.edge.push((rng.random() - 0.5) * 0.5);
       if (layout === 0) {
         const w = s.W / slots();
-        src.x0 = Math.max(0, w * k - w * (0.15 + rng.random() * 0.2)); src.x1 = Math.min(s.W, w * (k + 1) + w * (0.15 + rng.random() * 0.2));
+        src.x0 = Math.max(0, w * k - w * (0.15 + rng.random() * 0.2));
+        src.x1 = Math.min(s.W, w * (k + 1) + w * (0.15 + rng.random() * 0.2));
         src.h = clamp(s.H * 0.07, 24, 70) * (0.7 + rng.random() * 0.6);
         along(src, src.x0, src.x1 - dw, 0.25, bandY, () => t0 + src.pour + rng.random() * 2.5);
       } else if (layout === 1) {
@@ -52,7 +53,8 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         src.dir = rng.random() < 0.5 ? 1 : -1;
         src.pour = s.W / clamp(s.W * 0.25, 140, 420);
         // Drips start once the brush has passed.
-        along(src, 0, s.W, 0.3, stripeY, (x) => t0 + (src.dir > 0 ? x / s.W : 1 - x / s.W) * src.pour + 0.4 + rng.random() * 2);
+        along(src, 0, s.W, 0.3, stripeY,
+          (x) => t0 + (src.dir > 0 ? x / s.W : 1 - x / s.W) * src.pour + 0.4 + rng.random() * 2);
       } else {
         src.R = clamp(m * 0.05, 18, 60) * (0.6 + rng.random() * 0.9);
         let best = -1;
@@ -177,7 +179,8 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
             for (let i = N; i >= 0; i--) { const x = mix(src.x0, src.x1, i / N); ctx.lineTo(x, bandY(src, x) * k); }
           } else if (layout === 1) {
             // The brush lays the stripe from one side, its end rounded.
-            const reach = pour * (s.W + src.h * 2) - src.h, a0 = src.dir > 0 ? -dw : s.W - reach, a1 = src.dir > 0 ? reach : s.W + dw;
+            const reach = pour * (s.W + src.h * 2) - src.h;
+            const a0 = src.dir > 0 ? -dw : s.W - reach, a1 = src.dir > 0 ? reach : s.W + dw;
             if (a1 > a0) {
               const top = (x: number) => src.y - src.h * (0.5 + 0.3 * wob(src.edge, 1 - x / s.W));
               for (let i = 0; i <= N; i++) { const x = mix(a0, a1, i / N); ctx.lineTo(x, top(x)); }
@@ -192,7 +195,10 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
             ctx.closePath();
             for (let i = 0; i < src.blobs.length; i += 3) {
               const r = src.blobs[i + 2] * clamp(age / src.pour * 1.5 - 0.3, 0, 1);
-              if (r > 0.3) { ctx.moveTo(src.blobs[i] + r, src.blobs[i + 1]); ctx.arc(src.blobs[i], src.blobs[i + 1], r, 0, TAU); }
+              if (r > 0.3) {
+                ctx.moveTo(src.blobs[i] + r, src.blobs[i + 1]);
+                ctx.arc(src.blobs[i], src.blobs[i + 1], r, 0, TAU);
+              }
             }
           }
           for (const d of src.drips) if (s.t >= d.at && d.len > 0.5) body(d);

@@ -105,7 +105,9 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         const [x, y, r] = puffs[n];
         g.beginPath(); g.arc(x, y, r * 0.62, Math.PI * 1.15, Math.PI * 1.45); g.stroke();
         g.restore();
-        g.beginPath(); g.moveTo(puffs[0][0] - puffs[0][2] * 0.9, base - 1); g.lineTo(puffs[n - 1][0] + puffs[n - 1][2] * 0.9, base - 1);
+        g.beginPath();
+        g.moveTo(puffs[0][0] - puffs[0][2] * 0.9, base - 1);
+        g.lineTo(puffs[n - 1][0] + puffs[n - 1][2] * 0.9, base - 1);
         g.globalAlpha = 1; g.strokeStyle = col; g.lineWidth = Math.max(4, w * 0.025) / 2; g.stroke();
       } else {
         g.fillStyle = col; body(); g.fill();
@@ -114,7 +116,10 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         g.fillStyle = s.dark ? tint(c, 0.55) : tint(c, 0.75);
         g.globalAlpha = 0.75;
         g.beginPath();
-        for (const [x, y, r] of puffs) { g.moveTo(x + r * 0.78, y - r * 0.22); g.arc(x, y - r * 0.22, r * 0.78, 0, TAU); }
+        for (const [x, y, r] of puffs) {
+          g.moveTo(x + r * 0.78, y - r * 0.22);
+          g.arc(x, y - r * 0.22, r * 0.78, 0, TAU);
+        }
         g.fill();
         g.globalAlpha = 1;
         const shade = g.createLinearGradient(0, base - h * 0.35, 0, base);
@@ -133,8 +138,8 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
           const R = clamp(Math.round(s.H / 110), 4, 8), nw = clamp(Math.round(s.W / 300), 3, 7);
           rows = Array.from({ length: R }, (_, j) => seaRow(j, R));
           while (wisps.length < nw) {
-            wisps.push({ x: rng.random(), y: 0.06 + rng.random() * 0.28, len: 0.25 + rng.random() * 0.3, v: dir * (2 + rng.random() * 3),
-              bend: (rng.random() - 0.5) * 0.08 });
+            wisps.push({ x: rng.random(), y: 0.06 + rng.random() * 0.28, len: 0.25 + rng.random() * 0.3,
+              v: dir * (2 + rng.random() * 3), bend: (rng.random() - 0.5) * 0.08 });
           }
           wisps.length = nw;
           return;
@@ -142,7 +147,8 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         if (Math.abs(m - builtFor) > builtFor * 0.15 || !sprites.length) {
           sprites = Array.from({ length: LAYERS }, (_, L) => {
             const base = layout === 2 ? m * (0.16 + 0.05 * L) : m * (0.13 + 0.17 * L);
-            return [0, 1, 2, 3].map((i) => cloudSprite(clamp(base * (0.8 + rng.random() * 0.5), 50, 520), rgb[(L * 2 + i) % C]));
+            return [0, 1, 2, 3].map((i) =>
+              cloudSprite(clamp(base * (0.8 + rng.random() * 0.5), 50, 520), rgb[(L * 2 + i) % C]));
           });
           builtFor = m;
         }
@@ -217,6 +223,6 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
 }
 
 /** The colour taken `u` of the way to white. */
-function tint(c: number[], u: number): string { return `rgb(${c.map((v) => Math.round(v + (255 - v) * u)).join(',')})`; }
+const tint = (c: number[], u: number): string => `rgb(${c.map((v) => Math.round(v + (255 - v) * u)).join(',')})`;
 
-function rgba(c: number[], a: number): string { return `rgba(${c[0]},${c[1]},${c[2]},${a.toFixed(3)})`; }
+const rgba = (c: number[], a: number): string => `rgba(${c[0]},${c[1]},${c[2]},${a.toFixed(3)})`;
