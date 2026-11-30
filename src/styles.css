@@ -14,29 +14,8 @@
   --display:'Space Grotesk','Atkinson Hyperlegible',sans-serif;
 }
 
-/* The default theme, Phosphor, in its two flavours. index.html's resolver and src/appearance.ts
-   always set `data-appearance` on <html> to `light` or `dark` (a Theme page half or its Dark mode
-   switch), and `data-theme` to a known theme. The attribute-less default hangs off DARK so a visitor
-   with JS disabled gets the game's own look rather than an unstyled page. Every colour is WCAG AA
-   checked by tools/palettes/check.mjs: re-run it after tuning one.
-   A theme is a shape as well as colours, and the shape is tokens too, declared in every block so the
-   parity test covers them (the Theme page's miniatures are drawn by the same tokens):
-     --line, --line-2, --tint   the theme's own inks for edges, frames and shadows, and its texture
-     --float-r, --float-r2       the floating pieces' corners, the second for the top right and
-                                bottom left (Grove's leaf)
-     --radius-ctl, --radius-pill  the controls' corners; a found word's bar and every word's mark
-     --card-edge                every piece's edge: none, a hairline, dashed, or an ink outline
-     --card-shadow              soft, a hard offset, stacked paper, a glow, or a heavy rule above
-                                (Broadsheet, Poster); none on the flat ones
-     --board-outline(-offset)   a second frame round the board: a bezel, a neatline, a wood frame
-     --board-texture, --tex     the board's texture, a tile --tex cells wide set at the cells' corner
-     --board-margin             a vertical line down the board's left inset (Scratchpad's margin)
-     --band-texture, --col-rule the word band's texture, a tile a row tall, and a rule between its columns
-     --thread                   Beads: the thread's height between the round beads
-     --fab-r, --fab-shadow      the raised New game key's shape and its ring
-     --reach-t, -r, -b          how far a hard shadow or rule shows past a piece's top, end and bottom
-                                beyond the 4px seam's worth: the landscape pieces keep that far from
-                                the screen's edges so it is never cut (tests/viewport.ts frames()) */
+/* Phosphor, the default theme: dark, and the attribute-less fallback for visitors without JS. Colours are
+   AA-checked by tools/palettes/check.mjs; shape tokens (--line, --card-edge, --reach-*…) sit in every block for parity. */
 :root, :root[data-appearance="dark"]{
   color-scheme:dark; --bg:#100a05; --surface:#241a15; --border:#3d2b21;
   --text:#f0e0d2; --text-strong:#fdf4ea; --muted:#bfa694; --label:#e0913f; --hint:#bfa694;
@@ -73,9 +52,7 @@
   --hairline:color-mix(in srgb,var(--text) 16%,transparent); --key:color-mix(in srgb,var(--text) 10%,var(--surface));
   --glass-board:55%; --glass-list:70%;
 }
-/* Thirteen more themes, each its own colours and shape. Same token names as Phosphor's blocks: the
-   bare [data-theme] selector is the dark default, and the [data-appearance="light"] one outranks the
-   base light block by one attribute. */
+/* Thirteen more themes, same token names: bare [data-theme] is dark; the light one outranks the base light block. */
 /* Arcade: neon edges with a soft glow, small corners, square beads. */
 :root[data-theme="arcade"], :root[data-theme="arcade"][data-appearance="dark"]{
   color-scheme:dark; --bg:#080b18; --surface:#10162c; --border:#28325a;
@@ -561,9 +538,8 @@
 /* Theme character: where the shape tokens above meet the pieces. Prefixed with #app so they hold over
    the pieces' own rules further down, whose order they need not know. */
 #app :is(#hdr,#side,#dock,#gridbox){border:var(--card-edge);border-radius:var(--float-r) var(--float-r2)}
-/* The board's texture is a tile --tex cells wide, set at the first cell's corner, so ruled lines and
-   grids fall between the letters. The cells sit --pad inside the content box, n to a side: the content
-   box, as a width-bound landscape board's leftover height is padding below it. */
+/* The texture tile is --tex cells wide from the first cell's corner (the content box, --pad in),
+   so ruled lines fall between the letters. */
 #app #gridbox{background-origin:content-box;
   background-size:calc((100% - 2 * var(--pad)) / var(--n,10) * var(--tex)) calc((100% - 2 * var(--pad)) / var(--n,10) * var(--tex));
   background-position:var(--pad) var(--pad)}
@@ -586,9 +562,8 @@ html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);font-family:
 /* touch-action is not inherited, but a touch intersects it up the ancestor chain, so
    `none` above stopped iOS ever opening a <select>. Give the controls it back. */
 button,select,label{touch-action:manipulation;-webkit-user-select:auto;user-select:auto}
-/* iOS 26 lays out a Home Screen app a status bar short while the document is shorter than the
-   screen (WebKit 301108), leaving a band of --bg at the bottom; a document that tall gets the
-   full screen. 100lvh caps it where the inset is real, as on iOS 18, so nothing scrolls. */
+/* iOS 26 lays out a Home Screen app a status bar short unless the document fills the screen
+   (WebKit 301108); 100lvh caps it where the inset is real, so nothing scrolls. */
 @media (display-mode:standalone){
   html{min-height:min(100lvh,calc(100% + env(safe-area-inset-top)))}
 }
@@ -597,48 +572,28 @@ body{position:fixed;inset:0;width:100%;height:100%;container:page/size}
 /* One ring for every control rather than per-element rules, so a keyboard reaches
    nothing that shows only the UA default against these colours. */
 :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-/* Set by the inline script in <head>, cleared once boot() has dealt the board.
-   Without it the shell paints an empty board and "Loading…" first. #bg too: an
-   iPad Home Screen app holds it while its window grows, and iPadOS scales what shows. */
+/* Set by <head>'s inline script, cleared once boot() deals, so the empty shell never paints. #bg too:
+   iPadOS scales what shows while a Home Screen app's window grows. */
 :root[data-booting] #app,:root[data-booting] #bg{visibility:hidden}
-/* Float, edge to edge on every device (owner 2026-11-30: "make sure all devices have it edge to edge"):
-   the board, a title card, the words on a band of glass and a dock of every control, with 4px seams
-   between them and no other background showing. Upright, each piece spans the screen's width with no
-   side edges, the board's cells span it too, and the band takes every pixel down to the dock, which sits
-   on the bottom edge. On its side every piece is a whole card, its theme's edge on all four sides (owner
-   2026-11-30: edges running off the screen looked cut off), 4px from each screen edge as from each other
-   (from the safe area's edge beside a notch or under the status bar): the board the full height at the
-   start, the rail of the other three filling the rest of the width. At the bottom the pieces reach into
-   the home indicator's inset, their content stopping --home short of the screen's edge, clear of the
-   indicator itself (owner, same day: the inset left a gap under the board and a band under the dock).
-   The layout is CSS alone: no script measures anything, so a resize or a turn runs none. main.ts sets
-   --n, the board's size, --min-cell, its legibility floor, and from the deal the band's rows at one to
-   four columns (--words, --rows, --rows3, --rows4) and --longest, its longest word's letters. Where the
-   floor wins, #app scrolls: a readable board you can scroll beats an unreadable one that fits. */
+/* Float layout, edge to edge, 4px seams, CSS alone. Upright: full-width pieces, dock on the bottom edge; landscape:
+   whole cards 4px from the safe area. main.ts sets --n, --min-cell and the band's counts; below the floor #app scrolls. */
 #app{--min-board:calc(var(--n,10) * var(--min-cell,16) * 1px);
   /* The largest cell: a big monitor would otherwise deal letters the size of the rail's headings. */
   --max-board:calc(var(--n,10) * 96px);
   --pad-x:calc(env(safe-area-inset-left) + env(safe-area-inset-right));
-  /* The band (#list's rules): --cols columns of --band-rows rows, each row --row-min to --row-max tall,
-     spread to fill the band, with --pt-min of padding at least, and under the last row --raise more,
-     the room New game takes where it rises out of the dock. The words are --wf-k of a row, no less than
-     --wf-floor (19px is large text, which the glass shares assume: tools/sims/backgrounds/glass.mjs),
-     no more than --wf-cap, and never wider than their column. A phone held upright: */
+  /* The band: --cols columns of --band-rows rows (--row-min to --row-max), --pt-min padding, --raise under
+     the last for New game. Words are --wf-k of a row, between --wf-floor (19px, large text) and --wf-cap. */
   --gap:4px;--hdr-h:56px;--bar-h:50px;
   /* What the bottom row of anything keeps clear of the screen's bottom edge: the home indicator, about
      about 5px tall and 8px up, where there is one; the rest of its inset holds content. */
   --home:min(env(safe-area-inset-bottom),14px);
   --cols:2;--band-rows:var(--rows,6);--row-min:16px;--row-max:56px;--pt-min:4px;--raise:14px;
   --band-px:16px;--mark:18px;--col-gap:14px;--wf-floor:19px;--wf-k:.46;--wf-cap:24px;
-  /* The deal's widest word's text in em of the list's type, after the mark's room (--mark, and --mark-x
-     more for Index's number): as main.ts measures it (--wide), or until then at most --ch a letter and
-     --ch0 over all for the longest word's letter count (--longest). The widest word of every length in
-     every pool is under that, in every theme, and fits its column on every target either way
-     (tools/sims/layout/word-widths.mjs). */
+  /* The widest word's text in em after the mark's room (--mark, --mark-x): main.ts's --wide, or until then
+     --ch a letter and --ch0 overall, which fit every pool's words (tools/sims/layout/word-widths.mjs). */
   --ch:.575;--ch0:1.07;--mark-x:0px;
-  /* Upright the title card, the band's floor and the dock have fixed heights, so the board takes the
-     width, or on a screen too short for that, what the band's floor leaves. The 6px: the widest theme
-     edge (3px a side) on the band, whose box includes it. */
+  /* Upright, the board takes the width, or what the band's floor leaves on a short screen.
+     The 6px is the widest theme edge (3px a side), inside the band's box. */
   --band-min:calc(var(--band-rows) * var(--row-min) + 2 * var(--pt-min) + var(--raise) + 6px);
   --board:max(var(--min-board),min(var(--max-board),100cqw - var(--pad-x),
     100cqh - env(safe-area-inset-top) - var(--home) - var(--hdr-h) - var(--band-min) - var(--bar-h) - 3 * var(--gap)));
@@ -646,15 +601,12 @@ body{position:fixed;inset:0;width:100%;height:100%;container:page/size}
   padding:env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left);
   grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(var(--min-board),var(--board)) minmax(var(--band-min),1fr) auto;
   grid-template-areas:"hdr" "stage" "side" "bar";gap:var(--gap)}
-/* The board: upright edge to edge, with no inset, border, frame or corners (landscape gives it its edge,
-   corners and inset back). A found word's ends (a round bead, Ribbon's tails, Brush's bristles) would
-   reach past the screen's edge and scroll the page sideways, or past a rounded corner: they stop at the
-   board's edge and corners. */
+/* Upright, the board is edge to edge with no inset, border, frame or corners (landscape restores them);
+   found-word ends stop at its edge so nothing scrolls sideways. */
 #app #gridbox{--pad:0px;border:0;border-radius:0;outline:none}
 #app #pills{overflow:clip;border-radius:inherit}
-/* The board fills its stage, its cells a square in it: the rest, on a shape where the other axis bounds it
-   (none of the targets upright), is its glass as a transparent border. Hit-testing reads the cells' own
-   rect (#letters), wherever they sit. */
+/* The board fills its stage with square cells; leftover space is transparent border glass.
+   Hit-testing reads #letters' own rect. */
 #app #gridbox{width:100cqw;height:100cqh;aspect-ratio:auto;border-style:solid;border-color:transparent;
   border-width:0 max(0px,(100cqw - 100cqh) / 2)}
 /* A tablet held upright: three columns of words (four past 960px), as large as a tall rail's. */
@@ -665,9 +617,8 @@ body{position:fixed;inset:0;width:100%;height:100%;container:page/size}
 @media (min-width:960px) and (aspect-ratio < 27/25){
   #app{--cols:4;--band-rows:var(--rows4,3)}
 }
-/* Landscape from 27:25: the board, the full height of the safe area, beside a rail of the title card,
-   the words and the dock that takes the rest of the width, never less than 336px (--rail, what a 13-inch iPad leaves beside a full-height board), for which
-   the board gives up height. The words are one column, as large as the rail holds. */
+/* Landscape from 27:25: a full-height board beside a rail (title card, words, dock) of at least --rail
+   (336px, a 13-inch iPad's), for which the board gives up height. One column of words. */
 @media (min-aspect-ratio:27/25){
   #app{--rail:336px;
     --edge-t:max(env(safe-area-inset-top),var(--gap),var(--reach-t));--edge-r:max(env(safe-area-inset-right),var(--gap),var(--reach-r));
@@ -679,10 +630,8 @@ body{position:fixed;inset:0;width:100%;height:100%;container:page/size}
     grid-template-rows:auto minmax(0,1fr) auto;grid-template-areas:"stage hdr" "stage side" "stage bar";
     --cols:1;--band-rows:var(--words,12);--row-min:22px;--row-max:80px;
     --band-px:18px;--mark:22px;--col-gap:20px;--wf-floor:22px;--wf-k:.46;--wf-cap:24px}
-  /* The stage is the board's column, the full height, and the board fills it, a whole card: its cells a
-     square --pad inside its edge, at least --home above the screen's bottom, and below them whatever a
-     width-bound board leaves (no target shape; a rail at its floor, a board at its cap). (--board here
-     would resolve against the stage, a container itself.) */
+  /* The board is a whole card filling its column: square cells --pad inside its edge, at least --home above
+     the bottom. (--board here would resolve against the stage, itself a container.) */
   #app #gridbox{width:100cqw;height:100cqh;border:var(--card-edge);border-radius:var(--float-r) var(--float-r2);
     --pad:max(6px,var(--home) - var(--edge-b));padding-bottom:max(0px,100cqh - 100cqw)}
   /* The two corners in the screen's bottom corners round at least 10px, inside a display's or window's own
@@ -690,9 +639,8 @@ body{position:fixed;inset:0;width:100%;height:100%;container:page/size}
   #app #gridbox{border-bottom-left-radius:max(var(--float-r2),10px)}
   #app #dock{border-bottom-right-radius:max(var(--float-r),10px)}
 }
-/* A landscape phone: two columns of words, the dock its glyphs alone, the pieces tighter. The rail's
-   floor is what two columns of the longest word take at 19px, so the twelve words stay two columns of
-   six; only where the width runs short of the board and that does the board give up height. */
+/* A landscape phone: two columns of words, glyph-only dock, tighter pieces. The rail's floor fits two
+   columns of the longest word at 19px; the board gives up height only below that. */
 @media (min-aspect-ratio:27/25) and (max-height:500px){
   #app{--cols:2;--band-rows:var(--rows,6);--row-min:16px;--row-max:40px;--raise:0px;
     --band-px:8px;--mark:17px;--col-gap:8px;--wf-floor:19px;--wf-k:.46;--wf-cap:22px;
@@ -706,9 +654,8 @@ body{position:fixed;inset:0;width:100%;height:100%;container:page/size}
 /* The board's area. A size container, so the board can be the largest square in it. The board takes
    its top, centred across, `safe` so a board at its floor overflows to the end. */
 #stage{grid-area:stage;container:stage/size;min-width:0;min-height:0;display:grid;place-items:start safe center}
-/* The largest square the stage holds, between the floor and the cap. Border-box, so the 1px hairline
-   is inside it: the cells sit --pad inside the border, so a cell is (content width - 2 * --pad) / n.
-   An inline-size container, so what is on the board sizes itself by its width (--cell). */
+/* The largest square the stage holds, between floor and cap; border-box, so a cell is (content width -
+   2 * --pad) / n. An inline-size container, so the board's contents size by --cell. */
 #gridbox{position:relative;box-sizing:border-box;width:max(var(--min-board),min(var(--max-board),100cqw,100cqh));aspect-ratio:1;
   container:board/inline-size;--pad:10px;--cell:calc((100cqw - 2 * var(--pad)) / var(--n,10));
   background:var(--surface);background-image:var(--board-texture);background-size:9px 9px;border:1px solid var(--hairline);border-radius:var(--float-r);box-shadow:var(--card-shadow);
@@ -717,20 +664,16 @@ body{position:fixed;inset:0;width:100%;height:100%;container:page/size}
 /* Confetti flies past the board: layout containment makes that ink overflow, so it never gives #app
    a scrollbar (and the board a jolt as the scrollbar takes its width). */
 #fx{contain:layout}
-/* The letters, one per cell of an n x n grid, --pad inside the border: a square as wide as the board's
-   content (100cqw, the board's own), or as tall as the stage (100cqh) where whole-pixel borders leave
-   that a hair shorter, so a board with room below its cells (a landscape board's padding) keeps them square. */
+/* The n x n letters, --pad inside the border: min(100cqw, 100cqh) square, so whole-pixel borders
+   or padding below never make the cells non-square. */
 #letters{position:absolute;inset:var(--pad) var(--pad) auto;height:calc(min(100cqw,100cqh) - 2 * var(--pad));display:grid;
   grid-template:repeat(var(--n,10),minmax(0,1fr)) / repeat(var(--n,10),minmax(0,1fr))}
 /* Backgrounds (backgrounds.ts): #bg fills the page behind #app. z-index:-1 puts it under the
    page's content and over the body's ground; a module fills its host, so it needs a box even while empty. */
 #bg{position:fixed;inset:0;pointer-events:none;overflow:hidden;z-index:-1}
 
-/* The title card: the badge beside the category (and a level's "Level N" tag) over the name, and the
-   progress in a bubble at the card's end, on every shape (owner 2026-11-29: the count "doesn't have to
-   be in a new line... in the right in a highlighted bubble like 1/8"). The room its line took went to
-   a larger badge and name and a slimmer card. A fixed height in portrait, so the name keeps one line
-   and gives up its end (ellipsis) before that; the bubble never shrinks, so it is the name that gives. */
+/* The title card: badge and category (and "Level N") over the name, progress in a bubble at the end.
+   Fixed height in portrait: the name ellipsizes; the bubble never shrinks. */
 #hdr,#side,#dock{background-color:var(--surface);border-radius:var(--float-r);box-sizing:border-box;box-shadow:var(--card-shadow)}
 #hdr{grid-area:hdr;min-width:0;height:var(--hdr-h);display:flex;align-items:center;padding:0 16px 0 13px}
 #titles{display:flex;align-items:center;gap:10px;min-width:0;flex:1}
@@ -749,11 +692,8 @@ body{position:fixed;inset:0;width:100%;height:100%;container:page/size}
 #leveltag{flex:none;margin-left:6px;padding:0 7px;border-radius:999px;background:var(--accent);color:var(--accent-ink);
   font-family:var(--display);font-weight:700;font-size:11px;line-height:15px;white-space:nowrap}
 #leveltag[hidden]{display:none}
-/* overflow clips at the padding box, so 4px of padding keeps the name's descenders; the margin
-   gives the height back. The name is set at --name-size unless that is too wide for its column
-   (100cqw, #titletext's width): on one line the whole name must fit, and where it may take two
-   (the rail's wrap below) its longest word. main.ts measures both in em of this font (--name-em,
-   --word-em), so a name that fits keeps its size and one that does not shrinks just enough. */
+/* 4px of padding keeps descenders inside the clip; the margin gives it back. The name shrinks from
+   --name-size only as much as main.ts's --name-em (one line) or --word-em (where it wraps) require. */
 #subject{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding-bottom:4px;margin-bottom:-4px;
   --name-size:21px;--fit-em:var(--name-em,.01);font-size:min(var(--name-size),(100cqw - 1px) / var(--fit-em));
   font-family:var(--display);font-weight:700;line-height:25px;color:var(--text-strong);letter-spacing:-.015em}
@@ -793,9 +733,8 @@ body{position:fixed;inset:0;width:100%;height:100%;container:page/size}
   #subject{white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;--fit-em:var(--word-em,.01)}
 }
 
-/* The words on one band of glass, a list read top to bottom in --cols columns, filling the band: a size
-   container, so its rows spread to its height (#app's tokens say how far) and its words grow to fit them
-   and its width. The rows are worked out on the list and on the band's texture, both inside it. */
+/* The word band: one glass size container whose rows spread to its height and whose words grow to fit.
+   Rows are worked out on the list and the band's texture. */
 #side{grid-area:side;position:relative;isolation:isolate;min-width:0;min-height:0;padding:0;container:band/size}
 #list,#side::before{
   /* 1px spare, kept off the padding too: rows that fill the height to the last fraction of a pixel
@@ -809,12 +748,8 @@ body{position:fixed;inset:0;width:100%;height:100%;container:page/size}
   --wf:clamp(min(var(--wf-floor),var(--row-h)),min(var(--row-h) * var(--wf-k),var(--fit)),var(--wf-cap));
   padding:var(--band-pt) var(--band-px) 0;
   column-count:var(--cols);column-gap:var(--col-gap);font-size:var(--wf)}
-/* The words are text in the display face and the look's strongest ink, each after a mark in the style's
-   shape (a round bead by default) that takes its beads' colour on the board once found (view.ts tags it
-   p1-p4). The ink is the strongest because the list is clear glass: dimmer words need more surface
-   behind them over every background (tools/sims/backgrounds/glass.mjs). The board's letters are inked
-   the same way. How a found word shows is the theme's (owner, 2026-11-30): Marker in the bold themes
-   and any new one, Index in the paper ones (below). */
+/* Words in the display face and strongest ink (clear glass needs it, tools/sims/backgrounds/glass.mjs), after
+   a mark in the style's shape that takes the board colour once found. Marker by default; Index in paper themes. */
 .w{position:relative;display:block;width:fit-content;break-inside:avoid;font-family:var(--display);font-weight:700;letter-spacing:-.005em;
   line-height:var(--row-h);padding:0 0 0 calc(var(--mark) + var(--mark-x));white-space:nowrap;cursor:default;color:var(--text-strong)}
 .w::before{content:'';position:absolute;left:1px;top:calc(50% - 5px);width:10px;height:10px;border-radius:50%;background:var(--hairline)}
@@ -823,10 +758,8 @@ body{position:fixed;inset:0;width:100%;height:100%;container:page/size}
 .w.p3{--chip:var(--pill-3)}
 .w.p4{--chip:var(--pill-4)}
 .w.done::before,.w.glow::before{background:var(--chip,var(--accent));transform:scale(1.25)}
-/* Marker: a found word set in the found text colour on a swipe of its board colour, slanted as a pen's
-   (tools/palettes/check.mjs checks the found text on each colour), which takes the mark's place: the
-   mark, grown, would run into it. The swipe reaches a little past the text, into the mark's room and
-   the column gap, so it takes none of its own. */
+/* Marker: a found word in the found text colour on a slanted swipe of its board colour, replacing the mark;
+   the swipe reaches into the mark's room and the column gap. */
 .w:is(.done,.glow)::before{visibility:hidden}
 .t{position:relative;z-index:0}
 .w:is(.done,.glow) .t{color:var(--found-text)}
@@ -837,9 +770,8 @@ body{position:fixed;inset:0;width:100%;height:100%;container:page/size}
 :root:is([data-theme="poster"],[data-theme="arcade"],[data-theme="broadsheet"],[data-theme="drafting"]) #app{--ch:.6}
 :root:is([data-theme="poster"],[data-theme="arcade"],[data-theme="broadsheet"],[data-theme="drafting"]) .w{
   text-transform:uppercase;letter-spacing:.03em;font-size:.88em}
-/* Index, the paper themes: the rows numbered, on ruled lines in the theme's own edge style, each word as
-   wide as its column; a found word ticked and struck through in its board colour, in its own ink. The
-   number (or the tick) stands in the mark's room, made --mark-x wider for it, so a word never moves. */
+/* Index (paper themes): numbered rows on ruled lines; a found word ticked and struck through in its board
+   colour. The number or tick sits in the mark's room (--mark-x), so words never move. */
 :root:is([data-theme="scratchpad"],[data-theme="graphite"],[data-theme="broadsheet"],[data-theme="drafting"],[data-theme="atlas"],[data-theme="chalkboard"],[data-theme="cardtable"]) #app{--mark-x:5px}
 :root:is([data-theme="scratchpad"],[data-theme="graphite"],[data-theme="broadsheet"],[data-theme="drafting"],[data-theme="atlas"],[data-theme="chalkboard"],[data-theme="cardtable"]) #list{counter-reset:w}
 :root:is([data-theme="scratchpad"],[data-theme="graphite"],[data-theme="broadsheet"],[data-theme="drafting"],[data-theme="atlas"],[data-theme="chalkboard"],[data-theme="cardtable"]) #list .w{counter-increment:w;width:auto;line-height:calc(var(--row-h) - 1px);border-bottom:1px var(--rule-style,solid) var(--line)}
@@ -878,12 +810,8 @@ body{position:fixed;inset:0;width:100%;height:100%;container:page/size}
 :where(#dock > button,#winbtn,#picker-start,#toast-undo,.sc-go,.acct-submit,.acct-go,#picker-cancel,.seg button){cursor:pointer}
 :is(#dock > button,#winbtn,#picker-start,#toast-undo,.sc-go,.acct-submit,.acct-go,#picker-cancel,.seg button):active:not(:disabled,[aria-disabled="true"]){
   transform:scale(.96)}
-/* The dock: every control in one square band on the screen's bottom edge, its keys above the home indicator
-   (owner 2026-11-29: "the menu should have been flush... more flush and slim"), each a glyph over a
-   short label (Hint, Category, New game, Levels, Settings): 50px over the inset, keys exactly 44px (a
-   26px glyph box over the label). New game, a 46px round accent key, rises 15px out of it over the
-   band's foot, which keeps that room (--raise) clear of words. #app #dock matches the Theme character
-   rule's weight. */
+/* The dock: every key in one band on the bottom edge, 50px over the inset, keys 44px (26px glyph over a label).
+   New game, a 46px round key, rises 15px over the band's foot (--raise). #app #dock matches the Theme rule's weight. */
 #bar{grid-area:bar;display:flex;min-width:0;height:calc(var(--bar-h) + var(--home));box-sizing:border-box;align-self:end}
 #dock{flex:1;display:flex;justify-content:space-around;align-items:flex-end;min-width:0;padding:3px 6px calc(3px + var(--home))}
 #dock > button{flex:1 1 0;min-width:44px;max-width:96px;min-height:44px;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:1px;
@@ -920,12 +848,8 @@ body{position:fixed;inset:0;width:100%;height:100%;container:page/size}
   #dock #newbtn .ico svg{width:24px;height:24px}
 }
 
-/* The board and the words are clear glass: a light blur keeps the background's shapes, under the
-   surface at the look's own share (--glass-board, --glass-list), the least that keeps their letters
-   at AA over every background (tools/sims/backgrounds/glass.mjs). The title card and the dock, whose
-   text is small, stay frosted at 88%: it passes over the darkest and the lightest ground there can
-   be (tools/palettes/check.mjs). A browser without color-mix keeps these solid but loses what the
-   tokens mix (--hairline, --key), and one without backdrop-filter keeps the share. */
+/* Board and words are clear glass at the look's share (--glass-board, --glass-list), AA over every background;
+   title card and dock frost at 88%. Without color-mix these stay solid and lose --hairline/--key. */
 @supports (background-color:color-mix(in srgb,red 50%,transparent)){
   #app :is(#hdr,#dock){-webkit-backdrop-filter:blur(18px) saturate(1.6);backdrop-filter:blur(18px) saturate(1.6);
     background-color:color-mix(in srgb,var(--surface) 88%,transparent)}
@@ -933,20 +857,14 @@ body{position:fixed;inset:0;width:100%;height:100%;container:page/size}
   #app #gridbox{background-color:color-mix(in srgb,var(--surface) var(--glass-board),transparent)}
   #app #side{background-color:color-mix(in srgb,var(--surface) var(--glass-list),transparent)}
 }
-/* Most backgrounds need far less than the worst one: main.ts sets each background's own shares in
-   its flavour (--clear-board, --clear-list, from src/glass-shares.ts), and the glass takes the
-   lesser, so over a calm one the words sit on next to nothing. Unset, the look's hold. */
+/* The glass takes the lesser of the look's share and the background's own (--clear-board, --clear-list,
+   from src/glass-shares.ts via main.ts). */
 @supports (background-color:color-mix(in srgb,red min(50%,60%),transparent)){
   #app #gridbox{background-color:color-mix(in srgb,var(--surface) min(var(--glass-board),var(--clear-board,100%)),transparent)}
   #app #side{background-color:color-mix(in srgb,var(--surface) min(var(--glass-list),var(--clear-list,100%)),transparent)}
 }
-/* Pill colours are class-driven so they live in the theme's colours; as rgba literals in JS
-   they were tuned for a dark surface and all but invisible on paper. A miss is a plain pill; the
-   drag is drawn in the style's own shape (below). view.ts gives a pill only its run in cells: the first cell (--x0, --y0), the length
-   (--len), the steps (--steps) and the angle (--a). Its box comes from the cell size, so a resize
-   moves nothing: --h tall at --thick of a cell, from half a bar before the first centre to half a
-   bar after the last, turning about the first. --step, the letter spacing along it, is a cell at
-   least, so a press on one cell (a drag of no length) draws its one bead or shape. */
+/* Pill colours are class-driven so they follow the theme. view.ts gives only the run (--x0, --y0, --len,
+   --steps, --a); the box derives from the cell size, and --step is at least a cell so a tap draws one bead. */
 .pill{position:absolute;border-radius:var(--radius-pill);box-shadow:inset 0 0 0 1px var(--pill-edge);
   --h:calc(var(--cell) * var(--thick,.82));
   left:calc(var(--pad) + (var(--x0,0) + .5) * var(--cell) - var(--h) / 2);
@@ -955,12 +873,8 @@ body{position:fixed;inset:0;width:100%;height:100%;container:page/size}
   transform-origin:calc(var(--h) / 2) center;transform:rotate(calc(var(--a,0) * 1deg));
   --bh:var(--h);--step:calc(max(var(--len,0),1) / max(var(--steps,0),1) * var(--cell))}
 .pill.miss{background:var(--pill-miss)}
-/* A found word is strung as beads, one per letter, on a thread between the first and the last.
-   --step is the letter spacing along the pill and --bh its height; a bead is a circle
-   of the pill's height, repeated every step from the first letter's centre. The colours are
-   opaque, so a later word's beads cover an earlier one's where they cross. The theme sets the
-   thread's height, --thread of the bead's; the beads are round in every theme, so Beads never
-   reads as Blocks or as a plain bar. */
+/* Beads: one round bead per letter, every --step, on a thread --thread of the bead's height. Opaque, so a
+   later word covers an earlier one where they cross. */
 .pill:is(.p1,.p2,.p3,.p4,.sel){border-radius:0;box-shadow:none;background:
   radial-gradient(circle closest-side,var(--bead,var(--pill-1)) calc(100% - 1px),transparent) calc(var(--bh,0px) / 2 - var(--step,0px) / 2) 0/var(--step,100%) 100% repeat-x,
   linear-gradient(var(--bead,var(--pill-1)),var(--bead,var(--pill-1))) center/calc(100% - var(--bh,0px)) var(--thread,26%) no-repeat}
@@ -968,47 +882,28 @@ body{position:fixed;inset:0;width:100%;height:100%;container:page/size}
 .pill.p2{--bead:var(--pill-2)}
 .pill.p3{--bead:var(--pill-3)}
 .pill.p4{--bead:var(--pill-4)}
-/* The drag takes the style's shape, as the word will once found, in a pale accent: opaque, so its
-   letters read the same over the frosted board or Drafting's grid lines, in their own strongest ink
-   (tools/palettes/check.mjs checks it in every theme). */
+/* The drag takes the style's shape in an opaque pale accent, so its letters read the same over any board
+   (tools/palettes/check.mjs). */
 .pill.sel{--bead:color-mix(in srgb,var(--accent) 34%,var(--surface))}
 /* A miss's colour sits on solid surface for the same reason. */
 #pills .pill.miss{background-color:var(--surface);background-image:linear-gradient(var(--pill-miss),var(--pill-miss))}
-/* A letter takes its cell's share of the board: .46 of it, or .58 under Large (main.ts sets
-   #app's data-letters). On a phone's 13x13 board (cells 26-34px) that share is small, so a letter is
-   16px (19px under Large) where its cell has room, at most .6 of it (.72): about 2/3 of a bead. */
+/* A letter is .46 of its cell (.58 under Large, #app[data-letters]), at least 16px (19px) where the
+   cell has room and at most .6 (.72) of it. */
 .cell{position:relative;text-align:center;line-height:var(--cell);
   font-size:max(var(--cell) * var(--letter-scale,.46),min(var(--cell) * var(--letter-cap,.6),var(--letter-min,16px)));
   font-weight:700;color:var(--text-strong);pointer-events:none}
 #app[data-letters="large"]{--letter-scale:.58;--letter-cap:.72;--letter-min:19px}
 /* A found letter sits on its bead in the found text colour, dark ink on the opaque colours. */
 .cell.found{color:var(--found-text)}
-/* One phosphor pass as a puzzle appears. Animating background-position keeps the
-   gradient inside the element, so #gridbox needs no overflow:hidden that would clip a
-   pill; ::after paints above the letters and cannot swallow the first drag. */
+/* One phosphor pass as a puzzle appears: animating background-position needs no overflow:hidden that would
+   clip a pill, and ::after cannot swallow the first drag. */
 #gridbox::after{content:'';position:absolute;inset:0;border-radius:inherit;pointer-events:none;opacity:0;
   background:linear-gradient(105deg,transparent 40%,var(--glow) 50%,transparent 60%);
   background-size:300% 100%;background-position:100% 0}
 #gridbox.sweep::after{animation:sweep .9s ease-out}
 @keyframes sweep{0%{opacity:0;background-position:100% 0}20%{opacity:1}80%{opacity:1}100%{opacity:0;background-position:-50% 0}}
-/* Styles (settings.ts STYLES, main.ts applyStyle sets the root's data-style): how a found word is
-   drawn on its pill. The layout is the same under all of them; each is its own shape, told apart at
-   a glance and in greyscale, in the theme's own found colours. What is above is Beads, always round
-   beads on the theme's thread. Four more are one shape behind each letter, like Beads: Blocks,
-   Hexes, Diamonds and Stars, a mask (--shape, an SVG drawn in 100 units) tiled every --step from the
-   first letter's centre and fitted inside the bar's height, so the shape keeps its proportions on a
-   diagonal, where the letters sit further apart. The rest are whole-word shapes: Glass a capsule,
-   Arrow, Ribbon, Wave, Cloud, Brush and Neon. Every style but Neon sets the letters on the word's
-   colour, opaque, in the found text colour, and every fill a letter sits on is a pill colour itself
-   (tools/palettes/check.mjs checks the found text on each); Neon, the one line, leaves them on the
-   board in the strongest ink, as an unfound letter is (tools/sims/backgrounds/glass.mjs), and keeps
-   its tube clear of the glyphs. --ink is the pill colour pulled toward the strongest text: a deeper
-   shade in Light, a paler one in Dark, only ever drawn where no letter is. `white` and `black` below
-   are only the ends a pill colour is paled or deepened toward, never a colour of their own; a mask
-   reads only its alpha, so it takes --bead (or currentColor, on a word's mark).
-   Each rule is scoped to the root's data-style for the board and to a .stylemini's own for a card on
-   the Style page (stylepicker.ts): a pill takes the root's style unless its parent is a .stylemini, so
-   the board's style never leaks onto a card. Check a scope change in a browser (settings.spec.ts). */
+/* Styles (root data-style, or a .stylemini's own for a Style page card): how a found word is drawn. Mask styles tile
+   --shape every --step; all but Neon set letters on opaque colour (tools/palettes/check.mjs); verify scope changes in settings.spec.ts. */
 .pill:is(.p1,.p2,.p3,.p4,.sel){box-sizing:border-box;--ink:color-mix(in srgb,var(--bead,var(--pill-1)) 68%,var(--text-strong))}
 :root[data-style="neon"] .cell.found,.stylemini[data-style="neon"] > b{color:var(--text-strong)}
 /* The per-letter shapes. Hexes, Diamonds and Stars are a full cell tall, so on a straight word they
@@ -1044,9 +939,8 @@ body{position:fixed;inset:0;width:100%;height:100%;container:page/size}
 :is(:root[data-style="ribbon"] :not(.stylemini),.stylemini[data-style="ribbon"]) > .pill:is(.p1,.p2,.p3,.p4,.sel)::before{right:100%;clip-path:polygon(0 0,100% 0,100% 100%,0 100%,45% 50%)}
 :is(:root[data-style="ribbon"] :not(.stylemini),.stylemini[data-style="ribbon"]) > .pill:is(.p1,.p2,.p3,.p4,.sel)::after{left:100%;clip-path:polygon(0 0,100% 0,55% 50%,100% 100%,0 100%)}
 :root[data-style="ribbon"] .w::before{border-radius:0;width:13px;clip-path:polygon(0 0,100% 0,72% 50%,100% 100%,0 100%,28% 50%)}
-/* Wave: a band whose top and bottom edges undulate together, one swell per letter, each letter where
-   the band is centred on it. The band is deep and the swell shallow enough that a wide letter's
-   corners stay on it at the steepest point. The tile stretches to the letter pitch. */
+/* Wave: a band undulating once per letter, centred on each; shallow enough that a wide letter's corners
+   stay on it. The tile stretches to the letter pitch. */
 :is(:root,.stylemini)[data-style="wave"]{--shape:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none'%3E%3Cpath d='M0 13C17 -3 33 -3 50 13S83 29 100 13V87C83 103 67 103 50 87S17 71 0 87z'/%3E%3C/svg%3E")}
 :is(:root[data-style="wave"] :not(.stylemini),.stylemini[data-style="wave"]) > .pill:is(.p1,.p2,.p3,.p4,.sel){--thick:.96;border-radius:0;background:var(--bead);
   -webkit-mask:var(--shape) calc(var(--h) / 2 - var(--step) / 2) 0/var(--step) 100% repeat-x;
@@ -1067,10 +961,8 @@ body{position:fixed;inset:0;width:100%;height:100%;container:page/size}
     radial-gradient(circle 3.6px at 12px 6.9px,currentColor 98%,transparent),linear-gradient(currentColor,currentColor) 4px 6.9px/8px 3.6px no-repeat;
   mask:radial-gradient(circle 3.6px at 4px 6.9px,currentColor 98%,transparent),radial-gradient(circle 4.6px at 8px 5px,currentColor 98%,transparent),
     radial-gradient(circle 3.6px at 12px 6.9px,currentColor 98%,transparent),linear-gradient(currentColor,currentColor) 4px 6.9px/8px 3.6px no-repeat}
-/* Brush: one dry swash with torn, uneven edges split by dry streaks along them, its ends breaking into
-   bristle streaks that fade a third of a cell past the word, short of the next letter. The pill
-   itself is that much longer, so its edge mask reaches the streaks. The letters sit on the solid
-   paint between the notches. */
+/* Brush: a torn dry swash whose ends break into bristle streaks a third of a cell past the word;
+   the pill is that much longer so its mask reaches them. */
 :is(:root,.stylemini)[data-style="brush"]{--shape:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 100' preserveAspectRatio='none'%3E%3Cpath fill-rule='evenodd' d='M0 8 22 3 40 10 58 4 70 16 76 6 104 2 128 12 150 5 164 14 172 3 200 8V92L178 97 160 88 140 98 118 90 96 99 84 86 78 95 52 90 30 98 12 89 0 92zM6 17 60 13 58 18zM90 15 150 19 92 21zM120 83 190 80 188 85zM20 82 70 84 22 86zM154 24 196 19 196 22z'/%3E%3C/svg%3E")}
 :is(:root[data-style="brush"] :not(.stylemini),.stylemini[data-style="brush"]) > .pill:is(.p1,.p2,.p3,.p4,.sel){--thick:.86;border-radius:0;background:none;
   width:calc(var(--len,0) * var(--cell) + 2 * var(--tail,var(--h) * .92));left:calc(var(--pad) + (var(--x0,0) + .5) * var(--cell) - var(--tail,var(--h) * .92));
@@ -1085,9 +977,8 @@ body{position:fixed;inset:0;width:100%;height:100%;container:page/size}
   clip-path:polygon(0 14%,30% 5%,62% 0,100% 9%,100% 91%,70% 100%,36% 94%,0 88%)}
 :root[data-style="brush"] .w::before{border-radius:0;width:16px;height:9px;top:calc(50% - 4.5px);
   clip-path:polygon(0 30%,12% 8%,24% 22%,38% 0,52% 26%,66% 4%,80% 18%,100% 6%,94% 50%,100% 92%,82% 76%,66% 100%,50% 74%,34% 96%,20% 78%,6% 100%,4% 60%)}
-/* Neon: a lit tube round the word, always round as bent glass is: a thick pale core on a dark
-   ground, a deep one on a light ground, each in a wide glow of the word's colour. The tube stays
-   clear of the glyphs (tools/palettes/check.mjs checks it against the ground). */
+/* Neon: a round lit tube in a glow of the word's colour (pale core on dark, deep on light), clear of the glyphs
+   (tools/palettes/check.mjs). */
 :is(:root[data-style="neon"] :not(.stylemini),.stylemini[data-style="neon"]) > .pill:is(.p1,.p2,.p3,.p4,.sel){--thick:.88;--tube:color-mix(in srgb,var(--bead) 62%,white);background:none;border-radius:999px;
   border:max(3px,calc(var(--cell) * .12)) solid var(--tube);
   box-shadow:0 0 calc(var(--cell) * .08) calc(var(--cell) * .02) var(--bead),0 0 calc(var(--cell) * .42) calc(var(--cell) * .04) color-mix(in srgb,var(--bead) 70%,transparent),
@@ -1107,9 +998,8 @@ body{position:fixed;inset:0;width:100%;height:100%;container:page/size}
 /* The cards (this, Settings, New game, the toast) float on a soft shadow, like the board. */
 #wincard{position:relative;min-width:260px;background:var(--surface);border-radius:24px;padding:34px 42px;text-align:center;animation:popIn .45s ease;
   box-shadow:var(--card-shadow)}
-/* The mark is laid out against this box rather than the live board, so it is identical whatever
-   viewport solved it: its pills take its own cell, 9px in from the edge, and are finer (.62 of a
-   cell), as twelve bars in 148px would otherwise blur. view.ts sets --n. */
+/* Laid out against this fixed 148px box, not the live board, so the mark is the same on any viewport;
+   finer pills (.62) keep twelve bars sharp. view.ts sets --n. */
 #solved{--box:148px;--pad:9px;--thick:.62;--cell:calc((var(--box) - 2 * var(--pad)) / var(--n,10));
   position:relative;width:var(--box);height:var(--box);margin:0 auto 16px;
   border-radius:14px;background:var(--bg);overflow:hidden}
@@ -1215,10 +1105,8 @@ body{position:fixed;inset:0;width:100%;height:100%;container:page/size}
 .subpage .paneback{display:flex}
 /* The Background page's label column fits a radio and ANIMATED. */
 #settings-bgpage .row{grid-template-columns:112px minmax(0,1fr)}
-/* The cards on the Theme, Background and Style pages, one size on all three: two to a row, a picture
-   3:2 with the theme swatch's corners and shadow, the name centred under it on one line. A tile is a
-   radio (the label round it); the radio stays in the tab order, and the picture draws its check, a
-   ring and a tick on a disc in the page's accent, and its focus, as a theme's half does. */
+/* The Theme, Background and Style page cards: two to a row, a 3:2 picture over its name. Each is a radio
+   that stays in the tab order; the picture draws its check and focus. */
 #theme-tiles,.bgmenu,#style-tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px 12px}
 .halves,.tilepic{aspect-ratio:3/2;border-radius:14px;overflow:hidden;
   box-shadow:0 0 0 1px var(--hairline),0 4px 14px color-mix(in srgb,var(--scrim) 30%,transparent)}
@@ -1235,9 +1123,8 @@ body{position:fixed;inset:0;width:100%;height:100%;container:page/size}
 .tile:has(input:focus-visible) .tilepic::after{outline:2px solid var(--accent);outline-offset:-7px}
 @media (hover:hover){.tile:hover input:not(:checked) ~ .tilepic::after{box-shadow:inset 0 0 0 2px var(--edge)}}
 .bgtile .bgglyph{display:block;width:100%;height:100%;box-sizing:border-box;padding:8px;background:var(--gb,var(--bg))}
-/* A style's card: the word on a strip of board in the theme's ground. .stylemini is the scope the
-   style rules above match on (its data-style), and lays the word out as the board does: --cell a
-   letter, --pad from its edge to the first cell, so .pill places itself unchanged. */
+/* A style's card: the word on a strip of board. .stylemini scopes the style rules and sets --cell and --pad,
+   so .pill places itself unchanged. */
 .stylepic{display:grid;place-items:center;container-type:inline-size;background:var(--bg)}
 .stylestrip{display:flex;--cell:calc(100cqw * .185);padding:calc(var(--cell) * .4);
   background-color:var(--surface);border:var(--card-edge);border-radius:calc(var(--float-r) * .45) calc(var(--float-r2) * .45);box-shadow:var(--card-shadow)}
@@ -1258,9 +1145,7 @@ body{position:fixed;inset:0;width:100%;height:100%;container:page/size}
 /* The menu's section headings, each across the whole row above its tiles. */
 .bggroup{grid-column:1/-1;margin:10px 2px -2px;font-family:var(--display);font-size:15px;font-weight:700;color:var(--text-strong)}
 .bggroup:first-child{margin-top:2px}
-/* Dark mode, atop the Theme page: a switch drawn on a
-   checkbox (role="switch"). Off, a key with the controls' edge and a knob in --muted; on, the
-   accent with a knob in its ink. */
+/* Dark mode switch, a checkbox with role="switch": off, an edged key with a --muted knob; on, the accent. */
 .switchrow{min-height:44px;cursor:pointer}
 .darkswitch{appearance:none;-webkit-appearance:none;position:relative;flex:none;justify-self:start;box-sizing:border-box;width:52px;height:32px;margin:0;
   border:1.5px solid var(--edge);border-radius:999px;background:var(--key);cursor:pointer;transition:background-color .2s,border-color .2s}
@@ -1271,12 +1156,8 @@ body{position:fixed;inset:0;width:100%;height:100%;container:page/size}
 :root[data-motion="reduce"] .darkswitch,:root[data-motion="reduce"] .darkswitch::before{transition:none}
 .themedark{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:0 2px 12px;border-bottom:1px solid var(--border)}
 .switchtext{display:flex;flex-direction:column;gap:2px;min-width:0}
-/* The Theme page: a swatch per theme, two to a row, each split down the middle into its light half
-   and its dark half. A half is a radio (the label round it) and a miniature of the game in that look:
-   lookpicker.ts sets the look's tokens on .mini under their own names, so the rules below draw it with
-   the game's own tokens, scaled down (the page's look stands in until they are set). --ring and
-   --ring-ink are the page's accent and its ink, taken on .swatch before a half's tokens replace them.
-   The radio stays in the tab order, just before its miniature, which draws its check and focus. */
+/* Theme page swatches: light and dark halves, each a radio and a miniature drawn with the look's tokens that
+   lookpicker.ts sets on .mini. --ring/--ring-ink are taken on .swatch before a half's tokens replace them. */
 .swatch{display:flex;flex-direction:column;gap:7px;min-width:0;--ring:var(--accent);--ring-ink:var(--accent-ink)}
 .halves{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
 .half{position:relative;display:block;min-width:0;cursor:pointer}
@@ -1328,34 +1209,24 @@ body{position:fixed;inset:0;width:100%;height:100%;container:page/size}
 .bgglyph .ln{fill:none;stroke:var(--gl,var(--text));stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
 .bgglyph{--g1:var(--g1d,var(--confetti-1));--g2:var(--g2d,var(--confetti-2));--g3:var(--g3d,var(--confetti-3));--g4:var(--g4d,var(--confetti-4));--gl:var(--gld,var(--text));--gb:var(--gbd,var(--bg))}
 :root[data-appearance="light"] .bgglyph{--g1:var(--g1l,var(--confetti-1));--g2:var(--g2l,var(--confetti-2));--g3:var(--g3l,var(--confetti-3));--g4:var(--g4l,var(--confetti-4));--gl:var(--gll,var(--text));--gb:var(--gbl,var(--bg))}
-/* Capped, and genuinely scrollable. The card holds a mode switch, a field and two buttons,
-   and a short landscape phone leaves ~300px of usable height. box-sizing matters: without it the cap applies to
-   the CONTENT box, so 60px of padding and 2px of border sat outside it and the card ended
-   up taller than the viewport with Start unreachable. overflow-y matters for the same
-   reason — a max-height with no scroll container clips rather than scrolls. The 100vh line
-   is the fallback for a UA without dvh, where an unknown unit invalidates the whole calc
-   and would otherwise drop the cap entirely. */
+/* Capped and scrollable for a short landscape phone: border-box so padding counts in the cap, overflow-y so it
+   scrolls rather than clips. The 100vh line is the fallback where dvh would invalidate the calc. */
 #pickercard{background:var(--surface);padding:30px 34px;text-align:center;box-shadow:var(--card-shadow);min-width:280px;
   box-sizing:border-box;overflow-y:auto;
   max-height:calc(100vh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 32px);
   max-height:calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 32px)}
-/* Short landscape has no room for the full spacing once the card must also fit buttons.
-   Everything here is margin and padding; the 44px control and buttons are touch targets
-   and are deliberately not shrunk. The rest of it follows the base rules below,
-   which it has to come after to win. */
+/* Short landscape: tighter margins and padding only; 44px touch targets are not shrunk. Must precede the
+   base rules below to win. */
 @media (max-height:420px){
   #pickercard{padding:16px 24px}
 }
 #pickercard h2{font-family:var(--display);font-weight:700;font-size:22px;color:var(--text-strong);margin:0 0 14px}
 #picker-warning{font-size:14.5px;color:var(--muted);margin:0 0 18px;max-width:260px}
-/* Scoped to the Category label by its `for`, NOT `#pickercard label`: at (1,0,1) that beats
-   an id rule on any other label in the card, and once turned a checkbox row into a second
-   field label. Specificity, not source order — reordering would not fix it. */
+/* Scoped by `for`, not `#pickercard label`, whose (1,0,1) specificity would beat id rules on other
+   labels in the card. */
 label[for="picker-select"]{display:block;font-family:var(--display);font-weight:700;font-size:15px;color:var(--text-strong);margin-bottom:6px;text-align:left}
-/* appearance:none so the control takes the card's colours rather than the platform's
-   white; 44px is the touch target the rest of the dialogs keep. It also strips the
-   native chevron, so the wrapper draws one back — without it the control reads as a
-   text input and nothing says it opens. */
+/* appearance:none takes the card's colours, keeping the 44px target; the wrapper draws back the chevron
+   it strips, or the control reads as a text input. */
 #picker-field{position:relative;margin-bottom:20px}
 .selfield{position:relative}
 #picker-field::after,.selfield::after{content:'';position:absolute;right:18px;top:50%;width:9px;height:9px;margin-top:-7px;
@@ -1379,13 +1250,9 @@ label[for="picker-select"]{display:block;font-family:var(--display);font-weight:
 #picker-cancel,#picker-start{border-radius:var(--radius-ctl);padding:12px 22px;font-size:15px;min-height:44px}
 /* Start until there is something to start, and both while a deal is in flight. */
 #picker-actions button[disabled]{opacity:.45;cursor:not-allowed}
-/* Edges: --border is a divider tone and is under 3:1 against the card in most themes, so
-   the closed control takes --muted and the open list --accent (both 4:1+ in all 14).
-   The list sits on --bg, not the card's --surface, so it reads as a layer above it. */
-/* The New game dropdown's open list, in the theme's colours, where the browser can draw it
-   (Chromium and Safari support base-select). Mouse and trackpad only: its 28px rows are
-   too small for a finger, so a touch screen keeps the system's own picker, as does
-   everything else. */
+/* Edges: the closed control takes --muted, the open list --accent (--border is under 3:1); the list sits on --bg. */
+/* The open list, themed where base-select is supported, for fine pointers only: its 28px rows are too
+   small for a finger. */
 @media (pointer:fine){
   @supports (appearance:base-select){
     :is(#picker-select,#settings-bgmode),:is(#picker-select,#settings-bgmode)::picker(select){appearance:base-select}
@@ -1394,18 +1261,9 @@ label[for="picker-select"]{display:block;font-family:var(--display);font-weight:
     :is(#picker-select,#settings-bgmode)::picker(select){margin-top:6px;padding:6px;
       background:var(--bg);color:var(--text);border:1.5px solid var(--accent);border-radius:12px;
       box-shadow:var(--card-shadow);overflow-y:auto;scrollbar-width:thin;scrollbar-color:var(--muted) transparent}
-    /* No author max-height: the UA's own stretch sizing keeps the list below its control
-       at every height, scrolling when it must. A cap larger than the space below made the
-       engine slide the list up over the control instead. */
-    /* The placeholder and all 25 categories as two columns of 13 rows at 28px (379px), so
-       the list is whole rather than scrolled: macOS hides scrollbars until you scroll, and
-       a list cut at a row edge read as the entire list, one cut mid-row as a bug. 379px
-       fits below the control on a 1366x768 laptop (640px viewport) even with the progress
-       warning showing. Filled by column, so Down moves down, in source order. 13 is
-       ceil((categories + placeholder) / 2); tokens.test.ts holds it to the catalog.
-       :open only: on the bare ::picker it overrode the UA's display:none for the closed
-       popover, and the invisible list sat over Cancel and Start taking every click. The
-       closed control already shows the choice, so the tick goes to make room. */
+    /* No author max-height: a cap larger than the space below slid the list up over the control. */
+    /* Two columns of 13 28px rows, so the list is whole (tokens.test.ts ties 13 to the catalog), filled by
+       column. :open only: on bare ::picker it overrode the closed popover's display:none and ate clicks. */
     #picker-select:open::picker(select){display:grid;grid-auto-flow:column;grid-template-rows:repeat(13,auto);
       grid-template-columns:repeat(2,minmax(0,1fr));column-gap:4px;align-content:start}
     /* #picker in front: the shared option rule below has equal specificity and comes later. */
@@ -1438,9 +1296,8 @@ label[for="picker-select"]{display:block;font-family:var(--display);font-weight:
     max-height:calc(100vh - 16px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
     max-height:calc(100dvh - 16px - env(safe-area-inset-top) - env(safe-area-inset-bottom))}
 }
-/* New game opens from the keys. On a phone held upright they are at the bottom, so it is a sheet up
-   from the bottom edge, in reach of the thumb that pressed Category; wider, main.ts sets data-rise
-   and lifts the card above the keys where they sit low on the screen. */
+/* New game opens from the keys: a sheet from the bottom upright; wider, main.ts sets data-rise to
+   lift the card above low keys. */
 @keyframes riseIn{from{transform:translateY(24px);opacity:0}to{transform:none;opacity:1}}
 @media (max-width:599px){
   #picker{align-items:flex-end}
@@ -1487,9 +1344,7 @@ label[for="picker-select"]{display:block;font-family:var(--display);font-weight:
 :root[data-motion="reduce"] #gridbox.sweep::after{animation:none}
 :root[data-motion="reduce"] #winbar{display:none}
 /* Level score card */
-/* scorecard.ts's end-of-level breakdown, mounted in #wincard. Rows wipe in left to right, the
-   points counting up from part-way in (scorecard.test.ts holds the two together); the
-   countdown bar is scaled from JS. */
+/* scorecard.ts's breakdown in #wincard: rows wipe in as points count (scorecard.test.ts ties them). */
 /* Leaves a phone's card a margin; the card's own padding is 42px a side. */
 .sc{width:min(340px,100vw - 120px);margin:4px auto 0;text-align:left}
 .sc [hidden]{display:none}
