@@ -14,11 +14,8 @@ test('the deployed app boots', async ({ page }) => {
 });
 
 test('the service worker installs, takes control, and launches the shell offline', async ({ page, context }) => {
+  // A fresh context has no worker or caches; unregistering one mid-install raced its precache.
   await page.goto('./');
-  await page.evaluate(async () => {
-    for (const r of await navigator.serviceWorker.getRegistrations()) await r.unregister();
-    for (const k of await caches.keys()) await caches.delete(k);
-  });
   expect(await page.evaluate(controlled)).toBe(true);
   // Offline for the worker too: the page, its code and its fonts from the precache under
   // /word-finder/, and the word pool from the lazy cache main.ts refilled once it took control.
