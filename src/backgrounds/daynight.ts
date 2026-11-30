@@ -2,41 +2,40 @@
 // under clouds; a mountain lake mirroring the sky; a village whose windows light at dusk.
 
 import { stage, TAU, clamp, mix, smoothstep } from './stage.js';
-import { rgbOf, nearestHue, offscreen, radial, type RGB } from './paint.js';
+import { rgbOf, nearestHue, offscreen, radial, disc, type RGB } from './paint.js';
 
 const DAY = 120;  // seconds a full cycle takes
 const NL = 3;     // land layers
 
-export type Star = {u:number, v:number, r:number, f:number, ph:number};
-export type Tree = {u:number, s:number, k:number};
-export type House = {u:number, w:number, thr:number[]};
-
-const smooth = (a: number, b: number, x: number): number => { const u = clamp((x - a) / (b - a), 0, 1); return smoothstep(u); };
+const smooth = (a: number, b: number, x: number): number => smoothstep(clamp((x - a) / (b - a), 0, 1));
 
 export function start(host: HTMLElement, opts: import('./stage.js').StageOptions): () => void {
   return stage(host, opts, (s) => {
-    const { rng, layout } = s;
+    const { rng, layout, ctx } = s;
     const rgb = s.colors.map(rgbOf);
-    const C = rgb.length;
     // The look's warmest colour lights the sun and dusk, its coolest the sky, the greenest the land.
     const warm = rgb[nearestHue(rgb, 30)], cool = rgb[nearestHue(rgb, 215)], land0 = nearestHue(rgb, 120);
     const night = ((s.dark ? [8, 10, 26] : [18, 22, 52]) as RGB);
     const phase0 = [0.43, 0.47, 0.55][layout];
     // Shapes from the seed, in host fractions, so a resize keeps the same land.
-    const waves = Array.from({ length: NL }, () => [1, 2, 3, 5].map((n) => ({ n, a: 0.5 + rng.random(), ph: rng.random() * TAU })));
+    const waves = Array.from({ length: NL },
+      () => [1, 2, 3, 5].map((n) => ({ n, a: 0.5 + rng.random(), ph: rng.random() * TAU })));
     const ridges = Array.from({ length: NL }, () => Array.from({ length: 24 }, () => rng.random()));
-    const stars: Star[] = Array.from({ length: 220 }, () => ({ u: rng.random(), v: rng.random() * rng.random() * 0.7, r: 0.9 + rng.random() * 1.3,
-      f: 0.1 + rng.random() * 0.25, ph: rng.random() * TAU }));
-    const trees: Tree[] = Array.from({ length: 26 }, () => ({ u: rng.random(), s: 0.6 + rng.random() * 0.6, k: 1 + rng.int(2) }));
-    const houses: House[] = Array.from({ length: 12 }, (_, i) => ({ u: (i + 0.2 + rng.random() * 0.6) / 12, w: 0.8 + rng.random() * 0.5,
-      thr: [0.25 + rng.random() * 0.5, 0.25 + rng.random() * 0.5] }));
-    const clouds = Array.from({ length: 4 }, (_, i) => ({ u: rng.random(), v: 0.1 + i * 0.06 + rng.random() * 0.04, r: 0.7 + rng.random() * 0.5,
-      v0: 0.6 + rng.random() * 0.6, bumps: Array.from({ length: 5 }, () => rng.random()) }));
+    const stars = Array.from({ length: 220 }, () => ({ u: rng.random(), v: rng.random() * rng.random() * 0.7,
+      r: 0.9 + rng.random() * 1.3, f: 0.1 + rng.random() * 0.25, ph: rng.random() * TAU }));
+    const trees = Array.from({ length: 26 },
+      () => ({ u: rng.random(), s: 0.6 + rng.random() * 0.6, k: 1 + rng.int(2) }));
+    const houses = Array.from({ length: 12 }, (_, i) => ({ u: (i + 0.2 + rng.random() * 0.6) / 12,
+      w: 0.8 + rng.random() * 0.5, thr: [0.25 + rng.random() * 0.5, 0.25 + rng.random() * 0.5] }));
+    const clouds = Array.from({ length: 4 }, (_, i) => ({ u: rng.random(), v: 0.1 + i * 0.06 + rng.random() * 0.04,
+      r: 0.7 + rng.random() * 0.5, v0: 0.6 + rng.random() * 0.6,
+      bumps: Array.from({ length: 5 }, () => rng.random()) }));
     let hills: Path2D[] = [];
     let tops: Float32Array[] = [];
-    const sunCv = disc(s.colors[nearestHue(rgb, 30)], 0);
-    const moonCv = disc(s.dark ? '#e6e8f2' : '#f4f4f8', 0.62);
-    const glowCv = glow(warm);
+    const sunCv = body(s.colors[nearestHue(rgb, 30)], 0);
+    const moonCv = body(s.dark ? '#e6e8f2' : '#f4f4f8', 0.62);
+    const glowRgb = `${warm[0]},${warm[1]},${warm[2]}`;
+    const glowCv = radial(64, [[0, `rgba(${glowRgb},.7)`], [0.35, `rgba(${glowRgb},.22)`], [1, `rgba(${glowRgb},0)`]]);
     let m = 1, hy = 1, lakeY = 1, cols = 48;
 
     /** Layer i's top at column j. */
@@ -54,35 +53,18 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       return base - m * (0.07 - i * 0.012) * (1.2 + h);
     }
 
-    /** Builds each layer's outline for the current size. */
-    function build(): void {
-      cols = clamp(Math.round(s.W / 24), 24, 96);
-      tops = []; hills = [];
-      for (let i = 0; i < NL; i++) {
-        if (layout === 1 && i === 2) break;
-        const t = new Float32Array(cols + 1), p = new Path2D(), foot = layout === 1 ? s.H * 0.68 : s.H + 2;
-        p.moveTo(-2, foot);
-        for (let j = 0; j <= cols; j++) { t[j] = top(i, j); p.lineTo(j / cols * (s.W + 4) - 2, t[j]); }
-        p.lineTo(s.W + 2, foot);
-        p.closePath();
-        tops.push(t); hills.push(p);
-      }
-      hy = s.H * (layout === 1 ? 0.62 : 0.7);
-      lakeY = s.H * 0.68;
-    }
-
     /** The ground's height at x on layer i. */
     function groundAt(i: number, x: number): number {
       const t = tops[i], j = clamp(x / s.W * cols, 0, cols - 1e-6), k = Math.floor(j);
       return mix(t[k], t[k + 1], j - k);
     }
 
-    const css = (c: RGB, a: number): string => `rgba(${Math.round(c[0])},${Math.round(c[1])},${Math.round(c[2])},${a.toFixed(3)})`;
+    const css = (c: RGB, a: number): string =>
+      `rgba(${Math.round(c[0])},${Math.round(c[1])},${Math.round(c[2])},${a.toFixed(3)})`;
     const mixc = (a: RGB, b: RGB, u: number): RGB => [mix(a[0], b[0], u), mix(a[1], b[1], u), mix(a[2], b[2], u)];
 
     /** Glinting streaks on the lake below a body at x, each slowly widening and narrowing. */
     function streaks(x: number, r: number, c: RGB, a: number): void {
-      const { ctx } = s;
       const n = 16, gap = (s.H - lakeY) / (n + 1);
       ctx.fillStyle = css(c, 1);
       for (let k = 0; k < n; k++) {
@@ -96,12 +78,22 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
 
     return {
       lay() {
+        // Each land layer's outline for the current size (the lake has two).
         m = Math.min(s.W, s.H);
-        build();
+        cols = clamp(Math.round(s.W / 24), 24, 96);
+        tops = []; hills = [];
+        for (let i = 0; i < (layout === 1 ? 2 : NL); i++) {
+          const t = new Float32Array(cols + 1), p = new Path2D(), foot = layout === 1 ? s.H * 0.68 : s.H + 2;
+          p.moveTo(-2, foot);
+          for (let j = 0; j <= cols; j++) { t[j] = top(i, j); p.lineTo(j / cols * (s.W + 4) - 2, t[j]); }
+          p.lineTo(s.W + 2, foot);
+          tops.push(t); hills.push(p);
+        }
+        hy = s.H * (layout === 1 ? 0.62 : 0.7);
+        lakeY = s.H * 0.68;
       },
       step() {},
       draw() {
-        const { ctx } = s;
         const ph = (phase0 + s.t / DAY) % 1, th = ph * TAU, e = Math.sin(th);
         const day = smooth(-0.22, 0.12, e), dark = 1 - day;
         const dusk = Math.exp(-(((e + 0.04) / 0.16) ** 2));
@@ -152,18 +144,17 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
           if (e > 0) streaks(sx, rs, warm, smooth(0, 0.1, e) * 0.8);
           if (e < 0) streaks(mx, rs * 0.7, [235, 236, 245], moonA * smooth(0, -0.1, e) * (s.dark ? 0.6 : 1));
         }
-        if (layout === 0) {
-          for (const c of clouds) {
-            const x = ((c.u + s.t * c.v0 * 0.004) % 1.3 - 0.15) * s.W, y = c.v * s.H, r = m * 0.04 * c.r;
-            ctx.globalAlpha = (s.dark ? 0.16 : 0.3) * (0.45 + 0.55 * day) + 0.1 * dusk;
-            ctx.fillStyle = css(mixc(s.dark ? [235, 238, 248] : cool, warm, dusk * 0.7), 1);
-            ctx.beginPath();
-            c.bumps.forEach((b, k) => {
-              const bx = x + (k - 2) * r * 0.9, by = y - Math.sin((k / 4) * Math.PI) * r * (0.5 + b * 0.5), br = r * (0.6 + b * 0.5);
-              ctx.moveTo(bx + br, by); ctx.arc(bx, by, br, 0, TAU);
-            });
-            ctx.fill();
-          }
+        for (const c of layout === 0 ? clouds : []) {
+          const x = ((c.u + s.t * c.v0 * 0.004) % 1.3 - 0.15) * s.W, y = c.v * s.H, r = m * 0.04 * c.r;
+          ctx.globalAlpha = (s.dark ? 0.16 : 0.3) * (0.45 + 0.55 * day) + 0.1 * dusk;
+          ctx.fillStyle = css(mixc(s.dark ? [235, 238, 248] : cool, warm, dusk * 0.7), 1);
+          ctx.beginPath();
+          c.bumps.forEach((b, k) => {
+            const bx = x + (k - 2) * r * 0.9, by = y - Math.sin((k / 4) * Math.PI) * r * (0.5 + b * 0.5),
+              br = r * (0.6 + b * 0.5);
+            ctx.moveTo(bx + br, by); ctx.arc(bx, by, br, 0, TAU);
+          });
+          ctx.fill();
         }
         // The land, darkening and cooling toward night, nearer layers stronger.
         const lit = 0.35 + 0.65 * day;
@@ -181,8 +172,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
             // Round trees on the two nearer layers.
             ctx.fillStyle = css(mixc(c, warm, 0.15), 0.32 + i * 0.06);
             ctx.beginPath();
-            for (const t of trees) {
-              if (t.k !== i) continue;
+            for (const t of trees.filter((tree) => tree.k === i)) {
               const x = t.u * s.W, y = groundAt(i, x), r = m * 0.022 * t.s * (0.8 + i * 0.25);
               ctx.rect(x - r * 0.12, y - r * 1.4, r * 0.24, r * 1.5);
               ctx.moveTo(x + r, y - r * 1.9); ctx.arc(x, y - r * 1.9, r, 0, TAU);
@@ -192,8 +182,8 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         }
         if (layout === 2) {
           // Houses on the near hill, windows lit through the night.
-          const n = clamp(Math.round(s.W / 140), 4, 12), c = mixc(rgb[(land0 + 2) % C], night, 0.55 * (1 - lit));
-          const hw = clamp(m * 0.05, 20, 46);
+          const n = clamp(Math.round(s.W / 140), 4, 12), hw = clamp(m * 0.05, 20, 46);
+          const c = mixc(rgb[(land0 + 2) % rgb.length], night, 0.55 * (1 - lit));
           for (let k = 0; k < n; k++) {
             const hs = houses[Math.floor(k * 12 / n)], x = (k + 0.5) / n * s.W, w = hw * hs.w, h = w * 0.7;
             const y = groundAt(2, x) + h * 0.15;
@@ -201,7 +191,9 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
             ctx.fillStyle = css(c, 0.55);
             ctx.beginPath();
             ctx.rect(x - w / 2, y - h, w, h);
-            ctx.moveTo(x - w * 0.62, y - h + 0.5); ctx.lineTo(x, y - h - w * 0.45); ctx.lineTo(x + w * 0.62, y - h + 0.5);
+            ctx.moveTo(x - w * 0.62, y - h + 0.5);
+            ctx.lineTo(x, y - h - w * 0.45);
+            ctx.lineTo(x + w * 0.62, y - h + 0.5);
             ctx.fill();
             ctx.fillStyle = css(warm, 1);
             hs.thr.forEach((thr, q) => {
@@ -217,20 +209,14 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
 
 /** A body as a sprite: a soft-rimmed disc, with a bite taken out for a crescent moon.
  * @param bite 0 for none, else the bite's offset in radii */
-function disc(color: string, bite: number): HTMLCanvasElement {
+function body(color: string, bite: number): HTMLCanvasElement {
   const [c, g] = offscreen(64);
   if (!g) return c;
   g.fillStyle = color;
-  g.beginPath(); g.arc(32, 32, 30, 0, TAU); g.fill();
+  disc(g, 32, 32, 30);
   if (bite) {
     g.globalCompositeOperation = 'destination-out';
-    g.beginPath(); g.arc(32 + bite * 30, 32 - bite * 12, 27, 0, TAU); g.fill();
+    disc(g, 32 + bite * 30, 32 - bite * 12, 27);
   }
   return c;
-}
-
-/** A wide soft glow. */
-function glow(c: RGB): HTMLCanvasElement {
-  const rgb = `${c[0]},${c[1]},${c[2]}`;
-  return radial(64, [[0, `rgba(${rgb},.7)`], [0.35, `rgba(${rgb},.22)`], [1, `rgba(${rgb},0)`]]);
 }
