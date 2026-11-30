@@ -1,9 +1,5 @@
-// Tangram: the seven tangram pieces slide and turn from one figure to the next (a cat, a boat, an
-// arrow, a fish, a hexagon, a mountain, the square), hold it, and rearrange. The seed picks the
-// variant: a grid of sets, each gliding all seven pieces into its next figure at once; a grid of
-// puzzle cards, where the next figure's silhouette appears beside the last and the pieces are
-// carried over one by one, biggest first; or a few large sets whose pieces drift loose across the
-// screen, slowly turning, then gather into a figure somewhere, hold, and drift apart again.
+// Tangram: seven pieces slide and turn from figure to figure. Layouts: a grid of sets gliding
+// at once; puzzle cards filled piece by piece beside a silhouette; large sets drifting, regathering.
 
 import { stage, TAU, clamp, mix, byArea } from './stage.js';
 
@@ -56,8 +52,7 @@ const TURNS = { square: 4, hexagon: 2, arrow: 4 };
 // The order a puzzle card is solved in: big pieces first.
 const BIG_FIRST = [0, 1, 2, 5, 6, 3, 4];
 
-/** piece centres in units about the
- * figure's middle, turn in radians, f 1 when mirrored */
+/** Piece centres in units about the figure's middle, turn in radians, f 1 when mirrored. */
 export type Fig = {x:number, y:number, a:number, f:number}[];
 /** x, y in CSS px, a its turn, sc the x scale (-1 mirrored; between while it turns over); f* where
  * a move began, t* where it ends, from t0 for d s (d 0: still), bend how far it arcs; v*, w drift. */
