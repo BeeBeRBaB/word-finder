@@ -2,9 +2,8 @@ import { test, expect } from '@playwright/test';
 import { findAndDrag, leaveHidden, blockServiceWorker, lazyChunk } from './helpers.js';
 import { WORDS as NATURE } from '../../src/subjects/nature.js';
 
-// Word coverage. The two tests that matter most here are the reproduction opt-outs: both
-// fail silently if they regress, because a double-advanced bag or a seed-dependent grid
-// still renders a perfectly normal-looking board.
+// Word coverage. The reproduction opt-outs matter most: a double-advanced bag or a seed-dependent grid
+// still renders a normal-looking board.
 
 const KEY = 'wordfinder-progress-v1';
 const record = (page: import('@playwright/test').Page) => page.evaluate((k) => JSON.parse(localStorage.getItem(k) || '{}'), KEY);
@@ -46,11 +45,8 @@ test('a pinned seed is neither steered by the bag nor recorded in it', async ({ 
   expect((await page.locator('.cell').allTextContents()).join('')).toBe(grid);
 });
 
-// Found by playing 25 games rather than by a test: the bypass keyed on any of
-// seed/subject/category, because they share one boot branch. Only ?seed= needs it — that
-// is the case that must reproduce a grid for everyone. ?subject= and ?category= are
-// clock-seeded and so are ordinary play, and bypassing them meant anyone who bookmarked a
-// subject link never accrued coverage at all.
+// Only ?seed= bypasses coverage, to reproduce a grid for everyone. ?subject= and ?category= are
+// clock-seeded ordinary play, so a bookmarked subject link accrues coverage.
 test('a subject or category link still records coverage; only a seed opts out', async ({ page }) => {
   await page.goto('/?subject=nature/birds');
   await page.waitForSelector('#letters .cell');
@@ -192,8 +188,8 @@ test('the picker action buttons stay reachable on a short landscape phone', asyn
 });
 
 test('a Settings checkbox row is a control, not a field label', async ({ page }) => {
-  // A label rule once outranked a checkbox row and rendered it as tracked uppercase orange,
-  // visually a second heading, with the box jammed against the text.
+  // No label rule outranks the row: it is not tracked uppercase, a second heading, with the box jammed
+  // against the text.
   await page.goto('/');
   await page.waitForSelector('#letters .cell');
   await page.locator('#appearance').click();

@@ -4,11 +4,8 @@ import { STYLES } from '../../src/settings.js';
 
 import type { Page } from '@playwright/test';
 
-// No service worker for this file. It answers the entry chunk from its precache without
-// touching the network, which would silently defeat the `page.route(ENTRY).abort()` in the
-// module-blocked tests below, and let them pass while proving nothing. The appearance tests are
-// about the inline resolver and the colours, never about caching; `regressions.spec.ts`
-// owns the service worker's behaviour and keeps its own workers.
+// No service worker: it answers the entry chunk from its precache, which would defeat the
+// `page.route(ENTRY).abort()` below. regressions.spec.ts owns the worker's behaviour.
 test.use({ serviceWorkers: 'block' });
 
 /** Flip light/dark the way a player does: the Dark mode switch on the Theme page. */
@@ -22,12 +19,8 @@ async function switchMode(page: Page, to?: 'light'|'dark'): Promise<void> {
 }
 
 
-// The pill colours moved out of view.ts's PAL and into the palette. A found word that paints
-// nothing means the class/variable wiring broke, which no other test would notice: they all
-// assert on the word list, not the grid. Each style paints it its own way: Beads as a gradient of
-// beads, Glass as a solid bar, the others as their own fills and masks, each drawn differently from
-// every other. The styles that set the letters on the word's colour ink them in the found text colour;
-// Neon, the one line, leaves them in the strongest ink, on the board.
+// A found word paints from the palette, each style its own way. Letters set on the word's colour take
+// the found text colour; Neon, the one line, leaves them in the strongest ink, on the board.
 test('a found word paints its colour from the stylesheet, in every style', async ({ page }) => {
   await page.goto('/?seed=1&subject=nature/birds');
   const first = (await page.locator('.w').first().textContent() as string).toUpperCase();
@@ -65,10 +58,8 @@ test('a found word paints its colour from the stylesheet, in every style', async
   expect(looks.size, 'every style draws a found word its own way').toBe(STYLES.length);
 });
 
-// The default look's dark palette, value for value: the literals styles.css ships for Phosphor
-// (restored as the default 2026-11-29), read back through the token layer. The build's
-// minifier respells colours (rgba(255,255,255,.25) as #ffffff40), so both sides are compared
-// as the colour a `color` property computes them to.
+// Phosphor's dark palette, value for value, through the token layer. Both sides are compared as a
+// computed `color`, since the minifier respells colours (rgba(255,255,255,.25) as #ffffff40).
 test('the dark palette still resolves to the colours the game shipped with', async ({ page }) => {
   await page.goto('/?seed=1&subject=nature/birds');
   await page.evaluate(() => { document.documentElement.dataset.appearance = 'dark'; });
@@ -95,13 +86,8 @@ test('the dark palette still resolves to the colours the game shipped with', asy
   expect(seen).toEqual(shipped);
 });
 
-// The inline <head> script (see its comment in index.html) sets data-appearance on every
-// normal load. The guarantee it has to uphold is that a visitor for whom the resolver
-// genuinely cannot run still gets the dark palette this game has always shipped with,
-// never an unstyled/white page. The localStorage read has its own inner try, so a
-// throwing getItem no longer counts as "the resolver cannot run" -- it falls through to
-// the default and DOES set data-appearance. The test blocks the entry chunk (main.ts) from loading, to
-// rule out the module papering over the inline script.
+// A throwing getItem falls through to the default, so the inline resolver still paints dark, never an
+// unstyled page. The entry chunk is blocked, so main.ts cannot paper over the inline script.
 test('a throwing localStorage.getItem resolves dark, it does not abort the resolver', async ({ page }) => {
   await page.addInitScript(() => {
     window.localStorage.getItem = () => { throw new Error('blocked'); };
@@ -119,11 +105,8 @@ test('a throwing localStorage.getItem resolves dark, it does not abort the resol
   expect(await page.evaluate(() => getComputedStyle(document.body).backgroundColor)).toBe('rgb(16, 10, 5)');
 });
 
-// Replaces a test that broke matchMedia to reach the "resolver cannot run" branch. The
-// resolver no longer calls matchMedia at all, so that test could no longer fail. What is
-// worth pinning instead is the absence itself: an OS query here would reintroduce the
-// third setting through the back door, and would make first paint depend on something the
-// player never chose.
+// No OS query in the inline resolver: it would bring back a third setting, and make first paint
+// depend on something the player never chose.
 test('the inline resolver contains no OS colour-scheme query', async ({ page }) => {
   await page.goto('/?seed=1&subject=nature/birds');
   const html = await page.content();
@@ -139,15 +122,8 @@ const bgOf = (page: Page) => page.evaluate(() => getComputedStyle(document.body)
 // palette; sampling a grid letter too covers the content, not just the canvas.
 const inkOf = (page: Page) => page.locator('.cell').first().evaluate(el => getComputedStyle(el).color);
 
-// Finding 1: the inline resolver used to write any non-'system' stored value straight
-// into data-appearance, unvalidated. A garbage value under a light OS made that
-// concrete: painted dark (data-appearance="banana" matches no CSS selector, so
-// styles.css's bare :root — dark — took over), then main.ts's own normalizePref
-// coerced 'banana' to 'system' and repainted light. A visible flip on load, which is
-// the exact bug class this feature exists to prevent. This must fail against the
-// pre-fix inline script and pass after it allowlists to only 'light'/'dark'. The stored
-// value 'system' now takes the same path — it is exactly "a value this build does not
-// recognise" — so this doubles as the migration guard.
+// The inline resolver allowlists 'light' and 'dark': any other stored value paints the default, and
+// hydration agrees with what was painted, so nothing flips on load.
 test('an invalid stored preference resolves through the allowlist, never verbatim', async ({ page }) => {
   await page.addInitScript(() => {
     window.localStorage.setItem('wordfinder-appearance', 'banana');
@@ -169,20 +145,8 @@ test('an invalid stored preference resolves through the allowlist, never verbati
   expect(await bgOf(page)).toBe(paintedBg);
 });
 
-// Same bug class as the allowlist test above, reached through a different door: the
-// inline resolver used to sit entirely inside one try, so a throwing
-// localStorage.getItem (iOS Safari's "Block All Cookies", Chrome with site data
-// blocked -- storage.test.ts's "Safari private mode" case) aborted the whole thing
-// before data-appearance was ever set. Unlike the tests above, this leaves main.ts
-// unblocked: a `readystatechange` listener installed before the document is parsed
-// captures data-appearance the instant `document.readyState` becomes 'interactive',
-// which per the HTML spec happens after parsing (so after the inline <head> script has
-// run) but before deferred/module scripts execute -- i.e. exactly the pre-hydration
-// paint, without having to fake the module's absence.
-//
-// It used to assert a fall-through to the OS. There is no OS to fall through to now, so
-// what it pins is the property that actually matters and always did: whatever the inline
-// script paints, hydration must agree with, so the player never sees a flip.
+// With main.ts running, hydration agrees with what a throwing getItem painted. 'interactive' comes after
+// the inline <head> script and before any module, so `readystatechange` reads the pre-hydration paint.
 test('a throwing localStorage resolves dark, and does not flip on hydration', async ({ page }) => {
   await page.addInitScript(() => {
     window.localStorage.getItem = () => { throw new Error('blocked'); };
@@ -201,9 +165,8 @@ test('a throwing localStorage resolves dark, and does not flip on hydration', as
   expect(hydrated).toBe('dark');
 });
 
-// One pass over both flavours, asserting the stored pref, the resolved mode and the repaint
-// (background AND a grid letter: the page background alone would still pass if a token were
-// declared in only one block) at each step.
+// Both flavours in one pass: the stored pref, the resolved mode and the repaint at each step, read on
+// the background and a grid letter (see inkOf).
 test('the Dark mode switch flips the flavour, repainting each step', async ({ page }) => {
   await page.goto('/?seed=1&subject=nature/birds');
   const darkPaint: Record<string,string> = { bg: await bgOf(page), ink: await inkOf(page) };
@@ -218,9 +181,8 @@ test('the Dark mode switch flips the flavour, repainting each step', async ({ pa
   }
 });
 
-// The three first-paint cases. A stored value in each direction, and a first-ever visit,
-// must all be correct in the markup the browser first paints — not after hydration.
-// main.ts is blocked so only the inline resolver can have done it.
+// A stored value either way, and a first visit, are right in the markup the browser first paints:
+// main.ts is blocked, so only the inline resolver can have done it.
 for (const [name, stored, expected] of ([
   ['a stored dark preference', 'dark', 'dark'],
   ['a stored light preference', 'light', 'light'],
@@ -240,9 +202,8 @@ for (const [name, stored, expected] of ([
   });
 }
 
-// The inline <head> script is the whole reason a dark-mode player doesn't see a
-// white flash on every load. Blocking the module proves the resolution happened
-// before any deferred script ran, which a plain reload assertion cannot.
+// The inline <head> script applies a stored preference before any module runs, so no white flash on
+// load; blocking the module proves that, which a plain reload cannot.
 test('a stored preference applies with the module blocked entirely', async ({ page }) => {
   await page.goto('/');
   await switchMode(page, 'light');                           // stores 'light'
@@ -262,9 +223,8 @@ test('the status bar colour tracks the page background', async ({ page }) => {
   await expect(meta).toHaveAttribute('content', '#f2e3d5');
 });
 
-// The migration off the third setting. Anyone holding 'system' when this shipped must
-// land on dark, at first paint, with no OS query involved. normalizePref's fallback is
-// the whole migration -- there is no migration code to test, only its effect.
+// A stored 'system', the retired third setting, lands on dark at first paint with no OS query:
+// normalizePref's fallback is the whole migration.
 test('a stored "system" preference migrates to dark at first paint', async ({ page }) => {
   await page.addInitScript(() => {
     window.localStorage.setItem('wordfinder-appearance', 'system');

@@ -7,9 +7,8 @@ import type { SaveData } from '../../src/storage.js';
 /** Waits for the board: the deal lands after `load`, so a navigation alone does not mean one. */
 const dealt = (page: Page): Promise<void> => page.locator('.cell').first().waitFor();
 
-/** Grid origin, cell size and board size, read from the live DOM. Every deal is 13x13, but a
- * save or level from before 2026-11-30 can hold a phone's 10x10, so nothing here may assume a size — `.cell` count
- * is the source of truth, and it is a perfect square by construction. */
+/** Grid origin, cell size and board size, read from the live DOM. A save or level can hold a 10x10
+ * board, so the size comes from the `.cell` count, a perfect square. */
 async function gridGeometry(page: Page): Promise<{ left: number; top: number; cell: number; pad: number; n: number; }> {
   await dealt(page);
   return page.evaluate(() => {
@@ -24,15 +23,8 @@ async function gridGeometry(page: Page): Promise<{ left: number; top: number; ce
   });
 }
 
-/**
- * Every run in the rendered grid that reads `word`, by brute force over all 8 directions.
- * Pass a word to search for that one, or omit to scan every word in the list.
- *
- * More than one run can read the same word: its letters also appear inside longer words
- * (WOOD inside HARDWOOD) and, for short words, by chance in the filler. Only one of them
- * is the word's actual placement, and the DOM does not say which — so callers try them in
- * turn. Before matchWord keyed on the cell run, dragging ANY of these "found" the word,
- * which is the bug `findAndDrag` now guards. */
+/** Every run in the grid that reads `word` (every listed word if omitted), over all 8 directions. Its
+ * letters can recur (WOOD in HARDWOOD, or in the filler), and only one run is its placement. */
 export async function findRunsInGrid(page: Page, word?: string): Promise<{ word: string; x0: number; y0: number; x1: number; y1: number; }[]> {
   await dealt(page);
   const runs = await page.evaluate((target) => {
@@ -40,9 +32,7 @@ export async function findRunsInGrid(page: Page, word?: string): Promise<{ word:
     const N = Math.round(Math.sqrt(letters.length));
     const words = target
       ? [target]
-      // Every `.w` chip's textContent is set from a word string in view.ts, so it is
-      // never actually null; the cast avoids widening this to a defensive `?? ''`
-      // that would silently hide a real regression instead of throwing on one.
+      // view.ts always sets a `.w` chip's text, so the cast throws on a regression a `?? ''` would hide.
       : [...document.querySelectorAll('.w')].map(e => (e.textContent as string).toUpperCase());
     const DIRS = [[1,0],[-1,0],[0,1],[0,-1],[1,1],[-1,-1],[1,-1],[-1,1]];
     const out: { word: string; x0: number; y0: number; x1: number; y1: number; }[] = [];
@@ -65,18 +55,13 @@ export async function findRunsInGrid(page: Page, word?: string): Promise<{ word:
   return runs;
 }
 
-/**
- * The first run that reads the word. Only safe where the caller does not need the word to
- * actually register — asserting a miss, or reading geometry. To find a word for real,
- * use `findAndDrag`, which tries runs until one is accepted. */
+/** The first run that reads the word, which need not be its placement: for a miss or for geometry.
+ * To find a word, use `findAndDrag`. */
 export async function findWordInGrid(page: Page, word?: string): Promise<{ word: string; x0: number; y0: number; x1: number; y1: number; }> {
   return (await findRunsInGrid(page, word))[0];
 }
 
-/** Drag runs until the word actually crosses out, and return the run that worked.
- *
- * A word can read at several runs but is placed at exactly one, so a single drag at the
- * first match is a coin flip on any board where the word's letters recur.
+/** Drag each run that reads the word until it crosses out, and return that run, its placement.
  * @param drag how to drag a run */
 export async function findAndDrag(page: Page, word: string, drag: typeof dragCells = dragCells): Promise<{ word: string; x0: number; y0: number; x1: number; y1: number; }> {
   const runs = await findRunsInGrid(page, word);
@@ -88,14 +73,8 @@ export async function findAndDrag(page: Page, word: string, drag: typeof dragCel
   throw new Error(`no run for ${word} registered as found — ${runs.length} tried`);
 }
 
-/** Put the board on screen back with every word but `left` already found, as a player who got
- * that far would leave it, and return the words still hidden. The finds go into the save and the
- * page reloads onto it at `/`, since a `?seed=` or `?subject=` URL deals over a save. A restored
- * board is the board as dealt (a seeded deal and a restore both leave the coverage bag alone)
- * and its finds count nothing: only a real find after it can be a solve.
- *
- * For tests about what follows a win rather than about finding words: a dozen real drags are
- * most of a full solve's 12s. gameplay.spec.ts keeps the one solved by hand. */
+/** Reload onto the board on screen, saved with every word but `left` found, and return the words still
+ * hidden. Restored finds count nothing, so only a real find after can solve; gameplay.spec.ts solves by hand. */
 export async function leaveHidden(page: Page, left: number = 1): Promise<string[]> {
   await dealt(page);
   const hidden = await page.evaluate((left) => {
@@ -149,9 +128,8 @@ export async function dragCells(page: Page, sel: Selection): Promise<void> {
   await page.mouse.up();
 }
 
-/** dragCells in one move: the same real pointer events, without the dozen steps between, each of
- * which waits on a frame of the frosted board. For finds a test needs made rather than watched (a
- * level played to its end, scored from real finds); gameplay.spec.ts drags the whole path. */
+/** dragCells in one move, without the steps between that each wait on a frame: for finds a test needs
+ * made rather than watched. gameplay.spec.ts drags the whole path. */
 export async function quickDrag(page: Page, sel: Selection): Promise<void> {
   const a = await cellCentre(page, sel.x0, sel.y0), b = await cellCentre(page, sel.x1, sel.y1);
   await page.mouse.move(a.x, a.y);
@@ -172,30 +150,22 @@ export async function touchDrag(page: Page, sel: Selection): Promise<void> {
   await cdp.detach();
 }
 
-/** Open a page and wait for its board. The deal lands after `load`, from a lazily imported
- * word pool, so a read straight after goto() can find no cells at all — and two empty
- * boards compare equal. */
+/** Open a page and wait for its board: the deal lands after `load`, and two empty boards compare
+ * equal. */
 export async function openBoard(page: Page, url: string): Promise<void> {
   await page.goto(url);
   await dealt(page);
 }
 
-/** Move the page's clock `ms` ahead at once, firing every timer due in that time, then give
- * whatever they started (a deal's module load, a repaint) real time to land. For checks that
- * nothing happens before a deadline. Needs page.clock.install() before the page loads;
- * until this is called, time runs as normal. */
+/** Move the page's clock `ms` ahead, firing every timer due, then give what they started real time to
+ * land. Needs page.clock.install() before the page loads. */
 export async function skipAhead(page: Page, ms: number): Promise<void> {
   await page.clock.fastForward(ms);
   await page.waitForTimeout(500);
 }
 
-/** Remove service-worker registration before any page script runs.
- *
- * Needed by any test that intercepts a lazily imported word pool with `page.route`.
- * Once the worker calls `clients.claim()` it controls the page, and a dynamic
- * `import()` is then fetched from inside the worker's context where `page.route`
- * cannot see it — the request simply never reaches the handler and the test's
- * interception silently does nothing. */
+/** Remove service-worker registration before any page script runs: a controlled page fetches a
+ * dynamic `import()` inside the worker, where `page.route` never sees it. */
 export async function blockServiceWorker(page: Page): Promise<void> {
   await page.addInitScript(() => { delete Object.getPrototypeOf(navigator).serviceWorker; });
 }
@@ -252,9 +222,8 @@ const send = (route: Route, status: number, body: unknown) =>
 /** The domain src/cloud.ts gives a username's synthetic email. */
 export const EMAIL_DOMAIN = 'users.word-finder.invalid';
 
-/** A stand-in for Firebase, answered in the page's routes so nothing reaches the real project:
- * Auth's sign-up, sign-in and token refresh, and one Firestore document per uid. Block the service
- * worker in a test that uses it, so every request reaches page.route. */
+/** A Firebase stand-in in the page's routes: Auth's sign-up, sign-in and refresh, and one Firestore
+ * document per uid. Block the service worker with it, so every request reaches page.route. */
 export function fakeFirebase() {
   const users: Map<string,{ password: string; uid: string; }> = new Map();
   const docs: Map<string,Record<string,any>> = new Map();
@@ -336,9 +305,8 @@ export const DEV = { tag: '@dev' };
  * inline scripts running. */
 export const ENTRY = /\/assets\/index-[\w-]{8}\.js$/;
 
-/** The built URL of the lazily loaded module `name` of `group` (each module in src/backgrounds,
- * src/backgrounds/icons/flat or src/subjects), with or without a retry's query; any of the group's
- * modules without a name. */
+/** The built URL of lazy module `name` of `group` (src/backgrounds, its icons/flat, or src/subjects),
+ * with or without a retry's query; any of the group's modules without a name. */
 export const lazyChunk = (group: LazyGroup, name = '[^/]+'): RegExp =>
   new RegExp(`/assets/lazy/${group}/${name}-[\\w-]{8}\\.js(\\?|$)`);
 

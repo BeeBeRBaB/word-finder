@@ -46,7 +46,7 @@ test('Dark mode is on the Theme page alone, over a swatch per theme of two halve
   expect(halves[4].y, 'the third starts the second row').toBeGreaterThan(halves[0].y);
   expect((await page.locator('#theme-dark').boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(30);
   expect((await page.locator('.themedark').boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
-  // Every id in the page once, now that both pages' markup is in.
+  // Every id in the page once, with both pages' markup in.
   const dupes = await page.evaluate(() => {
     const ids = [...document.querySelectorAll('[id]')].map(e => e.id);
     return ids.filter((id, i) => ids.indexOf(id) !== i);
@@ -127,9 +127,8 @@ test('each half wears its look\'s own tokens, so its board shows that theme\'s s
   expect(board.shadow).toMatch(/5px 5px 0px/);
 });
 
-// Each theme shapes the game, not only its colours: its own corners, edges and texture reach the
-// pieces and the board, and Beads take its bead shape. Edge to edge, the pieces are square on every
-// shape, so the corners are the Undo toast's over the dock, and the leaf's tighter one the token's.
+// A theme's corners, edges and texture reach the pieces and the board. The pieces are square edge to
+// edge, so the corners read are the Undo toast's, and the leaf's tighter one the token's.
 test('a theme shapes the pieces and the board', async ({ page }) => {
   await page.goto('/?seed=1&subject=space/jupiter');
   await page.locator('.cell').first().waitFor();

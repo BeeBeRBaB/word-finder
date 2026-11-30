@@ -91,9 +91,8 @@ test('icons, the entry chunk and fonts come from cache without reaching the serv
   for (const u of ['/icon-192.png', '/icon-512.png', entry as string, latin as string, extPath]) expect(after[u] ?? 0, u).toBe(before[u] ?? 0);
 });
 
-// Both directions. A file the page loads that is missing from the manifest works online and breaks
-// only offline; a listed path the server lacks fails the whole install (or, for a lazy chunk, the
-// fallback a renamed chunk gets), and offline with it.
+// Both directions: a loaded file missing from the manifest breaks only offline, and a listed path the
+// server lacks fails the whole install (for a lazy chunk, its renamed-chunk fallback).
 test('every same-origin file the app loads is precached or lazy, and every listed file exists', async ({ page, baseURL }) => {
   await page.goto('/?subject=nature/birds', { waitUntil: 'networkidle' });
   await page.locator('.cell').first().waitFor();
@@ -190,9 +189,8 @@ test('the old /src/ route never answers from another site\'s cache', async ({ pa
   expect(res.status).toBe(404);
 });
 
-// The navigation route answers the page itself; any other file opened as a page is that file. The
-// precached ones (the manifest, the icons) would be anyway, since the precache's route comes
-// first; a lazy chunk, an unprecached font or a 404 reaches the navigation route.
+// The navigation route answers the page; any other file opened as a page is that file, from the
+// precache (manifest, icons) or past the navigation route (a lazy chunk, an unprecached font, a 404).
 test('a navigation to a file other than the page gets that file, not index.html', async ({ page }) => {
   await controlledBoard(page);
   const manifest = await page.goto('/manifest.webmanifest');
@@ -247,9 +245,8 @@ test('offline, an older build\'s name loads this build\'s cached chunk', async (
   expect(await page.evaluate((u) => import(u).then((m) => Object.keys(m.WORDS).length, (e) => String(e)), olderName())).toBeGreaterThan(0);
 });
 
-// After a deploy an open page keeps its build's code, but the server and the new precache have
-// only the new build's. So a shell chunk may load another by name only when the entry already
-// loads it with the page; everything else lazy goes through the worker's renamed-chunk route.
+// An open page keeps its build's code after a deploy, so a shell chunk loads another by name only when
+// the entry loads it with the page; everything else lazy goes through the renamed-chunk route.
 test('the shell imports no chunk on demand that the page has not loaded at start', () => {
   const dist = new URL('../../dist/', import.meta.url);
   const html = readFileSync(new URL('index.html', dist), 'utf8');
@@ -263,9 +260,8 @@ test('the shell imports no chunk on demand that the page has not loaded at start
   expect(late).toEqual([]);
 });
 
-// A deploy changes index.html's revision. Installed with the browser's HTTP cache still holding
-// the old page for Pages' ten minutes, the new worker must fetch past it, and its activation must
-// leave one precache with only the new revision.
+// A deploy's new worker fetches index.html past the HTTP cache's old copy (Pages' ten minutes), and
+// its activation leaves one precache with only the new revision.
 test('a second build replaces the precache, with the new revision fetched past the HTTP cache', async ({ page, baseURL }) => {
   await fetch(`${baseURL}/__reset`);
   try {

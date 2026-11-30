@@ -3,10 +3,8 @@ import { openBoard, DEV } from './helpers.js';
 
 import type { Page } from '@playwright/test';
 
-// account.ts on its own: each test mounts it in a host in an open dialog, the Levels side under the
-// New game dialog's heading and the sign-in form in the Settings card, against a stand-in for
-// levelplay.ts that records what it was asked. Every test is DEV: it imports /src/account.ts into the
-// page, which only the dev server serves.
+// account.ts alone, mounted in an open dialog (the Levels side or the sign-in form) against a stand-in
+// levelplay.ts that records what it was asked. DEV: it imports /src/account.ts into the page.
 test.use({ serviceWorkers: 'block' });
 
 /** @param what 'levels' or 'signin' */

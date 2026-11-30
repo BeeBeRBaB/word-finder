@@ -212,9 +212,8 @@ test('Random picks again for every new game, and Undo and a reload keep the boar
   expect(await checked(page)).toBe(resolveBackground('random', '', '', (await saved(page)).seed));
 });
 
-// The board and the words are clear glass, a light blur under the look's own share of the surface
-// (tools/sims/backgrounds/glass.mjs measures those shares); the title card and the dock, whose text
-// is small, stay frosted (tools/palettes/check.mjs bounds them), in every style.
+// The board and the words are clear glass, a light blur under the look's share of the surface; the
+// title card and the dock, whose text is small, stay frosted, in every style.
 test('the board and the words are clear glass over the background, the title card and the dock frosted', async ({ page }) => {
   await page.goto('/?seed=1&subject=space/jupiter');
   /** The alpha of an element's background colour, its backdrop blur and its background image. */
@@ -251,9 +250,8 @@ test('the board and the words are clear glass over the background, the title car
   expect((await card('#list .w')).a).toBe(0);
 });
 
-// Each background brings its own glass in each flavour (src/glass-shares.ts), and the board and
-// the words take the lesser of that and the look's: over a calm background they sit on next to
-// nothing, over a busy one they keep the look's glass.
+// Each background brings its own glass in each flavour (src/glass-shares.ts), and the board and the
+// words take the lesser of that and the look's.
 test('each background brings its own glass, and the board and the words take the lesser', async ({ page }) => {
   await page.goto('/?seed=1&subject=space/jupiter');
   await page.locator('.cell').first().waitFor();
@@ -498,8 +496,8 @@ test('the title card drops planted badge markup rather than running it', async (
   }
 });
 
-// The owner saw the icon arrive after the card on an iPhone: a subject shown before paints its icon
-// with the card, from memory, without waiting on its drawings file at all.
+// A subject shown before paints its icon with the card, from memory, without waiting on its drawings
+// file at all.
 test('the title card paints a remembered subject\'s icon with the card, before its drawings load', async ({ page }) => {
   await page.goto('/?seed=1&subject=animals/dogs');
   await expect(page.locator('#badge svg')).toBeVisible();
@@ -647,9 +645,8 @@ test('flutter\'s flocks never leave a phone\'s screen bare for long', async ({ p
   expect(bare).toBeLessThan(2000);
 });
 
-// An iPad Home Screen app's window grows just after launch, and a rotation resizes too: a scene
-// that fixed its sizes, counts or places at the launch size stayed zoomed in, or stopped at the
-// old edge, until a new game. Each of these did; tools/sims/backgrounds/resize.mjs runs them all.
+// A window that grows after launch, or rotates, redraws each of these scenes as a start at the new size
+// would, not zoomed in or stopped at the old edge; tools/sims/backgrounds/resize.mjs runs them all.
 for (const file of ['cells', 'kites', 'cracks', 'automaton', 'sunflower', 'fireworks']) {
   test(`${file} grown from a small window draws what a start at the large one does`, async ({ page }) => {
     await page.goto('/?seed=1&subject=space/jupiter');

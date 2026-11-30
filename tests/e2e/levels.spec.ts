@@ -150,17 +150,16 @@ test('signing up from Levels comes back to it, and a level plays through to its 
   await expect(card.locator('h2')).toHaveText('Puzzle solved!');
 });
 
-// Every device deals 13x13 since 2026-11-30. A phone's game of a level on the 10x10 board it dealt
-// before then is still the level on every device (of two games of one level, the smaller board's
-// wins), and plays out at 10x10, through a reload, to its end; the level after it is 13x13.
+// A level's game on a 10x10 board is the level on every device (of two games, the smaller board's
+// wins) and plays out at 10x10, through a reload, to its end; the level after it is 13x13.
 test('a level begun on the old 10x10 board plays out at 10x10 on any device, and the next level is 13x13', async ({ page }) => {
   const { fb, uid } = await returning(page);
   await playLevel3(page);
   await expect(page.locator('#letters .cell')).toHaveCount(169);
   await findFirst(page);
   const { subject } = (await levelsSave(page)).current;
-  // A phone's game of the level on its 10x10 board, from before. Dealt again, the level hears of it
-  // from the save on the way out, and lets this board go.
+  // A game of the level on a 10x10 board. Dealt again, the level hears of it from the save on the way
+  // out, and lets this board go.
   fb.put(uid, { ...PROGRESS, current: { level: 3, subject, difficulty: 'normal', size: 10, elapsedMs: 50000, events: [] } });
   await levelsSide(page);
   await page.click('#picker-start');
@@ -274,8 +273,8 @@ test('a level in progress survives a reload with its finds, then scores as the s
   expect(saved.points).toBeGreaterThan(420);
 });
 
-// Saves from before boards were stored hold only the seed, and a level's board is not the
-// random deal's: it is rebuilt at the level's own difficulty, or its finds miss the words.
+// A save holding only the seed rebuilds a level at the level's own difficulty, not the random deal's,
+// or its finds would miss the words.
 test('a level saved without its board is rebuilt as the level, at its difficulty', async ({ page }) => {
   await page.addInitScript(() => {
     if (!localStorage.getItem('wordfinder-settings-v1')) localStorage.setItem('wordfinder-settings-v1', JSON.stringify({ difficulty: 'hard' }));
@@ -617,8 +616,8 @@ test('Undo brings a level back as an ordinary board once the session has lapsed,
   await expect(page.locator('#toast-msg')).toHaveText(SIGNED_OUT);
 });
 
-// The score card comes up a moment after the last find. A sync landing in that moment used to let
-// go of the level, so the card read "Level 3 complete" over a header that no longer said Level 3.
+// The score card comes up a moment after the last find, and a sync landing in that moment keeps the
+// level, so the header still says Level 3 under "Level 3 complete".
 test('a sync between the last find and the score card leaves the level in the header', async ({ page }) => {
   await page.clock.install();   // the card waits on the clock (paused below), so the sync is sure to land first
   await returning(page);

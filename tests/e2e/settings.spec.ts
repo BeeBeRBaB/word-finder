@@ -9,7 +9,7 @@ test.use({ serviceWorkers: 'block' });
 
 const bgOf = (page: Page): Promise<string> => page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--bg').trim());
 
-// Both panes say aria-modal; Tab used to walk out of them onto the board's controls behind.
+// Both panes say aria-modal, so Tab stays inside them and never reaches the board's controls behind.
 test('Tab stays inside Settings, New game and Levels while they are open', async ({ page }) => {
   await page.goto('/?seed=1&subject=nature/birds');
   for (const opener of ['#appearance', '#catbtn', '#levelbtn']) {
@@ -225,8 +225,8 @@ async function pick(page: Page, key: string, value: string) {
   await expect(page.locator(`.seg[data-setting="${key}"] button[data-value="${value}"]`)).toHaveAttribute('aria-pressed', 'true');
 }
 
-// Every device deals one board since 2026-11-30, so Settings has no Board row, and a Board choice
-// stored before then is ignored quietly.
+// Every device deals one board, so Settings has no Board row, and a stored Board choice is ignored
+// quietly.
 test('there is no Board setting, and a stored one deals nothing smaller', async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('wordfinder-settings-v1', JSON.stringify({ board: 'compact', sound: false })));
   await openBoard(page, '/?seed=1&subject=nature/birds');

@@ -22,11 +22,8 @@ test('the Category key opens the picker and reports it, and Cancel or Escape clo
   }
 });
 
-// Cancel has to mean cancel even while a deal is in flight. `onStart` is async, so on a
-// slow connection the dialog sits open with every control live for as long as the module
-// fetch takes; before the busy guard, Cancel closed over the pending deal, which landed
-// seconds later and replaced the board -- and persist() then overwrote the save of the
-// game the player had just chosen to keep, past recovering by reload.
+// While a deal is in flight the dialog cannot be cancelled out from under it, so a late deal never
+// replaces the board, or the save, of a game the player chose to keep.
 test('Cancel during a slow deal leaves the board alone, and Start cannot deal twice', async ({ page }) => {
   await blockServiceWorker(page);
   let release: () => void = (): void => {};
@@ -111,8 +108,7 @@ test('the Undo offer goes away on its own, waits while the pointer is on it, and
   await expect(toast).toBeHidden();
 });
 
-// The dialog replaces the old confirm, so the warning it absorbed has to survive:
-// an accidental tap mid-board must still say what it is about to cost.
+// An accidental tap mid-board says what a new game is about to cost.
 test('the warning shows when a board is in progress', async ({ page }) => {
   await page.goto('/?seed=1&subject=nature/birds');
   const first = (await page.locator('.w').first().textContent() as string).toUpperCase();
@@ -132,9 +128,8 @@ test('the win card deals a game without opening the picker', async ({ page }) =>
   await expect(page.locator('#win')).toBeHidden();
 });
 
-// A category whose module cannot be fetched is the offline case, forced here with
-// page.route rather than by naming a category that happens to lack a file — so this
-// stays honest now that every category has one.
+// A category whose module cannot be fetched is the offline case, forced with page.route, since every
+// category has a file.
 test('a category that fails to load stays open, reports the failure inline, and disables the option', async ({ page }) => {
   await blockServiceWorker(page);
   await page.goto('/?seed=1&subject=nature/birds');
@@ -177,9 +172,8 @@ test('a category chosen while a failing deal loads is kept, ready to start', asy
   await expect(page.locator('#picker-start')).toBeEnabled();
 });
 
-// Undo used to regenerate the old board from its save. A deal steered by the coverage bag
-// does not regenerate identically, so Undo brought back different words. Five ordinary
-// deals of one subject leave its bag partly drawn, which is the case that broke.
+// Undo puts back the board itself, which a deal the coverage bag steered would not regenerate from its
+// seed. Five ordinary deals of one subject leave its bag partly drawn.
 test('a one-click deal over a board in progress offers Undo, which brings back the exact board, even one the coverage bag steered', async ({ page }) => {
   for (let i = 0; i < 5; i++) await page.goto('/?subject=nature/birds');
   await page.waitForSelector('#letters .cell');
@@ -260,9 +254,8 @@ test('New game works at once after the pane supersedes a one-click deal still lo
   await expect(page.locator('#category')).toHaveText('Food & Drink');
 });
 
-/** The real dialog, rebuilt by a second makePicker with a stand-in Levels side, so picker.ts
- * is tested in the page's own markup and CSS. The dock's Category and Levels keys are its openers.
- * Its tests are DEV, for /src/picker.ts. */
+/** The real dialog, rebuilt by a second makePicker with a stand-in Levels side, in the page's own markup
+ * and CSS; the dock's Category and Levels keys open it. DEV tests, for /src/picker.ts. */
 async function levelsPicker(page: import('@playwright/test').Page, o: { enabled?: boolean; side?: string; ready?: boolean; fail?: boolean; atStake?: boolean; } = {}) {
   await openBoard(page, '/?seed=1&subject=nature/birds');
   await page.evaluate(async ({ enabled = true, side = 'levels', ready = true, fail = false, atStake = false }) => {
