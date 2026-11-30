@@ -1,10 +1,8 @@
-// Radar: a beam sweeps over range rings and bearing ticks, leaving a fading wedge; contacts and
-// land clutter light up as the beam crosses them and fade until the next pass, moving contacts
-// leaving a trail of older, dimmer echoes. The seed picks the variant: one large scope round the
-// screen centre, rings running off the edges; a weather radar at the bottom edge nodding across a
-// sector over drifting rain cells; a wall of small scopes, each sweeping at its own pace.
+// Radar: a sweeping beam lights contacts and clutter that fade until the next pass. Layouts: one
+// large centred scope; a weather radar nodding over rain at the bottom edge; a wall of small scopes.
 
 import { stage, TAU, clamp, byArea } from './stage.js';
+import { rgbOf, softDot } from './paint.js';
 
 /** Position and velocity in scope radii (per second); e is its last echoes as [x, y, time], h the newest. */
 export type Contact = {x:number, y:number, vx:number, vy:number, e:Float32Array, h:number};
@@ -19,8 +17,8 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
   return stage(host, opts, (s) => {
     const { rng, layout } = s;
     const nc = s.colors.length;
-    const blips = s.colors.map((c) => dot(c));
-    const rgb = s.colors.map((c) => channels(c));
+    const blips = s.colors.map((c) => softDot(c, 16, [[0, 1], [0.5, 0.75], [1, 0]]));
+    const rgb = s.colors.map(rgbOf);
     const scopes: Scope[] = [];
     let now = 0, warm = false;
 
@@ -72,8 +70,9 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
 
     /** Is bearing t between a (exclusive) and b (inclusive), going the way the beam turned? */
     function swept(t: number, a: number, b: number): boolean {
-      if (b >= a) return ((t - a) % TAU + TAU) % TAU <= b - a && ((t - a) % TAU + TAU) % TAU > 0;
-      return ((a - t) % TAU + TAU) % TAU <= a - b && ((a - t) % TAU + TAU) % TAU > 0;
+      const u = ((b >= a ? t - a : a - t) % TAU + TAU) % TAU;
+      return u <= Math.abs(b - a) && u > 0;
+
     }
 
     function step(dt: number): void {
@@ -217,32 +216,4 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       },
     };
   });
-}
-
-/** A colour's r, g, b, read back from a canvas so any CSS colour works. */
-function channels(color: string): number[] {
-  const g = document.createElement('canvas').getContext('2d');
-  if (!g) return [128, 128, 128];
-  g.fillStyle = color;
-  const v = String(g.fillStyle);
-  if (v[0] === '#') return [1, 3, 5].map((i) => parseInt(v.slice(i, i + 2), 16));
-  return (v.match(/[\d.]+/g) ?? ['128', '128', '128']).slice(0, 3).map(Number);
-}
-
-/** A round blip with a soft rim, as a sprite. */
-function dot(color: string): HTMLCanvasElement {
-  const c = document.createElement('canvas');
-  c.width = c.height = 16;
-  const g = c.getContext('2d');
-  if (!g) return c;
-  g.fillStyle = color;
-  g.fillRect(0, 0, 16, 16);
-  const grad = g.createRadialGradient(8, 8, 0, 8, 8, 8);
-  grad.addColorStop(0, 'rgba(0,0,0,1)');
-  grad.addColorStop(0.5, 'rgba(0,0,0,.75)');
-  grad.addColorStop(1, 'rgba(0,0,0,0)');
-  g.globalCompositeOperation = 'destination-in';
-  g.fillStyle = grad;
-  g.fillRect(0, 0, 16, 16);
-  return c;
 }

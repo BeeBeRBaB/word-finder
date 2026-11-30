@@ -1,8 +1,5 @@
-// Halftone: a printer's grid of dots whose sizes follow a moving wave, in the look's colours.
-// The seed picks the variant: swells, broad diagonal waves rolling across a square screen, colour
-// bands drifting with them; screens, two or three colour screens at their own angles, each
-// toned by soft patches that wander, overprinting where they meet; or ripples, rings spreading
-// out over a hex grid from slowly wandering drops, each ring keeping its colour as it grows.
+// Halftone: a printer's dot grid sized by a moving wave. Layouts: swells rolling over a square
+// screen; two or three angled colour screens overprinting; ripples on a hex grid from drops.
 
 import { stage, TAU, clamp } from './stage.js';
 
@@ -27,9 +24,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
     const bins: number[][] = s.colors.map(() => []);
 
     function dot(c: number, x: number, y: number, r: number) {
-      if (r < 0.5) return;
-      const b = bins[c];
-      b.push(x, y, r);
+      if (r >= 0.5) bins[c].push(x, y, r);
     }
 
     /** Swells: broad waves rolling across a square grid. */
@@ -45,7 +40,8 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
           const along = x * ux + y * uy, across = -x * uy + y * ux;
           const v = 0.5 + 0.32 * Math.sin(along * k - t * 0.55 + 0.9 * Math.sin(across * k2 * 0.6 + t * 0.12 + ph[0]))
             + 0.18 * Math.sin(across * k2 + along * k * 0.4 - t * 0.3 + ph[1]);
-          const band = Math.floor(((along + across * 0.35) / (m * 0.7) + t * 0.025 + ph[2]) * 1) % C;
+          const band = Math.floor(((along + across * 0.35) / (m * 0.7) + t * 0.025 + ph[2])) % C;
+
           dot((band + C) % C, x, y, sp * 0.5 * clamp(v, 0.06, 1) * 0.95);
         }
       }

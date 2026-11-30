@@ -1,8 +1,6 @@
-// Ribbons: long sinuous ribbons that twist as they travel, a different colour on each face, the
-// faces brighter where they turn toward the light. The seed picks the variant: free flight, ribbons
-// trailing behind heads that wander the host like a gymnast's ribbon; streamers, ribbons across the
-// whole width rippling in a wind as twists run along them; or knots, ribbons following 3D Lissajous
-// loops, wider and brighter where they come near.
+// Ribbons: twisting two-coloured ribbons, faces brighter toward the light. Layouts: free flight
+// behind wandering heads; full-width streamers rippling in a wind; knots on 3D Lissajous loops.
+
 
 import { stage, TAU, clamp, byArea } from './stage.js';
 

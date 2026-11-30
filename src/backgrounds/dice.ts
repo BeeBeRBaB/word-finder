@@ -1,10 +1,7 @@
-// Dice: dice are thrown onto the table, tumble across it turning over in 3D, bounce off its
-// rails and each other, and settle showing their pips; after a moment they are cleared and thrown
-// again. The seed picks the variant: five large dice on one table, swept off by a stick; small
-// dice over the whole page in several throws, each picked up (rising and fading) on its own
-// clock; or long lanes like a craps table, a pair thrown down each and raked back.
+// Dice: thrown dice tumble in 3D, bounce, settle and are cleared. Layouts: five large dice on one
+// table, swept off by a stick; small throws over the whole page, picked up; craps lanes, raked.
 
-import { roundRect } from './paint.js';
+import { offscreen, roundRect } from './paint.js';
 import { stage, clamp, byArea } from './stage.js';
 
 // Pips on a face, in its square from -1 to 1, for 1..6.
@@ -29,7 +26,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
     const { rng } = s;
     const nc = s.colors.length;
     const L = s.layout;
-    const cache = document.createElement('canvas');
+    const [cache, g] = offscreen(300, 150);
     let tables: Table[] = [];
     let key = '';
 
@@ -209,7 +206,6 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
 
     function render() {
       cache.width = Math.round(s.W * s.dpr); cache.height = Math.round(s.H * s.dpr);
-      const g = cache.getContext('2d');
       if (!g) return;
       g.setTransform(s.dpr, 0, 0, s.dpr, 0, 0);
       for (const tb of tables) {
@@ -258,8 +254,9 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
     return {
       lay() {
         const k = `${s.W}x${s.H}`;
-        if (k !== key) { key = k; build(); render(); }
-        else render();
+        if (k !== key) { key = k; build(); }
+        render();
+
       },
       step(dt) {
         for (const tb of tables) tick(tb, dt);

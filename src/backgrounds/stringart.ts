@@ -1,8 +1,6 @@
-// String art: nails round a frame, a thread from each nail i to nail i x m, the multiplier m
-// creeping slowly so the threads sweep through a cardioid, a nephroid and the rest of the times
-// table. The seed picks the variant: one large circle, a gallery of smaller circles each on its
-// own table and pace, or nails round the edge of the host itself so the threads cross the whole
-// screen.
+// String art: a thread from each nail i to nail i x m, m creeping through the times tables.
+// Layouts: one large circle; a gallery of small circles; nails round the screen's own edge.
+
 
 import { stage, TAU, clamp, smoothstep } from './stage.js';
 
