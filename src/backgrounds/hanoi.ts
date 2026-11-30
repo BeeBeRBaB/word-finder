@@ -1,22 +1,15 @@
 // Tower of Hanoi: discs move peg to peg until the tower is solved, then a larger disc joins. Layouts:
 // one big puzzle side on; a grid of small ones on their own clocks; one from above, discs as rings.
 
-import { roundRect } from './paint.js';
+import { disc, fillRoundRect } from './paint.js';
 import { stage, TAU, clamp, mix, smoothstep } from './stage.js';
 
 const HOLD = 1.6;   // s a solved tower stands before it grows
 const FADE = 1.2;   // s for a disc or a tower to fade in or out
 const GAP = 0.14;   // s between moves
 
-/** pegs hold disc sizes (1 smallest) bottom first; moves the solution, k the next one, u its
- * progress; phase 0 solving, 1 holding, 2 growing, 3 fading out, 4 fading in, pt its clock.
- * x, y the base's centre (side on) or the triangle's centre (above), sp the peg spacing, dh a
- * disc's height (side on) or the ring step (above). */
-export type Tower = {pegs:number[][], n:number, lo:number, hi:number, dst:number, moves:number[][],
-  k:number, u:number, wait:number, phase:number, pt:number, x:number, y:number, sp:number,
-  dh:number};
-
-const ease = (u: number): number => smoothstep(u);
+/** A stack of n discs, largest at the bottom. */
+const stackOf = (n: number): number[] => Array.from({ length: n }, (_, i) => n - i);
 
 /** The moves taking n discs from peg a to peg b. */
 function solve(n: number, a: number, b: number) {
@@ -32,14 +25,19 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
     const nc = s.colors.length;
     const above = layout === 2;
     const FILL = s.dark ? 0.32 : 0.38, EDGE = s.dark ? 0.6 : 0.7, POST = s.dark ? 0.3 : 0.36;
+    /** pegs hold disc sizes (1 smallest) bottom first; moves the solution, k the next one, u its
+     * progress; phase 0 solving, 1 holding, 2 growing, 3 fading out, 4 fading in, pt its clock.
+     * x, y the base's centre (side on) or the triangle's centre (above), sp the peg spacing, dh a
+     * disc's height (side on) or the ring step (above). */
+    type Tower = ReturnType<typeof tower>;
     const towers: Tower[] = [];
 
     /** A tower part way through solving, so the first frame is mid-game. @param n discs it starts with */
     function tower(lo: number, hi: number, n: number) {
       const src = rng.int(3), dst = (src + 1 + rng.int(2)) % 3;
-      const t: Tower = { pegs: [[], [], []], n, lo, hi, dst, moves: solve(n, src, dst), k: 0, u: 0, wait: 0,
+      const t = { pegs: [[], [], []] as number[][], n, lo, hi, dst, moves: solve(n, src, dst), k: 0, u: 0, wait: 0,
         phase: 0, pt: 0, x: 0, y: 0, sp: 0, dh: 0 };
-      for (let d = n; d >= 1; d--) t.pegs[src].push(d);
+      t.pegs[src] = stackOf(n);
       const k = rng.int(t.moves.length);
       while (t.k < k) land(t);
       t.u = 0.3 + rng.random() * 0.4; t.wait = 0;
@@ -72,7 +70,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
     function flight(t: Tower): [number,number,number] {
       const [f, to] = t.moves[t.k];
       const [xa, ya0] = peg(t, f), [xb, yb0] = peg(t, to);
-      const v = ease(t.u);
+      const v = smoothstep(t.u);
       if (above) return [mix(xa, xb, v), mix(ya0, yb0, v), Math.sin(Math.PI * t.u)];
       const ya = ya0 - (t.pegs[f].length - 0.5) * t.dh, yb = yb0 - (t.pegs[to].length + 0.5) * t.dh;
       const yt = top(t) - t.dh * 0.6;
@@ -107,7 +105,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       } else if (t.phase === 3 && t.pt > FADE) {
         t.n = t.lo;
         t.pegs = [[], [], []];
-        for (let d = t.n; d >= 1; d--) t.pegs[t.dst].push(d);
+        t.pegs[t.dst] = stackOf(t.n);
         t.phase = 4; t.pt = 0;
       } else if (t.phase === 4 && t.pt > FADE) {
         renew(t, t.dst);
@@ -121,9 +119,12 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       t.k = 0; t.u = 0; t.wait = 0.4; t.phase = 0; t.pt = 0;
     }
 
+    /** Strokes a ring. */
+    const ring = (x: number, y: number, r: number): void => { s.ctx.beginPath(); s.ctx.arc(x, y, r, 0, TAU); s.ctx.stroke(); };
+
     /** @param d size @param y centre @param a alpha */
-    function disc(ctx: CanvasRenderingContext2D, t: Tower, d: number, x: number, y: number, a: number, lift: number) {
-      const col = s.colors[(d - 1) % nc];
+    function piece(t: Tower, d: number, x: number, y: number, a: number, lift: number) {
+      const { ctx } = s, col = s.colors[(d - 1) % nc];
       ctx.strokeStyle = ctx.fillStyle = col;
       if (above) {
         const r = radius(t, d) * (1 + 0.06 * lift);
@@ -131,26 +132,26 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         if (lift > 0) {
           ctx.globalAlpha = a * 0.14 * lift;
           ctx.strokeStyle = s.ink;
-          ctx.beginPath(); ctx.arc(x + t.dh * 0.5 * lift, y + t.dh * 0.8 * lift, r, 0, TAU); ctx.stroke();
+          ring(x + t.dh * 0.5 * lift, y + t.dh * 0.8 * lift, r);
           ctx.strokeStyle = col;
         }
         ctx.globalAlpha = a * (FILL + 0.08);
-        ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.stroke();
+        ring(x, y, r);
         ctx.globalAlpha = a * EDGE * 0.55;
         ctx.lineWidth = 1.5;
-        ctx.beginPath(); ctx.arc(x, y, r + t.dh * 0.39, 0, TAU); ctx.stroke();
+        ring(x, y, r + t.dh * 0.39);
         return;
       }
       const w = width(t, d), h = t.dh * 0.86;
-      ctx.beginPath();
-      roundRect(ctx, x - w / 2, y - h / 2, w, h, h * 0.4);
-      ctx.globalAlpha = a * FILL; ctx.fill();
+      ctx.globalAlpha = a * FILL;
+      fillRoundRect(ctx, x - w / 2, y - h / 2, w, h, h * 0.4);
       ctx.globalAlpha = a * EDGE; ctx.lineWidth = 1.5; ctx.stroke();
     }
 
-    function paintTower(ctx: CanvasRenderingContext2D, t: Tower) {
-      const all = t.phase === 3 ? 1 - ease(clamp(t.pt / FADE, 0, 1)) : t.phase === 4 ? ease(clamp(t.pt / FADE, 0, 1)) : 1;
-      const grow = t.phase === 2 ? ease(clamp(t.pt / FADE, 0, 1)) : 0;
+    function paintTower(t: Tower) {
+      const { ctx } = s, fade = smoothstep(clamp(t.pt / FADE, 0, 1));
+      const all = t.phase === 3 ? 1 - fade : t.phase === 4 ? fade : 1;
+      const grow = t.phase === 2 ? fade : 0;
       const moving = t.phase === 0 && t.wait <= 0 && t.k < t.moves.length ? t.moves[t.k][0] : -1;
       // Posts and base.
       ctx.strokeStyle = ctx.fillStyle = s.ink;
@@ -158,7 +159,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         ctx.globalAlpha = POST;
         for (let p = 0; p < 3; p++) {
           const [x, y] = peg(t, p);
-          ctx.beginPath(); ctx.arc(x, y, Math.max(2.5, t.dh * 0.3), 0, TAU); ctx.fill();
+          disc(ctx, x, y, Math.max(2.5, t.dh * 0.3));
         }
       } else {
         const lw = Math.max(2, t.dh * 0.2), yt = top(t);
@@ -166,20 +167,19 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         ctx.beginPath();
         for (let p = 0; p < 3; p++) { const [x] = peg(t, p); ctx.moveTo(x, t.y); ctx.lineTo(x, yt); }
         ctx.stroke();
-        ctx.beginPath();
-        roundRect(ctx, t.x - t.sp * 1.55, t.y, t.sp * 3.1, Math.max(3, t.dh * 0.32), Math.max(1.5, t.dh * 0.16));
-        ctx.globalAlpha = POST * 0.8; ctx.fill();
+        ctx.globalAlpha = POST * 0.8;
+        fillRoundRect(ctx, t.x - t.sp * 1.55, t.y, t.sp * 3.1, Math.max(3, t.dh * 0.32), Math.max(1.5, t.dh * 0.16));
       }
       for (let p = 0; p < 3; p++) {
         const st = t.pegs[p], [x, y] = peg(t, p);
         const m = p === moving ? st.length - 1 : st.length;
         const rise = p === t.dst ? grow * t.dh : 0;
-        for (let i = 0; i < m; i++) disc(ctx, t, st[i], x, above ? y : y - (i + 0.5) * t.dh - rise, all, 0);
-        if (p === t.dst && grow > 0) disc(ctx, t, t.n + 1, x, above ? y : y - 0.5 * t.dh, grow, 0);
+        for (let i = 0; i < m; i++) piece(t, st[i], x, above ? y : y - (i + 0.5) * t.dh - rise, all, 0);
+        if (p === t.dst && grow > 0) piece(t, t.n + 1, x, above ? y : y - 0.5 * t.dh, grow, 0);
       }
       if (moving >= 0) {
         const [x, y, lift] = flight(t);
-        disc(ctx, t, t.pegs[moving][t.pegs[moving].length - 1], x, y, all, above ? lift : 0);
+        piece(t, t.pegs[moving][t.pegs[moving].length - 1], x, y, all, above ? lift : 0);
       }
     }
 
@@ -217,10 +217,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         }
       },
       step(dt) { for (const t of towers) advance(t, dt); },
-      draw() {
-        const { ctx } = s;
-        for (const t of towers) paintTower(ctx, t);
-      },
+      draw() { for (const t of towers) paintTower(t); },
     };
   });
 }
