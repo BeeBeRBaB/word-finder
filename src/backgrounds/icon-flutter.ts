@@ -90,7 +90,8 @@ export function start(host: HTMLElement, opts: IconOptions): () => void {
   function flock(i: number) {
     const z = (i + rng.random()) / FLOCKS, size = 28 + z * 52, sp = size * 1.15, shape = rng.int(3);
     const f = { x: 0, y: 0, h: 0, speed: 16 + z * 22, sp, fore: 0, aft: 0, half: 0, n: 3 + rng.int(3),
-      birds: [] as Flier[], w: [span(0.08, 0.16), span(0.1, 0.2), span(0, TAU), span(0.04, 0.08), span(0.3, 0.45), span(0, TAU)] };
+      birds: [] as Flier[],
+      w: [span(0.08, 0.16), span(0.1, 0.2), span(0, TAU), span(0.04, 0.08), span(0.3, 0.45), span(0, TAU)] };
     const side = rng.random() < 0.5 ? 1 : -1;
     for (let j = 0; j < 5; j++) {
       const b = flier(0, clamp(z + span(-0.05, 0.05), 0, 1)), rank = Math.ceil(j / 2);
