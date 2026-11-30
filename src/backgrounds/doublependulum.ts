@@ -2,12 +2,7 @@
 // two side by side; a fan from one pivot started a hair apart; a row of mixed ones from a beam.
 
 import { stage, TAU, clamp } from './stage.js';
-
-/** Angles a1, a2 from straight down and their rates w1, w2; arm lengths l1 + l2 = 1 (times R px);
- * energy e0 it keeps; colour c; pivot px, py and R in CSS px; the end's trace, relative to the
- * pivot in units of R, a ring of len points ending at head. */
-export type Pend = {a1:number, a2:number, w1:number, w2:number, l1:number, l2:number, e0:number, c:number,
-  px:number, py:number, R:number, tx:Float32Array, ty:Float32Array, head:number, len:number};
+import { disc } from './paint.js';
 
 const G = 0.4;          // gravity in arm-lengths per s^2: a slow, heavy swing
 const SUB = 4;          // integration steps per frame
@@ -19,49 +14,32 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
     const { rng, layout } = s;
     const nc = s.colors.length;
     let pends: Pend[] = [];
-    let clock = 0, warmed = false;
+    let clock = 0;
     const trail = layout === 0 ? 320 : layout === 1 ? 130 : 160;
-
-    function pend(a1: number, a2: number, l1: number, c: number): Pend {
-      const p = { a1, a2, w1: 0, w2: 0, l1, l2: 1 - l1, e0: 0, c, px: 0, py: 0, R: 0,
-        tx: new Float32Array(trail), ty: new Float32Array(trail), head: 0, len: 0 };
-      p.e0 = energy(p);
-      return p;
-    }
 
     /** Fresh pendulums for the variant. */
     function deal(): void {
-      pends = [];
       if (layout === 0) {
-        for (let i = 0; i < 2; i++) {
-          pends.push(pend(2.1 + rng.random() * 0.6, 2.2 + rng.random() * 0.8, 0.45 + rng.random() * 0.1, (i * 2) % nc));
-        }
+        pends = [0, 2].map((c) =>
+          pend(2.1 + rng.random() * 0.6, 2.2 + rng.random() * 0.8, 0.45 + rng.random() * 0.1, c % nc, trail));
       } else if (layout === 1) {
-        const k = Math.min(5, Math.max(3, nc)), a1 = 1.9 + rng.random() * 0.4, a2 = 2.1 + rng.random() * 0.5;
-        for (let i = 0; i < k; i++) pends.push(pend(a1 + i * 0.01, a2, 0.5, i % nc));
+        const a1 = 1.9 + rng.random() * 0.4, a2 = 2.1 + rng.random() * 0.5;
+        pends = Array.from({ length: clamp(nc, 3, 5) }, (_, i) => pend(a1 + i * 0.01, a2, 0.5, i % nc, trail));
       } else {
-        const k = clamp(Math.round(s.W / 270), 3, 7);
-        for (let i = 0; i < k; i++) {
-          pends.push(pend(1.4 + rng.random() * 1.1, (rng.random() - 0.5) * 4, 0.35 + rng.random() * 0.3, i % nc));
-        }
+        pends = Array.from({ length: clamp(Math.round(s.W / 270), 3, 7) }, (_, i) =>
+          pend(1.4 + rng.random() * 1.1, (rng.random() - 0.5) * 4, 0.35 + rng.random() * 0.3, i % nc, trail));
       }
       place();
     }
 
     /** Pivots and sizes for the current page. */
     function place(): void {
-      const m0 = Math.min(s.W, s.H), wide = s.W > s.H * 1.1;
+      const wide = s.W > s.H * 1.1, gap = s.W / pends.length;
       pends.forEach((p, i) => {
-        if (layout === 0) {
-          if (wide) { p.px = s.W * (i ? 0.72 : 0.28); p.py = s.H * 0.42; p.R = Math.min(s.W * 0.2, s.H * 0.38); }
-          else { p.px = s.W / 2; p.py = s.H * (i ? 0.7 : 0.3); p.R = Math.min(s.W * 0.4, s.H * 0.18); }
-        } else if (layout === 1) {
-          p.px = s.W / 2; p.py = s.H / 2; p.R = m0 * 0.42;
-        } else {
-          const gap = s.W / pends.length;
-          p.px = gap * (i + 0.5); p.py = s.H * 0.3;
-          p.R = Math.min(gap * 0.75, s.H * 0.34);
-        }
+        [p.px, p.py, p.R] = layout === 1 ? [s.W / 2, s.H / 2, Math.min(s.W, s.H) * 0.42]
+          : layout === 2 ? [gap * (i + 0.5), s.H * 0.3, Math.min(gap * 0.75, s.H * 0.34)]
+          : wide ? [s.W * (i ? 0.72 : 0.28), s.H * 0.42, Math.min(s.W * 0.2, s.H * 0.38)]
+          : [s.W / 2, s.H * (i ? 0.7 : 0.3), Math.min(s.W * 0.4, s.H * 0.18)];
       });
     }
 
@@ -80,16 +58,13 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       }
     }
 
-    /** Runs a few seconds ahead so the first picture already has traces. */
-    function warm(): void {
-      for (let i = 0; i < (layout === 1 ? 300 : trail); i++) advance(1 / 30);
-      clock = 10;
-    }
-
     return {
       lay() {
-        if (!warmed) { warmed = true; deal(); warm(); }
-        else place();
+        if (pends.length) { place(); return; }
+        deal();
+        // Run a few seconds ahead so the first picture already has traces.
+        for (let i = 0; i < (layout === 1 ? 300 : trail); i++) advance(1 / 30);
+        clock = 10;
       },
       step(dt) {
         if (layout === 1) {
@@ -143,9 +118,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
           ctx.moveTo(p.px, p.py); ctx.lineTo(x1, y1); ctx.lineTo(x2, y2);
           ctx.stroke();
           ctx.fillStyle = s.ink;
-          ctx.beginPath();
-          ctx.arc(p.px, p.py, r * 0.45, 0, TAU);
-          ctx.fill();
+          disc(ctx, p.px, p.py, r * 0.45);
           ctx.globalAlpha = fade * (s.dark ? 0.6 : 0.62);
           ctx.fillStyle = s.colors[p.c];
           ctx.beginPath();
@@ -160,6 +133,17 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
   });
 }
 
+/** Angles a1, a2 from straight down and their rates w1, w2; arm lengths l1 + l2 = 1 (times R px);
+ * energy e0 it keeps; colour c; pivot px, py and R in CSS px; the end's trace, relative to the
+ * pivot in units of R, a ring of len points ending at head. */
+function pend(a1: number, a2: number, l1: number, c: number, trail: number) {
+  const p = { a1, a2, w1: 0, w2: 0, l1, l2: 1 - l1, e0: 0, c, px: 0, py: 0, R: 0,
+    tx: new Float32Array(trail), ty: new Float32Array(trail), head: 0, len: 0 };
+  p.e0 = energy(p);
+  return p;
+}
+type Pend = ReturnType<typeof pend>;
+
 /** @returns potential energy, unit masses */
 const potential = (p: Pend): number => -G * (2 * p.l1 * Math.cos(p.a1) + p.l2 * Math.cos(p.a2));
 
@@ -172,9 +156,9 @@ function energy(p: Pend): number {
 /** The angular accelerations, unit masses. */
 function accel(p: Pend, a1: number, a2: number, w1: number, w2: number): [number,number] {
   const { l1, l2 } = p, d = a1 - a2, den = 3 - Math.cos(2 * d), sd = Math.sin(d);
-  const b1 = (-G * 3 * Math.sin(a1) - G * Math.sin(a1 - 2 * a2) - 2 * sd * (w2 * w2 * l2 + w1 * w1 * l1 * Math.cos(d))) / (l1 * den);
-  const b2 = (2 * sd * (w1 * w1 * l1 * 2 + G * 2 * Math.cos(a1) + w2 * w2 * l2 * Math.cos(d))) / (l2 * den);
-  return [b1, b2];
+  return [(-G * 3 * Math.sin(a1) - G * Math.sin(a1 - 2 * a2) - 2 * sd * (w2 * w2 * l2 + w1 * w1 * l1 * Math.cos(d)))
+    / (l1 * den),
+    (2 * sd * (w1 * w1 * l1 * 2 + G * 2 * Math.cos(a1) + w2 * w2 * l2 * Math.cos(d))) / (l2 * den)];
 }
 
 /** One Runge-Kutta step of h seconds. */
