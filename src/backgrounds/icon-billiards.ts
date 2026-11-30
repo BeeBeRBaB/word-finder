@@ -1,7 +1,5 @@
-// Billiards: the subject's icons slide like balls on a table, colliding elastically off each
-// other and the cushions, spun a little by glancing hits. The seed picks the variant: a table
-// of equal balls that never stops; a break, where the hero is shot into a racked triangle, all
-// roll to rest and are racked again; or balls of mixed sizes, the big ones heavy and slow.
+// Billiards: the subject's icons slide like balls, colliding elastically off each other and the cushions.
+// Layouts: equal balls that never stop, a break that rolls to rest and re-racks, or mixed sizes.
 
 import { iconStage } from './icon-stage.js';
 import { TAU, clamp } from './stage.js';
@@ -9,7 +7,7 @@ import { roundRect } from './paint.js';
 
 /** A ball: centre x, y and velocity in CSS px; radius r and mass m; turn rot and spin w. sx, sy is
  * where a re-rack (layout 1) starts it from and tx, ty where it goes. */
-export type Ball = {k:number, x:number, y:number, vx:number, vy:number, r:number, m:number, rot:number, w:number,
+type Ball = {k:number, x:number, y:number, vx:number, vy:number, r:number, m:number, rot:number, w:number,
   sx:number, sy:number, tx:number, ty:number};
 
 const ease = (u: number): number => u * u * (3 - 2 * u);
@@ -53,9 +51,8 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       phase = 'roll'; clock = 0; broke = false;
     }
 
-    /** Layout 1: the rack bursts apart as the cue ball meets it. A packed rack in plain physics
-     * passes nearly all the blow to its back row, so each ball also gets a kick out from the
-     * rack's centre. */
+    /** Layout 1: the rack bursts as the cue ball meets it. Plain physics would pass the blow to the
+     * back row, so each ball also gets a kick out from the rack's centre. */
     function burst(): void {
       const c = balls[0];
       let mx = 0, my = 0;
@@ -187,8 +184,8 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         const { ctx, W, H } = s;
         if (layout !== 2) {
           // The table: a cushion line and six pockets.
-          ctx.strokeStyle = s.ink;
-          ctx.fillStyle = s.ink;
+          ctx.strokeStyle = ctx.fillStyle = s.ink;
+
           ctx.globalAlpha = 0.28;
           ctx.lineWidth = 3;
           ctx.beginPath();

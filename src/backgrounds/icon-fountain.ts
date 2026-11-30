@@ -1,7 +1,5 @@
-// Fountain: the subject's icons spray up out of a nozzle with a mist of droplets, turning as they
-// arc over and fall back into a pool. The seed picks the variant: one tall plume in the middle, a
-// row of jets whose heights rise and fall in a slow travelling wave, or two jets at the sides
-// arching across to cross in the middle, where each icon tilts along its path.
+// Fountain: the subject's icons spray from a nozzle with a mist, turning as they arc into a pool.
+// Layouts: one tall plume, a row of jets in a travelling wave, or two side jets crossing in the middle.
 
 import { iconStage } from './icon-stage.js';
 import { TAU, clamp } from './stage.js';

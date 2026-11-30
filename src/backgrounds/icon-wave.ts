@@ -1,7 +1,5 @@
-// Stadium wave: the subject's icons sit in rows like a crowd in the stands, and a wave runs
-// through them, lifting each in turn as it passes. The seed picks the variant: straight tiers
-// with the wave sweeping one way, a stadium bowl seen from above with the wave running round it,
-// or tiers with the wave running back and forth, every icon facing its way.
+// Stadium wave: the subject's icons sit in rows like a crowd and a wave lifts each in turn.
+// Layouts: straight tiers swept one way, a bowl seen from above, or tiers with the wave running back and forth.
 
 import { iconStage } from './icon-stage.js';
 import { TAU, clamp } from './stage.js';

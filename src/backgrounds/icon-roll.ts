@@ -1,7 +1,5 @@
-// Roll: the subject's icons roll along floors like wheels, turning as they go. The seed picks
-// the variant: level shelves, each rolling its own way at its own pace; a marble run of
-// zigzag ramps, each icon picking up speed down a ramp and dropping onto the next; or rolling
-// hills, icons slowing as they climb a rise and speeding down the far side.
+// Roll: the subject's icons roll along floors like wheels.
+// Layouts: level shelves each its own way, a marble run of zigzag ramps, or rolling hills.
 
 import { iconStage } from './icon-stage.js';
 import { clamp } from './stage.js';

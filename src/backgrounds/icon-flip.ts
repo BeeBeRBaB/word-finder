@@ -1,7 +1,5 @@
-// Flip board: a grid of tiles, each showing an icon, flips over like a split-flap board: a tile
-// folds shut on its hinge and opens on another icon. The seed picks the variant: a diagonal sweep
-// across the whole board, a departures board updating row by row left to right, or rings
-// spreading from a new spot each time.
+// Flip board: a grid of icon tiles flips like a split-flap board, each opening on another icon.
+// Layouts: a diagonal sweep, a departures board row by row, or rings spreading from a new spot.
 
 import { iconStage } from './icon-stage.js';
 import { clamp } from './stage.js';

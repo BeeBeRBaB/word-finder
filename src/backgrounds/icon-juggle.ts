@@ -1,7 +1,5 @@
-// Juggle: the subject's icons are tossed in arcs between pairs of hands that scoop and throw them
-// in real juggling patterns (siteswaps), each icon turning in the air. The seed picks the variant:
-// a few small jugglers doing cascades and fountains, two or three big ones doing showers where the
-// icons go round in a circle, or a ring of hands passing a stream of icons round the room.
+// Juggle: hands toss the subject's icons in real juggling patterns (siteswaps), each turning in the air.
+// Layouts: small jugglers doing cascades, big ones doing showers, or a ring of hands passing round.
 
 import { iconStage } from './icon-stage.js';
 import { TAU, clamp, mix } from './stage.js';

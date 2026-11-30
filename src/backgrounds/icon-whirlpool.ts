@@ -1,7 +1,5 @@
-// Whirlpool: the subject's icons circle slowly in toward a centre on a log spiral, shrinking and
-// fading as they near it, and come back in at the rim as another icon; faint swirl lines turn
-// with them. The seed picks the variant: one vortex with icons scattered round it, two vortices
-// turning opposite ways, or one vortex whose icons stream in along three spiral arms.
+// Whirlpool: the subject's icons spiral in toward a centre, shrinking, and return at the rim.
+// Layouts: one vortex, two turning opposite ways, or one fed along three spiral arms.
 
 import { iconStage } from './icon-stage.js';
 import { TAU, clamp } from './stage.js';

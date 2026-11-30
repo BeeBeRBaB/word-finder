@@ -1,8 +1,5 @@
-// Pendulum wave: rows of pendulums of graded lengths, each a little quicker than the last, so
-// their bobs (the subject's icons) drift in and out of phase in snakes, splits and realignments.
-// The seed picks the variant: rows hung on V strings from a beam, seen a little from above as
-// they swing toward the viewer; the same seen from straight overhead as flat snakes about each
-// beam; or fans hung from one point, the longest swinging slowest.
+// Pendulum wave: rows of graded pendulums whose icon bobs drift in and out of phase.
+// Layouts: V strings from a beam seen a little from above, the same from overhead, or fans from one point.
 
 import { iconStage } from './icon-stage.js';
 import { TAU, clamp } from './stage.js';

@@ -1,7 +1,5 @@
-// Trail: the subject's icons follow one another nose to tail along a winding path, each turned
-// to the way it goes, a faint line linking them. The seed picks the variant: one long trail
-// snaking freely round the host, two trains running round a looping track, or three short
-// lines each led by a bigger icon, wandering on their own.
+// Trail: the subject's icons follow one another nose to tail along a winding path.
+// Layouts: one long snaking trail, two trains round a looping track, or three short lines led by bigger icons.
 
 import { iconStage } from './icon-stage.js';
 import { TAU, clamp } from './stage.js';

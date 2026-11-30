@@ -1,8 +1,5 @@
-// Solar system: the hero icon is a glowing sun and the subject's other icons orbit it, the
-// inner ones quickest (Kepler's law), a few with a small moon or two, and one ring a belt of
-// small icons. The seed picks the variant: flat circular orbits seen from above; the same
-// tilted into ellipses, bodies behind the sun smaller and fainter; or a sun low in a corner,
-// its orbits sweeping across the host in wide arcs.
+// Solar system: the hero is a glowing sun and the other icons orbit it by Kepler's law, some with moons.
+// Layouts: flat circles from above, tilted ellipses, or a sun low in a corner sweeping wide arcs.
 
 import { iconStage } from './icon-stage.js';
 import { TAU, clamp } from './stage.js';

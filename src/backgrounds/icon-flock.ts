@@ -1,8 +1,5 @@
-// Flock: the subject's icons flock like birds (boids), each keeping its distance from the
-// nearest, matching their heading and drawing toward their middle, while the flock follows a
-// slowly wandering lead. The seed picks the variant: one big flock; two or three flocks of one
-// icon each that weave through one another; or one flock that parts round the hero, a larger
-// icon cruising after it.
+// Flock: the subject's icons flock like boids after a slowly wandering lead.
+// Layouts: one big flock, two or three one-icon flocks weaving through each other, or one parting round the hero.
 
 import { iconStage } from './icon-stage.js';
 import { TAU, clamp } from './stage.js';
