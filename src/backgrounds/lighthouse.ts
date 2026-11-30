@@ -3,19 +3,13 @@
 
 import { stage, clamp, TAU, byArea } from './stage.js';
 import { makeRng, type Rng } from '../rng.js';
-import { softDot } from './paint.js';
-
-export type Light = {sx:number, sy:number, h:number, X:number, Z:number, hL:number, th:number, w:number, twin:boolean,
-  lx:number, ly:number, size:number};
-export type Boat = {X:number, Z:number, v:number, kind:number, ph:number, col:number};
+import { softDot, disc } from './paint.js';
 
 export function start(host: HTMLElement, opts: import('./stage.js').StageOptions): () => void {
   return stage(host, opts, (s) => {
-    const { rng } = s;
-    const n = s.colors.length;
-    const BEAM = s.colors[1 % n];
-    let lights: Light[] = [];
-    let boats: Boat[] = [];
+    const { rng, ctx } = s;
+    const n = s.colors.length, BEAM = s.colors[1 % n];
+    let lights: Light[] = [], boats: Boat[] = [];
     let hy = 300, f = 1000, cx = 0, mn = 600;
     const CAM = 10; // eye height over the sea, world units
     // Everything settled, in one cache drawn over the sea: sky, land and towers never overlap the
@@ -33,14 +27,16 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
     /** Projects a world point. */
     function proj(X: number, Y: number, Z: number, out: number[]) { out[0] = cx + f * X / Z; out[1] = hy + f * (CAM - Y) / Z; }
 
-    /** A light whose tower stands at screen (sx, sy), h px tall. */
+    /** A light whose tower stands at screen (sx, sy), h px tall: its lamp at world X, hL, Z turning
+     * at w from heading th (twin: two beams); lx, ly its lamp on screen. */
     function light(sx: number, sy: number, h: number, twin: boolean) {
       const Z = depth(sy), X = (sx - cx) * Z / f;
       // The lamp sits just under the tower top.
       const hL = (h * 0.86) * Z / f;
       return { sx, sy, h, X, Z, hL, th: rng.random() * TAU, w: (rng.random() < 0.5 ? 1 : -1) * TAU / (18 + rng.random() * 8),
-        twin, lx: sx, ly: sy - h * 0.86, size: h };
+        twin, lx: sx, ly: sy - h * 0.86 };
     }
+    type Light = ReturnType<typeof light>;
 
     function build() {
       mn = Math.min(s.W, s.H);
@@ -70,15 +66,11 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       }
       // Boats, at depths that land on the sea in view.
       const nb = byArea(s, 160000, 3, 9);
-      const near = s.layout === 1;
-      if (boats.length !== nb) {
-        boats = [];
-        for (let k = 0; k < nb; k++) boats.push(newBoat(r, true, near));
-      }
+      if (boats.length !== nb) boats = Array.from({ length: nb }, () => newBoat(r, true, s.layout === 1));
       stale = true;
     }
 
-    function newBoat(r: Rng, anywhere: boolean, near: boolean): Boat {
+    function newBoat(r: Rng, anywhere: boolean, near: boolean) {
       const y = hy + (s.H - hy) * (near ? 0.25 + r.random() * 0.65 : 0.06 + r.random() * 0.75);
       const Z = depth(y);
       const v = (r.random() < 0.5 ? -1 : 1) * (0.6 + r.random() * 0.8) * Z / f * 18;
@@ -86,8 +78,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       const X = anywhere ? (r.random() * 2 - 1) * halfW : -Math.sign(v) * halfW;
       return { X, Z, v, kind: r.int(3), ph: r.random() * TAU, col: r.int(n) };
     }
-
-
+    type Boat = ReturnType<typeof newBoat>;
 
     /** Stars, land and towers, settled, into the cache at device pixels. */
     function paintCache() {
@@ -104,7 +95,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         const x = r.random() * s.W, y = Math.pow(r.random(), 1.4) * hy * 0.94;
         const big = r.random() < 0.12;
         c.globalAlpha = (s.dark ? 0.3 : 0.26) + r.random() * 0.3;
-        c.beginPath(); c.arc(x, y, big ? 1.6 : 0.9, 0, TAU); c.fill();
+        disc(c, x, y, big ? 1.6 : 0.9);
       }
       // Horizon line.
       c.globalAlpha = s.dark ? 0.3 : 0.32;
@@ -201,13 +192,11 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
 
     /** One beam from a light at heading th (0 east, pi/2 away from the viewer). */
     function beam(L: Light, th: number) {
-      const { ctx } = s;
       const dx = Math.cos(th), dz = Math.sin(th);
       // Never closer to the eye than a third of the light's own distance.
       let R = L.Z * 2.6;
       if (dz < 0) R = Math.min(R, (L.Z * 0.66) / -dz);
-      const spread = 0.085;
-      const yEnd = L.hL * 0.75;
+      const spread = 0.085, yEnd = L.hL * 0.75;
       // The far end of the cone: left, right, top and bottom; the beam is their hull with the lamp.
       const ex = L.X + dx * R, ez = L.Z + dz * R, sr = spread * R;
       proj(ex - dz * sr, yEnd, ez + dx * sr, far[0]);
@@ -241,8 +230,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
 
     /** How much the light faces the viewer, smoothly, 0..1. */
     function facing(L: Light) {
-      const v = -Math.sin(L.th);
-      const t = L.twin ? Math.abs(v) : Math.max(0, v);
+      const v = -Math.sin(L.th), t = L.twin ? Math.abs(v) : Math.max(0, v);
       return t * t * t;
     }
 
@@ -262,7 +250,6 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
 
     /** Waves: short dashes in rows that crowd towards the horizon, drifting slowly. */
     function waves() {
-      const { ctx } = s;
       ctx.strokeStyle = s.ink;
       ctx.lineWidth = 1;
       ctx.globalAlpha = s.dark ? 0.22 : 0.26;
@@ -285,13 +272,10 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
 
     /** A boat at its place: a sailing boat, a fishing boat with a wheelhouse, or a rowing boat. */
     function boat(bt: Boat) {
-      const { ctx } = s;
       proj(bt.X, 0, bt.Z, a);
       const k = f / bt.Z * 0.5;
       if (a[0] < -k * 6 || a[0] > s.W + k * 6) return;
-      const lit = litBy(bt);
-      const dir = Math.sign(bt.v) || 1;
-      const roll = Math.sin(s.t * 0.9 + bt.ph) * 0.06;
+      const lit = litBy(bt), dir = Math.sign(bt.v) || 1, roll = Math.sin(s.t * 0.9 + bt.ph) * 0.06;
       const x = a[0], y = a[1] + Math.sin(s.t * 1.1 + bt.ph) * k * 0.15;
       // Rock by roll, then face the way it sails.
       const co = Math.cos(roll) * s.dpr, si = Math.sin(roll) * s.dpr;
@@ -337,8 +321,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         });
       },
       draw() {
-        const { ctx } = s;
-        if (stale) paintCache();
+          if (stale) paintCache();
         // Waves and boats stay off the land, as though behind it.
         ctx.save();
         const clip = new Path2D();
