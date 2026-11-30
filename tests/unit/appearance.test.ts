@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import {
   PREFS, PREF_KEY, THEMES, THEME_KEY, RETIRED_THEMES, normalizePref, normalizeTheme, themeName, prefName, makeAppearance,
 } from '../../src/appearance.js';
-import { memStore } from './helpers.js';
+import { memStore, storeWith, throwingStore } from './helpers.js';
 
 const fakeRoot = (): { dataset: Record<string,string>; } => ({ dataset: {} });
 
@@ -54,15 +54,20 @@ test('every retired theme is the nearest theme now, and the old seven come back 
   assert.equal(normalizeTheme('Grove'), 'phosphor', 'exact names only, as the inline resolver');
 });
 
-test('a stored retired theme opens as its successor, in the stored flavour', () => {
-  const store = memStore();
-  store.setItem(THEME_KEY, 'tangerine');
-  store.setItem(PREF_KEY, 'light');
-  const root = fakeRoot();
-  const a = makeAppearance({ store, root });
-  a.start();
-  assert.deepEqual(root.dataset, { appearance: 'light', theme: 'phosphor' });
-  assert.equal(a.getTheme(), 'phosphor');
+test('a stored retired theme opens as its successor, and a stored or chosen unknown value is normalized', () => {
+  for (const [theme, pref, look] of [['tangerine', 'light', { appearance: 'light', theme: 'phosphor' }],
+    ['retired-theme', 'sepia', { appearance: 'dark', theme: 'phosphor' }]] as const) {
+    const store = storeWith(THEME_KEY, theme);
+    store.setItem(PREF_KEY, pref);
+    const root = fakeRoot();
+    const a = makeAppearance({ store, root });
+    a.start();
+    assert.deepEqual(root.dataset, look, theme);
+    assert.equal(a.getTheme(), 'phosphor');
+    a.setTheme('banana');
+    assert.deepEqual(root.dataset, look, 'never applied verbatim');
+    assert.equal(store.getItem(THEME_KEY), 'phosphor');
+  }
 });
 
 test('start() applies the default look when nothing is stored', () => {
@@ -99,27 +104,10 @@ test('setTheme and setDark each change one thing, setLook both at once, and all 
   assert.equal(store.getItem(PREF_KEY), 'dark');
 });
 
-test('a stored or chosen value it does not know is normalized, never applied verbatim', () => {
-  const store = memStore();
-  store.setItem(PREF_KEY, 'sepia');
-  store.setItem(THEME_KEY, 'retired-theme');
-  const root = fakeRoot();
-  const a = makeAppearance({ store, root });
-  a.start();
-  assert.deepEqual(root.dataset, { appearance: 'dark', theme: 'phosphor' });
-  a.setTheme('banana');
-  assert.deepEqual(root.dataset, { appearance: 'dark', theme: 'phosphor' });
-  assert.equal(store.getItem(THEME_KEY), 'phosphor');
-});
-
 test('a throwing store degrades to "not remembered", and a choice still applies for the session', () => {
-  const bad = {
-    getItem() { throw new Error('SecurityError'); },
-    setItem() { throw new Error('QuotaExceeded'); },
-  };
   const root = fakeRoot();
   let a!: ReturnType<typeof makeAppearance>;
-  assert.doesNotThrow(() => { a = makeAppearance({ store: bad, root }); });
+  assert.doesNotThrow(() => { a = makeAppearance({ store: throwingStore(), root }); });
   assert.equal(a.get(), 'dark');
   assert.equal(a.getTheme(), 'phosphor');
   assert.doesNotThrow(() => { a.setTheme('arcade'); a.setDark(false); });
