@@ -1,9 +1,8 @@
-// Honeycomb: a faint grid of hexagons that pulses of colour ripple outward through, cell by cell,
-// in hexagonal rings. The seed picks the variant: drops landing at random and spreading out
-// fading, beacons at fixed cells sending rings out in turn that lift the cells they pass and
-// brighten where they cross, or bees hopping cell to cell, leaving honey that slowly drains.
+// Honeycomb: colour pulses ripple through a faint hex grid in rings. Layouts: random drops; beacons
+// sending rings in turn that brighten where they cross; bees leaving honey that slowly drains.
 
 import { stage, TAU, clamp, byArea, smoothstep } from './stage.js';
+import { softDot } from './paint.js';
 
 /** A ring spreading from axial cell q, r since time t0 at v cells a second, gone at `reach`. */
 export type Pulse = {q:number, r:number, t0:number, v:number, reach:number, c:number, a:number};
@@ -244,19 +243,4 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
 }
 
 /** A soft round glow as a sprite. */
-function sprite(color: string): HTMLCanvasElement {
-  const c = document.createElement('canvas');
-  c.width = c.height = 64;
-  const g = c.getContext('2d');
-  if (!g) return c;
-  g.fillStyle = color;
-  g.fillRect(0, 0, 64, 64);
-  const grad = g.createRadialGradient(32, 32, 0, 32, 32, 32);
-  grad.addColorStop(0, 'rgba(0,0,0,.9)');
-  grad.addColorStop(0.4, 'rgba(0,0,0,.3)');
-  grad.addColorStop(1, 'rgba(0,0,0,0)');
-  g.globalCompositeOperation = 'destination-in';
-  g.fillStyle = grad;
-  g.fillRect(0, 0, 64, 64);
-  return c;
-}
+const sprite = (color: string): HTMLCanvasElement => softDot(color, 64, [[0, 0.9], [0.4, 0.3], [1, 0]]);

@@ -1,12 +1,8 @@
-// Day and night: a slow sky cycle over a landscape, two minutes a turn. The sun rises, arcs over
-// and sets in a warm dusk; stars come out and the moon crosses; a warm dawn follows. The sky is a
-// translucent wash, so the page shows through and it only ever fades over several seconds. The
-// seed picks the variant: rolling hills dotted with round trees under drifting clouds; a mountain
-// lake that mirrors the sun and moon in glinting streaks; or a village on the hills under a low
-// winter arc, its windows lighting one by one at dusk and going out at dawn.
+// Day and night: a two-minute sun, moon and star cycle over a landscape. Layouts: hills with trees
+// under clouds; a mountain lake mirroring the sky; a village whose windows light at dusk.
 
 import { stage, TAU, clamp, mix, smoothstep } from './stage.js';
-import { rgbOf, nearestHue, type RGB } from './paint.js';
+import { rgbOf, nearestHue, offscreen, radial, type RGB } from './paint.js';
 
 const DAY = 120;  // seconds a full cycle takes
 const NL = 3;     // land layers
@@ -222,9 +218,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
 /** A body as a sprite: a soft-rimmed disc, with a bite taken out for a crescent moon.
  * @param bite 0 for none, else the bite's offset in radii */
 function disc(color: string, bite: number): HTMLCanvasElement {
-  const c = document.createElement('canvas');
-  c.width = c.height = 64;
-  const g = c.getContext('2d');
+  const [c, g] = offscreen(64);
   if (!g) return c;
   g.fillStyle = color;
   g.beginPath(); g.arc(32, 32, 30, 0, TAU); g.fill();
@@ -237,16 +231,6 @@ function disc(color: string, bite: number): HTMLCanvasElement {
 
 /** A wide soft glow. */
 function glow(c: RGB): HTMLCanvasElement {
-  const cv = document.createElement('canvas');
-  cv.width = cv.height = 64;
-  const g = cv.getContext('2d');
-  if (!g) return cv;
-  const grad = g.createRadialGradient(32, 32, 0, 32, 32, 32);
   const rgb = `${c[0]},${c[1]},${c[2]}`;
-  grad.addColorStop(0, `rgba(${rgb},.7)`);
-  grad.addColorStop(0.35, `rgba(${rgb},.22)`);
-  grad.addColorStop(1, `rgba(${rgb},0)`);
-  g.fillStyle = grad;
-  g.fillRect(0, 0, 64, 64);
-  return cv;
+  return radial(64, [[0, `rgba(${rgb},.7)`], [0.35, `rgba(${rgb},.22)`], [1, `rgba(${rgb},0)`]]);
 }

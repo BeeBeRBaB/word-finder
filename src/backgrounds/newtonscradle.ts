@@ -1,11 +1,8 @@
-// Newton's cradle: steel balls hang in a row on V-shaped strings; an end ball swings out, knocks
-// the row, and the ball at the far end swings out in its place (two or three when as many lift).
-// Layout 0: a grid of small cradles, each knocking steadily on its own beat. 1: one long cradle
-// of big balls that is lifted, let go and runs down, then lifted again with a different count.
-// 2: cradles of mixed sizes scattered about, each lifted and let go at its own time.
+// Newton's cradle: steel balls on V strings knock and swing. Layouts: a grid of small cradles on their
+// own beats; one long cradle lifted, let go and run down; mixed cradles scattered about.
 
 import { stage, clamp, byArea } from './stage.js';
-import { roundRect } from './paint.js';
+import { roundRect, offscreen } from './paint.js';
 
 /** Middle x and rail y, string length L and ball radius r, n balls with k lifted, the frame ex
  * beyond each end string, most swing A0 (radians) and rate w; phase ph; colour c. A cycling one is at rest (mode 0) for wait seconds,
@@ -166,9 +163,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
 
 /** A shiny ball in `color`, lit from the upper left, as a sprite. */
 function ball(color: string, dark: boolean): HTMLCanvasElement {
-  const c = document.createElement('canvas');
-  c.width = c.height = 64;
-  const g = c.getContext('2d');
+  const [c, g] = offscreen(64);
   if (!g) return c;
   g.fillStyle = color;
   g.beginPath(); g.arc(32, 32, 30, 0, Math.PI * 2); g.fill();

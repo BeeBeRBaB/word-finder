@@ -1,10 +1,8 @@
-// Light trails: a long exposure of traffic at night. Cars are streaks of light running along
-// curving roads, tail lights in the first look colour one way and headlights in the second the
-// other, each streak fading back along the lane, over the faint glow the lanes have built up and
-// a line of street lamps. The seed picks the roads: two sweeping highways, an interchange where a
-// road crosses the highway and a loop ramp turns under it, or a mountain road of hairpin bends.
+// Light trails: a long exposure of night traffic, tail and head lights streaking along curving roads.
+// Layouts: two sweeping highways; an interchange with a loop ramp; a mountain road of hairpins.
 
 import { stage, TAU, clamp, mix } from './stage.js';
+import { softDot } from './paint.js';
 
 const STEP = 6;    // px between a road's samples
 const CHUNKS = 8;  // a streak's fade, in steps of alpha
@@ -216,20 +214,4 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
 }
 
 /** A soft round glow, as a sprite. */
-function glow(color: string): HTMLCanvasElement {
-  const c = document.createElement('canvas');
-  c.width = c.height = 48;
-  const g = c.getContext('2d');
-  if (!g) return c;
-  g.fillStyle = color;
-  g.fillRect(0, 0, 48, 48);
-  const grad = g.createRadialGradient(24, 24, 0, 24, 24, 24);
-  grad.addColorStop(0, 'rgba(0,0,0,1)');
-  grad.addColorStop(0.12, 'rgba(0,0,0,.85)');
-  grad.addColorStop(0.4, 'rgba(0,0,0,.2)');
-  grad.addColorStop(1, 'rgba(0,0,0,0)');
-  g.globalCompositeOperation = 'destination-in';
-  g.fillStyle = grad;
-  g.fillRect(0, 0, 48, 48);
-  return c;
-}
+const glow = (color: string): HTMLCanvasElement => softDot(color, 48, [[0, 1], [0.12, 0.85], [0.4, 0.2], [1, 0]]);
