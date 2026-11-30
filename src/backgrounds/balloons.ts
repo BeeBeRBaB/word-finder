@@ -1,12 +1,8 @@
-// Hot air balloons: striped balloons drift on the wind over a landscape, each burner firing now
-// and then, its glow rising over a second and lighting the envelope from inside while the balloon
-// climbs, then fading as it settles. Layout 0: a festival over rolling hills, balloons near and
-// far drifting across at their own heights. 1: a mass ascent, balloons inflating on a field and
-// lifting off in turn, rising out of the top. 2: a lake below mountains, each balloon mirrored in
-// the still water, slow ripples crossing its reflection.
+// Hot air balloons drift on the wind, burners lighting them now and then. Layouts: a festival over
+// hills; a mass ascent from a field, inflating and lifting off; a lake below mountains, mirrored.
 
 import { stage, TAU, clamp, mix } from './stage.js';
-import { rgbOf, nearestHue, type RGB } from './paint.js';
+import { rgbOf, nearestHue, offscreen, radial, type RGB } from './paint.js';
 
 /** z its envelope height in CSS px, d its nearness 0..1; burn the burner's glow 0..1, fire how long
  * it still burns, next the seconds until it fires again; inf how inflated (layout 1), wait the
@@ -21,9 +17,10 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
     const cols = s.colors.map(rgbOf);
     const nc = cols.length;
     const wd = rng.random() < 0.5 ? -1 : 1;
-    // The burner's flame in the warmest colour.
+    // The burner's flame: a warm round glow in the warmest colour.
     const warm = cols.reduce((b, c, i) => (c[0] - c[2] > cols[b][0] - cols[b][2] ? i : b), 0);
-    const flame = glow(cols[warm]);
+    const rgb = cols[warm].join(',');
+    const flame = radial(64, [[0, 'rgba(255,250,235,.95)'], [0.2, `rgba(${rgb},.7)`], [0.55, `rgba(${rgb},.2)`], [1, `rgba(${rgb},0)`]]);
     let balloons: Balloon[] = [];
     let S = 80, hz = 0;
     let land: { pts: number[]; c: number; a: number; }[] = [];
@@ -42,9 +39,9 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       lay() {
         const m = Math.min(s.W, s.H);
         S = clamp(m * 0.17, 50, 150);
-        const n = L === 0 ? clamp(Math.round(s.W * s.H / 70000), 5, 14) : L === 1 ? clamp(Math.round(s.W * s.H / 85000), 5, 12) : clamp(Math.round(s.W * s.H / 110000), 3, 8);
-        const fresh = balloons.length !== n;
-        if (fresh) {
+        const [per, lo, hi] = [[70000, 5, 14], [85000, 5, 12], [110000, 3, 8]][L];
+        const n = clamp(Math.round(s.W * s.H / per), lo, hi);
+        if (balloons.length !== n) {
           balloons = [];
           for (let i = 0; i < n; i++) balloons.push(balloon(0.3 + 0.7 * ((i + rng.random()) / n), (i * 2) % nc));
           balloons.sort((a, b) => a.d - b.d);
@@ -210,9 +207,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
 function envelope(cols: RGB[], c: number, z: number, dpr: number, ink: string): HTMLCanvasElement {
   const nc = cols.length;
   const k = z * dpr;
-  const cv = document.createElement('canvas');
-  cv.width = Math.ceil(k * 0.84); cv.height = Math.ceil(k * 1.22);
-  const g = cv.getContext('2d');
+  const [cv, g] = offscreen(Math.ceil(k * 0.84), Math.ceil(k * 1.22));
   if (!g) return cv;
   const css = (q: RGB) => `rgb(${q[0]},${q[1]},${q[2]})`;
   g.translate(cv.width / 2, 0);
@@ -275,22 +270,5 @@ function envelope(cols: RGB[], c: number, z: number, dpr: number, ink: string): 
   g.moveTo(-0.075, 1.06); g.lineTo(0.075, 1.06); g.lineTo(0.065, 1.18); g.lineTo(-0.065, 1.18);
   g.closePath();
   g.fill();
-  return cv;
-}
-
-/** A warm round glow. */
-function glow(c: RGB): HTMLCanvasElement {
-  const cv = document.createElement('canvas');
-  cv.width = cv.height = 64;
-  const g = cv.getContext('2d');
-  if (!g) return cv;
-  const grad = g.createRadialGradient(32, 32, 0, 32, 32, 32);
-  const rgb = `${c[0]},${c[1]},${c[2]}`;
-  grad.addColorStop(0, 'rgba(255,250,235,.95)');
-  grad.addColorStop(0.2, `rgba(${rgb},.7)`);
-  grad.addColorStop(0.55, `rgba(${rgb},.2)`);
-  grad.addColorStop(1, `rgba(${rgb},0)`);
-  g.fillStyle = grad;
-  g.fillRect(0, 0, 64, 64);
   return cv;
 }

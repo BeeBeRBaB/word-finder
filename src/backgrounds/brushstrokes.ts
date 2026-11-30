@@ -1,8 +1,5 @@
-// Brushstrokes: broad strokes of paint sweep on in the look's colours, swelling from a pressed
-// start and thinning to a dry-brush end where the bristles part into streaks; each rests a few
-// seconds, fades, and a new one is laid somewhere else. The seed picks the variant: loose
-// gestural strokes at any angle; long washes dragged across the whole width in bands, like a
-// painted landscape; or ensō, single brushed circles left open where the brush lifted.
+// Brushstrokes: paint strokes sweep on, thin to dry-brush bristles, rest and fade. Layouts: loose
+// gestures at any angle; washes across the width in bands; ensō, open brushed circles.
 
 import { stage, TAU, clamp } from './stage.js';
 
@@ -20,7 +17,7 @@ const ease = (u: number): number => { const v = clamp(u, 0, 1); return v * v * (
 export function start(host: HTMLElement, opts: import('./stage.js').StageOptions): () => void {
   return stage(host, opts, (s) => {
     const { rng } = s;
-    let strokes: Stroke[] = [];
+    const strokes: Stroke[] = [];
     let band = 0, warmed = false, pw = 1, ph = 1;
 
     /** Turns a spine function into a stroke. */
@@ -40,12 +37,8 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         const dx = xs[b] - xs[a], dy = ys[b] - ys[a], d = Math.hypot(dx, dy) || 1;
         nx[i] = -dy / d; ny[i] = dx / d;
       }
-      const bristles = [];
-      const k = 7 + rng.int(5);
-      for (let q = 0; q < k; q++) {
-        bristles.push({ v: (rng.random() * 2 - 1) * 0.85,
-          end: BODY + 0.08 + rng.random() * (1 - BODY - 0.08) });
-      }
+      const bristles = Array.from({ length: 7 + rng.int(5) }, () => ({ v: (rng.random() * 2 - 1) * 0.85,
+        end: BODY + 0.08 + rng.random() * (1 - BODY - 0.08) }));
       const len = xs.reduce((sum, x, i) => i ? sum + Math.hypot(x - xs[i - 1], ys[i] - ys[i - 1]) : 0, 0);
       return { xs, ys, nx, ny, w, bristles, at: t0, sweep: clamp(len / 420, 0.9, 2.4), hold: 4 + rng.random() * 4,
         c: rng.int(s.colors.length), cx: xs[M >> 1], cy: ys[M >> 1] };
@@ -103,7 +96,6 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
 
     const count = () => s.layout === 2 ? clamp(Math.round(s.W * s.H / 220000), 3, 7)
       : s.layout === 1 ? clamp(Math.round(s.H / 110), 4, 9) : clamp(Math.round(s.W * s.H / 110000), 5, 14);
-    const life = (st: Stroke): number => st.sweep + st.hold + FADE;
 
     function paint(st: Stroke) {
       const { ctx } = s, age = s.t - st.at;
@@ -117,8 +109,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       if (n >= 1) {
         ctx.beginPath();
         for (let i = 0; i <= n; i++) ctx.lineTo(st.xs[i] + st.nx[i] * st.w[i] / 2, st.ys[i] + st.ny[i] * st.w[i] / 2);
-        // A round-ish tip where the paint is still arriving or thins into bristles.
-        // The tangent is the normal turned back a quarter: (ny, -nx).
+        // A round-ish tip; the tangent is the normal turned back a quarter: (ny, -nx).
         const hx = st.xs[n], hy = st.ys[n], hw = st.w[n];
         ctx.quadraticCurveTo(hx + st.ny[n] * hw * 0.6, hy - st.nx[n] * hw * 0.6,
           hx - st.nx[n] * hw / 2, hy - st.ny[n] * hw / 2);
@@ -167,7 +158,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       },
       step() {
         const n = count();
-        for (let i = strokes.length - 1; i >= 0; i--) if (s.t - strokes[i].at > life(strokes[i])) strokes.splice(i, 1);
+        for (let i = strokes.length - 1; i >= 0; i--) if (s.t - strokes[i].at > strokes[i].sweep + strokes[i].hold + FADE) strokes.splice(i, 1);
         // Stagger new strokes a little, so they do not all start in the same frame.
         if (strokes.length < n && rng.random() < 0.05) strokes.push(next(s.t));
       },
