@@ -26,7 +26,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       const k = (net ? 50 : 34) / scale;
       const a = (net ? turn1 : turn0) + (j % 3) * TAU / 3 + (rng.random() - 0.5) * 0.15;
       kx.push(Math.cos(a) * k); ky.push(Math.sin(a) * k);
-      om.push((0.22 + rng.random() * 0.25) * (rng.random() < 0.5 ? -1 : 1));
+      om.push((0.22 + rng.random() * 0.25) * rng.sign());
       ph.push(rng.random() * TAU);
     }
     const wph = Array.from({ length: 4 }, () => rng.random() * TAU);

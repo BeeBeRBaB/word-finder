@@ -315,7 +315,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       const doors: Op[] = [];
       for (const [x0, y0, x1, y1] of splits) {
         const hz = y0 === y1, a = hz ? x0 : y0, b = hz ? x1 : y1, at = hz ? y0 : x0;
-        const d0 = mix(a + ti + 4, b - dw - ti - 4, rng.random() < 0.5 ? 0.08 : 0.85), sg = rng.random() < 0.5 ? -1 : 1;
+        const d0 = mix(a + ti + 4, b - dw - ti - 4, rng.random() < 0.5 ? 0.08 : 0.85), sg = rng.sign();
         wall(a, b, at, hz, ti, [[d0, d0 + dw]]);
         if (hz) doors.push(ln(THIN, d0, at, d0, at + sg * dw), circ(THIN, d0, at, dw, sg > 0 ? Math.PI / 2 : -Math.PI / 2, 0));
         else doors.push(ln(THIN, at, d0, at + sg * dw, d0), circ(THIN, at, d0, dw, sg > 0 ? 0 : Math.PI, Math.PI / 2));

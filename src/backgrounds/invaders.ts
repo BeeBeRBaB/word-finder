@@ -75,7 +75,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
     function formation(cols: number, rows: number, x: number, y: number): Formation {
       const one = rng.int(3);
       return {
-        x, y, dir: rng.random() < 0.5 ? -1 : 1, cols, rows, alive: new Uint8Array(cols * rows).fill(1),
+        x, y, dir: rng.sign(), cols, rows, alive: new Uint8Array(cols * rows).fill(1),
         kinds: Array.from({ length: rows }, (_, r) => battle ? (r === 0 ? 0 : r < 3 ? 1 : 2) : one),
         hues: Array.from({ length: rows }, (_, r) => battle ? r % nc : (one + forms.length) % nc),
         timer: rng.random(), every: battle ? 0.6 : 0.45 + rng.random() * 0.25, frame: 0, fade: 0, out: false,
@@ -253,7 +253,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         ufo.x += ufo.dir * 26 * dt;
         if (ufo.x < -20 || ufo.x > Wu + 4) ufo.on = false;
       } else if ((ufo.next -= dt) <= 0) {
-        ufo.on = true; ufo.dir = rng.random() < 0.5 ? -1 : 1;
+        ufo.on = true; ufo.dir = rng.sign();
         ufo.x = ufo.dir > 0 ? -16 : Wu; ufo.next = 14 + rng.random() * 10;
       }
     }

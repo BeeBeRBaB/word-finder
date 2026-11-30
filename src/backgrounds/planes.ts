@@ -33,7 +33,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
 
     /** Starts a side-view plane at an edge, or anywhere along its glide if `anywhere`. */
     function launch(p: Plane, anywhere: boolean): void {
-      p.dir = rng.random() < 0.5 ? -1 : 1;
+      p.dir = rng.sign();
       p.v = (55 + rng.random() * 40) * unit;
       p.y0 = s.H * (0.05 + rng.random() * 0.5);
       p.k = (260 + rng.random() * 220) * unit;

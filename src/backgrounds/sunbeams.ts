@@ -14,7 +14,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
     // Shafts widen a little with distance; the fan's rays start narrow and widen a lot.
     const shafts = s.colors.map((c) => beamSprite(c, [0.7, 0.95, 0.12][layout], layout === 1 ? 0.45 : 0));
     const glints = s.colors.map((c) => softDot(c, 32, [[0, 1], [0.3, 0.7], [1, 0]]));
-    const lean = (rng.random() < 0.5 ? -1 : 1) * (0.32 + rng.random() * 0.12);
+    const lean = rng.sign() * (0.32 + rng.random() * 0.12);
     const first = rng.int(C);
     // Fixed per-seed shapes, in host fractions, so a resize keeps the same scene.
     const gaps = Array.from({ length: 7 }, (_, i) => ({ u: (i + 0.2 + rng.random() * 0.6) / 7, w: 0.5 + rng.random() * 0.9,

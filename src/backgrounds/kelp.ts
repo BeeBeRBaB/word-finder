@@ -26,7 +26,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
     /** A fish, at x or off one side. */
     function newFish(enter: boolean): Fish {
       const m = Math.min(s.W, s.H);
-      const dir = layout === 1 ? -1 : rng.random() < 0.5 ? -1 : 1;
+      const dir = layout === 1 ? -1 : rng.sign();
       const size = clamp(m / 48, 7, 17) * (0.75 + rng.random() * 0.5);
       return { x: enter ? (dir > 0 ? -size * 2 : s.W + size * 2) : rng.random() * s.W, y: s.H * (0.12 + rng.random() * 0.7),
         dir, v: layout === 1 ? 4 + rng.random() * 8 : 16 + rng.random() * 14, size, ph: rng.random() * TAU,

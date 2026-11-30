@@ -16,7 +16,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
     const L = s.layout;
     const nc = s.colors.length;
     const glows = s.colors.map((c) => softDot(c, 64, [[0, 0.8], [0.45, 0.3], [1, 0]]));
-    const drift = L === 2 ? (rng.random() < 0.5 ? -1 : 1) : 0;
+    const drift = L === 2 ? rng.sign() : 0;
     let jellies: Jelly[] = [];
     let u = 8, oW = 0, oH = 0;
 

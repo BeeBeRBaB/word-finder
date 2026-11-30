@@ -23,7 +23,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
     const unit = () => clamp(Math.min(s.W, s.H) / 42, 8, 17);
 
     function vine(x: number, y: number, h: number, max: number, d0: number, w: number): Vine {
-      return { x: [x], y: [y], d0, h, k: 0, aim: h, sg: rng.random() < 0.5 ? -1 : 1, len: 0, max,
+      return { x: [x], y: [y], d0, h, k: 0, aim: h, sg: rng.sign(), len: 0, max,
         acc: 0, w, leaves: [], kids: [], age: 0, done: false };
     }
 
@@ -92,7 +92,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
             L: u * (1.4 + rng.random() * 0.6) * (1 - f * 0.5) * (v.w < 1 ? 0.85 : 1) });
         }
         if (shoot && L === 2 && f > 0.15 && f < 0.65 && v.kids.length < 3 && rng.random() < 0.035) {
-          const side = rng.random() < 0.5 ? -1 : 1;
+          const side = rng.sign();
           const k = vine(v.x[n + 1], v.y[n + 1], v.h + side * (0.6 + rng.random() * 0.4),
             v.max * (0.25 + rng.random() * 0.25), v.d0 + v.len, 0.65);
           k.aim = -TAU / 4 + side * 0.7;

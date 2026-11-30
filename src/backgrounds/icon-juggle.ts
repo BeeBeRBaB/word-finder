@@ -38,7 +38,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         if (!v) continue;
         let ball = j.land.get(b);
         if (ball) j.land.delete(b);
-        else { ball = { k: pickK(), from: 0, to: 0, t0: 0, t1: 0, spin: (rng.random() < 0.5 ? -1 : 1) * (0.5 + rng.random() * 0.5) }; j.balls.push(ball); }
+        else { ball = { k: pickK(), from: 0, to: 0, t0: 0, t1: 0, spin: rng.sign() * (0.5 + rng.random() * 0.5) }; j.balls.push(ball); }
         Object.assign(ball, { from: b % 2, to: (b + v) % 2, t0: b, t1: b + v });
         j.land.set(b + v, ball);
       }
@@ -147,7 +147,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
 
     return {
       lay() {
-        if (layout === 2) { if (!ringK.length) rdir = rng.random() < 0.5 ? -1 : 1; layRing(); }
+        if (layout === 2) { if (!ringK.length) rdir = rng.sign(); layRing(); }
         else layJugglers();
       },
       step(dt) {

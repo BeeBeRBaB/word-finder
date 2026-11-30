@@ -18,7 +18,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
     const L = s.layout;
     const nc = s.colors.length;
     // The wind blows toward wd: tails stream that way and kites stand downwind of their flyers.
-    const wd = rng.random() < 0.5 ? -1 : 1;
+    const wd = rng.sign();
     let kites: Kite[] = [];
     let acc = 0, S = 60, ground = 0, warm = false;
     let flyers: { x: number; y: number; }[] = [];

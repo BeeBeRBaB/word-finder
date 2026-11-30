@@ -18,7 +18,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
     };
     let seats: Seat[] = [];
     let lines: { y: number; rx: number; ry: number; }[] = [];
-    const way = rng.random() < 0.5 ? -1 : 1;
+    const way = rng.sign();
     let width = 100, rise = 40, span = 1, lap = 10, cx = 0, cy = 0;
 
     /** Where the wave's crest is along the path now, and which way it goes. */

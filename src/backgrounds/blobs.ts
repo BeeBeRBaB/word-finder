@@ -59,7 +59,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
           x: rng.random() * s.W, y: rng.random() * s.H,
           r: (layout === 2 ? mix(0.07, 0.1, rng.random()) : mix(0.07, 0.13, rng.random())),
           c: (layout === 2 ? i >> 1 : i) % rgb.length, a: rng.random() * TAU, turn: 0, v: 0, ph: rng.random() * TAU,
-          f: layout === 2 ? 0.12 + rng.random() * 0.1 : (0.05 + rng.random() * 0.06) * (rng.random() < 0.5 ? -1 : 1),
+          f: layout === 2 ? 0.12 + rng.random() * 0.1 : (0.05 + rng.random() * 0.06) * rng.sign(),
           ox: layout === 2 ? ((j % cols) + 0.5 + (rng.random() - 0.5) * 0.4) / cols : rng.random(),
           oy: layout === 2 ? (Math.floor(j / cols) + 0.5 + (rng.random() - 0.5) * 0.4) / rows : 0,
         });

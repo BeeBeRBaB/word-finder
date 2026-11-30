@@ -32,7 +32,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       const seq = new Uint8Array(SEQ);
       for (let i = 0; i < SEQ; i++) seq[i] = rng.int(4);
       return { x: 0, y: 0, a: 0, L: 0, r: 0, ph: rng.random() * TAU,
-        w: (rng.random() < 0.5 ? -1 : 1) * (0.3 + rng.random() * 0.25), scroll: rng.random() * 400,
+        w: rng.sign() * (0.3 + rng.random() * 0.25), scroll: rng.random() * 400,
         sv: 0, seq, mode: 0, fork: 0, fs: 0, wait: 3 + rng.random() * 8, fade: 1, dim: 1, apart: 0 };
     };
 

@@ -22,7 +22,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
     const cols = s.colors.map(rgbOf).sort((p, q) => lum(q) - lum(p));
     const fill = cols.map(css);
     const nc = cols.length;
-    const side = rng.random() < 0.5 ? -1 : 1;
+    const side = rng.sign();
     const halo = glow(cols[0], 0.6);
     const starGlow = glow(cols[Math.min(nc - 1, 1)], 0.8);
     const jet = jetSprite(cols[Math.min(nc - 1, 1)]);

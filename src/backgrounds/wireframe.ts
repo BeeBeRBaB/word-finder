@@ -69,7 +69,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
     const PX = new Float32Array(256), PY = new Float32Array(256), PZ = new Float32Array(256);
 
     function solid(mesh: Mesh, fx: number, fy: number, z: number, r: number): Solid {
-      const rate = () => (0.08 + rng.random() * 0.16) * (rng.random() < 0.5 ? -1 : 1);
+      const rate = () => (0.08 + rng.random() * 0.16) * rng.sign();
       return { mesh, fx, fy, z, r, ax: rng.random() * TAU, ay: rng.random() * TAU, az: rng.random() * TAU,
         wx: rate(), wy: rate(), wz: rate() * 0.5, c: rng.int(colors.length), rise: 0 };
     }

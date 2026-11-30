@@ -107,12 +107,12 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         p.u -= 1; p.q += p.d; p.row++;
         if (p.row === b.R - 1) {
           // Off the last row and down into a bin.
-          let d = rng.random() < 0.5 ? -1 : 1;
+          let d = rng.sign();
           if (p.q + d < b.qlo || p.q + d > b.qhi) d = -d;
           p.q += d; p.fall = true; p.y = yOf(b, p.row); p.vy = -b.sx * 3;
           continue;
         }
-        let d = rng.random() < 0.5 ? -1 : 1;
+        let d = rng.sign();
         // A field's side walls turn a ball back in.
         if (p.q + d < b.qlo || p.q + d > b.qhi) d = -d;
         p.d = d;

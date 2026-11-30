@@ -25,7 +25,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
     const pA = rng.int(nc), pB = (pA + 1 + rng.int(Math.max(1, nc - 1))) % nc;
     const tex = bands(rng, cols[pA], cols[pB]);
     const TX = tex.getContext('2d')?.getImageData(0, 0, TW, TH).data ?? new Uint8ClampedArray(TW * TH * 4);
-    const qx = rng.random() < 0.5 ? -1 : 1;
+    const qx = rng.sign();
     // The light's direction, toward the viewer and to one side.
     const lv = norm(L === 2 ? [-0.75 * qx, -0.15, 0.65] : [-0.55 * qx, -0.42, 0.72]);
     const [layer, lg] = offscreen(1);

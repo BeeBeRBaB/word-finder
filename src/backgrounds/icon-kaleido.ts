@@ -24,7 +24,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
     for (let j = 0; j < (layout === 2 ? 2 : 1); j++) {
       const pieces = [];
       for (let i = 0; i < seeds; i++) pieces.push(piece((i + 0.5) / seeds));
-      roses.push({ x: 0, y: 0, R: 1, folds, turn: (j ? -1 : 1) * (rng.random() < 0.5 ? -1 : 1) * 0.045, pieces });
+      roses.push({ x: 0, y: 0, R: 1, folds, turn: (j ? -1 : 1) * rng.sign() * 0.045, pieces });
     }
     let unit = 1;
 

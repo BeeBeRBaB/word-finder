@@ -273,7 +273,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         while (acc >= 1) {
           acc--;
           const b = barchans[rng.int(barchans.length)];
-          const side = rng.random() < 0.5 ? -1 : 1, onHorn = rng.random() < 0.6;
+          const side = rng.sign(), onHorn = rng.random() < 0.6;
           spawn(b.x + dir * b.R * (onHorn ? 1.45 : -0.1), b.y + side * b.R * (onHorn ? 0.8 : rng.random() * 0.5), 0, m * 0.2 * gust());
         }
       } else {

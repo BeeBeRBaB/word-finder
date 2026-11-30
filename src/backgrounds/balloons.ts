@@ -16,7 +16,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
     const L = s.layout;
     const cols = s.colors.map(rgbOf);
     const nc = cols.length;
-    const wd = rng.random() < 0.5 ? -1 : 1;
+    const wd = rng.sign();
     // The burner's flame: a warm round glow in the warmest colour.
     const warm = cols.reduce((b, c, i) => (c[0] - c[2] > cols[b][0] - cols[b][2] ? i : b), 0);
     const rgb = cols[warm].join(',');

@@ -26,7 +26,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
     const magnet = (i: number): Magnet => ({ x: 0, y: 0, a: rng.random() * TAU, h: 0, c: i % nc,
       fx: 0.018 + rng.random() * 0.02, fy: 0.014 + rng.random() * 0.02,
       px: rng.random() * TAU, py: rng.random() * TAU, f: 0.03 + rng.random() * 0.04,
-      sp: (rng.random() < 0.5 ? -1 : 1) * (0.06 + rng.random() * 0.06) });
+      sp: rng.sign() * (0.06 + rng.random() * 0.06) });
 
     /** Places the magnets for time t. */
     function move(): void {

@@ -57,7 +57,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
     function aim(c: Court) {
       for (const p of c.pads) {
         p.err = rng.random() < 0.16
-          ? (rng.random() < 0.5 ? -1 : 1) * (c.len * (0.62 + rng.random() * 0.3) + c.r * 2)
+          ? rng.sign() * (c.len * (0.62 + rng.random() * 0.3) + c.r * 2)
           : (rng.random() - 0.5) * c.len * 0.7;
       }
     }

@@ -27,7 +27,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
     let strips: HTMLCanvasElement[] = [];
     let dirty: boolean[] = [];
     // Wind: dir is downwind; a gust is a front crossing the screen, a whirl a spinning column.
-    const dir = rng.random() < 0.5 ? -1 : 1;
+    const dir = rng.sign();
     let nextGust = 9 + rng.random() * 5, gx = 0, gv = 0, gOn = false, gDir = 1;
     let wx = 0, wv = 0, wOn = false;
     const alpha = s.dark ? 0.5 : 0.62, restA = s.dark ? 0.4 : 0.5;
@@ -55,7 +55,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
     function settle(x: number, y: number, k: number, quiet: boolean): void {
       let r: Rest;
       if (lawn) {
-        r = { x, y, r: rng.random() * TAU, f: (rng.random() < 0.5 ? -1 : 1) * (0.55 + rng.random() * 0.45), k, b: 0 };
+        r = { x, y, r: rng.random() * TAU, f: rng.sign() * (0.55 + rng.random() * 0.45), k, b: 0 };
       } else {
         // Roll downhill (and on the breezy day, downwind) until the drift holds it.
         let b = clamp(Math.floor(x / bw), 0, bins.length - 1);
@@ -69,7 +69,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
           if (hAt(b - dir * j) < maxH * 0.92) b -= dir * j; else if (hAt(b + dir * j) < maxH * 0.92) b += dir * j;
         }
         r = { x: (b + 0.5 + (rng.random() - 0.5) * 1.4) * bw, y: bins[b] + sz * (0.05 + rng.random() * 0.2),
-          r: rng.random() * TAU, f: (rng.random() < 0.5 ? -1 : 1) * (0.5 + rng.random() * 0.5), k, b };
+          r: rng.random() * TAU, f: rng.sign() * (0.5 + rng.random() * 0.5), k, b };
         heap(b, 1);
       }
       rest.push(r);
@@ -122,7 +122,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         wOn = true; wv = -dir * clamp(s.W / 14, 30, 110);
         wx = dir > 0 ? s.W - bw * 3 : bw * 3;
       } else {
-        gOn = true; gDir = lawn ? (rng.random() < 0.5 ? -1 : 1) : -dir;
+        gOn = true; gDir = lawn ? rng.sign() : -dir;
         gv = clamp(s.W / 4.5, 90, 420);
         gx = gDir > 0 ? -sz * 4 : s.W + sz * 4;
       }

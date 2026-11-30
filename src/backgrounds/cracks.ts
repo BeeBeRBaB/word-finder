@@ -70,7 +70,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
     /** A new crack. */
     function begin(x: number, y: number, a: number, gen: number, ign: number): Crack {
       const c: Crack = { x, y, a, base: a, gen, id: nextId++, ign, age: 0, left: Infinity, kink: 0,
-        curv: layout === 1 ? (rng.random() < 0.5 ? -1 : 1) * (0.004 + rng.random() * 0.018) : 0 };
+        curv: layout === 1 ? rng.sign() * (0.004 + rng.random() * 0.018) : 0 };
       if (layout === 1) c.left = (m * (0.06 + rng.random() * 0.12)) / sp;
       else if (layout === 0) c.left = (m * (gen ? 0.08 + rng.random() * 0.25 : 0.3 + rng.random() * 0.3)) / sp;
       cracks.push(c);
@@ -91,7 +91,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       // Glaze grows outward: it branches mostly off its newest cracks.
       const i = layout === 1 ? n - 1 - Math.floor(rng.random() ** 2.5 * Math.min(n, 900)) : rng.int(n);
       const x0 = segs[i * 4], y0 = segs[i * 4 + 1], x1 = segs[i * 4 + 2], y1 = segs[i * 4 + 3];
-      const a = Math.atan2(y1 - y0, x1 - x0) + (rng.random() < 0.5 ? -1 : 1) * (Math.PI / 2 + (rng.random() - 0.5) * 0.5);
+      const a = Math.atan2(y1 - y0, x1 - x0) + rng.sign() * (Math.PI / 2 + (rng.random() - 0.5) * 0.5);
       begin((x0 + x1) / 2, (y0 + y1) / 2, a, Math.min(3, gens[i] + 1), ids[i]);
     }
 
@@ -102,7 +102,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         c.kink = 3 + rng.int(5);
         c.a = c.base + (rng.random() - 0.5) * 1.1;
         if (c.gen < 3 && rng.random() < (c.gen ? 0.12 : 0.2)) {
-          const f = begin(c.x, c.y, c.a + (rng.random() < 0.5 ? -1 : 1) * (0.5 + rng.random() * 0.5), c.gen + 1, c.id);
+          const f = begin(c.x, c.y, c.a + rng.sign() * (0.5 + rng.random() * 0.5), c.gen + 1, c.id);
           f.left = (m * (0.1 + rng.random() * 0.25)) / sp / (c.gen + 1);
         }
       } else if (layout === 0) {

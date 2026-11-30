@@ -43,7 +43,7 @@ export function start(host: HTMLElement, opts: IconOptions): () => void {
   const st = STYLES[kit.layout] ?? STYLES[0];
   const ropeColor = hue(0);
   // The wind blows one way for the whole deal, by seed.
-  const side = rng.random() < 0.5 ? -1 : 1;
+  const side = rng.sign();
   let hangs: Hang[] = [];
   let ropes: Rope[] = [];
   let W = 0, H = 0, dpr = 1, t = 0;

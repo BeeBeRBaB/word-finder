@@ -115,7 +115,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
           }
           tracks.push({
             y0: layout === 2 ? (f + 0.62) * band + size * 0.2 : (f + 0.78) * band + size * 0.3,
-            dir: prev?.dir ?? (f % 2 ? -1 : 1) * (rng.random() < 0.5 ? -1 : 1),
+            dir: prev?.dir ?? (f % 2 ? -1 : 1) * rng.sign(),
             scale, v: prev?.v ?? size * (layout === 2 ? 0.55 : 0.6 + 0.6 * rng.random()) * scale, waves,
           });
         }

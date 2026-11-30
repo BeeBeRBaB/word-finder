@@ -169,7 +169,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
           const jy = layout === 0 ? 0 : (rng.random() - 0.5) * Math.max(0, gh - ch) * 0.8;
           const old = groups[out.length];
           const g: Group = old ?? { cx: 0, cy: 0, fam: [], wi: 0, shown: 0, tiles: [], c: 0, stage: 0, wait: 0,
-            dur: 1.1 + rng.random() * 0.4, lit: 0, spin: (rng.random() < 0.5 ? -1 : 1) * (0.2 + rng.random() * 0.12), clock: 0 };
+            dur: 1.1 + rng.random() * 0.4, lit: 0, spin: rng.sign() * (0.2 + rng.random() * 0.12), clock: 0 };
           g.cx = gw * (i + 0.5) + jx; g.cy = gh * (j + 0.5) + jy;
           if (!old) {
             newSet(g);

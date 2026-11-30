@@ -19,7 +19,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
     let eddies: Eddy[] = [];
     let R = 1, warm = false;
     // The wind's side for the coal bed.
-    const side = rng.random() < 0.5 ? -1 : 1;
+    const side = rng.sign();
 
     /** A random value that clusters round 0, in -1..1. */
     const bell = (): number => rng.random() + rng.random() - 1;
@@ -95,7 +95,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         fires = Array.from({ length: nf }, (_, i) => s.W * (i + 0.5 + bell() * 0.15) / nf);
         const ne = byArea(s, 220000, 3, 10);
         while (eddies.length < ne) {
-          eddies.push({ x: rng.random() * s.W, y: rng.random() * s.H, s: (rng.random() < 0.5 ? -1 : 1) * (170 + rng.random() * 90) * R,
+          eddies.push({ x: rng.random() * s.W, y: rng.random() * s.H, s: rng.sign() * (170 + rng.random() * 90) * R,
             k: (100 + rng.random() * 90) * R });
         }
         eddies.length = ne;

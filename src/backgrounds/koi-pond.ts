@@ -30,7 +30,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       const c = rng.int(colors.length);
       return { xs, ys, a, want: a, v: len * (0.35 + rng.random() * 0.2), len, z: rng.random() * 0.6,
         rise: 0, c, spot: (c + 1 + rng.int(Math.max(1, colors.length - 1))) % colors.length,
-        ph: rng.random() * TAU, dir: rng.random() < 0.5 ? -1 : 1 };
+        ph: rng.random() * TAU, dir: rng.sign() };
     }
 
     function ring(x: number, y: number, size: number) { rings.push({ x, y, age: 0, size }); }

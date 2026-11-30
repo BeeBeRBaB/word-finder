@@ -108,7 +108,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
 
     let S = 100, cx = 0, cy = 0, sub = 0;
     const yaw0 = rng.random() * TAU;
-    const spin = (rng.random() < 0.5 ? -1 : 1) * 0.05;
+    const spin = rng.sign() * 0.05;
 
     return {
       lay() {

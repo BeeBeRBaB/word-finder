@@ -2,7 +2,7 @@
 // `?seed=N` pins the sequence and `?subject=`/`?category=` pin what is dealt; with
 // neither, the clock seeds it. This is the shipped path, not a test-only branch.
 
-export type Rng = {random:()=>number, int:(n:number)=>number, shuffle:<T>(a:T[])=>T[]};
+export type Rng = {random:()=>number, int:(n:number)=>number, sign:()=>number, shuffle:<T>(a:T[])=>T[]};
 
 /** Small fast PRNG. Same seed, same sequence — the basis of reproducible puzzles. */
 function mulberry32(a: number): () => number {
@@ -19,6 +19,8 @@ export function makeRng(seed: number): Rng {
   return {
     random,
     int: (n) => Math.floor(random() * n),
+    /** -1 or 1, evenly. */
+    sign: () => (random() < 0.5 ? -1 : 1),
     shuffle<T>(arr: T[]): T[] {
       const a = arr.slice();
       for (let i = a.length - 1; i > 0; i--) {

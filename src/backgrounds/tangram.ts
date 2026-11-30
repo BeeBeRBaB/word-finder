@@ -162,7 +162,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       for (const p of set.pcs) {
         const a = rng.random() * TAU, v = u * (0.7 + rng.random() * 0.7);
         p.vx = Math.cos(a) * v; p.vy = Math.sin(a) * v;
-        p.w = (rng.random() < 0.5 ? -1 : 1) * (0.15 + rng.random() * 0.25); p.d = 0;
+        p.w = rng.sign() * (0.15 + rng.random() * 0.25); p.d = 0;
       }
     }
 

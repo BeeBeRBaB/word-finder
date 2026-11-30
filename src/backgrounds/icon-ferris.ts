@@ -22,7 +22,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
   return iconStage(host, opts, (s) => {
     const { rng, layout } = s;
     let wheels: Wheel[] = [];
-    const spin = rng.random() < 0.5 ? -1 : 1;
+    const spin = rng.sign();
 
     const wheel = (rel: number, w: number): Wheel => ({ cx: 0, cy: 0, R: 1, size: 30, ground: 0, rel, w, ang0: rng.random() * TAU, ang: 0, om: 0, al: 0, cars: [] });
 

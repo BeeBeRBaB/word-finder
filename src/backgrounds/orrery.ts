@@ -15,7 +15,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
     const sunC = rng.int(nc);
     const glow = sprite(s.colors[sunC]);
     // Corner of layout 2's sun: x and y as -1 or 1.
-    const qx = rng.random() < 0.5 ? -1 : 1, qy = rng.random() < 0.5 ? -1 : 1;
+    const qx = rng.sign(), qy = rng.sign();
     // Layout 2's orbits are seen only over the quarter facing the screen, so a planet leaving
     // it (off screen at both ends) comes round again at its start.
     const a0 = Math.atan2(-qy, -qx) - TAU / 8 - 0.08, span = TAU / 4 + 0.16;

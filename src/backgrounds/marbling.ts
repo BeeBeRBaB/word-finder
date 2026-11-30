@@ -99,7 +99,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         const x = s.W * (0.12 + rng.random() * 0.76), y = s.H * (0.12 + rng.random() * 0.76);
         const k = 6 + rng.int(4);
         for (let i = 0; i < k; i++) queue.push(drop(x, y, m0 * (0.06 + rng.random() * 0.05), 1.1), rest(0.15));
-        queue.push(rest(0.8), swirl(x, y, (rng.random() < 0.5 ? -1 : 1) * (2.2 + rng.random() * 1.5), m0 * 0.22, 8), rest(2));
+        queue.push(rest(0.8), swirl(x, y, rng.sign() * (2.2 + rng.random() * 1.5), m0 * 0.22, 8), rest(2));
       } else {
         const rows = 2 + rng.int(2);
         for (let r = 0; r < rows; r++) {

@@ -96,7 +96,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         if (!left[p]) continue;
         left[p]--;
         const [x, y] = piles[p];
-        const dir = L === 2 ? (rng.random() < 0.5 ? -1 : 1) : x + cw / 2 > s.W / 2 ? -1 : 1;
+        const dir = L === 2 ? rng.sign() : x + cw / 2 > s.W / 2 ? -1 : 1;
         return { x, y, suit: p, rank: left[p], n: 0, vx: dir * V * (0.45 + rng.random() * 0.8),
           vy: -V * rng.random() * (L === 1 ? 1.4 : 0.8) };
       }

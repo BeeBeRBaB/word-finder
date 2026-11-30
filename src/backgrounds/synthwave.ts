@@ -21,7 +21,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
     let ranges: number[][] = [];
     // Phases for the hills, from the seed.
     const ph = Array.from({ length: 4 }, () => rng.random() * TAU);
-    const side = rng.random() < 0.5 ? -1 : 1;
+    const side = rng.sign();
 
     /** Ground height at lateral X on world row w (hills variant only). */
     function height(X: number, w: number): number {

@@ -18,7 +18,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
   return iconStage(host, opts, (s) => {
     const { rng, layout } = s;
     const pick = () => rng.random() < 0.15 ? 0 : 1 + rng.int(Math.max(1, s.n - 1));
-    const way = rng.random() < 0.5 ? -1 : 1;
+    const way = rng.sign();
     const vortices: Vortex[] = layout === 1 ? [{ x: 0, y: 0, rx: 1, ry: 1, way }, { x: 0, y: 0, rx: 1, ry: 1, way: -way }]
       : [{ x: 0, y: 0, rx: 1, ry: 1, way }];
     const ARMS = 3;

@@ -40,7 +40,7 @@ export function start(host: HTMLElement, opts: IconOptions): () => void {
   const st = STYLES[layout] ?? STYLES[0];
   const water = hue(0);
   // The current flows one way for the whole deal, by seed.
-  const side = rng.random() < 0.5 ? -1 : 1;
+  const side = rng.sign();
   const floats: Float[] = [];
   let rings: Ring[] = [];
   let shown: boolean[] = [];

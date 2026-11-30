@@ -45,7 +45,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         x = rng.random() * s.W; y = rng.random() * s.H * 0.6;
         a = Math.atan2(y - ry, x - rx);
       } else {
-        const side = rng.random() < 0.5 ? -1 : 1;
+        const side = rng.sign();
         a = side < 0 ? Math.PI - (0.3 + rng.random() * 0.5) : 0.3 + rng.random() * 0.5;
         x = s.W * (side < 0 ? 0.35 + rng.random() * 0.65 : rng.random() * 0.65);
         y = s.H * rng.random() * 0.45;

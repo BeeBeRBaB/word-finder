@@ -164,7 +164,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         }
       }
       const done = L === 1 ? tb.t > 1 : (tb.rake - (tb.from > 0 ? tb.x1 : tb.x0)) * tb.from > tb.h * 6;
-      if (done) { tb.phase = 0; tb.t = 0; tb.dice = []; if (L === 1) tb.from = rng.random() < 0.5 ? -1 : 1; }
+      if (done) { tb.phase = 0; tb.t = 0; tb.dice = []; if (L === 1) tb.from = rng.sign(); }
     }
 
     function build() {
@@ -192,7 +192,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       }
       // Under way: each table somewhere in its round.
       tables.forEach((tb, i) => {
-        tb.from = L === 2 ? 1 : (L === 0 ? (rng.random() < 0.5 ? -1 : 1) : (i % 2 ? 1 : -1));
+        tb.from = L === 2 ? 1 : (L === 0 ? rng.sign() : (i % 2 ? 1 : -1));
         hurl(tb);
         const t = i === 0 ? 3 + rng.random() * 2 : rng.random() * 7;
         for (let k = 0; k < t * 30; k++) { tick(tb, 1 / 30); knock(tb.dice); }

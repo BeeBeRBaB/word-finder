@@ -68,7 +68,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         p.kick = Math.max(0, p.kick - dt * 2.2);
         p.breath = (p.breath + dt * p.rr / 60) % 1;
         p.last += dt;
-        if (p.last > 3) { p.last = 0; p.shown = Math.round(p.bpm); if (rng.random() < 0.15) p.spo2 = clamp(p.spo2 + (rng.random() < 0.5 ? -1 : 1), 95, 100); }
+        if (p.last > 3) { p.last = 0; p.shown = Math.round(p.bpm); if (rng.random() < 0.15) p.spo2 = clamp(p.spo2 + rng.sign(), 95, 100); }
       }
     }
 

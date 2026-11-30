@@ -75,7 +75,7 @@ export function start(host: HTMLElement, opts: IconOptions): () => void {
   /** A new icon's look, its size and place left to the caller.
    * @param z 0 to 1, small and faint to large and strong */
   function make(z: number): Bloom {
-    const turn = (rng.random() < 0.5 ? -1 : 1) * (0.03 + rng.random() * 0.04);
+    const turn = rng.sign() * (0.03 + rng.random() * 0.04);
     return { k: next++ % Math.max(1, ids.length), x: 0, y: 0, size: 0, alpha: 0.32 + z * 0.36,
       rot: (rng.random() - 0.5) * (layout === 1 ? 0.3 : 0.7), spin: turn, twist: (rng.random() - 0.5) * 0.9,
       ph: rng.random() * 6.3, age: 0, hold: 3 + rng.random() * 3 };

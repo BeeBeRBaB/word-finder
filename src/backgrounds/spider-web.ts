@@ -88,10 +88,10 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
     function spec(i: number, count: number): Web {
       if (layout === 0) {
         // Off to one side, so most of it shows past a board in the middle.
-        const side = rng.random() < 0.5 ? -1 : 1;
+        const side = rng.sign();
         return { hx: 0.5 + side * (0.17 + rng.random() * 0.1), hy: 0.36 + rng.random() * 0.2, rf: 0.52 + rng.random() * 0.08, seed: rng.int(1e9), clock: 0 };
       }
-      if (layout === 2) return { hx: 0.5 + (rng.random() < 0.5 ? -1 : 1) * (0.2 + rng.random() * 0.08), hy: 0, rf: 0.34 + rng.random() * 0.06, seed: rng.int(1e9), clock: 0 };
+      if (layout === 2) return { hx: 0.5 + rng.sign() * (0.2 + rng.random() * 0.08), hy: 0, rf: 0.34 + rng.random() * 0.06, seed: rng.int(1e9), clock: 0 };
       // Small webs in a loose grid, one per cell.
       const cols = s.W > s.H ? count : 1, rows = s.W > s.H ? 1 : count;
       const cx = (i % cols + 0.25 + rng.random() * 0.5) / cols, cy = (Math.floor(i / cols) % rows + 0.3 + rng.random() * 0.4) / rows;

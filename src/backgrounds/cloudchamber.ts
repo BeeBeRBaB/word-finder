@@ -59,7 +59,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         v: 700, life: 6 + rng.random() * 2 });
       const knocks = rng.random() < 0.6 ? 1 + rng.int(2) : 0;
       for (let i = 0; i < knocks; i++) {
-        const sign = rng.random() < 0.5 ? -1 : 1;
+        const sign = rng.sign();
         t.kids.push({ at: 4 + rng.int(Math.max(1, t.n - 8)),
           make: (px, py, h) => curl(px, py, h + sign * (0.8 + rng.random() * 0.6), sign, m0 * (0.012 + rng.random() * 0.012)) });
       }
@@ -93,7 +93,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
           t.kids.push({ at: t.n - 1, make: (px, py, h) => shower(px, py, h + da, depth + 1) });
         }
       } else if (rng.random() < 0.5) {
-        const sign = rng.random() < 0.5 ? -1 : 1;
+        const sign = rng.sign();
         t.kids.push({ at: t.n - 1, make: (px, py, h) => curl(px, py, h + sign * 0.5, sign, m0 * 0.02) });
       }
       return t;
@@ -118,7 +118,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
           tracks.push(track(sx + Math.cos(a) * 6, sy + Math.sin(a) * 6, a, m0 * 0.3 * (0.94 + rng.random() * 0.1),
             { scatter: 0.004, w: 3, c: 2, v: 320, life: 5 + rng.random() * 2 }));
         } else if (u < 0.94) {
-          const sign = rng.random() < 0.5 ? -1 : 1;
+          const sign = rng.sign();
           tracks.push(curl(sx, sy, rng.random() * TAU, sign, m0 * (0.06 + rng.random() * 0.08)));
         } else tracks.push(straight(...edge(), diag));
         return;
@@ -135,7 +135,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       }
       if (u < 0.45) tracks.push(straight(...edge(), diag));
       else if (u < 0.8) {
-        const sign = rng.random() < 0.5 ? -1 : 1;
+        const sign = rng.sign();
         tracks.push(curl(rng.random() * s.W, rng.random() * s.H, rng.random() * TAU, sign, m0 * (0.05 + rng.random() * 0.1)));
       } else tracks.push(vee(s.W * (0.1 + rng.random() * 0.8), s.H * (0.1 + rng.random() * 0.8), rng.random() * TAU));
     }

@@ -38,7 +38,7 @@ export function start(host: HTMLElement, opts: IconOptions): () => void {
   const { cv, ctx, reduced, layout, ids, rng, sprites, load } = kit;
   const st = STYLES[layout] ?? STYLES[0];
   // The windy slant blows left to right or back, by seed; still air gusts either way.
-  const side = rng.random() < 0.5 ? -1 : 1;
+  const side = rng.sign();
   const parts: Flake[] = [];
   let shown: boolean[] = [];
   let W = 0, H = 0, dpr = 1, t = 0, next = 0, push = 0;
@@ -81,7 +81,7 @@ export function start(host: HTMLElement, opts: IconOptions): () => void {
       const base = lerp(st.size, z) * (0.9 + rng.random() * 0.2);
       const p: Flake = { k: 0, d: z, base, size: base, speed: lerp(st.speed, z) * (0.85 + rng.random() * 0.3),
         x: 0, y: 0, sway: lerp(st.sway, rng.random()), swayF: lerp(st.swayF, rng.random()), ph: 0, rot: 0,
-        spin: (rng.random() < 0.5 ? -1 : 1) * st.spin * (0.5 + rng.random() * 0.5) * Math.PI / 180,
+        spin: rng.sign() * st.spin * (0.5 + rng.random() * 0.5) * Math.PI / 180,
         flip: 0, flipF: lerp(st.flipF, rng.random()), alpha: lerp(st.alpha, z) };
       parts.push(p);
     }
@@ -101,7 +101,7 @@ export function start(host: HTMLElement, opts: IconOptions): () => void {
   function nextGust(from: number): void {
     gustAt = from + lerp(st.gap, rng.random());
     gustLen = 3 + rng.random() * 2.5;
-    gustDir = st.wind ? side : rng.random() < 0.5 ? -1 : 1;
+    gustDir = st.wind ? side : rng.sign();
     gustPow = st.gust * (0.75 + rng.random() * 0.5);
   }
 

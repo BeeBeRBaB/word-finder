@@ -32,7 +32,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
 
     function scope(scr: Screen, c: number): Scope {
       const [a, b] = RATIOS[rng.int(RATIOS.length)];
-      return { scr, a, b, pa: a, pb: b, fade: 1, d: rng.random() * TAU, dv: (0.12 + rng.random() * 0.12) * (rng.random() < 0.5 ? -1 : 1),
+      return { scr, a, b, pa: a, pb: b, fade: 1, d: rng.random() * TAU, dv: (0.12 + rng.random() * 0.12) * rng.sign(),
         run: 0.22 + rng.random() * 0.12, c };
     }
 

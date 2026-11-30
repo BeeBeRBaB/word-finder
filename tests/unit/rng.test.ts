@@ -96,3 +96,8 @@ test('the retired ?topic= parameter is ignored, not honoured', () => {
     resolveTarget('', CATS, makeRng(1)),
   );
 });
+
+test('sign is -1 or 1 from one draw, below a half -1', () => {
+  const a = makeRng(9), b = makeRng(9);
+  for (let i = 0; i < 200; i++) assert.equal(a.sign(), b.random() < 0.5 ? -1 : 1);
+});
