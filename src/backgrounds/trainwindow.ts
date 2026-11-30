@@ -1,8 +1,5 @@
-// Train window: the view from a moving train, framed by its window. Far hills slide by slowly,
-// nearer land faster, and telegraph poles sweep past nearest of all, their wires dipping between
-// them. The seed picks the variant: farmland, rolling hills with round trees and hedges under
-// clouds; a mountain lake, jagged peaks over glinting water and a pine shore; or a town at dusk,
-// rows of houses and distant blocks with lit windows under a moon.
+// Train window: parallax land and telegraph poles slide past a window frame. Layouts: farmland
+// under clouds; a mountain lake with a pine shore; a town at dusk with lit windows under a moon.
 
 import { roundRect } from './paint.js';
 import { stage, clamp } from './stage.js';
@@ -22,7 +19,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
 
     const many = (n: number, f: (i: number) => Thing): Thing[] => Array.from({ length: n }, (_, i) => f(i)).sort((p, q) => p.u - q.u);
     const thing = (u: number) => ({ u: ((u % 1) + 1) % 1, a: rng.random(), b: rng.random(), k: rng.int(16) });
-    /** Clumps of things: n clumps of m each. @param w clump width */
+    /** n clumps of m things, each clump w wide. */
     const clumps = (n: number, m: number, w: number) => many(n * m, (i) => thing(Math.floor(i / m) / n + rng.random() * 0.3 / n + rng.random() * w));
     const spread = (n: number) => many(n, (i) => thing((i + rng.random() * 0.5) / n));
 
@@ -219,7 +216,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
           ctx.beginPath(); ctx.arc(w * 0.2, H * 0.24, U * 0.9, 0, 6.2832); paintPath(col(3), 0.2 * lift);
           ctx.beginPath();
           for (const c of clouds) {
-            const x = (c.x - 0.2) * w * 1.0, y = c.y * H, r = U * c.r;
+            const x = (c.x - 0.2) * w, y = c.y * H, r = U * c.r;
             for (const [dx, dy, k] of [[-1.1, 0.25, 0.7], [0, 0, 1], [1.1, 0.2, 0.75]]) {
               ctx.moveTo(x + dx * r + r * k, y + dy * r); ctx.arc(x + dx * r, y + dy * r, r * k, 0, 6.2832);
             }
