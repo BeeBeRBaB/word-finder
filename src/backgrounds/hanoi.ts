@@ -120,7 +120,9 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
     }
 
     /** Strokes a ring. */
-    const ring = (x: number, y: number, r: number): void => { s.ctx.beginPath(); s.ctx.arc(x, y, r, 0, TAU); s.ctx.stroke(); };
+    function ring(x: number, y: number, r: number): void {
+      s.ctx.beginPath(); s.ctx.arc(x, y, r, 0, TAU); s.ctx.stroke();
+    }
 
     /** @param d size @param y centre @param a alpha */
     function piece(t: Tower, d: number, x: number, y: number, a: number, lift: number) {

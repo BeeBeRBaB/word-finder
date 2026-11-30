@@ -29,8 +29,8 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
 
     /** One wisp: a ring buffer of its points, newest at head-1, n of them alive; emit counts down to
      * the next point. ph sets its own turn of the flow, so strands from one source braid apart. */
-    const strand = (src: number, k: number) => ({ src, ph: k * (layout === 1 ? 2.1 : 0.9) + rng.random() * 0.5, xs: new Float32Array(cap),
-      ys: new Float32Array(cap), ages: new Float32Array(cap), head: 0, n: 0, emit: rng.random() * EVERY });
+    const strand = (src: number, k: number) => ({ src, ph: k * (layout === 1 ? 2.1 : 0.9) + rng.random() * 0.5,
+      xs: new Float32Array(cap), ys: new Float32Array(cap), ages: new Float32Array(cap), head: 0, n: 0, emit: rng.random() * EVERY });
 
     /** Places the sources and their strands for this variant. */
     function place(): void {
@@ -49,7 +49,8 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       }
       const n = layout === 2 ? clamp(Math.round(s.W / 450), 2, 4) : clamp(Math.round(s.W / 330), 2, 5);
       for (let i = 0; i < n; i++) {
-        sources.push(source((i + 0.5 + (rng.random() - 0.5) * 0.4) / n, layout === 2 ? 1.01 : 0.86 + rng.random() * 0.08, i));
+        const x = (i + 0.5 + (rng.random() - 0.5) * 0.4) / n;
+        sources.push(source(x, layout === 2 ? 1.01 : 0.86 + rng.random() * 0.08, i));
         strands.push(strand(i, 0));
         if (layout === 0) strands.push(strand(i, 1));
       }

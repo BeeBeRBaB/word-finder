@@ -70,7 +70,8 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       if (p.k === 0) return [g.cx + (p.slot - (n - 1) / 2) * T * 1.12, g.cy, 0];
       if (p.k === 1) {
         const w = g.clock * 0.4 + p.slot * 1.7;
-        return [g.cx + t.sx + Math.sin(w) * T * 0.12, g.cy + t.sy + Math.cos(w * 0.8) * T * 0.1, t.sr + Math.sin(w * 0.6) * 0.08];
+        const x = g.cx + t.sx + Math.sin(w) * T * 0.12, y = g.cy + t.sy + Math.cos(w * 0.8) * T * 0.1;
+        return [x, y, t.sr + Math.sin(w * 0.6) * 0.08];
       }
       const a = g.clock * g.spin + p.slot * TAU / n - Math.PI / 2, R = T * (0.62 + n * 0.16);
       return [g.cx + Math.cos(a) * R, g.cy + Math.sin(a) * R, 0];
