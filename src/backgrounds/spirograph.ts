@@ -2,13 +2,7 @@
 // one large figure with its gear shown; a grid of small figures; sliding rings trailing ribbons.
 
 import { stage, TAU, clamp, byArea } from './stage.js';
-
-/** Drawn at (ox, oy), k px per unit (the ring is radius 1); wheel radius rho, pen hole d; th runs
- * 0..end at `rate` rad/s; buf a ring of [x, y, time, colour], n ending at head, each fading after
- * `life` s. A sliding pen's ring wanders a Lissajous path (amplitudes ax, ay), the figure sz units. */
-export type Pen = {ox:number, oy:number, k:number, rho:number, d:number, epi:boolean, rot:number, th:number,
-  end:number, rate:number, len:number, c:number, buf:Float32Array, head:number, n:number, life:number,
-  slide:{ax:number, ay:number, fx:number, fy:number, px:number, py:number, sz:number}|null, show:boolean};
+import { disc } from './paint.js';
 
 // Wheel / ring tooth ratios m/n in lowest terms: n lobes, closing after m trips round the ring.
 const RATIOS = [[2, 5], [3, 7], [3, 8], [2, 7], [3, 10], [4, 9], [3, 11], [2, 9], [4, 11], [5, 12], [5, 13],
@@ -21,8 +15,23 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
   return stage(host, opts, (s) => {
     const { rng, layout } = s;
     const nc = s.colors.length;
-    let pens: Pen[] = [];
+    type Pen = ReturnType<typeof pen>;
     let now = 0, warm = false;
+
+    /** Pen i of n, at (ox, oy), k px per unit (ring radius 1): wheel radius rho, hole d; buf a ring of [x, y, time,
+     * colour], n ending at head, fading after `life` s. A slide wanders a Lissajous path, the figure sz units. */
+    function pen(i: number, n: number, p0: number) {
+      // Spread round their paths, so the ribbons start apart.
+      const slide = layout === 2 ? { ax: 0, ay: 0, fx: 0.035 + rng.random() * 0.03, fy: 0.05 + rng.random() * 0.03,
+        px: p0 + i * TAU / n * 1.618, py: p0 + i * TAU / n, sz: 0.11 + rng.random() * 0.05 } : null;
+      const life = slide ? 16 : 42;
+      // Room for `life` seconds of points, plus slack.
+      const p = { ox: 0, oy: 0, k: 1, rho: 0.4, d: 0.3, epi: false, rot: 0, th: 0, end: TAU, rate: 0, c: rng.int(nc),
+        buf: new Float32Array(Math.ceil(life * RATE + 60) * 4), len: 1, head: 0, n: 0, life, slide,
+        show: layout === 0 };
+      rewheel(p);
+      return p;
+    }
 
     /** A new wheel and pen hole for `p`, and a colour. */
     function rewheel(p: Pen): void {
@@ -47,9 +56,8 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       push(p, NaN, NaN);
     }
 
-    /** Where the pen is, in units: hypotrochoid (inside) or epitrochoid (outside), scaled to fit
-     * radius 1. */
-    function pos(p: Pen, out: number[]): void {
+    /** Where the pen is, in units: hypotrochoid (inside) or epitrochoid (outside), scaled to fit radius 1. */
+    function pos(p: Pen) {
       const { rho, d, th } = p;
       let x, y;
       if (p.epi) {
@@ -62,8 +70,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         y = (1 - rho) * Math.sin(th) - d * Math.sin(q * th);
       }
       const c = Math.cos(p.rot), sn = Math.sin(p.rot);
-      out[0] = x * c - y * sn;
-      out[1] = x * sn + y * c;
+      return [x * c - y * sn, x * sn + y * c];
     }
 
     function push(p: Pen, x: number, y: number): void {
@@ -73,38 +80,20 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       if (p.n < cap) p.n++;
     }
 
-    /** Where a sliding pen's ring is at time `t`, in units. */
-    function base(p: Pen, t: number, out: number[]): void {
-      const sl = p.slide;
-      if (!sl) { out[0] = 0; out[1] = 0; return; }
-      out[0] = sl.ax * Math.sin(t * sl.fx + sl.px);
-      out[1] = sl.ay * Math.sin(t * sl.fy + sl.py);
-    }
-
-    function pen(life: number, slide: Pen['slide'] = null): Pen {
-      // Room for `life` seconds of points, plus slack.
-      const p = { ox: 0, oy: 0, k: 1, rho: 0.4, d: 0.3, epi: false, rot: 0, th: 0, end: TAU, rate: 0, c: rng.int(nc),
-        buf: new Float32Array(Math.ceil(life * RATE + 60) * 4), len: 1, head: 0, n: 0, life, slide, show: layout === 0 };
-      rewheel(p);
-      return p;
-    }
-
-    const q: number[] = [0, 0], b = [0, 0];
-
     function step(dt: number): void {
       // Points at a steady 30 a second, so the buffers never overrun.
       now += dt;
+      const sub = Math.max(1, Math.round(dt * RATE));
       for (const p of pens) {
-        const sub = Math.max(1, Math.round(dt * RATE));
         for (let i = 0; i < sub; i++) {
           // Fixed figures: the pen at speed(k) px/s, a figure in 12-32 s.
           const rate = p.slide ? p.rate : p.end / clamp(p.len * p.k / speed(p.k), 12, 32);
           p.th += rate * dt / sub;
           if (p.th >= p.end) { if (p.slide) p.th -= p.end; else { rewheel(p); continue; } }
-          pos(p, q);
-          base(p, now, b);
-          const sz = p.slide ? p.slide.sz : 1;
-          push(p, b[0] + q[0] * sz, b[1] + q[1] * sz);
+          const [x, y] = pos(p), sl = p.slide;
+          if (!sl) push(p, x, y);
+          else push(p, sl.ax * Math.sin(now * sl.fx + sl.px) + x * sl.sz,
+            sl.ay * Math.sin(now * sl.fy + sl.py) + y * sl.sz);
         }
       }
     }
@@ -113,15 +102,14 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
     function place(): void {
       const m = Math.min(s.W, s.H);
       if (layout === 0) {
-        pens[0].ox = s.W / 2; pens[0].oy = s.H / 2; pens[0].k = m * 0.45;
+        Object.assign(pens[0], { ox: s.W / 2, oy: s.H / 2, k: m * 0.45 });
         // Wide or tall screens: two smaller figures in the spare room either side.
         const side = Math.max(s.W, s.H) - m;
         for (let i = 1; i < pens.length; i++) {
           const k = clamp(Math.min(side / 2, m) * 0.4, 0, m * 0.3), o = (m + side / 2) / 2;
           const sg = i === 1 ? -1 : 1;
-          pens[i].k = side > m * 0.35 ? k : 0;
-          pens[i].ox = s.W / 2 + (s.W > s.H ? sg * o : 0);
-          pens[i].oy = s.H / 2 + (s.W > s.H ? 0 : sg * o);
+          Object.assign(pens[i], { k: side > m * 0.35 ? k : 0, ox: s.W / 2 + (s.W > s.H ? sg * o : 0),
+            oy: s.H / 2 + (s.W > s.H ? 0 : sg * o) });
         }
       } else if (layout === 1) {
         const n = pens.length, cols = Math.max(1, Math.round(Math.sqrt(n * s.W / s.H))), rows = Math.ceil(n / cols);
@@ -135,27 +123,16 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         });
       } else {
         for (const p of pens) {
-          p.ox = s.W / 2; p.oy = s.H / 2; p.k = m / 2;
-          const sl = (p.slide as NonNullable<Pen['slide']>);
+          Object.assign(p, { ox: s.W / 2, oy: s.H / 2, k: m / 2 });
+          const sl = p.slide!;
           sl.ax = s.W / m - sl.sz - 0.04; sl.ay = s.H / m - sl.sz - 0.04;
         }
       }
     }
 
-    if (layout === 0) {
-      pens = [pen(42), pen(42), pen(42)];
-    } else if (layout === 1) {
-      const n = byArea(s, 220000, 2, 6);
-      for (let i = 0; i < n; i++) pens.push(pen(42));
-    } else {
-      const n = byArea(s, 400000, 3, 5);
-      const p0 = rng.random() * TAU;
-      for (let i = 0; i < n; i++) {
-        // Spread round their paths, so the ribbons start apart.
-        pens.push(pen(16, { ax: 0, ay: 0, fx: 0.035 + rng.random() * 0.03, fy: 0.05 + rng.random() * 0.03,
-          px: p0 + i * TAU / n * 1.618, py: p0 + i * TAU / n, sz: 0.11 + rng.random() * 0.05 }));
-      }
-    }
+    const n = layout === 0 ? 3 : layout === 1 ? byArea(s, 220000, 2, 6) : byArea(s, 400000, 3, 5);
+    const p0 = layout === 2 ? rng.random() * TAU : 0;
+    const pens = Array.from({ length: n }, (_, i) => pen(i, n, p0));
 
     return {
       lay() {
@@ -226,9 +203,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       const spin = p.rot + (p.epi ? (1 + p.rho) / p.rho : -(1 - p.rho) / p.rho) * p.th;
       ctx.fillStyle = ctx.strokeStyle = s.colors[p.c];
       ctx.globalAlpha = A * 0.16;
-      ctx.beginPath();
-      ctx.arc(wx, wy, wr, 0, TAU);
-      ctx.fill();
+      disc(ctx, wx, wy, wr);
       ctx.globalAlpha = A * 0.55;
       ctx.setLineDash([lw * 2, lw * 3]);
       ctx.lineDashOffset = -spin * wr;
@@ -240,15 +215,12 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       const hx = p.buf[p.head * 4], hy = p.buf[p.head * 4 + 1];
       ctx.lineWidth = lw;
       if (hx !== hx) return;
-
       ctx.beginPath();
       ctx.moveTo(wx, wy);
       ctx.lineTo(hx, hy);
       ctx.stroke();
       ctx.globalAlpha = A;
-      ctx.beginPath();
-      ctx.arc(hx, hy, lw * 3, 0, TAU);
-      ctx.fill();
+      disc(ctx, hx, hy, lw * 3);
     }
   });
 }

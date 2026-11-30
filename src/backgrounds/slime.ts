@@ -17,7 +17,7 @@ const SHARE = 0.07;  // agents per cell
 export function start(host: HTMLElement, opts: import('./stage.js').StageOptions): () => void {
   return stage(host, opts, (s) => {
     const { layout, rng } = s;
-    const [off, g] = offscreen(1) as [HTMLCanvasElement, CanvasRenderingContext2D];
+    let [off, g] = offscreen(1);
     let img: ImageData|null = null;
     let cell = 6, gw = 0, gh = 0, n = 0;
     let T = new Float32Array(0), T2 = T, D = T;
@@ -25,25 +25,24 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
     /** Agents per cell. One at most may move into a cell: without that crowding rule the veins
      * coarsen over a minute or two into a few thick loops. */
     let occ = new Uint8Array(0);
-    let acc = 0, warmed = false, live = 0;
+    let acc = 0, live = 0;
     // Growth variant: the seed point (cells), the colony's reach and its age in steps. Agents past
     // `live` are idle; the colony grows by waking them at the seed, and dies back by idling them.
     let cx = 0, cy = 0, reach = 0, age = 0;
-    /** Oat flakes: position as a fraction of the host, life 0..1 rising in and falling out. */
-    const flakes: { x: number; y: number; life: number; dying: boolean; }[] = [];
+    /** An oat flake: position as a fraction of the host, life 0..1 rising in and falling out. */
+    const flake = (x: number, y: number) => ({ x, y, life: 0, dying: false });
+    let flakes: ReturnType<typeof flake>[] = [];
     let flakeClock = 0;
 
-    const rgb = s.colors.map(rgbOf);
-    const c0 = rgb[0], c1 = rgb[1 % rgb.length];
-    const A = s.dark ? 0.6 : 0.5;
-    const pr = new Uint8ClampedArray(LUT), pg = new Uint8ClampedArray(LUT), pb = new Uint8ClampedArray(LUT), pa = new Uint8ClampedArray(LUT);
+    const c0 = rgbOf(s.colors[0]), c1 = rgbOf(s.colors[1 % s.colors.length]);
+    // Each level's RGBA, read as one 32-bit pixel.
+    const lut = new Uint8ClampedArray(LUT * 4), lut32 = new Uint32Array(lut.buffer);
     for (let j = 0; j < LUT; j++) {
       // Faint scent stays clear, so the veins read thin rather than as a spread of colour.
       const e = clamp((j - 24) / 104, 0, 1), a = smoothstep(e), u = clamp((j - 60) / 120, 0, 1);
-      pr[j] = c0[0] + (c1[0] - c0[0]) * u; pg[j] = c0[1] + (c1[1] - c0[1]) * u; pb[j] = c0[2] + (c1[2] - c0[2]) * u;
-      pa[j] = 255 * A * a;
+      for (let ch = 0; ch < 3; ch++) lut[j * 4 + ch] = c0[ch] + (c1[ch] - c0[ch]) * u;
+      lut[j * 4 + 3] = 255 * (s.dark ? 0.6 : 0.5) * a;
     }
-    const flakeColor = s.colors[2 % s.colors.length];
 
     /** Puts agent i in the colony's inner third, heading roughly outward. */
     function sow(i: number): void {
@@ -62,25 +61,24 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
 
     /** Trail at a point, 0 outside. */
     function sense(x: number, y: number): number {
-      let X = x | 0, Y = y | 0;
-      if (layout === 0) { X = (X % gw + gw) % gw; Y = (Y % gh + gh) % gh; } else if (X < 0 || Y < 0 || X >= gw || Y >= gh) return 0;
-      return T[Y * gw + X];
+      const X = x | 0, Y = y | 0;
+      if (layout === 0) return T[((Y % gh + gh) % gh) * gw + (X % gw + gw) % gw];
+      return X < 0 || Y < 0 || X >= gw || Y >= gh ? 0 : T[Y * gw + X];
     }
 
     /** One simulation step. */
     function tick(): void {
-      const count = ax.length;
-      if (layout !== 1) live = count;
+      if (layout !== 1) live = ax.length;
       else {
         // Grow (reach for 50s, numbers for 20s), hold, then thin out over 5s and start again elsewhere.
         age++;
         if (age < 2100) {
           reach = Math.min(Math.hypot(gw, gh), reach + Math.hypot(gw, gh) / 1500);
-          const to = Math.min(count, live + count / 600);
+          const to = Math.min(ax.length, live + ax.length / 600);
           for (let i = Math.floor(live); i < Math.floor(to); i++) { sow(i); occ[cellOf(i)]++; }
           live = to;
         } else {
-          const to = Math.max(0, live - count / 150);
+          const to = Math.max(0, live - ax.length / 150);
           for (let i = Math.floor(to); i < Math.floor(live); i++) occ[cellOf(i)]--;
           live = to;
           if (live <= 0) reroot();
@@ -89,13 +87,9 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       for (let i = 0, e = Math.floor(live); i < e; i++) {
         let h = ah[i];
         const x = ax[i], y = ay[i];
-        const f = sense(x + Math.cos(h) * SD, y + Math.sin(h) * SD);
-        const l = sense(x + Math.cos(h - SA) * SD, y + Math.sin(h - SA) * SD);
-        const r = sense(x + Math.cos(h + SA) * SD, y + Math.sin(h + SA) * SD);
-        if (f < l || f < r) {
-          if (f < l && f < r) h += rng.random() < 0.5 ? RA : -RA;
-          else h += l > r ? -RA : RA;
-        }
+        const [f, l, r] = [0, -SA, SA].map((da) => sense(x + Math.cos(h + da) * SD, y + Math.sin(h + da) * SD));
+        if (f < l && f < r) h += rng.random() < 0.5 ? RA : -RA;
+        else if (f < l || f < r) h += l > r ? -RA : RA;
         h += (rng.random() - 0.5) * 0.12;
         let nx = x + Math.cos(h) * SPEED, ny = y + Math.sin(h) * SPEED;
         if (layout === 0) {
@@ -107,7 +101,10 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         if (layout === 1) {
           // A slight pull outward, so tendrils reach out; the colony's edge turns them back.
           const dx = nx - cx, dy = ny - cy;
-          if (dx * dx + dy * dy > reach * reach) { h = Math.atan2(-dy, -dx) + (rng.random() - 0.5) * 1.2; nx = x; ny = y; }
+          if (dx * dx + dy * dy > reach * reach) {
+            h = Math.atan2(-dy, -dx) + (rng.random() - 0.5) * 1.2;
+            nx = x; ny = y;
+          }
           else h += 0.03 * Math.sin(Math.atan2(dy, dx) - h);
         }
         const from = (y | 0) * gw + (x | 0), k = (ny | 0) * gw + (nx | 0);
@@ -119,14 +116,12 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         ax[i] = nx; ay[i] = ny; ah[i] = h;
         T[k] = Math.min(40, T[k] + 1);
       }
-      if (layout === 2) {
-        // Each flake leaks scent into the cells round it.
-        for (const fl of flakes) {
-          const X = Math.round(fl.x * (gw - 1)), Y = Math.round(fl.y * (gh - 1));
-          for (let y = -2; y <= 2; y++) for (let x = -2; x <= 2; x++) {
-            const px = X + x, py = Y + y;
-            if (x * x + y * y <= 5 && px >= 0 && py >= 0 && px < gw && py < gh) T[py * gw + px] += 2 * fl.life;
-          }
+      // Each oat flake leaks scent into the cells round it.
+      for (const fl of flakes) {
+        const X = Math.round(fl.x * (gw - 1)), Y = Math.round(fl.y * (gh - 1));
+        for (let y = -2; y <= 2; y++) for (let x = -2; x <= 2; x++) {
+          const px = X + x, py = Y + y;
+          if (x * x + y * y <= 5 && px >= 0 && py >= 0 && px < gw && py < gh) T[py * gw + px] += 2 * fl.life;
         }
       }
       blur();
@@ -136,49 +131,48 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
     function blur(): void {
       for (let y = 0; y < gh; y++) {
         const row = y * gw;
-        for (let x = 0; x < gw; x++) {
-          const l = x ? row + x - 1 : row + gw - 1, r = x < gw - 1 ? row + x + 1 : row;
-          T2[row + x] = T[l] + T[row + x] + T[r];
-        }
+        // Wrapping round at either end of the row.
+        for (let x = 0; x < gw; x++) T2[row + x] = T[x ? row + x - 1 : row + gw - 1] + T[row + x]
+          + T[x < gw - 1 ? row + x + 1 : row];
       }
-      const k = DECAY / 9;
       for (let y = 0; y < gh; y++) {
         const row = y * gw, up = ((y + gh - 1) % gh) * gw, dn = ((y + 1) % gh) * gw;
         // Half spread, half kept in place: thinner veins than a full blur.
-        for (let x = 0; x < gw; x++) T[row + x] = (T2[up + x] + T2[row + x] + T2[dn + x]) * k * 0.5 + T[row + x] * DECAY * 0.5;
+        for (let x = 0; x < gw; x++) T[row + x] = (T2[up + x] + T2[row + x] + T2[dn + x]) * (DECAY / 9) * 0.5
+          + T[row + x] * DECAY * 0.5;
       }
     }
 
     /** Adds a flake away from the others. */
-    function addFlake(): void {
-      let best = { x: 0.5, y: 0.5 }, bestD = -1;
+    function addFlake(life = 0): void {
+      let best = flake(0.5, 0.5), bestD = -1;
       for (let t = 0; t < 12; t++) {
-        const p = { x: 0.08 + 0.84 * rng.random(), y: 0.08 + 0.84 * rng.random() };
-        const d = Math.min(1e9, ...flakes.filter((f) => !f.dying).map((f) => Math.hypot((f.x - p.x) * s.W, (f.y - p.y) * s.H)));
+        const p = flake(0.08 + 0.84 * rng.random(), 0.08 + 0.84 * rng.random());
+        const d = Math.min(1e9, ...flakes.filter((f) => !f.dying)
+          .map((f) => Math.hypot((f.x - p.x) * s.W, (f.y - p.y) * s.H)));
         if (d > bestD) { bestD = d; best = p; }
       }
-      flakes.push({ ...best, life: 0, dying: false });
+      flakes.push({ ...best, life });
     }
 
     return {
       lay() {
-        const m = Math.min(s.W, s.H);
-        cell = clamp(m / 160, 2.5, 6);
+        cell = clamp(Math.min(s.W, s.H) / 160, 2.5, 6);
         while ((s.W / cell + 1) * (s.H / cell + 1) > MAX_CELLS) cell += 0.25;
         const ow = gw, oh = gh, oT = T;
         gw = Math.ceil(s.W / cell) + 1; gh = Math.ceil(s.H / cell) + 1; n = gw * gh;
-        T = new Float32Array(n); T2 = new Float32Array(n); D = new Float32Array(n);
+        T = new Float32Array(n); T2 = new Float32Array(n);
         if (ow) {
-          for (let y = 0; y < gh; y++) for (let x = 0; x < gw; x++) T[y * gw + x] = oT[Math.min(oh - 1, Math.floor(y * oh / gh)) * ow + Math.min(ow - 1, Math.floor(x * ow / gw))];
+          for (let y = 0; y < gh; y++) for (let x = 0; x < gw; x++) T[y * gw + x] =
+            oT[Math.min(oh - 1, Math.floor(y * oh / gh)) * ow + Math.min(ow - 1, Math.floor(x * ow / gw))];
           // Agents keep their place as a fraction of the map.
-          for (let i = 0; i < ax.length; i++) { ax[i] *= gw / ow; ay[i] *= gh / oh; }
+          ax = ax.map((v) => v * (gw / ow)); ay = ay.map((v) => v * (gh / oh));
           cx *= gw / ow; cy *= gh / oh;
         }
         const want = Math.round(n * SHARE);
         if (want !== ax.length) {
-          const old = ax.length, px = ax, py = ay, ph = ah;
-          ax = new Float32Array(want); ay = new Float32Array(want); ah = new Float32Array(want);
-          ax.set(px.subarray(0, Math.min(old, want))); ay.set(py.subarray(0, Math.min(old, want))); ah.set(ph.subarray(0, Math.min(old, want)));
+          const old = ax.length;
+          [ax, ay, ah] = [ax, ay, ah].map((v) => Float32Array.from({ length: want }, (_, i) => i < old ? v[i] : 0));
           if (!ow) reroot();
           else if (layout === 1) live = Math.min(live, want);
           for (let i = old; i < want; i++) {
@@ -187,19 +181,16 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
           }
         }
         occ = new Uint8Array(n);
-        for (let i = 0, e = layout === 1 ? Math.floor(live) : ax.length; i < e; i++) occ[cellOf(i)] = Math.min(255, occ[cellOf(i)] + 1);
+        for (let i = 0, e = layout === 1 ? Math.floor(live) : ax.length; i < e; i++)
+          occ[cellOf(i)] = Math.min(255, occ[cellOf(i)] + 1);
         if (layout === 2 && !flakes.length) {
-          const k = byArea(s, 110000, 4, 9);
-          for (let i = 0; i < k; i++) { addFlake(); flakes[i].life = 1; }
+          for (let i = byArea(s, 110000, 4, 9); i > 0; i--) addFlake(1);
         }
-        off.width = gw; off.height = gh;
-        img = g.createImageData(gw, gh);
-        if (!warmed) {
-          warmed = true;
-          // The colony opens part grown.
-          for (let i = 0; i < (layout === 1 ? 6 * WARM : WARM); i++) tick();
-        }
-        D.set(T);
+        [off, g] = offscreen(gw, gh);
+        img = g?.createImageData(gw, gh) ?? null;
+        // The colony opens part grown.
+        if (!ow) for (let i = 0; i < (layout === 1 ? 6 * WARM : WARM); i++) tick();
+        D = T.slice();
       },
       step(dt) {
         if (layout === 2) {
@@ -212,39 +203,35 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
             addFlake();
           }
           for (const f of flakes) f.life = clamp(f.life + (f.dying ? -dt : dt) / 5, 0, 1);
-          for (let i = flakes.length - 1; i >= 0; i--) if (flakes[i].dying && flakes[i].life <= 0) flakes.splice(i, 1);
+          flakes = flakes.filter((f) => !f.dying || f.life > 0);
         }
         acc += dt * 30;
-        let k = 0;
-        while (acc >= 1 && k < 2) { tick(); acc -= 1; k++; }
+        for (let k = 0; acc >= 1 && k < 2; k++) { tick(); acc -= 1; }
         if (acc > 1) acc = 0;
       },
       draw() {
-        if (!img) return;
-        const d = img.data, gain = 40;
-        for (let i = 0, o = 0; i < n; i++, o += 4) {
+        if (!img || !g) return;
+        const px = new Uint32Array(img.data.buffer), gain = 40;
+        for (let i = 0; i < n; i++) {
           // Shown eased toward the trail, which calms the cell-to-cell flicker of the agents.
           const v = D[i] += (T[i] - D[i]) * 0.3;
-          const j = Math.min(LUT - 1, (v * gain) | 0);
-          d[o] = pr[j]; d[o + 1] = pg[j]; d[o + 2] = pb[j]; d[o + 3] = pa[j];
+          px[i] = lut32[Math.min(LUT - 1, (v * gain) | 0)];
         }
         g.putImageData(img, 0, 0);
         const { ctx } = s;
         ctx.imageSmoothingEnabled = true;
         ctx.imageSmoothingQuality = 'low';
         ctx.drawImage(off, 0, 0, gw * cell, gh * cell);
-        if (layout === 2) {
-          // Flakes: small rounded oval chips.
-          ctx.fillStyle = flakeColor;
-          const r = clamp(Math.min(s.W, s.H) / 70, 5, 11);
-          for (const f of flakes) {
-            ctx.globalAlpha = 0.55 * f.life;
-            ctx.beginPath();
-            ctx.ellipse(f.x * (gw - 1) * cell, f.y * (gh - 1) * cell, r, r * 0.7, f.x * 7, 0, TAU);
-            ctx.fill();
-          }
-          ctx.globalAlpha = 1;
+        // Oat flakes: small rounded oval chips.
+        ctx.fillStyle = s.colors[2 % s.colors.length];
+        const r = clamp(Math.min(s.W, s.H) / 70, 5, 11);
+        for (const f of flakes) {
+          ctx.globalAlpha = 0.55 * f.life;
+          ctx.beginPath();
+          ctx.ellipse(f.x * (gw - 1) * cell, f.y * (gh - 1) * cell, r, r * 0.7, f.x * 7, 0, TAU);
+          ctx.fill();
         }
+        ctx.globalAlpha = 1;
       },
     };
   });

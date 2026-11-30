@@ -5,18 +5,6 @@ import { hostSize } from './frame-loop.js';
 import { facingOf, iconBase, type IconOptions } from './icon-scene.js';
 import { TAU, clamp } from './stage.js';
 
-/** x, y is the centre in CSS px, vx, vy the smoothed velocity and turn the smoothed rate of turn
- * (rad/s); face mirrors a sprite drawn facing a side, -1 to 1; beat is wingbeats a second.
- * h is the heading a wanderer meanders about; u, v its slot in a flock (along and across the
- * heading) or its orbit in the swirl (radius and angle); w its sines as amplitude, rate, phase. */
-type Flier = {k:number, d:number, size:number, speed:number, alpha:number, x:number, y:number,
-  vx:number, vy:number, head:number, turn:number, face:number, beat:number, ph:number,
-  h:number, u:number, v:number, w:number[]};
-/** x, y is its leader's slot; sp its spacing; fore, aft and half how far it reaches ahead of
- * that slot, behind it and to either side, icons and their wobble included. */
-type Flock = {x:number, y:number, h:number, speed:number, sp:number, fore:number, aft:number,
-  half:number, w:number[], n:number, birds:Flier[]};
-
 const SPRITE = 80;   // largest drawn edge in CSS px
 const MAX = 28;      // icons made; a small host draws an even spread of them over depth
 const FLOCKS = 7;    // flocks of up to five made for the flock variant
@@ -30,26 +18,32 @@ function wave(w: number[], i: number, n: number, t: number): number {
   return s;
 }
 
+/** v moved from past either end of 0..L, by m, to just past the other. */
+const wrap = (v: number, L: number, m: number) => v > L + m ? v - (L + 2 * m) : v < -m ? v + (L + 2 * m) : v;
+
 export function start(host: HTMLElement, opts: IconOptions): () => void {
   const kit = iconBase(host, opts);
   if (!kit) return () => {};
   const { cv, ctx, reduced, layout, ids, rng, sprites, load } = kit;
-  const facing = ids.map(id => facingOf(id));
+  const facing = ids.map(facingOf);
   const span = (lo: number, hi: number): number => lo + rng.random() * (hi - lo);
   // Flocks fly left to right at 1, back at -1; the swirl turns clockwise at 1.
   const dir = rng.random() < 0.5 ? 1 : -1;
   // The swirl's centre drifts on a slow Lissajous: rate and phase across, then down.
   const drift = [span(0.04, 0.06), span(0, TAU), span(0.05, 0.08), span(0, TAU)];
+  type Flier = ReturnType<typeof flier>;
+  type Flock = ReturnType<typeof flock>;
   const birds: Flier[] = [];
   const flocks: Flock[] = [];
   let shown: boolean[] = [];
   let W = 0, H = 0, dpr = 1, t = 0, next = 0, settling = false;
 
-  /** A flier of icon k at depth z, nearer ones larger, faster, slower to beat and more opaque. */
-  function flier(k: number, z: number): Flier {
+  /** A flier of icon k at depth z, nearer ones larger, faster, slower to beat and more opaque; face -1..1 mirrors
+   * it; h is a wanderer's heading, u, v its flock slot (along, across) or swirl orbit (radius, angle). */
+  function flier(k: number, z: number) {
     return { k: k % ids.length, d: z, size: 28 + z * 52, speed: 14 + z * 24, alpha: 0.3 + z * 0.4,
       x: 0, y: 0, vx: 0, vy: 0, head: 0, turn: 0, face: 1, beat: 3.8 - z * 1.6 + span(-0.2, 0.2),
-      ph: rng.random(), h: 0, u: 0, v: 0, w: [] };
+      ph: rng.random(), h: 0, u: 0, v: 0, w: [] as number[] };
   }
 
   /** Moves p to nx, ny, and follows its velocity, turn and facing unless it jumped there. */
@@ -91,30 +85,34 @@ export function start(host: HTMLElement, opts: IconOptions): () => void {
     for (const b of f.birds) b.k = k;
   }
 
+  /** Flock i of up to five: x, y is its leader's slot, sp its spacing; fore, aft and half how far it reaches
+   * ahead of that slot, behind it and to either side, wobble included. */
+  function flock(i: number) {
+    const z = (i + rng.random()) / FLOCKS, size = 28 + z * 52, sp = size * 1.15, shape = rng.int(3);
+    const f = { x: 0, y: 0, h: 0, speed: 16 + z * 22, sp, fore: 0, aft: 0, half: 0, n: 3 + rng.int(3),
+      birds: [] as Flier[],
+      w: [span(0.08, 0.16), span(0.1, 0.2), span(0, TAU), span(0.04, 0.08), span(0.3, 0.45), span(0, TAU)] };
+    const side = rng.random() < 0.5 ? 1 : -1;
+    for (let j = 0; j < 5; j++) {
+      const b = flier(0, clamp(z + span(-0.05, 0.05), 0, 1)), rank = Math.ceil(j / 2);
+      // A V, a slanting line or a loose bunch, in spacings behind and beside the leader.
+      const [u, v] = shape === 0 ? [-rank, (j % 2 ? 1 : -1) * rank * 0.8] : shape === 1 ? [-j * 0.9, side * j * 0.75]
+        : [BUNCH[j * 2], BUNCH[j * 2 + 1] * side];
+      b.u = u + span(-0.2, 0.2); b.v = v + span(-0.2, 0.2);
+      b.w = [span(0.1, 0.22), span(0.3, 0.7), span(0, TAU), span(0.1, 0.22), span(0.3, 0.7), span(0, TAU)];
+      f.birds.push(b);
+      birds.push(b);
+    }
+    const pad = size * 0.6 + sp * 0.25, us = f.birds.map(b => b.u), vs = f.birds.map(b => Math.abs(b.v));
+    f.fore = Math.max(...us) * sp + pad; f.aft = -Math.min(...us) * sp + pad; f.half = Math.max(...vs) * sp + pad;
+    launch(f, i, true);
+    return f;
+  }
+
   /** Makes every icon once, spread evenly over depth, at the first size the host has. */
   function populate(): void {
     if (layout === 1) {
-      for (let i = 0; i < FLOCKS; i++) {
-        const z = (i + rng.random()) / FLOCKS, size = 28 + z * 52, sp = size * 1.15, shape = rng.int(3);
-        const f: Flock = { x: 0, y: 0, h: 0, speed: 16 + z * 22, sp, fore: 0, aft: 0, half: 0, n: 3 + rng.int(3), birds: [],
-          w: [span(0.08, 0.16), span(0.1, 0.2), span(0, TAU), span(0.04, 0.08), span(0.3, 0.45), span(0, TAU)] };
-        const side = rng.random() < 0.5 ? 1 : -1;
-        for (let j = 0; j < 5; j++) {
-          const b = flier(0, clamp(z + span(-0.05, 0.05), 0, 1)), rank = Math.ceil(j / 2), wing = j % 2 ? 1 : -1;
-          // A V, a slanting line or a loose bunch, in spacings behind and beside the leader.
-          if (shape === 0) { b.u = -rank; b.v = wing * rank * 0.8; }
-          else if (shape === 1) { b.u = -j * 0.9; b.v = side * j * 0.75; }
-          else { b.u = BUNCH[j * 2]; b.v = BUNCH[j * 2 + 1] * side; }
-          b.u += span(-0.2, 0.2); b.v += span(-0.2, 0.2);
-          b.w = [span(0.1, 0.22), span(0.3, 0.7), span(0, TAU), span(0.1, 0.22), span(0.3, 0.7), span(0, TAU)];
-          f.birds.push(b);
-          birds.push(b);
-        }
-        const pad = size * 0.6 + sp * 0.25, us = f.birds.map(b => b.u), vs = f.birds.map(b => Math.abs(b.v));
-        f.fore = Math.max(...us) * sp + pad; f.aft = -Math.min(...us) * sp + pad; f.half = Math.max(...vs) * sp + pad;
-        launch(f, i, true);
-        flocks.push(f);
-      }
+      for (let i = 0; i < FLOCKS; i++) flocks.push(flock(i));
       return;
     }
     for (let i = 0; i < MAX; i++) {
@@ -145,8 +143,7 @@ export function start(host: HTMLElement, opts: IconOptions): () => void {
     const first = !birds.length, remake = d !== dpr || first;
     // Icons in flight keep their place, scaled to the new size.
     const sx = W ? w / W : 1, sy = H ? h / H : 1;
-    for (const p of birds) { p.x *= sx; p.y *= sy; }
-    for (const f of flocks) { f.x *= sx; f.y *= sy; }
+    for (const o of [...birds, ...flocks]) { o.x *= sx; o.y *= sy; }
     W = w; H = h; dpr = d;
     cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
     if (!birds.length) populate();
@@ -181,14 +178,14 @@ export function start(host: HTMLElement, opts: IconOptions): () => void {
         const h = p.h + wave(p.w, 0, 3, t), s = p.speed * (1 + wave(p.w, 3, 1, t));
         move(p, p.x + Math.cos(h) * s * dt, p.y + Math.sin(h) * s * dt, dt, false);
         // Off one edge and back in at the other, out of sight both times.
-        const m = p.size * 0.7;
-        if (p.x > W + m) p.x -= W + 2 * m; else if (p.x < -m) p.x += W + 2 * m;
-        if (p.y > H + m) p.y -= H + 2 * m; else if (p.y < -m) p.y += H + 2 * m;
+        p.x = wrap(p.x, W, p.size * 0.7);
+        p.y = wrap(p.y, H, p.size * 0.7);
       }
     } else if (layout === 1) {
       // While none is in sight the flocks fly on unseen at many times the speed, so the host is
       // never bare for long, their fliers keeping the heading and bank they had.
-      const seen = birds.some((p, j) => shown[j] && Math.abs(p.x - W / 2) < (W + p.size) / 2 && Math.abs(p.y - H / 2) < (H + p.size) / 2);
+      const seen = birds.some((p, j) => shown[j] && Math.abs(p.x - W / 2) < (W + p.size) / 2
+        && Math.abs(p.y - H / 2) < (H + p.size) / 2);
       const rush = seen ? 1 : 16;
       flocks.forEach((f, i) => {
         const h = f.h + wave(f.w, 0, 2, t);
@@ -245,9 +242,5 @@ export function start(host: HTMLElement, opts: IconOptions): () => void {
   resize();
   settle();
   draw();
-  return kit.run(resize, (dt) => {
-    step(dt);
-    draw();
-  });
-
+  return kit.run(resize, (dt) => { step(dt); draw(); });
 }
