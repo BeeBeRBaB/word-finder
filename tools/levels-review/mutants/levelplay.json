@@ -1,8 +1,8 @@
 {
   "tests": ["tests/unit/levelplay.test.ts"],
   "mutants": [
-    ["owner never checked", "src/levelplay.ts", "if (kv.get(OWNER_KEY) !== uid) local.clear();", ""],
-    ["owner not remembered", "src/levelplay.ts", "kv.set(OWNER_KEY, uid);", ""],
+    ["owner never checked", "src/levelplay.ts", "if (kv.get(OWNER_KEY) !== a.uid) local.clear();", ""],
+    ["owner not remembered", "src/levelplay.ts", "kv.set(OWNER_KEY, a.uid);", ""],
     ["adopt keeps the last level", "src/levelplay.ts", "    gen++;\n    live = null;\n    // A save", "    gen++;\n    // A save"],
     ["adopt keeps a stale save", "src/levelplay.ts", "    saving = null;\n    dirty = again", "    dirty = again"],
     ["elapsed ignores the pause", "src/levelplay.ts", "live.base + (live.since === null ? 0 : clock() - live.since)", "clock() - (live.since ?? 0)"],
