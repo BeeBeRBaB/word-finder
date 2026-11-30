@@ -1,24 +1,14 @@
 // Swimming icons: small schools trail a leader along wavy paths at three depths, wiggling as they go.
 // Layouts: schools crossing both ways, one large school weaving across, or a calm tank where they turn.
 
-import { makeRng } from '../rng.js';
+import { makeRng, type Rng } from '../rng.js';
 import { hostSize } from './frame-loop.js';
 import { facingOf, iconBase, type IconOptions } from './icon-scene.js';
-import { TAU } from './stage.js';
+import { TAU, byArea } from './stage.js';
 
 /** One crossing: it starts at u0 (in crossings) and `len` includes the time off the host; dir is
  * +1 left to right. lane, amp and wl are 0..1, scaled to the host's size as it draws. */
 type Leg = {u0:number, len:number, dir:number, lane:number, amp:number, wl:number, ph:number};
-/** A back-and-forth: cx is the middle as a fraction of the width, ease how gently it turns. */
-type Tank = {cx:number, reach:number, ease:number, amp:number, m:number};
-/** k is its sprite; lag is how far behind the leader along its path, side how far off it across, in CSS px. */
-type Body = {k:number, z:number, size:number, alpha:number, lag:number, side:number, jog:number,
-  wf:number, ph:number, on:boolean};
-/** u is the leader's progress: crossings on a path that leaves the host, radians in the tank.
- * A host shows the schools ranked below a count its area sets. */
-type School = {rank:number, lane:number, speed:number, u:number, ph:number,
-  rng:import('../rng.js').Rng, legs:Leg[], tank:Tank|null, weave:boolean, size:number,
-  spread:number, back:number, bodies:Body[]};
 
 const SPRITE = 80;   // largest drawn edge in CSS px
 const EDGE = 50;     // a crossing starts and ends this far past the host's edge
@@ -33,31 +23,33 @@ export function start(host: HTMLElement, opts: IconOptions): () => void {
   const { cv, ctx, reduced, layout, ids, rng, sprites, load, hue } = kit;
   const flip = rng.random() < 0.5;
   // The large school is the hero in two of the colours, so one faint colour cannot hide it all.
-  const art = layout === 1 ? ids.slice(0, 1).concat(ids.slice(0, 1)) : ids;
-  const facing = art.map(id => facingOf(id));
+  const art = layout === 1 ? [ids[0], ids[0]] : ids;
+  const facing = art.map(facingOf);
+  /** u is the leader's progress: crossings on a path that leaves the host, radians in the tank.
+   * A host shows the schools ranked below a count its area sets. */
+  type School = ReturnType<typeof school>;
+  type Body = School['bodies'][number];
   const schools: School[] = [];
   let W = 0, H = 0, dpr = 1, t = 0;
   let X = 0, Y = 0, TILT = 0, TURN = 0, DIR = 1;   // where locate() last found a body, DIR its way across
 
-  /** @param z depth, 0 far to 1 near */
-  function body(z: number, size: number, lag: number, side: number, r: import('../rng.js').Rng): Body {
-    return { k: 0, z, size, alpha: 0.3 + z * 0.4, lag, side, jog: size * 0.1,
-      wf: (1.15 - z * 0.4) * (0.85 + r.random() * 0.3), ph: r.random() * TAU, on: true };
-  }
+  /** lag is how far behind the leader along its path, side how far off it across, in CSS px.
+   * @param z depth, 0 far to 1 near */
+  const body = (z: number, size: number, lag: number, side: number, r: Rng) => ({ k: 0, z, size, lag, side,
+    jog: size * 0.1, wf: (1.15 - z * 0.4) * (0.85 + r.random() * 0.3), ph: r.random() * TAU, on: true });
 
-  /** A leader, then followers staggered back and to alternate sides of its path.
-   * @param speed CSS px/s */
-  function school(z: number, n: number, speed: number): School {
+  /** A leader at `speed` CSS px/s, then followers staggered back and to alternate sides of its path;
+   * a tank is where it swims back and forth (cx its middle, of the width; ease how gently it turns). */
+  function school(z: number, n: number, speed: number) {
     // Its own rng, so the legs it swims next do not depend on frame timing.
     const r = makeRng(rng.int(0x7fffffff) + 1);
     const size = Math.min(SPRITE, (28 + z * 52) * (0.94 + r.random() * 0.12));
-    const bodies: Body[] = [];
-    for (let j = 0; j < n; j++) {
-      bodies.push(body(z, size, j ? size * (0.95 * j + r.random() * 0.35) : 0,
-        j ? (j % 2 ? -1 : 1) * size * (0.5 + r.random() * 0.35) : 0, r));
-    }
-    return { rank: 0, lane: 0.5, speed, u: 0, ph: r.random() * TAU, rng: r, legs: [], tank: null,
-      weave: false, size, spread: 0, back: 0, bodies };
+    const bodies = Array.from({ length: n }, (_, j) => body(z, size, j ? size * (0.95 * j + r.random() * 0.35) : 0,
+      j ? (j % 2 ? -1 : 1) * size * (0.5 + r.random() * 0.35) : 0, r));
+    const tank = layout === 2 ? { cx: 0.5 + (rng.random() - 0.5) * 0.12, reach: 0.88 + rng.random() * 0.1,
+      ease: 0.9 + rng.random() * 0.07, amp: rng.random(), m: 0.3 + rng.random() * 0.5 } : null;
+    return { rank: 0, lane: 0.5, speed, u: 0, ph: r.random() * TAU, rng: r, legs: [] as Leg[], weave: false, size,
+      spread: 0, back: 0, bodies, tank };
   }
 
   if (layout === 1) {
@@ -79,31 +71,23 @@ export function start(host: HTMLElement, opts: IconOptions): () => void {
     const per = layout ? [3, 3, 2] : [4, 3, 3];
     const tiers = [0.12, 0.5, 0.88].map((z0, d) => Array.from({ length: per[d] }, () => {
       const z = z0 + (rng.random() - 0.5) * 0.08;
-      const s = school(z, 2 + rng.int(3), (layout ? 7 + z * 13 : 9 + z * 16) * (0.88 + rng.random() * 0.24));
-      if (layout) s.tank = { cx: 0.5 + (rng.random() - 0.5) * 0.12, reach: 0.88 + rng.random() * 0.1,
-        ease: 0.9 + rng.random() * 0.07, amp: rng.random(), m: 0.3 + rng.random() * 0.5 };
-      return s;
+      return school(z, 2 + rng.int(3), (layout ? 7 + z * 13 : 9 + z * 16) * (0.88 + rng.random() * 0.24));
     }));
     const turn = [2, ...rng.shuffle([0, 1])];
-    for (let j = 0; j < 4; j++) for (const d of turn) { const s = tiers[d][j]; if (s) schools.push(s); }
+    for (let j = 0; j < 4; j++) for (const d of turn) schools.push(...tiers[d].slice(j, j + 1));
     schools.forEach((s, i) => {
       s.rank = i;
-      for (const b of s.bodies) b.k = i % Math.max(1, ids.length);
+      for (const b of s.bodies) b.k = i % ids.length;
       const l = LANES[i % LANES.length] + (rng.random() - 0.5) * 0.08;
       s.lane = flip ? 1 - l : l;
     });
   }
   for (const s of schools) s.back = Math.max(0, ...s.bodies.map(b => b.lag + b.jog));
-  const order: { s: School; b: Body; }[] = schools.flatMap(s => s.bodies.map(b => ({ s, b }))).sort((p, q) => p.b.z - q.b.z);
+  const order = schools.flatMap(s => s.bodies.map(b => ({ s, b }))).sort((p, q) => p.b.z - q.b.z);
 
   /** How far `lane` is from the nearest other school on the host. */
-  function room(lane: number, s: School): number {
-    let g = 1;
-    for (const o of schools) {
-      if (o !== s && o.bodies[0]?.on && o.legs.length) g = Math.min(g, Math.abs(o.legs[o.legs.length - 1].lane - lane));
-    }
-    return g;
-  }
+  const room = (lane: number, s: School) => Math.min(1, ...schools
+    .filter(o => o !== s && o.bodies[0].on && o.legs.length).map(o => Math.abs(o.legs[o.legs.length - 1].lane - lane)));
 
   function leg(s: School, u0: number, dir: number): Leg {
     const r = s.rng.random;
@@ -127,10 +111,10 @@ export function start(host: HTMLElement, opts: IconOptions): () => void {
       }
       const back = Math.max(0, ...s.bodies.filter(b => b.on).map(b => b.lag)) / span;
       const lo = Math.min(0.9, back + 0.04);
-      s.u = lo + (dir > 0 ? p : 1 - p) * Math.max(0, 0.92 - lo);
       // The board takes the left of a Full screen host, or its top on one taller than wide: the large
       // school starts swimming right in the lower half, its middle 0.7 across, so a still frame shows it.
-      if (s.weave) s.u = Math.max(lo, Math.min(0.92, ((W > H ? 0.7 : 0.5) * W + EDGE + back * span / 2) / span));
+      s.u = s.weave ? Math.max(lo, Math.min(0.92, ((W > H ? 0.7 : 0.5) * W + EDGE + back * span / 2) / span))
+        : lo + (dir > 0 ? p : 1 - p) * Math.max(0, 0.92 - lo);
       s.legs = [leg(s, 0, dir)];
       if (!s.weave) s.legs[0].lane = s.lane;
       // The legs its tail is still on.
@@ -143,7 +127,7 @@ export function start(host: HTMLElement, opts: IconOptions): () => void {
   }
 
   /** @returns the half-width it swims, and its pixels per radian at full speed, mid-tank */
-  function tankSpan(T: Tank, s: School): [number,number] {
+  function tankSpan(T: NonNullable<School['tank']>, s: School): [number, number] {
     const A = Math.max(8, (Math.min(T.cx, 1 - T.cx) * W - s.size * 0.6) * T.reach);
     return [A, A * T.ease / Math.asin(T.ease)];
   }
@@ -170,8 +154,7 @@ export function start(host: HTMLElement, opts: IconOptions): () => void {
       const amp = (0.3 + 0.7 * T.amp) * Math.min(H * 0.08, 60), a = th * T.m + s.ph;
       Y = laneY(s, s.lane, amp) + amp * Math.sin(a) + jog;
       // The path's slope, fading through zero as it turns, so the tilt never flips.
-      const vy = amp * T.m * Math.cos(a);
-      TILT = Math.atan(vy * vx / (vx * vx + 0.12 * rate * rate));
+      TILT = Math.atan(amp * T.m * Math.cos(a) * vx / (vx * vx + 0.12 * rate * rate));
       TURN = 1 - Math.abs(vx) / rate;
       // It turns round at the end, where TURN has narrowed it most.
       DIR = vx < 0 ? -1 : 1;
@@ -196,32 +179,24 @@ export function start(host: HTMLElement, opts: IconOptions): () => void {
     return true;
   }
 
-
   function resize(): void {
     const [w, h] = hostSize(host);
     const d = Math.min(3, devicePixelRatio || 1);
-    const first = !W;
+    const first = !W, remake = d !== dpr || first;
     if (w === W && h === H && d === dpr) return;
-    const remake = d !== dpr || first;
     // Positions are fractions of a crossing or angles in the tank, so a new size moves every
     // icon smoothly rather than reshuffling the field.
     W = w; H = h; dpr = d;
     cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
-    const area = W * H;
-    if (layout === 1) {
-      const n = Math.max(8, Math.min(BIG, Math.round(area / 45000)));
-      schools[0].bodies.forEach((b, j) => { b.on = j < n; });
-    } else {
-      const n = Math.max(3, Math.round(area / (layout ? 120000 : 90000)));
-      for (const s of schools) for (const b of s.bodies) b.on = s.rank < n;
-    }
+    const n = layout === 1 ? byArea({ W, H }, 45000, 8, BIG) : byArea({ W, H }, layout ? 120000 : 90000, 3, Infinity);
+    for (const s of schools) s.bodies.forEach((b, j) => { b.on = (layout === 1 ? j : s.rank) < n; });
     for (const s of schools) s.spread = Math.max(0, ...s.bodies.filter(b => b.on).map(b => Math.abs(b.side) + b.jog));
     if (first) place();
     if (remake) load(SPRITE * dpr, draw, hue, art); else draw();
   }
 
-  /** @param dt seconds */
-  function step(dt: number): void {
+  /** Advances dt seconds and draws. */
+  function tick(dt: number): void {
     t += dt;
     const span = W + 2 * EDGE;
     for (const s of schools) {
@@ -237,6 +212,7 @@ export function start(host: HTMLElement, opts: IconOptions): () => void {
       // Half a crossing of slack, so a narrower host does not pull a tail onto a dropped leg.
       while (s.legs.length > 1 && s.u - s.back / span > s.legs[1].u0 + 0.5) s.legs.shift();
     }
+    draw();
   }
 
   function draw(): void {
@@ -247,14 +223,13 @@ export function start(host: HTMLElement, opts: IconOptions): () => void {
       if (!spr || !b.on || !locate(s, b)) continue;
       // A wiggle, and a squash along the direction of travel twice per stroke; a turn in the
       // tank narrows the body as if seen edge-on.
-      const st = t * b.wf * TAU + b.ph, q = Math.sin(st * 2 + 0.9) * 0.045;
-      const a = TILT * 0.85 + Math.sin(st) * WIG;
+      const st = t * b.wf * TAU + b.ph, q = Math.sin(st * 2 + 0.9) * 0.045, a = TILT * 0.85 + Math.sin(st) * WIG;
       // Mirrored before the tilt, so the tilt still follows the path.
       const face = facing[b.k] ? DIR * facing[b.k] : 1;
       const sx = face * (1 - q) * (1 - 0.32 * TURN * TURN) * dpr, sy = (1 + q * 0.6) * dpr;
       const cos = Math.cos(a), sin = Math.sin(a);
       ctx.setTransform(cos * sx, sin * sx, -sin * sy, cos * sy, X * dpr, Y * dpr);
-      ctx.globalAlpha = b.alpha;
+      ctx.globalAlpha = 0.3 + b.z * 0.4;
       ctx.drawImage(spr, -b.size / 2, -b.size / 2, b.size, b.size);
     }
     ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -263,9 +238,5 @@ export function start(host: HTMLElement, opts: IconOptions): () => void {
 
   resize();
   if (!reduced) t = rng.random() * 20;
-  return kit.run(resize, (dt) => {
-    step(dt);
-    draw();
-  });
-
+  return kit.run(resize, tick);
 }
