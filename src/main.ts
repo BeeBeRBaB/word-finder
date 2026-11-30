@@ -380,7 +380,8 @@ function onResize(): void {
 
 const pills = () => renderPills(els, state);
 /** The cells' inset inside the board's border this moment: #gridbox's --pad, which styles.css sets per
- * shape (4px on a phone held upright, 10px elsewhere), so it is read from the board, not repeated here. */
+ * shape (0 on an iPhone, where the cells run edge to edge, 10px elsewhere), so it is read from the board,
+ * not repeated here. */
 const boardPad = (): number => parseFloat(getComputedStyle(els.gridbox).getPropertyValue('--pad')) || 0;
 /** The board's cell size this moment, read from the board: styles.css sizes it, --pad inside the border. */
 const cellSize = (): number => (els.gridbox.clientWidth - 2 * boardPad()) / state.size;
