@@ -1,9 +1,8 @@
-// Snowfall: flakes of several sizes drift down in three depths, near ones bigger and quicker, each
-// swaying on its own beat; the biggest are six-armed crystals that turn slowly. The seed picks
-// the variant: a gentle fall on a wandering breeze, gusts that sweep across and drive the flakes
-// sideways in a travelling wave, or a calm fall that settles into a soft drift along the foot.
+// Snowfall: swaying flakes and slowly turning crystals fall at three depths. Layouts: a gentle fall on
+// a wandering breeze; gust fronts sweeping across; a calm fall settling into a drift along the foot.
 
 import { stage, TAU, clamp, mix, byArea } from './stage.js';
+import { offscreen, softDot } from './paint.js';
 
 /** A flake at x, y with depth z (0 far .. 1 near), a sway phase and rate, its colour, whether it is
  * a crystal, and the crystal's angle and turn rate. */
@@ -15,7 +14,7 @@ const COL = 8;       // drift column width in CSS px
 export function start(host: HTMLElement, opts: import('./stage.js').StageOptions): () => void {
   return stage(host, opts, (s) => {
     const { rng, layout } = s;
-    const dots = s.colors.map((c) => dot(c));
+    const dots = s.colors.map((c) => softDot(c, SPR, [[0, 1], [0.45, 0.9], [0.7, 0.3], [1, 0]]));
     const stars = s.colors.map((c) => crystal(c));
     const flakes: Flake[] = [];
     /** Drift height per column (variant 2). */
@@ -129,31 +128,9 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
   });
 }
 
-/** A soft round flake: solid centre, edge fading out. */
-function dot(color: string): HTMLCanvasElement {
-  const c = document.createElement('canvas');
-  c.width = c.height = SPR;
-  const g = c.getContext('2d');
-  if (!g) return c;
-  const h = SPR / 2;
-  g.fillStyle = color;
-  g.fillRect(0, 0, SPR, SPR);
-  const grad = g.createRadialGradient(h, h, 0, h, h, h);
-  grad.addColorStop(0, 'rgba(0,0,0,1)');
-  grad.addColorStop(0.45, 'rgba(0,0,0,.9)');
-  grad.addColorStop(0.7, 'rgba(0,0,0,.3)');
-  grad.addColorStop(1, 'rgba(0,0,0,0)');
-  g.globalCompositeOperation = 'destination-in';
-  g.fillStyle = grad;
-  g.fillRect(0, 0, SPR, SPR);
-  return c;
-}
-
 /** A six-armed crystal with a pair of side branches on each arm. */
 function crystal(color: string): HTMLCanvasElement {
-  const c = document.createElement('canvas');
-  c.width = c.height = SPR;
-  const g = c.getContext('2d');
+  const [c, g] = offscreen(SPR);
   if (!g) return c;
   const h = SPR / 2, R = h - 3;
   g.translate(h, h);
@@ -165,8 +142,7 @@ function crystal(color: string): HTMLCanvasElement {
     const ca = Math.cos(i * TAU / 6), sa = Math.sin(i * TAU / 6);
     const at = (x: number, y: number): [number,number] => [x * ca - y * sa, x * sa + y * ca];
     g.moveTo(0, 0); g.lineTo(...at(R, 0));
-    g.moveTo(...at(R * 0.55, 0)); g.lineTo(...at(R * 0.8, R * 0.22));
-    g.moveTo(...at(R * 0.55, 0)); g.lineTo(...at(R * 0.8, -R * 0.22));
+    for (const b of [R * 0.22, -R * 0.22]) { g.moveTo(...at(R * 0.55, 0)); g.lineTo(...at(R * 0.8, b)); }
   }
   g.stroke();
   return c;
