@@ -2,7 +2,7 @@ import { test, expect } from '@playwright/test';
 
 import type { Page } from '@playwright/test';
 
-import { DEVICES, measure } from '../viewport.js';
+import { DEVICES, OTHER_SHAPES, applyInsets, edges, measure } from '../viewport.js';
 import { openBoard, findAndDrag } from './helpers.js';
 import { buildPuzzle, spanOf } from '../../src/puzzle.js';
 import { makeRng } from '../../src/rng.js';
@@ -19,6 +19,7 @@ for (const d of DEVICES) {
     test('layout fits', async ({ page }) => {
       // Pinned so the shape under test is the only variable: a random deal would vary
       // the longest word and the subject-name length, both of which move the layout.
+      await applyInsets(page, d);
       await openBoard(page, '/?subject=nature/birds');
       const m = await measure(page);
 
@@ -31,10 +32,37 @@ for (const d of DEVICES) {
       expect(m.cardOverlap, 'the title card, the words and the dock run into one another').toBe(0);
       expect(m.offscreenKeys, `off screen: ${m.offscreenKeys.join(', ')}`).toHaveLength(0);
       expect(m.wordsOutside, `words out of their band: ${m.wordsOutside.join(', ')}`).toHaveLength(0);
+      expect(m.underKey, `words under New game: ${m.underKey.join(', ')}`).toHaveLength(0);
       expect(m.gridOverflowY, 'grid extends below the viewport').toBeLessThanOrEqual(0);
       expect(m.gridOverflowX, 'grid extends past the right edge').toBeLessThanOrEqual(0);
       expect(m.clippedY, 'content clipped vertically by #app').toBe(0);
       expect(m.clippedX, 'content clipped horizontally by #app').toBe(0);
+    });
+
+    // Edge to edge (owner 2026-11-30: "make sure all devices have it edge to edge"): no background shows
+    // between the pieces and the screen's edges, or between pieces past their 4px seam, with the
+    // shape's safe areas set (Chromium; WebKit checks the shape without them). A long name, which
+    // takes the rail's title card to two lines, moves nothing.
+    test('edge to edge', async ({ page }) => {
+      await applyInsets(page, d);
+      for (const subject of ['nature/birds', 'history/industrial-revolution']) {
+        await openBoard(page, `/?seed=1&subject=${subject}`);
+        await page.evaluate(() => document.fonts.ready);
+        const off = Object.entries((await edges(page)).gaps).filter(([, v]) => Math.abs(v) > 0.5);
+        expect(off.map(([k, v]) => `${k}: ${v}px`), `${subject}: background showing`).toEqual([]);
+      }
+    });
+
+    // New game rises out of the dock: the Undo toast, just above the dock, stays clear of it and its ring.
+    test('the Undo toast clears New game', async ({ page }) => {
+      await openBoard(page, '/?subject=nature/birds');
+      const gap = await page.evaluate(() => {
+        const toast = document.getElementById('toast') as HTMLElement;
+        toast.hidden = false;
+        (document.getElementById('toast-msg') as HTMLElement).textContent = 'New puzzle';
+        return (document.querySelector('#newbtn .ico') as HTMLElement).getBoundingClientRect().top - 4 - toast.getBoundingClientRect().bottom;
+      });
+      expect(gap, 'the toast covers New game').toBeGreaterThanOrEqual(0);
     });
 
     // A long subject name takes a second line and makes the header taller; New game stays where a
@@ -78,6 +106,23 @@ for (const d of DEVICES) {
       await expect(page.locator('.cell')).toHaveCount(169);
       await expect(page.locator('.w')).toHaveCount(12);
     });
+  });
+}
+
+// Off the target list the square cannot fill both ways, so its glass fills the rest: still no background
+// between the pieces and the screen's edges, and nothing off screen or overlapping.
+for (const d of OTHER_SHAPES) {
+  test(`no background showing at ${d.name} (${d.w}x${d.h}), off the target list`, async ({ page }) => {
+    await page.setViewportSize({ width: d.w, height: d.h });
+    await applyInsets(page, d);
+    await openBoard(page, '/?seed=1&subject=history/industrial-revolution');
+    await page.evaluate(() => document.fonts.ready);
+    const e = await edges(page);
+    const off = Object.entries(e.gaps).filter(([k, v]) => !e.cells.includes(k) && Math.abs(v) > 0.5);
+    expect(off.map(([k, v]) => `${k}: ${v}px`), 'background showing').toEqual([]);
+    const m = await measure(page);
+    expect(m.offscreenCells + m.offscreenWords.length + m.wordsOutside.length + m.underKey.length + m.overlap + m.cardOverlap,
+      JSON.stringify(m)).toBe(0);
   });
 }
 

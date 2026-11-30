@@ -103,13 +103,12 @@ test('the numbers shared between a module and the stylesheet agree', () => {
     num(read('../../src/main.ts'), /const GLOW_MS = (\d+)/, 'GLOW_MS in main.js'),
     num(css, /\.w\.glow\{[^}]*animation:foundGlow ([\d.]+)s/, "the foundGlow duration") * 1000,
     'main.js strikes a word through at a different moment than the glow ends');
-  // A rail at its cap still lets a long name take a second line: the header's wrap breakpoint is
-  // at least the rail's widest. Above it a name that does not fit is cut, and the widest of the
-  // 600 at the rail's 26px is 284px beside 210px of buttons and the card's padding.
+  // The rail has no cap (it fills the width beside the board), so past the header's wrap breakpoint a
+  // name keeps one line: the widest of the 600 at the rail's 26px is 284px beside 210px of buttons and
+  // the card's padding, so a rail past the breakpoint holds it whole at full size.
   assert.ok(
-    num(css, /@container hdr \(max-width:(\d+)px\)\{\s*#subject\{white-space:normal/, "the header's wrap breakpoint")
-      >= num(css, /--rail-max:(\d+)px/, "the rail's cap"),
-    'a rail at its cap cuts a long subject name rather than wrapping it');
+    num(css, /@container hdr \(max-width:(\d+)px\)\{\s*#subject\{white-space:normal/, "the header's wrap breakpoint") >= 284 + 210,
+    'a rail just past the wrap breakpoint shrinks the longest subject name rather than wrapping it');
   const main = read('../../src/main.ts');
   assert.equal(
     num(main, /const AUTO_NEXT_MS = (\d+)/, 'AUTO_NEXT_MS in main.js'),

@@ -128,7 +128,8 @@ test('each half wears its look\'s own tokens, so its board shows that theme\'s s
 });
 
 // Each theme shapes the game, not only its colours: its own corners, edges and texture reach the
-// floating pieces and the board, and Beads take its bead shape.
+// pieces and the board, and Beads take its bead shape. Edge to edge, the pieces are square on every
+// shape, so the corners are the Undo toast's over the dock, and the leaf's tighter one the token's.
 test('a theme shapes the pieces and the board', async ({ page }) => {
   await page.goto('/?seed=1&subject=space/jupiter');
   await page.locator('.cell').first().waitFor();
@@ -136,7 +137,7 @@ test('a theme shapes the pieces and the board', async ({ page }) => {
     await page.evaluate((t) => { document.documentElement.dataset.theme = t; }, t);
     return page.evaluate(() => {
       const box = (s: string) => getComputedStyle(document.querySelector(s) as Element);
-      return { r: box('#hdr').borderTopLeftRadius, r2: box('#gridbox').borderTopRightRadius, edge: box('#side').borderTopStyle,
+      return { r: box('#toast').borderTopLeftRadius, r2: box(':root').getPropertyValue('--float-r2').trim(), edge: box('#side').borderTopStyle,
         width: box('#dock').borderTopWidth, texture: box('#gridbox').backgroundImage, shadow: box('#gridbox').boxShadow };
     });
   };

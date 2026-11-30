@@ -349,9 +349,13 @@ function render(): void {
   if (!state.puzzle) return;
   els.app.style.setProperty('--n', String(state.size));
   els.app.style.setProperty('--min-cell', String(state.minCell));
-  // The word band's rows, two columns of them, and its longest word, which sizes its type to fit.
+  // The word band's rows in one to four columns (styles.css picks the count per shape), and its longest
+  // word, which sizes its type to fit.
   const words = state.puzzle.words;
+  els.app.style.setProperty('--words', String(words.length));
   els.app.style.setProperty('--rows', String(Math.ceil(words.length / 2)));
+  els.app.style.setProperty('--rows3', String(Math.ceil(words.length / 3)));
+  els.app.style.setProperty('--rows4', String(Math.ceil(words.length / 4)));
   els.app.style.setProperty('--longest', String(Math.max(...words.map(w => w.length))));
   renderGrid(els, state.puzzle, state.size);
   // renderGrid rebuilds every cell, so found-ness has to be reapplied after it.
