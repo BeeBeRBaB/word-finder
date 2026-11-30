@@ -10,37 +10,35 @@ const RANDOM = [110, 54, 30, 62, 18, 106, 41, 73, 137, 146, 193, 45];
 
 export function start(host: HTMLElement, opts: import('./stage.js').StageOptions): () => void {
   return stage(host, opts, (s) => {
-    const { rng } = s;
+    const { rng, layout } = s;
     const nc = s.colors.length;
-    const scroll = s.layout === 1;
+    const scroll = layout === 1;
     let cd = 8, gap = 1, cols = 0, Rv = 0, S = 0;
     // Rows live in slots on small strip canvases, K rows each, so drawing a new row touches one
     // small canvas, not a page-sized one; the last page's strips are kept while it fades.
     const K = 8;
-    let strips: HTMLCanvasElement[] = [];
-    let old: HTMLCanvasElement[] = [];
-    let oldA = 0;
+    let strips: HTMLCanvasElement[] = [], old: HTMLCanvasElement[] = [], oldA = 0;
     let cur = new Uint8Array(0);
-    let n = 0, p = 0, hold = 0, era = 0, runLeft = 0;
-    let rule = 0;
+    let n = 0, p = 0, hold = 0, era = 0, runLeft = 0, rule = 0;
     /** The three-colour rule: next colour by the neighbourhood's sum. */
     let table: number[] = [];
-    let order = rng.shuffle((s.layout === 0 ? SEEDED : RANDOM).slice());
+    let order = rng.shuffle((layout === 0 ? SEEDED : RANDOM).slice());
 
-    /** Next row, and each cell's colour index (-1 empty), from `cur`. */
-    function next(nx: Uint8Array, ci: Int8Array) {
-      const w = cols;
-      for (let i = 0; i < w; i++) {
-        const l = cur[(i + w - 1) % w], c = cur[i], r = cur[(i + 1) % w];
-        if (s.layout === 2) {
+    /** The row after `cur`, writing each cell's colour index (-1 empty) to ci. */
+    function next(ci: Int8Array) {
+      const nx = new Uint8Array(cols);
+      for (let i = 0; i < cols; i++) {
+        const l = cur[(i + cols - 1) % cols], c = cur[i], r = cur[(i + 1) % cols];
+        if (layout === 2) {
           nx[i] = table[l + c + r];
           ci[i] = nx[i] ? (era + (nx[i] - 1) * 2) % nc : -1;
         } else {
           const k = (l << 2) | (c << 1) | r;
           nx[i] = (rule >> k) & 1;
-          ci[i] = !nx[i] ? -1 : s.layout === 0 ? k % nc : era % nc;
+          ci[i] = !nx[i] ? -1 : layout === 0 ? k % nc : era % nc;
         }
       }
+      return nx;
     }
 
     /** A three-colour rule that grows from one cell into a lively pattern, tried on a small strip. */
@@ -57,8 +55,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
           a = b;
           if (r >= 66) last.push(a.join(''));
         }
-        let on = 0, two = 0;
-        for (let i = 0; i < w; i++) { if (a[i]) on++; if (a[i] === 2) two++; }
+        const on = a.filter((v) => v > 0).length, two = a.filter((v) => v === 2).length;
         // Wide, neither solid nor sparse, using both colours, and not repeating row after row.
         if (on > 40 && on < 120 && two > 8 && two < on - 8 && new Set(last).size === last.length) return t;
       }
@@ -68,7 +65,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
     /** Starts a page (or, scrolling, a new rule on the running row). */
     function begin() {
       era++;
-      if (s.layout === 2) table = pickTable();
+      if (layout === 2) table = pickTable();
       else { rule = order[era % order.length]; if (era % order.length === 0) order = rng.shuffle(order); }
       runLeft = Math.round(Rv * (0.8 + rng.random() * 0.6));
       if (scroll && n > 0) return;
@@ -78,29 +75,19 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       else cur[cols >> 1] = 1;
     }
 
-    const bucket: number[][] = [];
     /** Works out a row (the first is `cur` itself) and draws it into its slot. */
     function emit() {
       const ci = new Int8Array(cols);
-      if (n > 0 || scroll) {
-        const nx = new Uint8Array(cols);
-        next(nx, ci);
-        cur = nx;
-      } else {
-        for (let i = 0; i < cols; i++) ci[i] = cur[i] ? era % nc : -1;
-      }
+      if (n > 0 || scroll) cur = next(ci);
+      else for (let i = 0; i < cols; i++) ci[i] = cur[i] ? era % nc : -1;
       const slot = n % S;
       const g = strips[Math.floor(slot / K)].getContext('2d');
       if (!g) return;
       const y = (slot % K) * cd;
       g.clearRect(0, y, cols * cd, cd);
-      for (let k = 0; k < nc; k++) (bucket[k] ??= []).length = 0;
-      for (let i = 0; i < cols; i++) if (ci[i] >= 0) bucket[ci[i] % nc].push(i);
-      const sz = cd - gap;
       for (let k = 0; k < nc; k++) {
-        if (!bucket[k].length) continue;
         g.fillStyle = s.colors[k];
-        for (const i of bucket[k]) g.fillRect(i * cd, y, sz, sz);
+        for (let i = 0; i < cols; i++) if (ci[i] === k) g.fillRect(i * cd, y, cd - gap, cd - gap);
       }
       n++;
       runLeft--;
@@ -126,11 +113,10 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
 
     return {
       lay() {
-        const Wd = Math.round(s.W * s.dpr), Hd = Math.round(s.H * s.dpr);
         cd = Math.max(3, Math.round(clamp(Math.min(s.W, s.H) / 75, 5, 10) * s.dpr));
         gap = Math.max(1, Math.round(cd * 0.16));
-        cols = Math.ceil(Wd / cd);
-        Rv = Math.floor(Hd / cd);
+        cols = Math.ceil(Math.round(s.W * s.dpr) / cd);
+        Rv = Math.floor(Math.round(s.H * s.dpr) / cd);
         S = Math.ceil((Rv + 3) / K) * K;
         fit(strips);
         oldA = 0;
@@ -138,8 +124,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         era = rng.int(order.length) - 1;
         n = 0;
         begin();
-        const warm = scroll || s.reduced ? Rv + 1 : Math.round(Rv * 0.45);
-        for (let i = 0; i < warm; i++) emit();
+        for (let i = 0; i < (scroll || s.reduced ? Rv + 1 : Math.round(Rv * 0.45)); i++) emit();
       },
       step(dt) {
         if (oldA > 0) oldA = Math.max(0, oldA - dt / FADE);

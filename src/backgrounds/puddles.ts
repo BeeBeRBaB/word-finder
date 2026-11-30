@@ -7,26 +7,33 @@ import { rgbOf } from './paint.js';
 const STEP = 1 / 30;    // seconds per sim step
 const DAMP = 0.962;     // height kept per step, so a ring fades in about two seconds
 
-/** A puddle in grid cells: centre, radii, and two shoreline wobbles (amplitude a, b; phase p, q). */
-export type Puddle = {x:number, y:number, rx:number, ry:number, a:number, b:number, p:number, q:number};
-/** a fixed drip point, in cells */
-export type Drip = {x:number, y:number, per:number, next:number};
-
 export function start(host: HTMLElement, opts: import('./stage.js').StageOptions): () => void {
   return stage(host, opts, (s) => {
     const { rng, layout } = s;
     const off = document.createElement('canvas');
     const g = (off.getContext('2d') as CanvasRenderingContext2D);
-    let img: ImageData|null = null;
+    let img = g.createImageData(1, 1);
     let cell = 8, gw = 0, gh = 0, acc = 0, rate = 1;
     let cur = new Float32Array(0), old = new Float32Array(0), wet = new Float32Array(0);
     let puddles: Puddle[] = [];
-    let drips: Drip[] = [];
+    let drips: ReturnType<typeof drip>[] = [];
+    type Puddle = ReturnType<typeof puddle>;
 
     const rgb = s.colors.map(rgbOf);
     const hi = rgb[0], lo = rgb[1 % rgb.length], tint = rgb[2 % rgb.length];
     const base = s.dark ? 0.07 : 0.09;     // the water's own tint
     const gain = s.dark ? 1.5 : 2.2;       // slope to alpha
+
+    /** A puddle in grid cells: centre, radii, and two shoreline wobbles (amplitude a, b; phase p, q). */
+    function puddle(rx: number) {
+      const p = { x: rx + rng.random() * (gw - 2 * rx), y: 0, rx, ry: rx * (0.5 + rng.random() * 0.2),
+        a: 0.06 + rng.random() * 0.08, b: 0.04 + rng.random() * 0.06, p: rng.random() * TAU, q: rng.random() * TAU };
+      p.y = p.ry + 2 + rng.random() * (gh - 2 * p.ry - 4);
+      return p;
+    }
+    /** The k-th of n fixed drip points, in cells, dripping every per seconds. */
+    const drip = (k: number, n: number) => ({ x: gw * (0.15 + 0.7 * (k + 0.2 + rng.random() * 0.6) / n),
+      y: gh * (0.2 + rng.random() * 0.6), per: 1.3 + rng.random() * 1.3, next: rng.random() * 1.5 });
 
     /** Shore radius scale of puddle p at angle th: 1 on an ellipse, wobbled. */
     const shore = (p: Puddle, th: number): number => 1 + p.a * Math.sin(2 * th + p.p) + p.b * Math.sin(3 * th + p.q);
@@ -59,10 +66,11 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         for (let x = 1, o = y * gw + 1; x < gw - 1; x++, o++) {
           if (wet[o] < 0.5) { old[o] = 0; continue; }
           // Wet below 1 is the open water's edge, damped harder.
-          old[o] = ((cur[o - 1] + cur[o + 1] + cur[o - gw] + cur[o + gw]) * 0.5 - old[o]) * (wet[o] < 1 ? DAMP * wet[o] : DAMP);
+          const sum = cur[o - 1] + cur[o + 1] + cur[o - gw] + cur[o + gw];
+          old[o] = (sum * 0.5 - old[o]) * (wet[o] < 1 ? DAMP * wet[o] : DAMP);
         }
       }
-      const t = cur; cur = old; old = t;
+      [cur, old] = [old, cur];
     }
 
     /** Advances the drops and the water by one sim step. */
@@ -79,50 +87,35 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
 
     /** Lays the puddles (variant 1) or the drip points (variant 2) and the wet mask. */
     function build(): void {
+      // Open water fades out over the last few cells, so rings leave instead of bouncing back.
+      const open = (x: number, y: number) => 0.6 + 0.4 * clamp(Math.min(x, y, gw - 1 - x, gh - 1 - y) / 6, 0, 1);
+      /** How wet cell x, y is in the puddles: full a little in from the shore. */
+      const inPuddle = (x: number, y: number) => puddles.reduce((v, p) => {
+        const dx = (x - p.x) / p.rx, dy = (y - p.y) / p.ry;
+        return Math.max(v, clamp((1 - Math.hypot(dx, dy) / shore(p, Math.atan2(dy, dx))) * p.rx / 2, 0, 1));
+      }, 0);
       wet = new Float32Array(gw * gh);
       puddles = [];
       if (layout === 1) {
         const n = clamp(Math.round(gw * gh / 1800), 3, 7);
-        const m = Math.min(gw, gh);
         for (let k = 0, tries = 0; k < n && tries < 200; tries++) {
-          const rx = m * (0.16 + rng.random() * 0.12) * (tries > 120 ? 0.7 : 1);
-          const p = { x: rx + rng.random() * (gw - 2 * rx), y: 0, rx, ry: rx * (0.5 + rng.random() * 0.2),
-            a: 0.06 + rng.random() * 0.08, b: 0.04 + rng.random() * 0.06, p: rng.random() * TAU, q: rng.random() * TAU };
-          p.y = p.ry + 2 + rng.random() * (gh - 2 * p.ry - 4);
-          if (puddles.some((o) => Math.hypot((o.x - p.x) / (o.rx + p.rx), (o.y - p.y) / (o.ry + p.ry)) < 1.05)) continue;
-          puddles.push(p); k++;
+          const p = puddle(Math.min(gw, gh) * (0.16 + rng.random() * 0.12) * (tries > 120 ? 0.7 : 1));
+          const apart = (o: Puddle) => Math.hypot((o.x - p.x) / (o.rx + p.rx), (o.y - p.y) / (o.ry + p.ry)) >= 1.05;
+          if (puddles.every(apart)) { puddles.push(p); k++; }
         }
-        for (let y = 0; y < gh; y++) {
-          for (let x = 0; x < gw; x++) {
-            let v = 0;
-            for (const p of puddles) {
-              const dx = (x - p.x) / p.rx, dy = (y - p.y) / p.ry;
-              const e = Math.hypot(dx, dy) / shore(p, Math.atan2(dy, dx));
-              v = Math.max(v, clamp((1 - e) * p.rx / 2, 0, 1));
-            }
-            wet[y * gw + x] = v;
-          }
-        }
-      } else {
-        // Open water fades out over the last few cells, so rings leave instead of bouncing back.
-        for (let y = 0; y < gh; y++) {
-          for (let x = 0; x < gw; x++) wet[y * gw + x] = 0.6 + 0.4 * clamp(Math.min(x, y, gw - 1 - x, gh - 1 - y) / 6, 0, 1);
-        }
+      }
+      for (let y = 0; y < gh; y++) {
+        for (let x = 0; x < gw; x++) wet[y * gw + x] = layout === 1 ? inPuddle(x, y) : open(x, y);
       }
       if (layout === 2) {
         const n = clamp(Math.round(gw * gh / 3500), 2, 4);
-        drips = [];
-        for (let k = 0; k < n; k++) {
-          drips.push({ x: gw * (0.15 + 0.7 * (k + 0.2 + rng.random() * 0.6) / n),
-            y: gh * (0.2 + rng.random() * 0.6), per: 1.3 + rng.random() * 1.3, next: rng.random() * 1.5 });
-        }
+        drips = Array.from({ length: n }, (_, k) => drip(k, n));
       }
     }
 
     return {
       lay() {
-        const m = Math.min(s.W, s.H);
-        cell = clamp(m / 115, 4, 8);
+        cell = clamp(Math.min(s.W, s.H) / 115, 4, 8);
         gw = Math.ceil(s.W / cell) + 1; gh = Math.ceil(s.H / cell) + 1;
         rate = clamp(0.5 + s.W * s.H / 450000, 0.6, 5);
         cur = new Float32Array(gw * gh); old = new Float32Array(gw * gh);
@@ -141,7 +134,6 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         while (acc >= STEP) { acc -= STEP; tick(); }
       },
       draw() {
-        if (!img) return;
         const d = img.data;
         for (let y = 0, o = 0; y < gh; y++) {
           for (let x = 0; x < gw; x++, o++) {
@@ -151,7 +143,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
             const v = (cur[o - 1] - cur[o + 1]) + (cur[o - gw] - cur[o + gw]) * 0.7;
             const c = v > 0 ? hi : lo, a = Math.min(0.55, Math.abs(v) * gain);
             const u = a / (a + base);
-            d[p] = tint[0] + (c[0] - tint[0]) * u; d[p + 1] = tint[1] + (c[1] - tint[1]) * u; d[p + 2] = tint[2] + (c[2] - tint[2]) * u;
+            for (let i = 0; i < 3; i++) d[p + i] = tint[i] + (c[i] - tint[i]) * u;
             d[p + 3] = 255 * w * (base + a);
           }
         }
@@ -170,7 +162,8 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
           for (const p of puddles) {
             for (let k = 0; k <= 48; k++) {
               const th = k / 48 * TAU, r = shore(p, th) * (1 - 1.2 / p.rx);
-              const x = (p.x + Math.cos(th) * p.rx * r) * cell - cell / 2, y = (p.y + Math.sin(th) * p.ry * r) * cell - cell / 2;
+              const x = (p.x + Math.cos(th) * p.rx * r) * cell - cell / 2;
+              const y = (p.y + Math.sin(th) * p.ry * r) * cell - cell / 2;
               if (k) ctx.lineTo(x, y); else ctx.moveTo(x, y);
             }
           }
