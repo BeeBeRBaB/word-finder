@@ -479,6 +479,36 @@ test('the title card shows the subject\'s icon once its drawings load, and nothi
   expect(await page.locator('#badge svg').innerHTML()).not.toBe('');
 });
 
+// Offline, with nothing remembered, the badge is never shown: an empty disc that then went would
+// move the name twice. Watched from before the page's own scripts run, so a flash cannot hide.
+test('the title card shows no empty disc while offline with nothing remembered', async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(Navigator.prototype, 'onLine', { get: () => false });
+    (window as unknown as { shown: number }).shown = 0;
+    new MutationObserver(() => { const b = document.getElementById('badge'); if (b && !b.hidden && getComputedStyle(b).display !== 'none') (window as unknown as { shown: number }).shown++; })
+      .observe(document, { subtree: true, childList: true, attributes: true });
+  });
+  await page.route(lazyChunk('icons'), (route) => route.abort());
+  await openBoard(page, '/?seed=1&subject=animals/dogs');
+  await page.waitForTimeout(500);
+  expect(await page.evaluate(() => (window as unknown as { shown: number }).shown)).toBe(0);
+});
+
+// Every Pages site on the account shares the origin, so the remembered icons can be planted: markup
+// that is not an icon's is dropped rather than painted, and none of it runs.
+test('the title card drops planted badge markup rather than running it', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('wordfinder-badges-v1', JSON.stringify([
+    ['animals/dogs', `<image href='data:,' onerror='window.pwned=1'/>`],
+    ['animals/cats', `<foreignObject><img src=x onerror='window.pwned=2'></foreignObject>`]])));
+  await page.route(lazyChunk('icons'), (route) => route.abort());
+  for (const subject of ['animals/dogs', 'animals/cats']) {
+    await openBoard(page, `/?seed=1&subject=${subject}`);
+    await page.waitForTimeout(300);
+    expect(await page.evaluate(() => (window as unknown as { pwned?: number }).pwned ?? 0)).toBe(0);
+    await expect(page.locator('#badge')).toBeEmpty();
+  }
+});
+
 // The owner saw the icon arrive after the card on an iPhone: a subject shown before paints its icon
 // with the card, from memory, without waiting on its drawings file at all.
 test('the title card paints a remembered subject\'s icon with the card, before its drawings load', async ({ page }) => {

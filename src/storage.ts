@@ -79,16 +79,35 @@ export function makeStorage(store?: Pick<Storage,'getItem'|'setItem'>|null) {
 }
 
 const BADGES_KEY = 'wordfinder-badges-v1';
+/** What a hero icon is made of (src/backgrounds/icons/flat: shapes, groups and their paint), and
+ * nothing more. Every Pages site on the account shares the origin, so a remembered entry may have
+ * been written by another one, and painting it goes through innerHTML: an `on*` attribute, an
+ * href, or a foreignObject, script, image, use or style element would run or fetch. */
+const ICON_TAG = /^(?:g|path|circle|ellipse|rect)$/;
+const ICON_ATTR = /^(?:d|fill|fill-rule|clip-rule|transform|opacity|cx|cy|r|rx|ry|x|y|width|height|stroke|stroke-width|stroke-linecap|stroke-linejoin)$/;
+/** @returns whether `markup` is only allowlisted tags with allowlisted attributes whose values are
+ * numbers, path data, colours or transforms: no text, entities, comments or url() between them. */
+export function isIconMarkup(markup: string): boolean {
+  if (markup.length > 64_000) return false;
+  const token = /\s*<(\/?)([a-z]+)((?:\s+[a-z-]+="[-\w#.,\s()%]*")*)\s*(\/?)>/gy;
+  let at = 0;
+  for (let m; (m = token.exec(markup)); at = token.lastIndex) {
+    if (!ICON_TAG.test(m[2]) || (m[1] && (m[3] || m[4]))) return false;
+    for (const [, name, value] of m[3].matchAll(/([a-z-]+)="([^"]*)"/g))
+      if (!ICON_ATTR.test(name) || /url|expression|script/i.test(value)) return false;
+  }
+  return /^\s*$/.test(markup.slice(at));
+}
 /** The title card's badge markup for the subjects shown last, most recent first, at most `max`, so
  * a board the app opens on or returns to shows its icon with the card instead of after its
  * category's drawings file (a lazy chunk of 50-200KB) has loaded and run. A median icon is about
- * 1.2KB. Anything unreadable reads as nothing remembered. */
+ * 1.2KB. Anything unreadable, or not an icon's markup (isIconMarkup), reads as nothing remembered. */
 export function makeBadgeMemory(store?: Pick<Storage,'getItem'|'setItem'>|null, max: number = 32) {
   const kv = safeStore(store);
   const read = (): [string,string][] => {
     try {
       const v: unknown = JSON.parse(kv.get(BADGES_KEY) ?? '[]');
-      return Array.isArray(v) ? v.filter((e): e is [string,string] => Array.isArray(e) && typeof e[0] === 'string' && typeof e[1] === 'string') : [];
+      return Array.isArray(v) ? v.filter((e): e is [string,string] => Array.isArray(e) && typeof e[0] === 'string' && typeof e[1] === 'string' && isIconMarkup(e[1])) : [];
     } catch { return []; }
   };
   return {

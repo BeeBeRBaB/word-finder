@@ -691,6 +691,9 @@ body{position:fixed;inset:0;width:100%;height:100%;container:page/size}
     grid-template-rows:auto minmax(var(--min-board),var(--board)) 1fr auto}
   #app #side{align-self:stretch}
   #app #gridbox{--pad:4px}
+  /* Brush's paint runs .92 of its height before the first letter's centre, past a 4px inset's border:
+     here it starts at the border instead (and ends at it past the last letter). */
+  #app #gridbox .pill{--tail:min(var(--h) * .92,var(--pad) + var(--cell) * .5)}
 }
 /* The board's area. A size container, so the board can be the largest square in it. The board takes
    its top, centred across, `safe` so a board at its floor overflows to the end. */
@@ -727,7 +730,7 @@ body{position:fixed;inset:0;width:100%;height:100%;container:page/size}
 /* Offline its drawings never land: no badge then (main.ts hides it), rather than an empty disc. While
    they load the disc holds the place, so the name does not move when the icon lands. */
 #badge[hidden]{display:none}
-#titletext{min-width:0;flex:1}
+#titletext{min-width:0;flex:1;container-type:inline-size}
 #kickerline{display:flex;min-width:0}
 /* Shrinkable, or its ellipsis never engages. Empty at first paint, before boot resolves a subject. */
 #category{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-family:var(--display);font-weight:700;font-size:13px;line-height:15px;color:var(--label)}
@@ -738,9 +741,13 @@ body{position:fixed;inset:0;width:100%;height:100%;container:page/size}
   font-family:var(--display);font-weight:700;font-size:11px;line-height:15px;white-space:nowrap}
 #leveltag[hidden]{display:none}
 /* overflow clips at the padding box, so 4px of padding keeps the name's descenders; the margin
-   gives the height back. */
+   gives the height back. The name is set at --name-size unless that is too wide for its column
+   (100cqw, #titletext's width): on one line the whole name must fit, and where it may take two
+   (the rail's wrap below) its longest word. main.ts measures both in em of this font (--name-em,
+   --word-em), so a name that fits keeps its size and one that does not shrinks just enough. */
 #subject{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding-bottom:4px;margin-bottom:-4px;
-  font-family:var(--display);font-weight:700;font-size:21px;line-height:25px;color:var(--text-strong);letter-spacing:-.015em}
+  --name-size:21px;--fit-em:var(--name-em,.01);font-size:min(var(--name-size),(100cqw - 1px) / var(--fit-em));
+  font-family:var(--display);font-weight:700;line-height:25px;color:var(--text-strong);letter-spacing:-.015em}
 /* The progress, "3/12", in an accent bubble: --accent-ink on --accent, which holds AA in every look
    (tools/palettes/check.mjs), in tabular digits so a find never shifts it. */
 #count{flex:none;min-width:28px;box-sizing:border-box;padding:0 10px;border-radius:999px;background:var(--accent);color:var(--accent-ink);
@@ -751,7 +758,7 @@ body{position:fixed;inset:0;width:100%;height:100%;container:page/size}
   #hdr{padding:0 16px 0 8px}
   #badge{width:54px;height:54px}
   #badge svg{width:38px;height:38px}
-  #subject{font-size:26px;line-height:30px}
+  #subject{--name-size:26px;line-height:30px}
   #count{padding:0 12px;font-size:17px;line-height:32px}
 }
 /* In the rail the card takes its content's height, and a name too long for one line takes two. */
@@ -759,22 +766,22 @@ body{position:fixed;inset:0;width:100%;height:100%;container:page/size}
   #hdr{height:auto;padding:10px 16px 10px 10px;container:hdr/inline-size}
   #badge{width:56px;height:56px}
   #badge svg{width:40px;height:40px}
-  #subject{font-size:22px;line-height:26px}
+  #subject{--name-size:22px;line-height:26px}
   #count{padding:0 12px;font-size:16px;line-height:30px}
 }
 @media (min-aspect-ratio:27/25) and (min-height:600px){
-  #subject{font-size:26px;line-height:30px}
+  #subject{--name-size:26px;line-height:30px}
 }
 @media (min-aspect-ratio:8/3) and (max-height:420px){
   #hdr{padding:7px 14px 7px 8px}
   #badge{width:44px;height:44px}
   #category{font-size:12px;line-height:14px}
   #leveltag{line-height:14px}
-  #subject{font-size:19px;line-height:22px}
+  #subject{--name-size:19px;line-height:22px}
   #count{padding:0 10px;font-size:14px;line-height:26px}
 }
 @container hdr (max-width:559px){
-  #subject{white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}
+  #subject{white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;--fit-em:var(--word-em,.01)}
 }
 
 /* The words on one band of glass, a list read top to bottom in two columns, or one where the rail is
@@ -1020,8 +1027,8 @@ body{position:fixed;inset:0;width:100%;height:100%;container:page/size}
    paint between the notches. */
 :is(:root,.stylemini)[data-style="brush"]{--shape:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 100' preserveAspectRatio='none'%3E%3Cpath fill-rule='evenodd' d='M0 8 22 3 40 10 58 4 70 16 76 6 104 2 128 12 150 5 164 14 172 3 200 8V92L178 97 160 88 140 98 118 90 96 99 84 86 78 95 52 90 30 98 12 89 0 92zM6 17 60 13 58 18zM90 15 150 19 92 21zM120 83 190 80 188 85zM20 82 70 84 22 86zM154 24 196 19 196 22z'/%3E%3C/svg%3E")}
 :is(:root[data-style="brush"] :not(.stylemini),.stylemini[data-style="brush"]) > .pill:is(.p1,.p2,.p3,.p4){--thick:.86;border-radius:0;background:none;
-  width:calc(var(--len,0) * var(--cell) + var(--h) * 1.84);left:calc(var(--pad) + (var(--x0,0) + .5) * var(--cell) - var(--h) * .92);
-  transform-origin:calc(var(--h) * .92) center;
+  width:calc(var(--len,0) * var(--cell) + 2 * var(--tail,var(--h) * .92));left:calc(var(--pad) + (var(--x0,0) + .5) * var(--cell) - var(--tail,var(--h) * .92));
+  transform-origin:var(--tail,calc(var(--h) * .92)) center;
   -webkit-mask:var(--shape) 0 0/calc(var(--h) * 4) 100% repeat-x;mask:var(--shape) 0 0/calc(var(--h) * 4) 100% repeat-x}
 :is(:root[data-style="brush"] :not(.stylemini),.stylemini[data-style="brush"]) > .pill:is(.p1,.p2,.p3,.p4)::before{content:'';position:absolute;inset:0;
   background:linear-gradient(var(--bead),var(--bead)) center/calc(100% - var(--h) * .84) 100% no-repeat,
@@ -1188,7 +1195,7 @@ body{position:fixed;inset:0;width:100%;height:100%;container:page/size}
 .stylepic{display:grid;place-items:center;container-type:inline-size;background:var(--bg)}
 .stylestrip{display:flex;--cell:calc(100cqw * .185);padding:calc(var(--cell) * .4);
   background-color:var(--surface);border:var(--card-edge);border-radius:calc(var(--float-r) * .45) calc(var(--float-r2) * .45);box-shadow:var(--card-shadow)}
-.stylemini{position:relative;display:grid;grid-template-columns:repeat(var(--n),var(--cell));--pad:0px}
+.stylemini{position:relative;display:grid;grid-template-columns:repeat(var(--n,4),var(--cell));--pad:0px}
 .stylemini > b{position:relative;display:block;height:var(--cell);line-height:var(--cell);text-align:center;
   font-size:calc(var(--cell) * .46);font-weight:700;color:var(--found-text)}
 /* The Style row's small copy: the shape alone, at the Background row's picture's size. */

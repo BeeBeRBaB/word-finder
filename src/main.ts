@@ -183,6 +183,7 @@ function showBoard(b: Snapshot): void {
   state.puzzle = b.puzzle; state.found = b.found; state.foundOrder = b.foundOrder;
   state.sel = null; state.miss = null; state.drag = null; justFound = null;
   els.subject.textContent = cap(b.puzzle.name);
+  fitName();
   showCategory();
   showBadge();
   // Or a stale timer drops the win overlay over the fresh grid, swallowing every tap.
@@ -219,6 +220,42 @@ function persist(): void {
   });
 }
 
+/** The name's widths in em of its own font, the whole of it and its longest word, for styles.css to
+ * set it no larger than its column holds (--name-em on one line, --word-em where it may wrap): a
+ * single word cannot wrap, and a two-line clamp cuts it mid-letter. Laid out on one line in a hidden
+ * copy of its font (a canvas's widths differ by a percent in Chromium, and the name's own text, once
+ * clamped, has its ellipsis's fragments too), and measured again once the display font has loaded. */
+const nameRuler = document.createElement('span');
+nameRuler.setAttribute('aria-hidden', 'true');
+nameRuler.style.cssText = 'position:absolute;left:0;top:0;visibility:hidden;white-space:pre;pointer-events:none';
+let nameFontWait = false;
+function fitName(): void {
+  const name = els.subject.textContent ?? '';
+  if (!name) return;
+  const cs = getComputedStyle(els.subject);
+  if (!nameRuler.isConnected) document.body.append(nameRuler);
+  els.subject.style.removeProperty('--name-em');
+  els.subject.style.removeProperty('--word-em');
+  // Glyph advances round differently at another size (by up to 2% in Chromium), so once the name
+  // has been fitted it is measured again at the size it got, and the wider reading kept.
+  let whole = 0, word = 0;
+  for (let pass = 0, size = 0; pass < 3 && parseFloat(cs.fontSize) !== size; pass++) {
+    size = parseFloat(cs.fontSize) || 1;
+    Object.assign(nameRuler.style, { fontFamily: cs.fontFamily, fontWeight: cs.fontWeight, fontSize: cs.fontSize, letterSpacing: cs.letterSpacing });
+    const em = (s: string): number => { nameRuler.textContent = s; return nameRuler.getBoundingClientRect().width / size * 1.005; };
+    whole = Math.max(whole, em(name));
+    word = Math.max(word, ...name.split(/\s+/).map(em));
+    els.subject.style.setProperty('--name-em', whole.toFixed(3));
+    els.subject.style.setProperty('--word-em', word.toFixed(3));
+  }
+  nameRuler.textContent = '';
+  if (nameFontWait) return;
+  const font = `${cs.fontWeight} 1em ${cs.fontFamily}`;
+  if (document.fonts.check(font, name)) return;
+  nameFontWait = true;
+  void document.fonts.load(font, name).then(fitName, () => {});
+}
+
 /** The title card's badge: the subject's hero icon, from its category's drawings file (a lazy chunk,
  * as the subject backgrounds load it). It never holds up the deal. The owner saw it arrive after the
  * card on an iPhone (2026-11-29), so: the icons of the last subjects shown are remembered and painted
@@ -226,27 +263,41 @@ function persist(): void {
  * loading beside its word pool (`fetchCategory`), not after it; and the badge keeps its disc while
  * the file loads, so the name never shifts when the icon lands. The file still loads under a
  * remembered icon, which it replaces if a build redrew it. The badge goes only while the file
- * cannot load (offline), to try again on the next deal or once online. */
+ * cannot load (offline), to try again on the next deal or once online, and with nothing remembered
+ * it is not shown at all while offline or after the file's last try failed. Remembered markup is
+ * painted only if it is an icon's (storage.ts's isIconMarkup), since any site on the origin can
+ * write it. */
 const badge = must('badge');
 const badgeMemory = makeBadgeMemory();
 let badgeFor = '';
 type IconFile = { ICONS: Readonly<Record<string,string>>; HEROES: Readonly<Record<string,string>>; };
 /** A category's drawings file, through the lazy route rather than a shell chunk loaded on demand,
  * which a page an update took over could no longer fetch by its old name. */
-const importBadge = retryingImport((file, query) => importLazy<IconFile>('icons', file, query));
+const loadBadge = retryingImport((file, query) => importLazy<IconFile>('icons', file, query));
+/** Categories whose drawings file failed to load at its last try (the deal's own try, beside its word
+ * pool, usually settles first), so the badge does not hold a disc open for a file that cannot come. */
+const badgeFailed: Set<string> = new Set();
+const importBadge = (category: string): Promise<IconFile> => loadBadge(category).then(
+  (file) => { badgeFailed.delete(category); return file; },
+  (err: unknown) => { badgeFailed.add(category); throw err; });
 const paintBadge = (markup: string): void => { badge.innerHTML = `<svg viewBox="0 0 64 64">${markup}</svg>`; };
 function showBadge(): void {
   const want = subjectId;
   if (badgeFor === want) return;
   badgeFor = want;
-  badge.hidden = false;
   const known = badgeMemory.get(want);
+  const category = categoryOf(want);
+  // The disc is held open only for an icon likely to come: one remembered, or a file not known to
+  // fail. Otherwise an empty disc would show, then go, and the name jump back beside it.
+  badge.hidden = !known && (!navigator.onLine || badgeFailed.has(category));
   if (known) paintBadge(known); else badge.replaceChildren();
-  importBadge(categoryOf(want)).then(({ ICONS, HEROES }) => {
+  importBadge(category).then(({ ICONS, HEROES }) => {
     const markup = ICONS[HEROES[want] ?? HEROES['']];
     if (!markup) return;
     badgeMemory.put(want, markup);
-    if (badgeFor === want && markup !== known) paintBadge(markup);
+    if (badgeFor !== want) return;
+    badge.hidden = false;
+    if (markup !== known) paintBadge(markup);
   }).catch(() => {
     if (badgeFor !== want) return;
     badgeFor = '';

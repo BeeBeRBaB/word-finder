@@ -1,6 +1,7 @@
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
-import { makeStorage, makeBadgeMemory, safeStore } from '../../src/storage.js';
+import { makeStorage, makeBadgeMemory, safeStore, isIconMarkup } from '../../src/storage.js';
+import { readdirSync } from 'node:fs';
 import { memStore } from './helpers.js';
 import { buildPuzzle } from '../../src/puzzle.js';
 import { makeRng } from '../../src/rng.js';
@@ -197,4 +198,41 @@ test('the badge memory keeps the latest subjects, most recent first, and reads j
   store.setItem('wordfinder-badges-v1', '{}');
   assert.equal(m.get('c/z'), null);
   assert.doesNotThrow(() => makeBadgeMemory(null).put('a/x', '<g/>'));
+});
+
+// Every Pages site on the account shares the origin, so a remembered entry can be planted, and the
+// badge paints it through innerHTML. Only what a hero icon is made of may reach it.
+const PLANTED = [
+  `<image href='data:,' onerror='alert(1)'/>`,
+  `<foreignObject><img src=x onerror=alert(1)></foreignObject>`,
+  '<path d="M0 0" onload="alert(1)"/>',
+  '<script>alert(1)</script>',
+  '<use href="#x"/>',
+  '<path d="M0 0"/><style>*{}</style>',
+  '<path fill="url(https://example.com/x#a)"/>',
+  '<path d="M0 0"/>&lt;',
+  '<path d="M0 0"/>text',
+  '<!-- x --><path d="M0 0"/>',
+  '<path d="M0 0" fill="#fff"',
+];
+
+test('the badge memory drops planted markup that would run script', () => {
+  const store = memStore();
+  const real = '<g transform="scale(2)"><path d="M1 2H3Z" fill="#f8312f" fill-rule="evenodd"/><circle cx="4" cy="4" r="2" fill="none" stroke="#fff" stroke-width="1"/></g>';
+  store.setItem('wordfinder-badges-v1', JSON.stringify([['a/x', PLANTED[0]], ['b/y', PLANTED[1]], ['c/z', real]]));
+  const m = makeBadgeMemory(store);
+  assert.equal(m.get('a/x'), null);
+  assert.equal(m.get('b/y'), null);
+  assert.equal(m.get('c/z'), real);
+  for (const p of PLANTED) assert.equal(isIconMarkup(p), false, p);
+});
+
+test('every hero icon the app draws passes the badge check', async () => {
+  const dir = new URL('../../src/backgrounds/icons/flat/', import.meta.url);
+  let n = 0;
+  for (const f of readdirSync(dir).filter(f => f.endsWith('.ts'))) {
+    const { ICONS } = await import(new URL(f, dir).href) as { ICONS: Record<string, string> };
+    for (const [k, markup] of Object.entries(ICONS)) { n++; assert.ok(isIconMarkup(markup), `${f} ${k}`); }
+  }
+  assert.ok(n > 1000, `only ${n} icons found`);
 });

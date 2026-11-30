@@ -45,6 +45,28 @@ for (const d of DEVICES) {
       expect(long).toBeCloseTo(short, 0);
     });
 
+    // A name is set no larger than its column holds: whole on one line, or where the rail lets it
+    // wrap, its longest word, which a two-line clamp would otherwise cut mid-letter (WebKit) or
+    // ellipsize. The column is narrowest at a full count and during a level, so both are on.
+    test('the subject name is never cut, with the count at 12/12 and a level tag', async ({ page }) => {
+      for (const subject of ['places/neighborhoods', 'jobs/photographers', 'music/woodwind-instruments']) {
+        await openBoard(page, `/?seed=1&subject=${subject}`);
+        await page.evaluate(() => document.fonts.ready);
+        const cut = await page.evaluate(() => {
+          const count = document.getElementById('count') as HTMLElement, tag = document.getElementById('leveltag') as HTMLElement;
+          count.textContent = '12/12'; tag.textContent = 'Level 1288'; tag.hidden = false;
+          const el = document.getElementById('subject') as HTMLElement, box = el.getBoundingClientRect(), text = el.firstChild as Text;
+          const name = text.data, range = document.createRange();
+          return [...name.matchAll(/\S+/g)].filter((m) => {
+            range.setStart(text, m.index); range.setEnd(text, m.index + m[0].length);
+            const rects = [...range.getClientRects()].filter((r) => r.width > 0);
+            return rects.length !== 1 || rects[0].right > box.right + 0.5 || rects[0].bottom > box.bottom + 0.5;
+          }).map((m) => m[0]);
+        });
+        expect(cut, `${subject}: cut ${cut.join(', ')}`).toHaveLength(0);
+      }
+    });
+
     // min(viewport) under 480 is the compact board. Asserted per device because
     // "the layout fits" passes just as well when the wrong board is on screen.
     test('deals the board this device should get', async ({ page }) => {
