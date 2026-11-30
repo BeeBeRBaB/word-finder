@@ -3,19 +3,9 @@
 
 import { stage, TAU, clamp, mix } from './stage.js';
 
-/** Lengths in trunk lengths; t0 and dur seconds of the tree's age. */
-export type Br = {len:number, ang:number, d:number, t0:number, dur:number, kids:Br[], leaves:Lf[]};
-/** shed: the age it lets go at; x, y, h where it was last posed. */
-export type Lf = {a:number, at:number, L:number, c:number, shed:number, x:number, y:number, h:number, on:boolean};
-export type Tree = {root:Br, bx:number, sc:number, age:number, end:number, hold:number, shedT:number, ph:number,
-  c:number, maxD:number, lean:number, leaves:Lf[], paths:Path2D[], lp:Path2D[], a:number};
-export type Fall
- = {x:number, y:number, vx:number, vy:number, r:number, vr:number, ph:number, L:number, c:number, a:number, rest:boolean};
-
 export function start(host: HTMLElement, opts: import('./stage.js').StageOptions): () => void {
   return stage(host, opts, (s) => {
-    const { rng } = s;
-    const L = s.layout;
+    const { rng, layout: L, ctx } = s;
     const nc = s.colors.length;
     // Layout 2's wind: +1 blows to the right, from a tree on the left.
     const wind = L === 2 ? (rng.random() < 0.5 ? 1 : -1) : 0;
@@ -23,17 +13,26 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
     let falls: Fall[] = [];
     let u = 8, oW = 0, oH = 0;
 
-    const count = () => L === 1 ? clamp(Math.round(s.W / 380), 2, 5) : 1;
     /** The size a tree's trunk scales by. */
     const ref = () => Math.min(s.H, s.W * 1.8);
 
-    function tree(slot: number, n: number): Tree {
+    /** A leaf, mostly not the tree's colour c. shed: the age it lets go at; x, y, h where it was last posed. */
+    const newLeaf = (c: number) => ({ a: (rng.random() - 0.5) * 2.2, at: 0.45 + rng.random() * 0.55,
+      L: 1 + rng.random() * 0.5, c: nc > 1 && rng.random() < 0.75 ? (c + 1 + rng.int(nc - 1)) % nc : c,
+      shed: 0, x: 0, y: 0, h: 0, on: true });
+    type Lf = ReturnType<typeof newLeaf>;
+    /** A branch: lengths in trunk lengths; t0 and dur seconds of the tree's age. */
+    type Br = {len:number, ang:number, d:number, t0:number, dur:number, kids:Br[], leaves:Lf[]};
+
+    function tree(slot: number, n: number) {
       const maxD = L === 1 ? 6 : 7;
       const leaves: Lf[] = [];
       const c = rng.int(nc);
+      let end = 0;
       const br = (len: number, ang: number, d: number, t0: number): Br => {
         const dur = 1.3 + rng.random() * 0.5;
         const b: Br = { len, ang, d, t0, dur, kids: [], leaves: [] };
+        end = Math.max(end, t0 + dur);
         if (d < maxD) {
           const k = d === 0 ? 2 + rng.int(2) : rng.random() < 0.22 ? 3 : 2;
           const spread = mix(0.32, 0.55, rng.random());
@@ -44,8 +43,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         }
         if (d >= maxD - 1) {
           for (let i = 0, m = d === maxD ? 3 : 1; i < m; i++) {
-            const lf: Lf = { a: (rng.random() - 0.5) * 2.2, at: 0.45 + rng.random() * 0.55, L: 1 + rng.random() * 0.5,
-              c: nc > 1 && rng.random() < 0.75 ? (c + 1 + rng.int(nc - 1)) % nc : c, shed: 0, x: 0, y: 0, h: 0, on: true };
+            const lf = newLeaf(c);
             b.leaves.push(lf);
             leaves.push(lf);
           }
@@ -53,20 +51,24 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         return b;
       };
       const root = br(1, 0, 0, 0);
-      let end = 0;
-      const last = (b: Br) => { end = Math.max(end, b.t0 + b.dur); b.kids.forEach(last); };
-      last(root);
       end += 1.6;
       const hold = 7 + rng.random() * 5, shedT = L === 2 ? 14 : 9;
       // Layout 2 starts shedding early and keeps a thin stream going; the others drop all at once.
-      for (const lf of leaves) lf.shed = L === 2 ? end + 2 + rng.random() * (hold + shedT - 2) : end + hold + rng.random() * shedT;
+      for (const lf of leaves) {
+        lf.shed = L === 2 ? end + 2 + rng.random() * (hold + shedT - 2) : end + hold + rng.random() * shedT;
+      }
       const bx = L === 0 ? 0.5 + (rng.random() - 0.5) * 0.12
         : L === 2 ? (wind > 0 ? 0.24 : 0.76) + (rng.random() - 0.5) * 0.06
         : (slot + 0.5 + (rng.random() - 0.5) * 0.35) / n;
       const sc = L === 1 ? 0.1 + rng.random() * 0.07 : 0.2 + rng.random() * 0.03;
       return { root, bx, sc, age: 0, end, hold, shedT, ph: rng.random() * TAU, c, maxD,
-        lean: wind * 0.045, leaves, paths: [], lp: [], a: 1 };
+        lean: wind * 0.045, leaves, paths: [] as Path2D[], lp: [] as Path2D[], a: 1 };
     }
+    type Tree = ReturnType<typeof tree>;
+    /** A leaf let go. */
+    const fall = (lf: Lf) => ({ x: lf.x, y: lf.y, vx: 0, vy: 0, r: lf.h, vr: (rng.random() - 0.5) * 2,
+      ph: rng.random() * TAU, L: lf.L, c: lf.c, a: 1, rest: false });
+    type Fall = ReturnType<typeof fall>;
 
     /** The whole cycle's length: grow, hold, shed, stand bare, fade. */
     const cycle = (t: Tree) => t.end + t.hold + t.shedT + 2.5 + 3;
@@ -74,8 +76,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
     /** Rebuilds a tree's branch and leaf paths at its age and the breeze's moment. */
     function pose(t: Tree) {
       const trunk = t.sc * ref();
-      t.paths = [];
-      for (let d = 0; d <= t.maxD; d++) t.paths.push(new Path2D());
+      t.paths = Array.from({ length: t.maxD + 1 }, () => new Path2D());
       t.lp = s.colors.map(() => new Path2D());
       t.a = 1 - clamp((t.age - (cycle(t) - 3)) / 3, 0, 1);
       const gust = 0.5 + 0.5 * Math.sin(s.t * 0.23 + t.ph);
@@ -91,14 +92,12 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         const ex = x + c * l, ey = y + n * l;
         t.paths[b.d].moveTo(x, y);
         t.paths[b.d].lineTo(ex, ey);
-        if (b.leaves.length) {
-          const lg = clamp((t.age - b.t0 - b.dur) / 1.6, 0, 1);
-          for (const lf of b.leaves) {
-            if (!lf.on || lg <= 0) continue;
-            lf.x = x + c * l * lf.at; lf.y = y + n * l * lf.at;
-            lf.h = a + lf.a + 0.12 * Math.sin(s.t * 1.3 + lf.at * 9);
-            leaf(t.lp[lf.c], lf.x, lf.y, lf.h, lf.L * u * 1.6 * lg, lf.L * u * 0.55 * lg);
-          }
+        const lg = clamp((t.age - b.t0 - b.dur) / 1.6, 0, 1);
+        for (const lf of b.leaves) {
+          if (!lf.on || lg <= 0) continue;
+          lf.x = x + c * l * lf.at; lf.y = y + n * l * lf.at;
+          lf.h = a + lf.a + 0.12 * Math.sin(s.t * 1.3 + lf.at * 9);
+          leaf(t.lp[lf.c], lf.x, lf.y, lf.h, lf.L * u * 1.6 * lg, lf.L * u * 0.55 * lg);
         }
         for (const k of b.kids) walk(k, ex, ey, a);
       };
@@ -113,9 +112,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         for (const lf of t.leaves) {
           if (!lf.on || t.age < lf.shed || t.age < t.end) continue;
           lf.on = false;
-          if (falls.length > 320) continue;
-          falls.push({ x: lf.x, y: lf.y, vx: 0, vy: 0, r: lf.h, vr: (rng.random() - 0.5) * 2, ph: rng.random() * TAU,
-            L: lf.L, c: lf.c, a: 1, rest: false });
+          if (falls.length <= 320) falls.push(fall(lf));
         }
       }
       for (const f of falls) {
@@ -135,15 +132,15 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       lay() {
         u = clamp(Math.min(s.W, s.H) / 70, 5, 10);
         if (oW) for (const f of falls) { f.x *= s.W / oW; f.y *= s.H / oH; }
-        const n = count();
+        const n = L === 1 ? clamp(Math.round(s.W / 380), 2, 5) : 1;
         if (trees.length !== n) {
           const first = !trees.length;
           trees = [];
           for (let i = 0; i < n; i++) {
             const t = tree(i, n);
             // A first frame shows a grown tree, or in a grove trees at every stage.
-            const span = cycle(t);
-            t.age = L === 1 ? rng.random() * (span - 6) : mix(t.end * 0.85, t.end + t.hold + t.shedT * 0.4, rng.random());
+            t.age = L === 1 ? rng.random() * (cycle(t) - 6)
+              : mix(t.end * 0.85, t.end + t.hold + t.shedT * 0.4, rng.random());
             if (first || L !== 1) t.age = Math.max(0, t.age - 8);
             trees.push(t);
           }
@@ -158,7 +155,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         for (const t of trees) pose(t);
       },
       draw() {
-        const { ctx } = s;
+        const fillEach = (paths: Path2D[]) => paths.forEach((p, c) => { ctx.fillStyle = s.colors[c]; ctx.fill(p); });
         ctx.lineCap = 'round';
         for (const t of trees) {
           const w0 = clamp(t.sc * ref() * 0.085, 2.5, 15);
@@ -169,11 +166,11 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
             ctx.stroke(t.paths[d]);
           }
           ctx.globalAlpha = t.a * (s.dark ? 0.42 : 0.48);
-          for (let c = 0; c < nc; c++) { ctx.fillStyle = s.colors[c]; ctx.fill(t.lp[c]); }
+          fillEach(t.lp);
         }
         // Falling and fallen leaves, turning over as they drift (their width squashes); a fallen
         // leaf fades in four steps, each a small change on a small leaf.
-        const lp: Path2D[][] = [1, 2, 3, 4].map(() => s.colors.map(() => new Path2D()));
+        const lp = [1, 2, 3, 4].map(() => s.colors.map(() => new Path2D()));
         for (const f of falls) {
           const flip = 0.3 + 0.7 * Math.abs(Math.cos(f.ph * 0.8));
           const q = clamp(Math.ceil(f.a * 4), 1, 4) - 1;
@@ -181,7 +178,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         }
         for (let q = 0; q < 4; q++) {
           ctx.globalAlpha = (s.dark ? 0.42 : 0.48) * (q + 1) / 4;
-          for (let c = 0; c < nc; c++) { ctx.fillStyle = s.colors[c]; ctx.fill(lp[q][c]); }
+          fillEach(lp[q]);
         }
       },
     };
