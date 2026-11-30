@@ -1,8 +1,5 @@
-// Puddles: raindrops strike still water and their rings spread, cross and interfere, worked out
-// as a height field on a coarse grid (a damped wave equation) and lit by its slopes, crests in
-// one look colour and troughs in another. The seed picks the variant: a light shower over one
-// wide pool, rain on a few scattered puddles whose shores throw the rings back, or a handful of
-// drips falling on their own steady beats so their ring trains weave a standing pattern.
+// Puddles: raindrop rings interfere on a damped-wave height field lit by its slopes. Layouts: a
+// shower on one wide pool; scattered puddles whose shores reflect; steady drips weaving a pattern.
 
 import { stage, TAU, clamp } from './stage.js';
 import { rgbOf } from './paint.js';
