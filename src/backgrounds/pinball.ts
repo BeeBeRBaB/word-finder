@@ -1,11 +1,7 @@
-// Pinball: a table seen from above plays itself. The ball is shot up the lane at the right, rolls
-// down the sloping field off the rails, is kicked away by round bumpers that light up and slowly
-// dim, and is batted back up by flippers that swing when it comes near; a ball that drains is
-// served again. The seed picks the variant: one tall classic table with three bumpers in a
-// triangle; a row of narrow tables, each its own ball and colour; or one table the size of the
-// page, a field of bumpers and two balls in play.
+// Pinball: tables play themselves, bumpers lighting and flippers batting the ball back. Layouts:
+// one classic table with a bumper triangle; a row of narrow tables; one page-sized table, two balls.
 
-import { stage, clamp, byArea } from './stage.js';
+import { stage, clamp, byArea, TAU } from './stage.js';
 import { softDot } from './paint.js';
 
 const UP = 0.45;       // radians a flipper's tip lifts above level
@@ -37,9 +33,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
     let tables: Table[] = [];
     let key = '';
 
-    /**
-     * @param n
-     * bumpers, 0 for the classic triangle @param c colour */
+    /** @param n bumpers, 0 for the classic triangle @param c colour */
     function table(x: number, y: number, w: number, h: number, n: number, balls: number, c: number): Table {
       const m = Math.min(s.W, s.H);
       const r = L === 2 ? clamp(m * 0.016, 5, 11) : clamp(w * 0.024, 4.5, 11);
@@ -53,8 +47,9 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         g: h * 0.55, lane, path: [], slings: [], reset: 0 };
       // The rail: up the left side, over the top in two quarter arcs, down the lane's outer side.
       const path = [[0, py - lx * t]];
-      for (let i = 0; i <= 10; i++) { const a = Math.PI + i / 10 * Math.PI / 2; path.push([rc + Math.cos(a) * rc, rc + Math.sin(a) * rc]); }
-      for (let i = 0; i <= 10; i++) { const a = Math.PI * 1.5 + i / 10 * Math.PI / 2; path.push([w - rc + Math.cos(a) * rc, rc + Math.sin(a) * rc]); }
+      for (const [cx, a0] of [[rc, Math.PI], [w - rc, Math.PI * 1.5]]) {
+        for (let i = 0; i <= 10; i++) { const a = a0 + i / 10 * Math.PI / 2; path.push([cx + Math.cos(a) * rc, rc + Math.sin(a) * rc]); }
+      }
       path.push([w, h], [pw, h], [pw, rc + r * 6]);
       tb.path = path.map(([px, qy]) => [x + px, y + qy]);
       for (let i = 0; i + 1 < tb.path.length; i++) seg(tb, tb.path[i], tb.path[i + 1], false);
@@ -280,16 +275,16 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
             }
             ctx.fillStyle = col; ctx.strokeStyle = col;
             ctx.globalAlpha = (s.dark ? 0.2 : 0.24) + 0.3 * bm.lit;
-            ctx.beginPath(); ctx.arc(bm.x, bm.y, bm.r, 0, Math.PI * 2); ctx.fill();
+            ctx.beginPath(); ctx.arc(bm.x, bm.y, bm.r, 0, TAU); ctx.fill();
             ctx.globalAlpha = 0.5; ctx.lineWidth = Math.max(1.5, bm.r * 0.14);
-            ctx.beginPath(); ctx.arc(bm.x, bm.y, bm.r * 0.62, 0, Math.PI * 2); ctx.stroke();
+            ctx.beginPath(); ctx.arc(bm.x, bm.y, bm.r * 0.62, 0, TAU); ctx.stroke();
           }
           // The top lights, lit as the ball rolls over them.
           for (const lt of tb.lights) {
             const v = lt.on > 0 ? lt.on : -lt.on;
             ctx.fillStyle = s.colors[(tb.c + 2) % nc];
             ctx.globalAlpha = 0.16 + 0.4 * v;
-            ctx.beginPath(); ctx.arc(lt.x, lt.y, tb.r * 0.9, 0, Math.PI * 2); ctx.fill();
+            ctx.beginPath(); ctx.arc(lt.x, lt.y, tb.r * 0.9, 0, TAU); ctx.fill();
           }
           // Flippers.
           ctx.lineCap = 'round';
@@ -308,10 +303,10 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
             const t = b.trail;
             for (let i = 0; i + 2 < t.length; i += 2) {
               ctx.globalAlpha = 0.12 * (i + 2) / t.length;
-              ctx.beginPath(); ctx.arc(t[i], t[i + 1], tb.r * 0.8, 0, Math.PI * 2); ctx.fill();
+              ctx.beginPath(); ctx.arc(t[i], t[i + 1], tb.r * 0.8, 0, TAU); ctx.fill();
             }
             ctx.globalAlpha = 0.62;
-            ctx.beginPath(); ctx.arc(b.x, b.y, tb.r, 0, Math.PI * 2); ctx.fill();
+            ctx.beginPath(); ctx.arc(b.x, b.y, tb.r, 0, TAU); ctx.fill();
           }
         }
       },
