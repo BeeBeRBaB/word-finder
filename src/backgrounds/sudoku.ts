@@ -65,11 +65,8 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       }
     }
 
-    /** Per cell (row major): the solution, the digit written, given or not, shown at all, its pencil
-     * marks as bits, marks fading in and out, its animation (0 none, 1 marks, 2 clearing, 3 fading
-     * in, 4 being written) from t0 for dur s, and its cage; sums at a cage's first cell. phase 0
-     * dealing, 1 pencilling, 2 solving, 3 holding, 4 clearing. cv: the lines and settled cells, a
-     * canvas of its own so a change uploads only the grid (2px margin round it). */
+    /** Per cell: pencil marks as bits (inM, outM fading in, out), animation kind (1 marks, 2 clearing, 3 fading in,
+     * 4 written) from t0 for dur s, cage (sums at its first). phase: 0 deal, 1 pencil, 2 solve, 3 hold, 4 clear. */
     function grid(killer: boolean) {
       const [cv, lg] = offscreen(1);
       const g = { x: 0, y: 0, cs: 0, killer, sol: new Int8Array(81), val: new Int8Array(81), given: new Uint8Array(81),

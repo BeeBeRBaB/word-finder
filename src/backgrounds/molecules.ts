@@ -2,19 +2,7 @@
 // Layouts: an assortment wandering; a current in three depths; loose atoms that bond and break.
 
 import { stage, TAU, clamp } from './stage.js';
-import { offscreen } from './paint.js';
-
-/** local position and element */
-export type Atom = {x:number, y:number, z:number, e:number};
-export type Shape = {atoms:Atom[], bonds:number[][]};
-/** sc px per bond length; ra..rc, wa..wc turn angles and rates; mate held by a dotted bond for hold s
- * at grip bond 0..1, then cool s before the next; px, py, pz the projected atoms. */
-export type Mol = {x:number, y:number, vx:number, vy:number, sc:number, shape:Shape, ra:number, rb:number,
-  rc:number, wa:number, wb:number, wc:number, depth:number, mate:Mol|null, hold:number, bond:number,
-  cool:number, px:Float32Array, py:Float32Array, pz:Float32Array};
-/** A loose atom: position, velocity, element and bond count. */
-export type Free = {x:number, y:number, vx:number, vy:number, e:number, n:number, cool:number};
-export type Link = {a:Free, b:Free, life:number, grip:number};
+import { offscreen, disc } from './paint.js';
 
 // Elements: radius in bond lengths, colour slot (-1 is the ink), how many bonds a free one takes.
 const EL = [
@@ -24,11 +12,11 @@ const EL = [
   { r: 0.4, c: 2, v: 3 },      // N
 ];
 
-/** @param pts [x, y, z, element] */
-const shape = (pts: number[][], bonds: number[][]): Shape => ({ atoms: pts.map(([x, y, z, e]) => ({ x, y, z, e })), bonds });
+/** Atoms at local positions, from [x, y, z, element], and the bonds between them. */
+const shape = (pts: number[][], bonds: number[][]) => ({ atoms: pts.map(([x, y, z, e]) => ({ x, y, z, e })), bonds });
 
 const T = 0.58;    // tetrahedral arm, in bond lengths per axis
-const SHAPES: Shape[] = [
+const SHAPES = [
   shape([[0, 0, 0, 2], [0.8, 0.6, 0, 0], [-0.8, 0.6, 0, 0]], [[0, 1], [0, 2]]),                   // water
   shape([[0, 0, 0, 1], [1.1, 0, 0, 2], [-1.1, 0, 0, 2]], [[0, 1], [0, 2]]),                       // CO2
   shape([[0, 0, 0, 1], [T, T, T, 0], [-T, -T, T, 0], [-T, T, -T, 0], [T, -T, -T, 0]],
@@ -42,43 +30,52 @@ const SHAPES: Shape[] = [
 ];
 
 /** A six-carbon ring with a hydrogen on each. */
-function ring(): Shape {
+function ring() {
   const six = <T>(f: (i: number, a: number) => T): T[] => Array.from({ length: 6 }, (_, i) => f(i, i * TAU / 6));
-  return shape([...six((_, a) => [Math.cos(a) * 1.1, Math.sin(a) * 1.1, 0, 1]), ...six((_, a) => [Math.cos(a) * 2, Math.sin(a) * 2, 0, 0])],
+  return shape([...six((_, a) => [Math.cos(a) * 1.1, Math.sin(a) * 1.1, 0, 1]),
+    ...six((_, a) => [Math.cos(a) * 2, Math.sin(a) * 2, 0, 0])],
     [...six((i) => [i, (i + 1) % 6]), ...six((i) => [i, i + 6])]);
 }
 
 export function start(host: HTMLElement, opts: import('./stage.js').StageOptions): () => void {
   return stage(host, opts, (s) => {
-    const { rng, layout } = s;
-    const nc = s.colors.length;
-    const balls: HTMLCanvasElement[] = EL.map((e) => sphere(e.c < 0 ? s.ink : s.colors[e.c % nc], s.dark));
+    const { rng, layout, ctx } = s;
+    const balls = EL.map((e) => sphere(e.c < 0 ? s.ink : s.colors[e.c % s.colors.length], s.dark));
+    /** A molecule as mol() makes it: an interface, so that its mate can be one. */
+    interface Mol extends ReturnType<typeof mol> {}
+    type Free = ReturnType<typeof atom>;
     let mols: Mol[] = [];
     let free: Free[] = [];
-    let links: Link[] = [];
+    let links: ReturnType<typeof link>[] = [];
     let unit = 20;    // bond length, px
     let laid = false;
 
-    function mol(anywhere: boolean): Mol {
-      const shp = SHAPES[layout === 1 ? rng.int(SHAPES.length) : rng.int(SHAPES.length - 1)];
-      const n = shp.atoms.length;
+    /** sc px per bond length; ra..rc, wa..wc turn angles and rates; mate held by a dotted bond for hold s
+     * at grip bond 0..1, then cool s before the next; px, py, pz the projected atoms. */
+    function mol() {
+      const shp = SHAPES[layout === 1 ? rng.int(SHAPES.length) : rng.int(SHAPES.length - 1)], n = shp.atoms.length;
       const depth = layout === 1 ? rng.int(3) / 2 : 1;
       const sp = layout === 1 ? 8 + depth * 18 : 6 + rng.random() * 10, a = rng.random() * TAU;
-      const m = { x: rng.random() * s.W, y: rng.random() * s.H,
+      return { x: rng.random() * s.W, y: rng.random() * s.H,
         vx: layout === 1 ? sp : Math.cos(a) * sp, vy: layout === 1 ? (rng.random() - 0.5) * 4 : Math.sin(a) * sp,
         sc: 0, shape: shp, ra: rng.random() * TAU, rb: rng.random() * TAU, rc: rng.random() * TAU,
         wa: (rng.random() - 0.5) * 0.5, wb: (rng.random() - 0.5) * 0.4, wc: (rng.random() - 0.5) * 0.3,
-        depth, mate: null, hold: 0, bond: 0, cool: rng.random() * 6,
+        depth, mate: null as Mol | null, hold: 0, bond: 0, cool: rng.random() * 6,
         px: new Float32Array(n), py: new Float32Array(n), pz: new Float32Array(n) };
-      if (!anywhere) m.x = -60;
-      return m;
     }
 
-    const atom = (): Free => {
+    /** A loose atom: position, velocity, element and bond count. */
+    const atom = () => {
       const a = rng.random() * TAU, sp = 8 + rng.random() * 10, u = rng.random();
       return { x: rng.random() * s.W, y: rng.random() * s.H, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp,
         e: u < 0.45 ? 0 : u < 0.7 ? 2 : u < 0.88 ? 1 : 3, n: 0, cool: 0 };
     };
+    const link = (a: Free, b: Free) => ({ a, b, life: 12 + rng.random() * 16, grip: 0 });
+
+    /** Speeds a and b toward each other by f along (dx, dy), d long (apart, for f < 0). */
+    function tug(a: Free | Mol, b: Free | Mol, dx: number, dy: number, d: number, f: number) {
+      a.vx += dx / d * f; a.vy += dy / d * f; b.vx -= dx / d * f; b.vy -= dy / d * f;
+    }
 
     /** Projects a molecule's atoms. */
     function project(m: Mol): void {
@@ -95,7 +92,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
     }
 
     /** Wraps a point round the edges, a margin beyond them. */
-    function wrap(p: { x: number; y: number; }, pad: number) {
+    function wrap(p: Record<'x' | 'y', number>, pad: number) {
       if (p.x < -pad) p.x += s.W + 2 * pad; else if (p.x > s.W + pad) p.x -= s.W + 2 * pad;
       if (p.y < -pad) p.y += s.H + 2 * pad; else if (p.y > s.H + pad) p.y -= s.H + 2 * pad;
     }
@@ -116,15 +113,14 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         if (m.hold > 0) {
           m.bond = o.bond = Math.min(1, m.bond + dt);
           const want = (m.sc + o.sc) * 1.9, f = (d - want) * 0.6 * dt;
-          m.vx += dx / d * f; m.vy += dy / d * f; o.vx -= dx / d * f; o.vy -= dy / d * f;
+          tug(m, o, dx, dy, d, f);
           // Held, they share one drift.
           const vx = (m.vx + o.vx) / 2, vy = (m.vy + o.vy) / 2, k = Math.min(1, dt * 0.8);
           m.vx += (vx - m.vx) * k; m.vy += (vy - m.vy) * k; o.vx += (vx - o.vx) * k; o.vy += (vy - o.vy) * k;
         } else {
           m.bond = o.bond = Math.max(0, m.bond - dt);
           if (m.bond === 0) {
-            const push = 5;
-            m.vx -= dx / d * push; m.vy -= dy / d * push; o.vx += dx / d * push; o.vy += dy / d * push;
+            tug(m, o, dx, dy, d, -5);
             m.mate = o.mate = null; m.cool = o.cool = 8 + rng.random() * 8;
           }
         }
@@ -167,17 +163,15 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         l.life -= dt;
         l.grip = l.life > 0 ? Math.min(1, l.grip + dt) : Math.max(0, l.grip - dt * 0.7);
         const { a, b } = l, dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy) || 1;
-        const f = (d - L) * 2.2 * l.grip * dt;
-        a.vx += dx / d * f; a.vy += dy / d * f; b.vx -= dx / d * f; b.vy -= dy / d * f;
-        const rv = ((b.vx - a.vx) * dx + (b.vy - a.vy) * dy) / d * 0.5 * Math.min(1, dt * 3) * l.grip;
-        a.vx += dx / d * rv; a.vy += dy / d * rv; b.vx -= dx / d * rv; b.vy -= dy / d * rv;
+        tug(a, b, dx, dy, d, (d - L) * 2.2 * l.grip * dt);
+        tug(a, b, dx, dy, d, ((b.vx - a.vx) * dx + (b.vy - a.vy) * dy) / d * 0.5 * Math.min(1, dt * 3) * l.grip);
       }
       // Broken links let go, with a small push apart.
       links = links.filter((l) => {
         if (l.life > 0 || l.grip > 0) return true;
         l.a.n--; l.b.n--; l.a.cool = l.b.cool = 4 + rng.random() * 4;
-        const dx = l.b.x - l.a.x, dy = l.b.y - l.a.y, d = Math.hypot(dx, dy) || 1;
-        l.a.vx -= dx / d * 6; l.a.vy -= dy / d * 6; l.b.vx += dx / d * 6; l.b.vy += dy / d * 6;
+        const dx = l.b.x - l.a.x, dy = l.b.y - l.a.y;
+        tug(l.a, l.b, dx, dy, Math.hypot(dx, dy) || 1, -6);
         return false;
       });
       // Atoms keep apart, opening a molecule out; ones with a bond to spare drift together and bond.
@@ -192,10 +186,8 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
           let f = 0;
           if (d < L * 1.5) f = -(L * 1.5 - d) * 1.2 * dt;
           if (spare) f += 10 * dt;
-          a.vx += dx / d * f; a.vy += dy / d * f; b.vx -= dx / d * f; b.vy -= dy / d * f;
-          if (spare && d < L * 1.8 && links.length < free.length * 0.75) {
-            links.push({ a, b, life: 12 + rng.random() * 16, grip: 0 }); a.n++; b.n++;
-          }
+          tug(a, b, dx, dy, d, f);
+          if (spare && d < L * 1.8 && links.length < free.length * 0.75) { links.push(link(a, b)); a.n++; b.n++; }
         }
       }
       for (const p of free) { p.x += p.vx * dt; p.y += p.vy * dt; }
@@ -214,7 +206,6 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
     }
 
     function ball(x: number, y: number, e: number, r: number, al: number) {
-      const { ctx } = s;
       ctx.globalAlpha = al;
       ctx.drawImage(balls[e], x - r, y - r, r * 2, r * 2);
     }
@@ -226,11 +217,15 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         if (layout === 2) {
           const n = clamp(Math.round(W * H / (unit * unit * 15)), 24, 130);
           while (free.length < n) free.push(atom());
-          if (free.length > n) { free.length = n; links = links.filter((l) => free.includes(l.a) && free.includes(l.b)); for (const p of free) p.n = links.filter((l) => l.a === p || l.b === p).length; }
+          if (free.length > n) {
+            free.length = n;
+            links = links.filter((l) => free.includes(l.a) && free.includes(l.b));
+            for (const p of free) p.n = links.filter((l) => l.a === p || l.b === p).length;
+          }
           for (const p of free) { p.x = clamp(p.x, 0, W); p.y = clamp(p.y, 0, H); }
         } else {
           const n = clamp(Math.round(W * H / (unit * unit * (layout === 1 ? 40 : 46))), 8, 40);
-          while (mols.length < n) mols.push(mol(true));
+          while (mols.length < n) mols.push(mol());
           if (mols.length > n) { for (const m of mols.slice(n)) if (m.mate) m.mate.mate = null; mols.length = n; }
           for (const m of mols) {
             m.sc = unit * (layout === 1 ? 0.6 + m.depth * 0.55 : 0.8 + (m.shape.atoms.length > 8 ? -0.15 : 0.1));
@@ -247,7 +242,6 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       },
       step(dt) { if (layout === 2) stepAtoms(dt); else stepMols(dt); },
       draw() {
-        const { ctx } = s;
         const stick = s.dark ? 0.32 : 0.36, ab = s.dark ? 0.56 : 0.55;
         ctx.lineCap = 'round';
         ctx.strokeStyle = s.ink;
@@ -309,15 +303,14 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
 
 /** A shaded ball with a soft highlight, as a sprite. */
 function sphere(color: string, dark: boolean): HTMLCanvasElement {
-  const [c, g] = offscreen(64);
-  if (!g) return c;
+  const [c, g] = offscreen(64) as [HTMLCanvasElement, CanvasRenderingContext2D];
   g.fillStyle = color;
-  g.beginPath(); g.arc(32, 32, 31, 0, TAU); g.fill();
+  disc(g, 32, 32, 31);
   const hi = g.createRadialGradient(22, 21, 2, 28, 28, 34);
   hi.addColorStop(0, dark ? 'rgba(255,255,255,.55)' : 'rgba(255,255,255,.6)');
   hi.addColorStop(0.45, 'rgba(255,255,255,0)');
   hi.addColorStop(1, 'rgba(0,0,0,.28)');
   g.fillStyle = hi;
-  g.beginPath(); g.arc(32, 32, 31, 0, TAU); g.fill();
+  disc(g, 32, 32, 31);
   return c;
 }

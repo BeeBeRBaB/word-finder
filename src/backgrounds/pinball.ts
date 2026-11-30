@@ -2,39 +2,30 @@
 // one classic table with a bumper triangle; a row of narrow tables; one page-sized table, two balls.
 
 import { stage, clamp, byArea, TAU } from './stage.js';
-import { softDot } from './paint.js';
+import { softDot, offscreen, disc } from './paint.js';
 
 const UP = 0.45;       // radians a flipper's tip lifts above level
 const DOWN = 0.5;      // radians it hangs below level at rest
 const SLOPE = 0.6;     // radians the inlane guides fall toward the flippers
 
+/** A rail from a to b; a kicking one is a slingshot's face. */
+const seg = (a: number[], b: number[], kick = false) => ({ x0: a[0], y0: a[1], x1: b[0], y1: b[1], kick });
 /** wait: seconds until it is served again (it sits in the lane meanwhile); still: seconds slow. */
-export type Ball = {x:number, y:number, vx:number, vy:number, wait:number, still:number, trail:number[]};
-/** side: 1 left (tip to the right), -1 right; a: the tip's angle below level; up: seconds left
- * held up; w: angular speed, radians/s. */
-export type Flipper = {px:number, py:number, side:number, a:number, up:number, w:number};
-export type Bumper = {x:number, y:number, r:number, c:number, lit:number, hit:number};
-export type Seg = {x0:number, y0:number, x1:number, y1:number, kick:boolean};
-export type Light = {x:number, y:number, on:number};
-/** x, y, w, h: its box on the page; pw: the field's width left of the lane; r: ball radius; fl:
- * flipper length; g: the slope's pull; lane: the lane's width; path: the rail as one polyline;
- * slings: the two triangles; reset: seconds until lit lights go out together. */
-export type Table = {x:number, y:number, w:number, h:number, pw:number, segs:Seg[], bumpers:Bumper[],
-  flips:Flipper[], balls:Ball[], lights:Light[], c:number, r:number, fl:number, g:number,
-  lane:number, path:number[][], slings:number[][], reset:number};
+const ball = () => ({ x: 0, y: 0, vx: 0, vy: 0, wait: 0, still: 0, trail: [] as number[] });
+type Ball = ReturnType<typeof ball>;
 
 export function start(host: HTMLElement, opts: import('./stage.js').StageOptions): () => void {
   return stage(host, opts, (s) => {
-    const { rng } = s;
-    const nc = s.colors.length;
-    const L = s.layout;
-    const cache = document.createElement('canvas');
+    const { rng, ctx } = s;
+    const nc = s.colors.length, L = s.layout;
+    const [cache, g] = offscreen(1) as [HTMLCanvasElement, CanvasRenderingContext2D];
     const glows = s.colors.map((c) => softDot(c, 64, [[0, 1], [0.4, 0.5], [1, 0]]));
     let tables: Table[] = [];
     let key = '';
 
-    /** @param n bumpers, 0 for the classic triangle @param c colour */
-    function table(x: number, y: number, w: number, h: number, n: number, balls: number, c: number): Table {
+    /** pw: the field's width left of the lane; r: ball radius; fl: flipper length; g: the slope's pull. A flipper's
+     * a is its tip's angle below level, up its s left held up. @param n bumpers, 0 for the classic triangle */
+    function table(x: number, y: number, w: number, h: number, n: number, nb: number, c: number) {
       const m = Math.min(s.W, s.H);
       const r = L === 2 ? clamp(m * 0.016, 5, 11) : clamp(w * 0.024, 4.5, 11);
       const lane = r * 3.2, pw = w - lane;
@@ -43,49 +34,44 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       const lx = pw / 2 - gap / 2 - fl, rx = pw / 2 + gap / 2 + fl;
       const t = Math.tan(SLOPE);
       const rc = Math.min(w / 2, h * 0.28);
-      const tb: Table = { x, y, w, h, pw, segs: [], bumpers: [], flips: [], balls: [], lights: [], c, r, fl,
-        g: h * 0.55, lane, path: [], slings: [], reset: 0 };
       // The rail: up the left side, over the top in two quarter arcs, down the lane's outer side.
-      const path = [[0, py - lx * t]];
+      const local = [[0, py - lx * t]];
       for (const [cx, a0] of [[rc, Math.PI], [w - rc, Math.PI * 1.5]]) {
-        for (let i = 0; i <= 10; i++) { const a = a0 + i / 10 * Math.PI / 2; path.push([cx + Math.cos(a) * rc, rc + Math.sin(a) * rc]); }
-      }
-      path.push([w, h], [pw, h], [pw, rc + r * 6]);
-      tb.path = path.map(([px, qy]) => [x + px, y + qy]);
-      for (let i = 0; i + 1 < tb.path.length; i++) seg(tb, tb.path[i], tb.path[i + 1], false);
-      // Inlane guides down to the flipper pivots.
-      seg(tb, [x, y + py - lx * t], [x + lx, y + py], false);
-      seg(tb, [x + pw, y + py - (pw - rx) * t], [x + rx, y + py], false);
-      // Slingshots above them: the long face kicks.
-      for (const sd of [1, -1]) {
-        const bx = sd > 0 ? lx - fl * 0.15 : rx + fl * 0.15;
-        const B = [x + bx, y + py - fl * 0.6], T = [x + bx, y + py - fl * 1.6], C = [x + bx + sd * fl * 0.55, y + py - fl * 0.78];
-        seg(tb, B, T, false); seg(tb, T, C, true); seg(tb, C, B, false);
-        tb.slings.push([...B, ...T, ...C]);
-      }
-      for (const sd of [1, -1]) tb.flips.push({ px: x + (sd > 0 ? lx : rx), py: y + py, side: sd, a: DOWN, up: 0, w: 0 });
-      // Bumpers: the classic triangle, or scattered over the upper field.
-      const br = clamp(pw * (L === 1 ? 0.075 : n ? 0.05 : 0.09), r * 2, 40);
-      if (!n) {
-        for (const [u, v] of [[0.3, 0.3], [0.7, 0.3], [0.5, 0.41]]) tb.bumpers.push({ x: x + pw * u, y: y + h * v, r: br, c: tb.bumpers.length + c, lit: 0, hit: 0 });
-      } else {
-        const top = rc * 0.7 + br, bot = py - fl * 2.4 - br;
-        for (let k = 0; k < 400 && tb.bumpers.length < n; k++) {
-          const bx = x + br + r * 3 + rng.random() * (pw - 2 * br - r * 6), by = y + top + rng.random() * Math.max(1, bot - top);
-          if (tb.bumpers.some((b) => Math.hypot(b.x - bx, b.y - by) < br * 2 + r * 4)) continue;
-          tb.bumpers.push({ x: bx, y: by, r: br * (0.8 + rng.random() * 0.4), c: tb.bumpers.length + c, lit: 0, hit: 0 });
+        for (let i = 0; i <= 10; i++) {
+          const a = a0 + i / 10 * Math.PI / 2;
+          local.push([cx + Math.cos(a) * rc, rc + Math.sin(a) * rc]);
         }
       }
-      for (let i = 0; i < 3; i++) tb.lights.push({ x: x + pw / 2 + (i - 1) * r * 4.5, y: y + Math.max(rc * 0.6, r * 8), on: 0 });
-      for (let i = 0; i < balls; i++) {
-        tb.balls.push({ x: 0, y: 0, vx: 0, vy: 0, wait: 0, still: 0, trail: [] });
-        serve(tb, tb.balls[i]);
-        tb.balls[i].wait = 0.6 + i * 3;
+      local.push([w, h], [pw, h], [pw, rc + r * 6]);
+      const path = local.map(([px, qy]) => [x + px, y + qy]);
+      const segs = path.slice(1).map((p, i) => seg(path[i], p));
+      // Inlane guides down to the flipper pivots.
+      segs.push(seg([x, y + py - lx * t], [x + lx, y + py]), seg([x + pw, y + py - (pw - rx) * t], [x + rx, y + py]));
+      // Slingshots above them: the long face kicks.
+      const slings = [1, -1].map((sd) => {
+        const bx = sd > 0 ? lx - fl * 0.15 : rx + fl * 0.15;
+        const B = [x + bx, y + py - fl * 0.6], T = [x + bx, y + py - fl * 1.6];
+        const C = [x + bx + sd * fl * 0.55, y + py - fl * 0.78];
+        segs.push(seg(B, T), seg(T, C, true), seg(C, B));
+        return [...B, ...T, ...C];
+      });
+      const flips = [1, -1].map((side) => ({ px: x + (side > 0 ? lx : rx), py: y + py, side, a: DOWN, up: 0, w: 0 }));
+      // Bumpers: the classic triangle, or scattered over the upper field.
+      const br = clamp(pw * (L === 1 ? 0.075 : n ? 0.05 : 0.09), r * 2, 40);
+      const bumpers = n ? [] : [[0.3, 0.3], [0.7, 0.3], [0.5, 0.41]].map(([u, v], i) =>
+        ({ x: x + pw * u, y: y + h * v, r: br, c: i + c, lit: 0, hit: 0 }));
+      const top = rc * 0.7 + br, bot = py - fl * 2.4 - br;
+      for (let k = 0; k < 400 && bumpers.length < n; k++) {
+        const bx = x + br + r * 3 + rng.random() * (pw - 2 * br - r * 6),
+          by = y + top + rng.random() * Math.max(1, bot - top);
+        if (bumpers.some((b) => Math.hypot(b.x - bx, b.y - by) < br * 2 + r * 4)) continue;
+        bumpers.push({ x: bx, y: by, r: br * (0.8 + rng.random() * 0.4), c: bumpers.length + c, lit: 0, hit: 0 });
       }
-      return tb;
+      const lights = [-1, 0, 1].map((i) => ({ x: x + pw / 2 + i * r * 4.5, y: y + Math.max(rc * 0.6, r * 8), on: 0 }));
+      return { x, y, w, h, pw, segs, bumpers, flips, balls: Array.from({ length: nb }, ball), lights, c, r, fl,
+        g: h * 0.55, lane, path, slings, reset: 0 };
     }
-
-    function seg(tb: Table, a: number[], b: number[], kick: boolean) { tb.segs.push({ x0: a[0], y0: a[1], x1: b[0], y1: b[1], kick }); }
+    type Table = ReturnType<typeof table>;
 
     /** Puts the ball at the foot of the lane. */
     function serve(tb: Table, b: Ball) {
@@ -93,10 +79,10 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       b.vx = 0; b.vy = 0; b.wait = 1; b.still = 0; b.trail.length = 0;
     }
 
-    /** Pushes ball b off the capsule round a..c (radius k) and bounces it, the surface moving
-     * at (ux, uy). @returns whether they touched
-     * @param e restitution */
-    function hit(b: Ball, r: number, ax: number, ay: number, cx: number, cy: number, k: number, e: number, ux: number, uy: number): boolean {
+    /** Pushes ball b off the capsule round a..c (radius k) and bounces it with restitution e, the surface
+     * moving at (ux, uy). @returns whether they touched */
+    function hit(b: Ball, r: number, ax: number, ay: number, cx: number, cy: number, k: number, e: number, ux: number,
+      uy: number): boolean {
       const dx = cx - ax, dy = cy - ay, ll = dx * dx + dy * dy;
       const u = ll ? clamp(((b.x - ax) * dx + (b.y - ay) * dy) / ll, 0, 1) : 0;
       const qx = ax + dx * u, qy = ay + dy * u;
@@ -159,7 +145,9 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       // Small steps, so neither a fast ball nor a swinging flipper passes through anything.
       let n = 1;
       for (const b of tb.balls) n = Math.max(n, Math.ceil(Math.hypot(b.vx, b.vy) * dt / (tb.r * 0.5)));
-      for (const f of tb.flips) if (f.a !== (f.up > 0 ? -UP : DOWN)) n = Math.max(n, Math.ceil(16 * dt * tb.fl / (tb.r * 0.5)));
+      for (const f of tb.flips) {
+        if (f.a !== (f.up > 0 ? -UP : DOWN)) n = Math.max(n, Math.ceil(16 * dt * tb.fl / (tb.r * 0.5)));
+      }
       for (let k = 0; k < n; k++) {
         const h = dt / n;
         for (const f of tb.flips) {
@@ -179,7 +167,8 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         b.trail.push(b.x, b.y);
         if (b.trail.length > 10) b.trail.splice(0, 2);
         b.still = Math.hypot(b.vx, b.vy) < tb.r * 3 ? b.still + dt : 0;
-        if (b.y > tb.y + tb.h + tb.r * 3 || b.still > 3 || b.x < tb.x - tb.r * 4 || b.x > tb.x + tb.w + tb.r * 4) serve(tb, b);
+        const out = b.y > tb.y + tb.h + tb.r * 3 || b.x < tb.x - tb.r * 4 || b.x > tb.x + tb.w + tb.r * 4;
+        if (out || b.still > 3) serve(tb, b);
       }
       for (const bm of tb.bumpers) {
         if (bm.hit > 0) { bm.hit -= dt; bm.lit = Math.min(1, bm.lit + dt / 0.25); }
@@ -196,7 +185,6 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
     }
 
     function build() {
-      const m = Math.min(s.W, s.H);
       tables = [];
       if (L === 0) {
         const h = s.H * 0.94, w = Math.min(s.W * 0.92, h * 0.56);
@@ -206,23 +194,20 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         const w = s.W / n * 0.88, h = Math.min(s.H * 0.92, w * 2.4), gx = (s.W - n * w) / (n + 1);
         for (let i = 0; i < n; i++) tables.push(table(gx + i * (w + gx), (s.H - h) / 2, w, h, 2 + rng.int(3), 1, i));
       } else {
-        const p = clamp(m * 0.04, 10, 40);
+        const p = clamp(Math.min(s.W, s.H) * 0.04, 10, 40);
         tables.push(table(p, p, s.W - 2 * p, s.H - 2 * p, byArea(s, 75000, 5, 14), 2, 0));
       }
       // A game under way: each ball somewhere in the field.
       for (const tb of tables) {
-        tb.balls.forEach((b, i) => {
-          b.x = tb.x + tb.pw * (0.25 + rng.random() * 0.5); b.y = tb.y + tb.h * (0.2 + i * 0.3 + rng.random() * 0.2);
-          b.vx = (rng.random() - 0.5) * tb.h * 0.5; b.vy = -tb.h * 0.3; b.wait = 0;
-        });
+        tb.balls.forEach((b, i) => Object.assign(b, { x: tb.x + tb.pw * (0.25 + rng.random() * 0.5),
+          y: tb.y + tb.h * (0.2 + i * 0.3 + rng.random() * 0.2), vx: (rng.random() - 0.5) * tb.h * 0.5,
+          vy: -tb.h * 0.3 }));
         for (let k = 0; k < 40; k++) tick(tb, 1 / 30);
       }
     }
 
     function render() {
       cache.width = Math.round(s.W * s.dpr); cache.height = Math.round(s.H * s.dpr);
-      const g = cache.getContext('2d');
-      if (!g) return;
       g.setTransform(s.dpr, 0, 0, s.dpr, 0, 0);
       g.lineJoin = 'round'; g.lineCap = 'round';
       for (const tb of tables) {
@@ -247,7 +232,8 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         const ax = tb.x + tb.pw / 2, ay = tb.y + tb.h * 0.62, k = tb.r * 1.6;
         for (let i = 0; i < 3; i++) {
           const y = ay - i * k * 2.2;
-          g.beginPath(); g.moveTo(ax, y - k); g.lineTo(ax + k, y + k * 0.4); g.lineTo(ax - k, y + k * 0.4); g.closePath(); g.fill();
+          g.beginPath(); g.moveTo(ax, y - k); g.lineTo(ax + k, y + k * 0.4); g.lineTo(ax - k, y + k * 0.4);
+          g.closePath(); g.fill();
         }
       }
     }
@@ -260,7 +246,6 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       },
       step(dt) { for (const tb of tables) tick(tb, dt); },
       draw() {
-        const { ctx } = s;
         ctx.drawImage(cache, 0, 0, s.W, s.H);
         for (const tb of tables) {
           // Bumpers: a ring, a cap that brightens when struck, and a soft glow.
@@ -275,7 +260,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
             }
             ctx.fillStyle = col; ctx.strokeStyle = col;
             ctx.globalAlpha = (s.dark ? 0.2 : 0.24) + 0.3 * bm.lit;
-            ctx.beginPath(); ctx.arc(bm.x, bm.y, bm.r, 0, TAU); ctx.fill();
+            disc(ctx, bm.x, bm.y, bm.r);
             ctx.globalAlpha = 0.5; ctx.lineWidth = Math.max(1.5, bm.r * 0.14);
             ctx.beginPath(); ctx.arc(bm.x, bm.y, bm.r * 0.62, 0, TAU); ctx.stroke();
           }
@@ -284,7 +269,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
             const v = lt.on > 0 ? lt.on : -lt.on;
             ctx.fillStyle = s.colors[(tb.c + 2) % nc];
             ctx.globalAlpha = 0.16 + 0.4 * v;
-            ctx.beginPath(); ctx.arc(lt.x, lt.y, tb.r * 0.9, 0, TAU); ctx.fill();
+            disc(ctx, lt.x, lt.y, tb.r * 0.9);
           }
           // Flippers.
           ctx.lineCap = 'round';
@@ -303,10 +288,10 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
             const t = b.trail;
             for (let i = 0; i + 2 < t.length; i += 2) {
               ctx.globalAlpha = 0.12 * (i + 2) / t.length;
-              ctx.beginPath(); ctx.arc(t[i], t[i + 1], tb.r * 0.8, 0, TAU); ctx.fill();
+              disc(ctx, t[i], t[i + 1], tb.r * 0.8);
             }
             ctx.globalAlpha = 0.62;
-            ctx.beginPath(); ctx.arc(b.x, b.y, tb.r, 0, TAU); ctx.fill();
+            disc(ctx, b.x, b.y, tb.r);
           }
         }
       },
