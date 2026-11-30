@@ -6,24 +6,21 @@ import { stage, TAU, clamp, mix } from './stage.js';
 const PHI = (1 + Math.sqrt(5)) / 2;
 const BANDS = 4;   // depth steps of line alpha
 
-/** unit-radius vertices, edges as vertex pairs */
-export type Mesh = {v:number[][], e:number[][], dots:boolean};
-/** fx, fy its centre as fractions of the host; z depth 0 near .. 1 far; a* its angles, w* their rates */
-export type Solid = {mesh:Mesh, fx:number, fy:number, z:number, r:number, ax:number, ay:number, az:number,
-  wx:number, wy:number, wz:number, c:number, rise:number};
+const dist = (a: number[], b: number[]): number => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
 
-/** Vertices joined wherever two lie the shortest distance apart, as in every Platonic solid. */
-function platonic(v: number[][]): Mesh {
+/** A mesh of unit-radius vertices v and edges e as vertex pairs: vertices joined wherever two lie the
+ * shortest distance apart, as in every Platonic solid. */
+function platonic(v: number[][]) {
   const r = Math.hypot(...v[0]);
   const u = v.map((p) => p.map((q) => q / r));
   let min = Infinity;
   for (let i = 0; i < u.length; i++) for (let j = i + 1; j < u.length; j++) min = Math.min(min, dist(u[i], u[j]));
   const e: number[][] = [];
-  for (let i = 0; i < u.length; i++) for (let j = i + 1; j < u.length; j++) if (dist(u[i], u[j]) < min * 1.01) e.push([i, j]);
+  for (let i = 0; i < u.length; i++) {
+    for (let j = i + 1; j < u.length; j++) if (dist(u[i], u[j]) < min * 1.01) e.push([i, j]);
+  }
   return { v: u, e, dots: true };
 }
-
-function dist(a: number[], b: number[]): number { return Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]); }
 
 /** All sign choices of a point's non-zero coordinates. */
 function signs(p: number[]): number[][] {
@@ -33,9 +30,7 @@ function signs(p: number[]): number[][] {
 }
 
 /** The three cyclic orders of a point's coordinates, with every sign. */
-function cyclic(p: number[]): number[][] {
-  return [[p[0], p[1], p[2]], [p[1], p[2], p[0]], [p[2], p[0], p[1]]].flatMap(signs);
-}
+const cyclic = (p: number[]) => [[p[0], p[1], p[2]], [p[1], p[2], p[0]], [p[2], p[0], p[1]]].flatMap(signs);
 
 const CUBE = platonic(signs([1, 1, 1]));
 const OCTA = platonic(cyclic([1, 0, 0]));
@@ -44,7 +39,7 @@ const DODECA = platonic([...signs([1, 1, 1]), ...cyclic([0, 1 / PHI, PHI])]);
 const TORUS = torus(16, 8, 0.32);
 
 /** A torus of radius 1 to the tube's outer edge, as rings round and along the tube. */
-function torus(nu: number, nv: number, tube: number): Mesh {
+function torus(nu: number, nv: number, tube: number) {
   const R = 1 - tube;
   const v: number[][] = [], e = [];
   for (let i = 0; i < nu; i++) {
@@ -64,11 +59,13 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
   return stage(host, opts, (s) => {
     const { rng, layout, colors } = s;
     let solids: Solid[] = [];
-    let m = 0, built = false;
+    let m = 0;
     // Scratch for one solid's projected vertices.
     const PX = new Float32Array(256), PY = new Float32Array(256), PZ = new Float32Array(256);
+    type Solid = ReturnType<typeof solid>;
 
-    function solid(mesh: Mesh, fx: number, fy: number, z: number, r: number): Solid {
+    /** fx, fy its centre as fractions of the host; z depth 0 near .. 1 far; a* its angles, w* their rates. */
+    function solid(mesh: typeof CUBE, fx: number, fy: number, z: number, r: number) {
       const rate = () => (0.08 + rng.random() * 0.16) * rng.sign();
       return { mesh, fx, fy, z, r, ax: rng.random() * TAU, ay: rng.random() * TAU, az: rng.random() * TAU,
         wx: rate(), wy: rate(), wz: rate() * 0.5, c: rng.int(colors.length), rise: 0 };
@@ -76,7 +73,6 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
 
     function build() {
       solids = [];
-      const area = s.W * s.H;
       if (layout === 1) {
         // Shells nested largest outside, a set toward each end of the long side, clear of the board.
         const wide = s.W >= s.H;
@@ -84,24 +80,23 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
           const c0 = rng.int(colors.length);
           [ICOSA, CUBE, OCTA].forEach((mesh, i) => {
             const sd = solid(mesh, wide ? a : b, wide ? b : a, 0, [1, 0.66, 0.4][i]);
-            sd.c = (c0 + i) % colors.length;
-            solids.push(sd);
+            solids.push({ ...sd, c: (c0 + i) % colors.length });
           });
         }
       } else if (layout === 2) {
-        const n = clamp(Math.round(area / 70000), 10, 18);
+        const n = clamp(Math.round(s.W * s.H / 70000), 10, 18);
         for (let i = 0; i < n; i++) {
           const sd = solid(MESHES[i % MESHES.length], rng.random(), rng.random(), rng.random(), 1);
-          sd.rise = 0.012 + rng.random() * 0.01;
-          solids.push(sd);
+          solids.push({ ...sd, rise: 0.012 + rng.random() * 0.01 });
         }
       } else {
         // A few solids of different kinds on a jittered grid, so none sit on top of one another.
-        const n = clamp(Math.round(area / 200000), 4, 6);
+        const n = clamp(Math.round(s.W * s.H / 200000), 4, 6);
         const cols = Math.max(1, Math.round(Math.sqrt(n * s.W / s.H))), rows = Math.ceil(n / cols);
         const start = rng.int(MESHES.length);
         for (let i = 0; i < n; i++) {
-          const fx = (i % cols + 0.25 + rng.random() * 0.5) / cols, fy = (Math.floor(i / cols) + 0.25 + rng.random() * 0.5) / rows;
+          const fx = (i % cols + 0.25 + rng.random() * 0.5) / cols;
+          const fy = (Math.floor(i / cols) + 0.25 + rng.random() * 0.5) / rows;
           solids.push(solid(MESHES[(start + i) % MESHES.length], fx, fy, 0, 0.8 + rng.random() * 0.4));
         }
       }
@@ -112,10 +107,12 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       const { ctx } = s;
       const { mesh } = sd;
       // Size: by variant; in the drift, far ones smaller.
-      const base = layout === 1 ? clamp(Math.min(Math.max(s.W, s.H) * 0.17, m * 0.42), 70, 320) : layout === 2 ? clamp(m * 0.09, 28, 70) : clamp(m * 0.17, 55, 150);
+      const base = layout === 1 ? clamp(Math.min(Math.max(s.W, s.H) * 0.17, m * 0.42), 70, 320)
+        : layout === 2 ? clamp(m * 0.09, 28, 70) : clamp(m * 0.17, 55, 150);
       const R = base * sd.r * (layout === 2 ? mix(1.15, 0.5, sd.z) : 1);
       const cx = sd.fx * s.W, cy = layout === 2 ? mix(-0.1, 1.1, sd.fy) * s.H : sd.fy * s.H;
-      const cX = Math.cos(sd.ax), sX = Math.sin(sd.ax), cY = Math.cos(sd.ay), sY = Math.sin(sd.ay), cZ = Math.cos(sd.az), sZ = Math.sin(sd.az);
+      const cX = Math.cos(sd.ax), sX = Math.sin(sd.ax), cY = Math.cos(sd.ay), sY = Math.sin(sd.ay);
+      const cZ = Math.cos(sd.az), sZ = Math.sin(sd.az);
       const cam = 3.2;
       for (let i = 0; i < mesh.v.length; i++) {
         let [x, y, z] = mesh.v[i];
@@ -123,10 +120,9 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         t = x * cY + z * sY; z = -x * sY + z * cY; x = t;
         t = x * cZ - y * sZ; y = x * sZ + y * cZ; x = t;
         const k = cam / (cam + z);
-        PX[i] = cx + x * R * k; PY[i] = cy + y * R * k; PZ[i] = z;
+        [PX[i], PY[i], PZ[i]] = [cx + x * R * k, cy + y * R * k, z];
       }
-      const far = layout === 2 ? mix(1, 0.45, sd.z) : layout === 1 ? 0.8 : 1;
-      const A = (s.dark ? 0.55 : 0.6) * far;
+      const A = (s.dark ? 0.55 : 0.6) * (layout === 2 ? mix(1, 0.45, sd.z) : layout === 1 ? 0.8 : 1);
       ctx.strokeStyle = colors[sd.c];
       ctx.lineWidth = clamp(R * 0.012, 1, 1.8) * (layout === 1 ? 1 : 1.15);
       for (let b = 0; b < BANDS; b++) {
@@ -155,7 +151,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       lay() {
         m = Math.min(s.W, s.H);
         // Solids sit at fractions of the host, so a resize keeps them where they were.
-        if (!built) { build(); built = true; }
+        if (!solids.length) build();
       },
       step(dt) {
         for (const sd of solids) {

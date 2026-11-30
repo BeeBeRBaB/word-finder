@@ -2,52 +2,42 @@
 // campfires; a bed of coals in a gusting crosswind; an updraft whose eddies curl them into loops.
 
 import { stage, TAU, clamp, byArea } from './stage.js';
-import { offscreen, softDot } from './paint.js';
-
-export type Ember = {x:number, y:number, vx:number, vy:number, mx:number, my:number, up:number, age:number, dur:number, r:number,
-  c:number, ph:number, f:number};
-/** s is its spin (signed), k its radius */
-export type Eddy = {x:number, y:number, s:number, k:number};
+import { disc, offscreen, softDot } from './paint.js';
 
 export function start(host: HTMLElement, opts: import('./stage.js').StageOptions): () => void {
   return stage(host, opts, (s) => {
     const { rng, layout } = s;
     const glows = s.colors.map((c) => softDot(c, 64, [[0, 1], [0.2, 0.7], [0.55, 0.18], [1, 0]]));
-    const sparks = s.colors.map((c) => spark(c));
-    const embers: Ember[] = [];
+    const sparks = s.colors.map(spark);
+    const embers: ReturnType<typeof launch>[] = [];
+    const eddies: ReturnType<typeof eddy>[] = [];
     let fires: number[] = [];
-    let eddies: Eddy[] = [];
-    let R = 1, warm = false;
+    let R = 1;
     // The wind's side for the coal bed.
     const side = rng.sign();
 
     /** A random value that clusters round 0, in -1..1. */
     const bell = (): number => rng.random() + rng.random() - 1;
 
-    /** (Re)launches `e` from the bottom. */
-    function launch(e: Ember): void {
+    /** An eddy: s its spin (signed), k its radius. */
+    const eddy = () => ({ x: rng.random() * s.W, y: rng.random() * s.H, s: rng.sign() * (170 + rng.random() * 90) * R,
+      k: (100 + rng.random() * 90) * R });
+
+    /** A spark launched from the bottom; mx, my is its last move, set by its first step. */
+    function launch() {
+      let x, vx = 0;
       if (layout === 0) {
-        const fx = fires[rng.int(fires.length)];
-        e.x = fx + bell() * 60 * R;
-        e.vx = bell() * 26 * R;
-      } else if (layout === 1) {
-        // Upwind of the screen too, so the stream fills it.
-        e.x = rng.random() * (s.W + s.H * 0.8) - (side > 0 ? s.H * 0.8 : 0);
-        e.vx = 0;
-      } else {
-        e.x = rng.random() * s.W;
-        e.vx = 0;
+        x = fires[rng.int(fires.length)] + bell() * 60 * R;
+        vx = bell() * 26 * R;
       }
-      e.y = s.H + 6 + rng.random() * 10;
-      e.up = (layout === 0 ? 46 : 34) * R * (0.7 + rng.random() * 0.7);
-      e.vy = -e.up;
-      e.age = 0;
-      e.dur = clamp((0.6 + rng.random() * 0.65) * s.H / e.up, 3, 22);
-      e.r = (1.5 + rng.random() * 1.8) * R;
-      e.c = rng.int(glows.length);
-      e.ph = rng.random() * TAU;
-      // Under one beat a second: a slow shimmer, never a flicker.
-      e.f = 0.35 + rng.random() * 0.5;
+      // Upwind of the screen too, so the stream fills it.
+      else if (layout === 1) x = rng.random() * (s.W + s.H * 0.8) - (side > 0 ? s.H * 0.8 : 0);
+      else x = rng.random() * s.W;
+      const y = s.H + 6 + rng.random() * 10, up = (layout === 0 ? 46 : 34) * R * (0.7 + rng.random() * 0.7);
+      // f is under one beat a second: a slow shimmer, never a flicker.
+      return { x, y, vx, vy: -up, mx: 0, my: -1, up, age: 0,
+        dur: clamp((0.6 + rng.random() * 0.65) * s.H / up, 3, 22), r: (1.5 + rng.random() * 1.8) * R,
+        c: rng.int(glows.length), ph: rng.random() * TAU, f: 0.35 + rng.random() * 0.5 };
     }
 
     function step(dt: number): void {
@@ -58,7 +48,6 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       for (const e of embers) {
         e.age += dt;
         if (e.age < 0) continue;
-        const u = e.age / e.dur;
         let tx = 0, ty = 0;
         if (layout === 0) {
           tx = e.vx + Math.sin(s.t * 0.7 + e.ph) * 10 * R;
@@ -79,40 +68,33 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
           }
         }
         // Buoyancy fades as the spark cools; drag pulls its climb towards that.
-        const lift = -e.up * (1 - 0.55 * u);
-        e.vy += (lift - e.vy) * Math.min(1, dt * 1.5);
+        e.vy += (-e.up * (1 - 0.55 * (e.age / e.dur)) - e.vy) * Math.min(1, dt * 1.5);
         e.mx = tx; e.my = e.vy + ty;
         e.x += e.mx * dt;
         e.y += e.my * dt;
-        if (e.age > e.dur || e.y < -20 || e.x < -s.H || e.x > s.W + s.H) launch(e);
+        if (e.age > e.dur || e.y < -20 || e.x < -s.H || e.x > s.W + s.H) Object.assign(e, launch());
       }
     }
 
     return {
       lay() {
+        const cold = !embers.length;
         R = clamp(Math.min(s.W, s.H) / 700, 0.8, 1.4);
         const nf = clamp(Math.round(s.W / 650), 1, 3);
         fires = Array.from({ length: nf }, (_, i) => s.W * (i + 0.5 + bell() * 0.15) / nf);
         const ne = byArea(s, 220000, 3, 10);
-        while (eddies.length < ne) {
-          eddies.push({ x: rng.random() * s.W, y: rng.random() * s.H, s: rng.sign() * (170 + rng.random() * 90) * R,
-            k: (100 + rng.random() * 90) * R });
-        }
+        while (eddies.length < ne) eddies.push(eddy());
         eddies.length = ne;
         const n = clamp(Math.round(s.W * s.H / (layout === 0 ? 8000 : 6500)), 60, 230);
         while (embers.length < n) {
-          const e: Ember = { x: 0, y: 0, vx: 0, vy: 0, mx: 0, my: -1, up: 0, age: 0, dur: 1, r: 1, c: 0, ph: 0, f: 0 };
-          launch(e);
+          const e = launch();
           // Staggered starts, so they don't rise as one front.
           e.age = -rng.random() * e.dur;
           embers.push(e);
         }
         embers.length = n;
-        if (!warm) {
-          // Run the air for a while so the first frame (all of reduced motion) is mid-flow.
-          warm = true;
-          for (let i = 0; i < 240; i++) step(1 / 15);
-        }
+        // Run the air for a while so the first frame (all of reduced motion) is mid-flow.
+        if (cold) for (let i = 0; i < 240; i++) step(1 / 15);
       },
       step,
       draw() {
@@ -155,23 +137,19 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
 function spark(color: string): HTMLCanvasElement {
   const [c, g] = offscreen(32, 64);
   if (!g) return c;
-  const halo = g.createRadialGradient(16, 16, 0, 16, 16, 16);
-  halo.addColorStop(0, 'rgba(0,0,0,.55)');
-  halo.addColorStop(0.4, 'rgba(0,0,0,.18)');
-  halo.addColorStop(1, 'rgba(0,0,0,0)');
-  g.fillStyle = halo;
+  /** `grad` through [offset, alpha] stops of black. */
+  const black = (grad: CanvasGradient, stops: number[][]) => {
+    for (const [o, a] of stops) grad.addColorStop(o, `rgba(0,0,0,${a})`);
+    return grad;
+  };
+  g.fillStyle = black(g.createRadialGradient(16, 16, 0, 16, 16, 16), [[0, 0.55], [0.4, 0.18], [1, 0]]);
   g.fillRect(0, 0, 32, 32);
-  const tail = g.createLinearGradient(0, 16, 0, 36);
-  tail.addColorStop(0, 'rgba(0,0,0,.9)');
-  tail.addColorStop(1, 'rgba(0,0,0,0)');
-  g.fillStyle = tail;
+  g.fillStyle = black(g.createLinearGradient(0, 16, 0, 36), [[0, 0.9], [1, 0]]);
   g.beginPath();
   g.moveTo(13.2, 16); g.lineTo(16, 36); g.lineTo(18.8, 16);
   g.fill();
   g.fillStyle = '#000';
-  g.beginPath();
-  g.arc(16, 16, 3, 0, TAU);
-  g.fill();
+  disc(g, 16, 16, 3);
   // Tint what was drawn, keeping its alpha.
   g.globalCompositeOperation = 'source-in';
   g.fillStyle = color;
