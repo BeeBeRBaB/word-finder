@@ -1,19 +1,13 @@
-// Dragon curve: a strip of paper folded in half again and again and opened out: at each level a
-// copy of the whole curve swings a quarter turn about its end, doubling it, and the view eases
-// back to keep it in frame. At its finest level it rests, fades, and a new curve unfolds, some at
-// other fold angles, which open into lacier curves. The seed picks the variant: one curve,
-// coloured by the level each part was added; four dragons swinging out from one point, which
-// tile the plane between them; or a gallery of small curves, each on its own angle and pace.
+// Dragon curve: a folded strip unfolding level by level, each copy swinging about the end. Layouts:
+// one curve coloured by level; four dragons tiling round one point; a gallery of small curves.
 
-import { stage, TAU, clamp, mix } from './stage.js';
+import { stage, TAU, clamp, mix, smoothstep } from './stage.js';
 
+/** A curve and its arms (turned copies about its start), in curve units, one segment long each,
+ * drawn into its cell of the host. */
 export type Curve = {deg:number, arms:number, px:number[], py:number[], level:number, max:number,
   bands:Path2D[], all:Path2D, nx:number[], ny:number[], phase:number, u:number, wait:number,
   alpha:number, cell:number[], view:number[], from:number[], to:number[], pace:number, c0:number};
-/**
- * A curve and its arms (turned copies about its start), in curve units, one segment long each,
- * drawn into its cell of the host.
- */
 
 const UNFOLD = 2.6, REST = 1.1, HOLD = 7, FADE = 2.4;
 // The quarter-turn dragon most of the time, and lacier folds between.
@@ -66,6 +60,11 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       return [(x0 + x1) / 2, (y0 + y1) / 2, sc];
     }
 
+    /** Fits the view to the curve now, easing toward fitting the next level too. */
+    function refit(c: Curve) {
+      c.view = fit(c, false); c.from = c.view.slice(); c.to = fit(c, true);
+    }
+
     /** The finest level whose segments stay a few pixels long at the fitted size. */
     function maxLevel(c: Curve) {
       const [, , w, h] = c.cell;
@@ -87,7 +86,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       c.c0 = rng.int(s.colors.length);
       c.max = maxLevel(c);
       nextPoints(c);
-      c.view = fit(c, false); c.from = c.view.slice(); c.to = fit(c, true);
+      refit(c);
     }
 
     /** Ends the current unfold: the copy joins the curve as a new band. */
@@ -112,7 +111,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
     function warm(c: Curve, level: number) {
       while (c.level < Math.min(level, c.max)) settle(c);
       c.alpha = 1;
-      c.view = fit(c, false); c.from = c.view.slice(); c.to = fit(c, true);
+      refit(c);
       if (c.level >= c.max) { c.phase = 2; c.u = 0; } else { c.phase = 0; c.u = 0.45; }
     }
 
@@ -147,7 +146,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         curves.forEach((c, k) => {
           c.cell = cs[k];
           c.max = Math.max(c.level, maxLevel(c));
-          c.view = fit(c, false); c.from = c.view.slice(); c.to = fit(c, true);
+          refit(c);
         });
       },
       step(dt) {
@@ -157,7 +156,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
           if (c.phase === 0) {
             // Unfolding: the copy swings while the view eases to fit the doubled curve.
             c.u = Math.min(1, c.u + d / UNFOLD);
-            const e = c.u * c.u * (3 - 2 * c.u);
+            const e = smoothstep(c.u);
             c.view = [mix(c.from[0], c.to[0], e), mix(c.from[1], c.to[1], e), c.from[2] * Math.pow(c.to[2] / c.from[2], e)];
             if (c.u >= 1) {
               settle(c);
@@ -189,7 +188,8 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
           const [vx, vy, sc] = c.view;
           const al = (s.dark ? 0.55 : 0.6) * c.alpha;
           const n = c.px.length, ex = c.px[n - 1], ey = c.py[n - 1];
-          const e = c.phase === 0 ? c.u * c.u * (3 - 2 * c.u) : 0;
+          const e = c.phase === 0 ? smoothstep(c.u) : 0;
+
           for (let k = 0; k < c.arms; k++) {
             ctx.setTransform(s.dpr, 0, 0, s.dpr, 0, 0);
             ctx.translate(c.cell[0], c.cell[1]);
