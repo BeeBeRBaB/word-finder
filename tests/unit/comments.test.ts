@@ -5,9 +5,8 @@ import { basename, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import ts from 'typescript';
 
-// Comments that still name a module by its pre-TypeScript `.js` file once `<name>.ts` exists send
-// a reader looking for a file that is not there. Import specifiers keep `.js` on purpose (they
-// resolve to the .ts), so only comments are scanned. `sw.js` names the built worker and stays.
+// Comments naming `<name>.js` where only `<name>.ts` exists mislead. Imports keep `.js` on purpose,
+// so only comments are scanned; `sw.js` names the built worker.
 const ROOT = fileURLToPath(new URL('../../', import.meta.url));
 const ALLOWED = new Set(['sw']);
 const SKIP_DIRS = new Set(['node_modules', 'dist', 'coverage', 'test-results', '.git', '.shots', '.claude', '.scratch']);

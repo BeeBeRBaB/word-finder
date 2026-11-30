@@ -137,9 +137,8 @@ test('a null store is accepted and simply does not persist', () => {
   assert.deepEqual(root.dataset, { appearance: 'light', theme: 'sticker' });
 });
 
-// index.html resolves the stored look before any module runs, so it carries its own copy of
-// the theme list and the retired themes. A theme missing there paints the default at first
-// paint, then switches.
+// index.html's first-paint resolver carries its own theme and retired-theme lists; a theme missing
+// there paints the default first, then switches.
 test('the inline first-paint resolver knows every theme and retired theme appearance.js does', () => {
   const html = readFileSync(new URL('../../index.html', import.meta.url), 'utf8');
   const m = /if\((\[[^\]]*\])\.indexOf\(t\)<0\)t='(\w+)'/.exec(html);

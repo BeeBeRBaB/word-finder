@@ -1,27 +1,15 @@
-// The shapes this app is judged against, and the one measurement that decides whether
-// it fits at them. Shared by playwright.config.ts, layout.spec.ts and npm run shots —
-// separate copies had already drifted, letting cells sit off the unscrollable left edge
-// while the suite stayed green.
-//
-// Heights are real Safari innerHeight, chrome already subtracted: an iPhone 16 is 393px
-// tall in landscape on paper and ~340px in a browser, and that gap is where layout
-// breaks. A PWA has no chrome, which is why these bugs are browser-only.
-//
-// The owner's targets and nothing else (2026-11-29: "We only adjust for devices and
-// orientation"): current iPhones and iPads in both orientations, in Safari and as a Home
-// Screen app, and laptops from 1280x720 to 1920x1080. styles.css has no rule for any other shape.
+// The target shapes (current iPhones and iPads both ways, Safari and Home Screen, laptops 1280x720-1920x1080),
+// shared by playwright.config.ts, layout.spec.ts and shots. Heights are real Safari innerHeight, chrome subtracted.
 
 import type { Page } from '@playwright/test';
 /** Safe-area insets, as iOS reports them to a page with viewport-fit=cover. */
 export type Insets = {top:number, right:number, bottom:number, left:number};
-/** The screen's corner radii a shape's viewport meets, [top left, top right, bottom right, bottom left], in
- * px: where the viewport's corner is the display's own rounded corner (a Home Screen app's four; Safari's
- * bottom two on an iPad, the two by the home indicator on a landscape iPhone), what lies past it is unseen. */
+/** The display's corner radii a viewport corner meets, [tl, tr, br, bl] in px, where that corner is the
+ * screen's own rounded one; what lies past it is unseen. */
 export type Device = {name:string, w:number, h:number, insets?:Insets, corners?:[number, number, number, number]};
 
-// Display corners: about 55px on these iPhones (62 on a Pro Max, to be safe), 18 on an 11- or 13-inch iPad,
-// 21.5 on a mini. The owner's 11-inch iPad on iPadOS 26 reports a 32px status bar and a 25px home
-// indicator inset in the Home Screen app (measured off their screenshot, 2026-11-30).
+// Display corners: ~55px on these iPhones (62 on a Pro Max), 18 on an 11- or 13-inch iPad, 21.5 on a mini.
+// An 11-inch iPad's Home Screen app on iPadOS 26 has a 32px status bar and a 25px home indicator inset.
 const PHONE = 55, MAX = 62, IPAD = 18, MINI = 21.5;
 export const DEVICES: Device[] = [
   { name: 'iPhone portrait', w: 393, h: 659 },
@@ -42,10 +30,8 @@ export const DEVICES: Device[] = [
   { name: 'Laptop 1080p', w: 1920, h: 1080 },
 ];
 
-/** Shapes outside the targets, which get whichever target's rules their size selects: checked only for
- * bare background, since the cells cannot span both ways there (glass fills the rest). A 10.2-inch
- * iPad's Home Screen app (home button: a status bar and no home indicator), an iPhone SE in Safari, and
- * a desktop window taller than it is wide past the rail, and one a 1440p monitor maximises. */
+/** Non-target shapes (a 10.2-inch iPad Home Screen app, an iPhone SE in Safari, tall and 1440p desktop
+ * windows), checked only for bare background: the cells cannot span both ways there. */
 export const OTHER_SHAPES: Device[] = [
   { name: 'iPad 10.2 landscape PWA', w: 1080, h: 810, insets: { top: 20, right: 0, bottom: 0, left: 0 } },
   { name: 'iPad 10.2 portrait PWA', w: 810, h: 1080, insets: { top: 20, right: 0, bottom: 0, left: 0 } },
@@ -75,16 +61,14 @@ wordsOutside: (string|null)[]; underKey: (string|null)[]; cell: number; grid: nu
     };
     const gb = q('gridbox').getBoundingClientRect();
     const app = q('app');
-    // Two questions, not one. `.w` carries a deliberate ~2px negative inset to line its
-    // text up with the header, so words are judged on bottom/right only. A cell past any
-    // edge is a real fault — past the start edge nothing can even scroll to it.
+    // `.w` has a deliberate ~2px negative inset, so words are judged on bottom/right only. A cell past
+    // any edge is a fault; past the start edge nothing can scroll to it.
     const past = (r: DOMRect) =>
       r.right > innerWidth + 0.5 || r.bottom > innerHeight + 0.5;
     const anyEdge = (r: DOMRect) =>
       past(r) || r.left < -0.5 || r.top < -0.5;
-    // The board is the largest square its stage holds, and the stage clips nothing: a board
-    // larger than the stage runs over the cards beside it while every edge check passes.
-    // The deepest the board runs into one, in px.
+    // The deepest the board runs into a card beside it, in px: the stage clips nothing, so an oversized
+    // board passes every edge check.
     const cards = ['hdr', 'side', 'bar'].map((id) => document.getElementById(id)).filter((e) => e)
       .map((e) => (e as HTMLElement).getBoundingClientRect());
     const depth = (a: DOMRect, r: DOMRect) => Math.min(Math.min(a.right, r.right) - Math.max(a.left, r.left),
@@ -141,13 +125,8 @@ export async function applyInsets(page: Page, d: Device): Promise<void> {
   await cdp.send('Emulation.setSafeAreaInsetsOverride' as any, { insets: d.insets });
 }
 
-/**
- * The bare background between the pieces and the screen's edges, in px: every entry is 0 on an edge-to-
- * edge layout. A screen edge is the safe area's (the board and the cards keep out of the notch, the
- * status bar and the home indicator), except where a piece runs under an inset to the screen's own edge:
- * the dock at the bottom, and on its side the board at the start and bottom and the rail at the end.
- * Between two neighbouring pieces, the gap past the layout's seam (SEAM). `cells` names the entries that
- * measure the cells rather than glass: on a target shape they are 0 too. */
+/** Bare background between the pieces and the screen's (safe area's) edges, in px: all 0 edge to edge, gaps
+ * measured past SEAM. `cells` names entries measuring the cells, not glass; 0 too on a target shape. */
 export function edges(page: Page): Promise<{insets: Insets, portrait: boolean, gaps: Record<string, number>, cells: string[]}> {
   return page.evaluate((SEAM_) => {
     const probe = document.createElement('div');
@@ -173,9 +152,8 @@ export function edges(page: Page): Promise<{insets: Insets, portrait: boolean, g
       'title card to board': board.top - hdr.bottom - SEAM_, 'board to words': side.top - board.bottom - SEAM_,
       'words to dock': dock.top - side.bottom - SEAM_,
     } : {
-      // On its side every piece is a whole card a seam from each screen edge (the safe area's beside a
-      // notch or under the status bar), and from the bottom edge itself; further where the theme's hard
-      // shadow reaches further (--reach-t, -r, -b), so it is never cut.
+      // On its side each piece is a seam from each (safe-area) edge, further where the theme's hard shadow
+      // reaches (--reach-t, -r, -b).
       'above the board': board.top - Math.max(T, SEAM_, reach('t')), 'left of the board': board.left - Math.max(L, SEAM_),
       'below the board': H - Math.max(SEAM_, reach('b')) - board.bottom,
       'above the title card': hdr.top - Math.max(T, SEAM_, reach('t')), 'below the dock': H - Math.max(SEAM_, reach('b')) - dock.bottom,
@@ -186,9 +164,8 @@ export function edges(page: Page): Promise<{insets: Insets, portrait: boolean, g
       'board to dock': dock.left - board.right - SEAM_,
       'title card to words': side.top - hdr.bottom - SEAM_, 'words to dock': dock.top - side.bottom - SEAM_,
     };
-    // The cells themselves: the full width upright; on its side, the board's full height inside its edge,
-    // the same inset below them as above and to their left. Where the other axis bounds the square (no
-    // target shape), glass fills the rest and these are over 0.
+    // The cells: full width upright; on its side, the board's full height with equal insets above,
+    // below and left. Over 0 where the other axis bounds the square (no target shape).
     const gb = document.getElementById('gridbox')!, top = board.top + gb.clientTop, pad = c0.top - top;
     const c: Record<string, number> = portrait
       ? { 'left of the cells': c0.left - L, 'right of the cells': R - cN.right }
@@ -200,14 +177,8 @@ export function edges(page: Page): Promise<{insets: Insets, portrait: boolean, g
   }, SEAM);
 }
 
-/**
- * Whatever is cut off or clipped, as one line each; none on a sound layout (owner 2026-11-30: "the edges
- * of borders are cutoff"). For each piece: nothing past the screen; a side without the theme's edge only
- * where the piece runs flush to the screen's edge there, square-cornered, and a drawn edge that runs off
- * the screen only from one screen edge to the other (a full-width divider), never off one end of a card;
- * its edge, outline and hard shadow inside the display's rounded corners. For what is in them, the cells,
- * keys, words and title: inside their piece, the safe area's sides and top, the display's corners, and
- * 13px above the bottom edge where there is a home indicator (it is about 5px tall, 8px up). */
+/** Whatever is cut off or clipped, one line each (none on a sound layout): pieces, edges and shadows within the
+ * screen and its rounded corners; contents within their piece, the safe area, and 13px above a home indicator. */
 export function frames(page: Page, d: Device): Promise<string[]> {
   return page.evaluate(([corners, hasInsets]) => {
     const bad: string[] = [];

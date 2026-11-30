@@ -19,16 +19,8 @@ async function loadAll(): Promise<Map<string,Record<string,string>>> {
   return out;
 }
 
-// The catalog is what the picker offers, so a listed category with no module is a
-// dead option: choosing it fails to load and "Surprise me" can land on it. While the
-// 25 categories were being written in parallel this check could not exist, and its
-// absence was the ship blocker -- every other content rule is per-subject and passes
-// happily on a file with one subject in it, or on no file at all.
-// A floor, not an equality. Every category ships 24 today, but docs/development.md documents
-// adding a subject as appending one line to one file -- an equality check would turn
-// that documented one-line change red until 24 more landed elsewhere. What actually
-// has to hold is that no listed category is thin enough to feel repetitive or, worse,
-// missing entirely.
+// A listed category with no module is a dead picker option, and per-subject rules pass on an empty file.
+// A floor, not an equality, so appending one subject (docs/development.md) never turns this red.
 const MIN_SUBJECTS_PER_CATEGORY = 24;
 
 test('every catalog category has a module with a full set of subjects', async () => {
@@ -75,10 +67,7 @@ test('every subject meets the word contract', async () => {
   for (const [cat, words] of mods) {
     for (const [id, raw] of Object.entries(words)) {
       const list = raw.split(',');
-      // 40, not 100. The floor only has to make the draw vary: a board takes 12 of
-      // these, so 40 gives every deal a different dozen. Deepening a pool later is a
-      // pure data change — this number is the only thing that gates it, and no code
-      // anywhere assumes a pool size.
+      // 40 is enough for every 12-word deal to differ; no code assumes a pool size.
       assert.ok(list.length >= 40, `${id}: ${list.length} words, need 40`);
       assert.equal(new Set(list).size, list.length, `${id}: duplicate word`);
       for (const w of list) {
@@ -110,11 +99,8 @@ function subjectsByWord(mods: Map<string,Record<string,string>>, key: (cat: stri
   return out;
 }
 
-// The rule that matches what a player actually notices. You pick a category and get a
-// random subject inside it, so consecutive games come from the same 24 subjects -- that
-// is where a repeated word reads as padding. 6 is the measured state of the content
-// rather than a round number: no category exceeds it and 16 of the 25 sit exactly on
-// it, so there is no headroom to lower it into and no slack above it going unused.
+// Repeats within a category are what a player notices; 6 is the content's measured maximum,
+// with no headroom below it.
 const WITHIN_CATEGORY_CEILING = 6;
 
 test('no word fills more than a quarter of its own category', async () => {
@@ -134,16 +120,8 @@ test('no word fills more than a quarter of its own category', async () => {
       + `them:\n${violations.join('\n')}`);
 });
 
-// Across all 600 subjects a ceiling this tight is the wrong rule, and measuring showed
-// why: reuse there is dominated by polysemy rather than padding. SCALE spans 14
-// categories because a music scale, a fish scale, a map scale and a kitchen scale are
-// four different words that happen to be spelled alike, and no diversification fixes
-// that. 51% of words are used in exactly one subject and the tail thins fast -- 444
-// words appear in more than 8 subjects, 31 in more than 16, 7 in more than 20, and none
-// at all in more than 30. So this ceiling is not a quality bar that content must climb
-// to; it is a regression guard sitting in the empty space above the whole corpus, to
-// catch a future category padding one word across everything. Re-measure with
-// `npm run words` rather than trusting these numbers if the corpus has grown.
+// Corpus-wide reuse is mostly polysemy (SCALE), so this is a regression guard above the whole corpus,
+// not a quality bar. Re-measure with `npm run words`.
 const CORPUS_CEILING = 40;
 
 test('no word is sprayed across the whole corpus', async () => {
@@ -158,9 +136,8 @@ test('no word is sprayed across the whole corpus', async () => {
     `${violations.length} word(s) over the corpus ceiling of ${CORPUS_CEILING}:\n${violations.join('\n')}`);
 });
 
-// The placement rules on every real subject, at both presets: parallel words never touch,
-// all eight directions appear, none takes more than its even share. A new word list heavy
-// in long words is where these would first give way, so it is checked here with the content.
+// The placement rules on every real subject at both presets: parallels never touch, all eight
+// directions appear, none past its even share.
 test('every subject lays out under the placement rules at both presets', async () => {
   const { buildPuzzle } = await import('../../src/puzzle.js');
   const { makeRng } = await import('../../src/rng.js');
