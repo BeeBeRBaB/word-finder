@@ -6,7 +6,7 @@ import { TAU, clamp } from './stage.js';
 
 /** A flier: flock f, centre x, y and velocity in CSS px, and the way it faces (dir), which turns
  * only once it is clearly heading the other way. */
-export type Boid = {k:number, f:number, x:number, y:number, vx:number, vy:number, dir:number};
+type Boid = {k:number, f:number, x:number, y:number, vx:number, vy:number, dir:number};
 
 export function start(host: HTMLElement, opts: import('./stage.js').StageOptions): () => void {
   return iconStage(host, opts, (s) => {

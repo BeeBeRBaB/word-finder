@@ -57,14 +57,9 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       return [mix(outer, inner, a), j.y + Math.sin(Math.PI * a) * j.w * 0.18];
     }
 
-    /** @param hs height its highest throw reaches */
-    function juggler(x: number, y: number, w: number, hs: number, pattern: string): Juggler {
-      const ss = [...pattern].map(Number);
-      const top = Math.max(...ss) - DWELL;
-      const beat = 0.34 + rng.random() * 0.06;
-      return { x, y, w, size: clamp(w * 0.42, 24, 58), beat, g: 8 * hs / (top * top), ss,
-        clock: 0, next: 0, land: new Map(), balls: [] };
-    }
+    /** A juggler of `pattern`, placed and sized by the caller. */
+    const juggler = (pattern: string): Juggler => ({ x: 0, y: 0, w: 0, size: 0, beat: 0.34 + rng.random() * 0.06, g: 0,
+      ss: [...pattern].map(Number), clock: 0, next: 0, land: new Map(), balls: [] });
 
     function layJugglers(): void {
       const m = Math.min(s.W, s.H);
@@ -78,7 +73,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
             const i = r * cols + c;
             const w = clamp(Math.min(cw, ch) * 0.22, 40, 100);
             const x = cw * (c + 0.5 + (r % 2 ? 0.18 : -0.18) * (cols > 1 ? 1 : 0.6));
-            jugglers.push(old[i] ?? juggler(0, 0, 0, 0, CASCADES[rng.int(CASCADES.length)]));
+            jugglers.push(old[i] ?? juggler(CASCADES[rng.int(CASCADES.length)]));
             Object.assign(jugglers[i], { x, y: ch * (r + 0.86), w, size: clamp(w * 0.55, 30, 60) });
             jugglers[i].g = 8 * ch * 0.6 / (Math.max(...jugglers[i].ss) - DWELL) ** 2;
           }
@@ -89,7 +84,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
           const x = tall ? s.W * (i ? 0.66 : 0.34) : s.W * (i + 0.5) / n;
           const y = tall ? s.H * (i ? 0.93 : 0.27) : s.H * (0.9 - (i % 2) * 0.06);
           const w = clamp(m * 0.16, 50, 140);
-          jugglers.push(old[i] ?? juggler(0, 0, 0, 0, SHOWERS[rng.int(SHOWERS.length)]));
+          jugglers.push(old[i] ?? juggler(SHOWERS[rng.int(SHOWERS.length)]));
           Object.assign(jugglers[i], { x, y, w, size: clamp(w * 0.5, 34, 64) });
           const hs = tall ? s.H * 0.27 : s.H * 0.62;
           jugglers[i].g = 8 * hs / (Math.max(...jugglers[i].ss) - DWELL) ** 2;
@@ -114,8 +109,8 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       return [rcx + Math.cos(a) * rx, rcy + Math.sin(a) * ry];
     }
 
-    /** Where ball b of j is at clock c while in the air: level between the hands, and under
-     * gravity up and down. */
+    /** Where ball b of j is at clock c in the air: level between the hands, under gravity up and down. */
+
     function flight(j: Juggler, b: Ball, c: number): [number,number,number] {
       const catchAt = b.t1 - DWELL, u = (c - b.t0) / (catchAt - b.t0);
       const [x0, y0] = hand(j, b.from, b.t0), [x1, y1] = hand(j, b.to, catchAt);
