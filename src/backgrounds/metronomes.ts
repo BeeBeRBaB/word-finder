@@ -6,20 +6,26 @@ import { stage, clamp, TAU } from './stage.js';
 /** Base middle x, y and body height h; phase ph and natural rate w (rad/s); the weight's place d
  * along the arm and where it rests (home), 0..1; colour c; neighbours nb that pull on it; its
  * group g; seconds since its last tick. */
-export type Metro = {x:number, y:number, h:number, ph:number, w:number, d:number, home:number, c:number,
+type Metro = {x:number, y:number, h:number, ph:number, w:number, d:number, home:number, c:number,
   nb:number[], g:number, tick:number};
 /** A set pulling on each other: coupling K (rad/s), whether pulling, seconds to the next change,
  * and for a shelf its sway (px), board y and ends. */
-export type Group = {K:number, on:boolean, wait:number, sway:number, y:number, x0:number, x1:number};
+type Group = {K:number, on:boolean, wait:number, sway:number, y:number, x0:number, x1:number};
 
 const A = 0.42;      // half swing in radians
 const KMAX = 0.9;    // full coupling
 const RAMP = 14;     // seconds coupling takes to come on
 
+/** Adds the closed quadrilateral through four x, y points to `p`. */
+function quad(p: Path2D, ...xy: number[]) {
+  p.moveTo(xy[0], xy[1]);
+  for (let i = 2; i < 8; i += 2) p.lineTo(xy[i], xy[i + 1]);
+  p.closePath();
+}
+
 export function start(host: HTMLElement, opts: import('./stage.js').StageOptions): () => void {
   return stage(host, opts, (s) => {
-    const { rng } = s;
-    const L = s.layout;
+    const { rng, layout: L } = s;
     const nc = s.colors.length;
     let ms: Metro[] = [];
     let groups: Group[] = [];
@@ -34,7 +40,13 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         d: home, home, c: rng.int(nc), nb: [], g, tick: 9 };
     }
 
-    const group = (y: number, x0: number, x1: number): Group => ({ K: 0, on: false, wait: 3 + rng.random() * 10, sway: 0, y, x0, x1 });
+    const group = (y: number, x0: number, x1: number): Group =>
+      ({ K: 0, on: false, wait: 3 + rng.random() * 10, sway: 0, y, x0, x1 });
+
+    /** Makes every metronome from `first` on a neighbour of every other. */
+    function linkAll(first: number) {
+      for (let i = first; i < ms.length; i++) for (let k = first; k < ms.length; k++) if (k !== i) ms[i].nb.push(k);
+    }
 
     /** Fresh metronomes for this size. */
     function deal(): void {
@@ -50,7 +62,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
           groups.push(group(y, x0 - gap * 0.7, x0 + (n - 1) * gap + gap * 0.7));
           const first = ms.length;
           for (let i = 0; i < n; i++) ms.push(metro(x0 + i * gap, y, h, g));
-          for (let i = first; i < ms.length; i++) for (let k = first; k < ms.length; k++) if (k !== i) ms[i].nb.push(k);
+          linkAll(first);
         }
       } else if (L === 1) {
         const h = clamp(m * 0.075, 26, 58), dx = h * 0.95, dy = h * 1.75;
@@ -61,25 +73,24 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
           ms.push(metro(ox + i * dx + (j % 2 ? dx * 0.25 : -dx * 0.25), oy + j * dy, h, 0));
         }
         for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) {
-          const me = ms[j * cols + i];
-          if (i > 0) me.nb.push(j * cols + i - 1);
-          if (i < cols - 1) me.nb.push(j * cols + i + 1);
-          if (j > 0) me.nb.push((j - 1) * cols + i);
-          if (j < rows - 1) me.nb.push((j + 1) * cols + i);
+          for (const [a, b] of [[i - 1, j], [i + 1, j], [i, j - 1], [i, j + 1]]) {
+            if (a >= 0 && a < cols && b >= 0 && b < rows) ms[j * cols + i].nb.push(b * cols + a);
+          }
         }
       } else {
         const n = clamp(Math.round(s.W / clamp(m * 0.42, 120, 330)), 3, 6);
         const gap = s.W / n, h = clamp(Math.min(s.H * 0.42, gap * 1.15), 70, 300);
-        const tall = s.H > s.W * 1.2;
         groups.push(group(0, 0, 0));
-        if (tall) {
+        if (s.H > s.W * 1.2) {
           // Two rows on a tall screen, the upper above the board's usual place.
           const k = 3, gx = s.W / k, hh = clamp(Math.min(s.H * 0.2, gx * 1.1), 70, 220);
-          for (let j = 0; j < 2; j++) for (let i = 0; i < k; i++) ms.push(metro(gx * (i + 0.5), s.H * (j ? 0.95 : 0.3), hh, 0));
+          for (let j = 0; j < 2; j++) {
+            for (let i = 0; i < k; i++) ms.push(metro(gx * (i + 0.5), s.H * (j ? 0.95 : 0.3), hh, 0));
+          }
         } else {
           for (let i = 0; i < n; i++) ms.push(metro(gap * (i + 0.5), (s.H + h) / 2 + h * 0.1, h, 0));
         }
-        for (let i = 0; i < ms.length; i++) for (let k = 0; k < ms.length; k++) if (k !== i) ms[i].nb.push(k);
+        linkAll(0);
       }
     }
 
@@ -89,8 +100,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         if (g.wait <= 0) { g.on = !g.on; g.wait = g.on ? 34 + rng.random() * 14 : 16 + rng.random() * 12; }
         g.K = clamp(g.K + (g.on ? dt : -dt * 3) * KMAX / RAMP, 0, KMAX);
       }
-      const n = ms.length;
-      const dph = new Float32Array(n);
+      const n = ms.length, dph = new Float32Array(n);
       for (let i = 0; i < n; i++) {
         const me = ms[i], g = groups[me.g];
         let pull = 0;
@@ -143,7 +153,8 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       draw() {
         const { ctx } = s;
         const bodies: Path2D[] = s.colors.map(() => new Path2D()), weights = s.colors.map(() => new Path2D());
-        const arms = new Path2D(), ticks = [new Path2D(), new Path2D(), new Path2D()], boards = new Path2D(), faces = new Path2D();
+        const arms = new Path2D(), boards = new Path2D(), faces = new Path2D();
+        const ticks = [new Path2D(), new Path2D(), new Path2D()];
         let lw = 1.5;
         for (const g of groups) {
           if (L !== 0) continue;
@@ -154,27 +165,24 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
             const r = h * 0.13, cx = rx + g.sway / 2, cy = g.y + h * 0.09 + r;
             boards.moveTo(cx + r, cy); boards.arc(cx, cy, r, 0, TAU);
             const a = g.sway / 2 / r;
-            boards.moveTo(cx - Math.cos(a) * r, cy - Math.sin(a) * r); boards.lineTo(cx + Math.cos(a) * r, cy + Math.sin(a) * r);
+            boards.moveTo(cx - Math.cos(a) * r, cy - Math.sin(a) * r);
+            boards.lineTo(cx + Math.cos(a) * r, cy + Math.sin(a) * r);
           }
         }
         for (const me of ms) {
-          const { h } = me;
-          const x = me.x + groups[me.g].sway, y = me.y;
-          const bw = h * 0.31, tw = h * 0.1;
-          const b = bodies[me.c];
-          b.moveTo(x - bw, y); b.lineTo(x + bw, y); b.lineTo(x + tw, y - h); b.lineTo(x - tw, y - h); b.closePath();
+          const { h, y } = me, x = me.x + groups[me.g].sway, bw = h * 0.31, tw = h * 0.1;
+          quad(bodies[me.c], x - bw, y, x + bw, y, x + tw, y - h, x - tw, y - h);
           // The scale behind the arm.
-          faces.moveTo(x - tw * 0.55, y - h * 0.9); faces.lineTo(x + tw * 0.55, y - h * 0.9);
-          faces.lineTo(x + bw * 0.4, y - h * 0.25); faces.lineTo(x - bw * 0.4, y - h * 0.25); faces.closePath();
+          quad(faces, x - tw * 0.55, y - h * 0.9, x + tw * 0.55, y - h * 0.9,
+            x + bw * 0.4, y - h * 0.25, x - bw * 0.4, y - h * 0.25);
           const th = A * Math.sin(me.ph), sx = Math.sin(th), cy = Math.cos(th);
           const px = x, py = y - h * 0.15, len = h * 0.95;
           arms.moveTo(px, py); arms.lineTo(px + sx * len, py - cy * len);
           // The sliding weight, a small block across the arm.
           const wd = (0.3 + me.d * 0.62) * len, wx = px + sx * wd, wy = py - cy * wd;
           const ux = cy * h * 0.075, uy = sx * h * 0.075, vx = sx * h * 0.06, vy = -cy * h * 0.06;
-          const wp = weights[me.c];
-          wp.moveTo(wx - ux - vx, wy - uy - vy); wp.lineTo(wx + ux - vx, wy + uy - vy);
-          wp.lineTo(wx + ux * 0.7 + vx, wy + uy * 0.7 + vy); wp.lineTo(wx - ux * 0.7 + vx, wy - uy * 0.7 + vy); wp.closePath();
+          quad(weights[me.c], wx - ux - vx, wy - uy - vy, wx + ux - vx, wy + uy - vy,
+            wx + ux * 0.7 + vx, wy + uy * 0.7 + vy, wx - ux * 0.7 + vx, wy - uy * 0.7 + vy);
           if (me.tick < 0.45) {
             // A short arc past the arm's end, fading, marks the tick.
             const side = Math.sin(me.ph) > 0 ? 1 : -1, r = len * 1.06;

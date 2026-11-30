@@ -3,16 +3,15 @@
 
 import { stage, clamp, smoothstep } from './stage.js';
 
-/** true where the warp lies on top */
-export type Pattern = (i:number, j:number) => boolean;
-/** warp, weft: colour indices repeating along the threads; built: rows the cached paths hold */
-export type Bolt = {x0:number, n:number, c:number, rows:number, rowT:number, t0:number, pat:Pattern,
-  warp:number[], weft:number[], built:number, wefts:Map<number, Path2D>, warps:Map<number, Path2D>};
+/** pat: true where the warp lies on top; warp, weft: colour indices repeating along the threads;
+ * built: rows the cached paths hold */
+type Bolt = {x0:number, n:number, c:number, rows:number, rowT:number, t0:number, pat:(i:number, j:number) => boolean,
+  warp:number[], weft:number[], built:number, wefts:Path2D[], warps:Path2D[]};
 
 const HOLD = 5;   // seconds the finished cloth rests
 const FADE = 3;   // seconds it takes to fade
 
-const PATTERNS: Record<string,Pattern> = {
+const PATTERNS: Record<string, Bolt['pat']> = {
   twill: (i, j) => (i + j) % 4 < 2,
   herringbone: (i, j) => ((((Math.floor(i / 6) % 2 ? -i : i) + j) % 4) + 4) % 4 < 2,
   diamond: (i, j) => (Math.abs((i % 12) - 6) + Math.abs((j % 12) - 6)) % 4 < 2,
@@ -26,7 +25,6 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
     const { rng } = s;
     const nc = s.colors.length;
     let bolts: Bolt[] = [];
-    let warmed = false;
 
     /** A colour sequence: two colours, or a mirrored tartan sett. */
     function sett(tartan: boolean): number[] {
@@ -57,9 +55,8 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         weft = [(warp[0] + 1 + rng.int(Math.max(1, nc - 1))) % nc];
         if (s.layout === 2 && rng.random() < 0.6) warp = [warp[0], warp[0], weft[0], warp[0], warp[0]];
       }
-      const rows = Math.ceil(s.H / c) + 1;
-      const rowT = clamp(n * c / 520, 0.8, 2.6);
-      return { x0, n, c, rows, rowT, t0, pat, warp, weft, built: -1, wefts: new Map(), warps: new Map() };
+      return { x0, n, c, rows: Math.ceil(s.H / c) + 1, rowT: clamp(n * c / 520, 0.8, 2.6), t0, pat, warp, weft,
+        built: -1, wefts: [], warps: [] };
     }
 
     function place(t0: number) {
@@ -75,8 +72,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
           bolts.push(b);
         }
       } else {
-        const c = clamp(Math.round(m / 24), 16, 34);
-        const n = Math.ceil(s.W / c) + 1;
+        const c = clamp(Math.round(m / 24), 16, 34), n = Math.ceil(s.W / c) + 1;
         bolts = [bolt(Math.round((s.W - n * c) / 2), n, c, t0)];
       }
     }
@@ -102,13 +98,13 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
     /** Rebuilds the cached paths of the finished rows. */
     function build(b: Bolt, done: number) {
       b.built = done;
-      b.wefts.clear(); b.warps.clear();
-      const get = (map: Map<number,Path2D>, k: number): Path2D => { let p = map.get(k); if (!p) map.set(k, p = new Path2D()); return p; };
-      for (let j = 0; j < done; j++) weftRow(b, j, get(b.wefts, b.weft[j % b.weft.length]), Infinity);
+      // Paths by colour index, sparse.
+      b.wefts = []; b.warps = [];
+      for (let j = 0; j < done; j++) weftRow(b, j, b.wefts[b.weft[j % b.weft.length]] ??= new Path2D(), Infinity);
       // Each warp's runs on top, as one segment a run, stopping short where a weft crosses over.
       const inset = b.c * 0.08;
       for (let i = 0; i < b.n; i++) {
-        const p = get(b.warps, b.warp[i % b.warp.length]), x = b.x0 + (i + 0.5) * b.c;
+        const p = b.warps[b.warp[i % b.warp.length]] ??= new Path2D(), x = b.x0 + (i + 0.5) * b.c;
         let from = -1;
         for (let j = 0; j <= done; j++) {
           const on = j < done && b.pat(i, j);
@@ -124,8 +120,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
 
     return {
       lay() {
-        if (!warmed) {
-          warmed = true;
+        if (!bolts.length) {
           place(s.t);
           // Start part-way, so the first frame already shows cloth.
           for (const b of bolts) b.t0 -= b.rows * b.rowT * 0.55;
@@ -153,7 +148,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
           const fade = 1 - clamp((age - weave - HOLD) / FADE, 0, 1);
           const at = clamp(age / b.rowT, 0, b.rows), done = Math.floor(at), frac = at - done;
           if (done !== b.built) build(b, done);
-          const tw = b.c * 0.64, left = b.x0, right = b.x0 + b.n * b.c;
+          const left = b.x0, right = b.x0 + b.n * b.c;
           const fell = done < b.rows ? rowY(b, done) + b.c / 2 : 0;
           // The bare warp above the cloth, thin and taut.
           if (fell > 0) {
@@ -164,11 +159,11 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
             ctx.globalAlpha = fade * clamp(age / 1.5, 0, 1) * (s.dark ? 0.22 : 0.28);
             ctx.stroke();
           }
-          ctx.lineWidth = tw;
+          ctx.lineWidth = b.c * 0.64;
           ctx.globalAlpha = fade * (s.dark ? 0.32 : 0.4);
-          for (const [k, p] of b.wefts) { ctx.strokeStyle = s.colors[k]; ctx.stroke(p); }
+          b.wefts.forEach((p, k) => { ctx.strokeStyle = s.colors[k]; ctx.stroke(p); });
           ctx.globalAlpha = fade * (s.dark ? 0.42 : 0.5);
-          for (const [k, p] of b.warps) { ctx.strokeStyle = s.colors[k]; ctx.stroke(p); }
+          b.warps.forEach((p, k) => { ctx.strokeStyle = s.colors[k]; ctx.stroke(p); });
           if (done >= b.rows) continue;
           // The row being laid: the shuttle runs left to right on even rows, back on odd ones.
           const ltr = done % 2 === 0, e = smoothstep(frac);

@@ -2,6 +2,7 @@
 // Layouts: two-colour rhombs in rings; outlined rhombs with matching arcs, in spirals; a five-point star.
 
 import { stage, TAU, clamp, smoothstep } from './stage.js';
+import { offscreen } from './paint.js';
 
 const PHI = (1 + Math.sqrt(5)) / 2;
 const GROW = 32;     // seconds to cover the screen
@@ -13,10 +14,10 @@ const REST = 1;      // seconds bare before the next
 /** a Robinson triangle:
  * kind (0 half of a thin rhomb, 1 half of a fat one), then apex A, B, C as x, y pairs; BC is the
  * rhomb's inner diagonal. */
-export type Tri = [number, number, number, number, number, number, number];
+type Tri = [number, number, number, number, number, number, number];
 /** p the corners as x, y pairs; x, y the centre; d the order it is laid in; dir which way it points;
  * a, the apex A for the arcs. */
-export type Tile = {k:number, p:number[], ax:number, ay:number, x:number, y:number, d:number, dir:number, half:boolean};
+type Tile = {k:number, p:number[], ax:number, ay:number, x:number, y:number, d:number, dir:number, half:boolean};
 
 export function start(host: HTMLElement, opts: import('./stage.js').StageOptions): () => void {
   return stage(host, opts, (s) => {
@@ -28,13 +29,15 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
     let rot = rng.random() * TAU, edge = 40, cx = 0, cy = 0;
     let shown = 0, drawn = 0, mode = 0, clock = 0;
     // Settled tiles, painted once at device pixels; only the few still easing in are drawn live.
-    const pane = document.createElement('canvas');
+    const [pane, pg] = offscreen(1) as [HTMLCanvasElement, CanvasRenderingContext2D];
+
+    /** How many tiles have finished easing in. */
+    const settled = (): number => clamp(Math.floor(shown - EASE * tiles.length / GROW), 0, tiles.length);
 
     /** Tiles the screen for the current size and turn. */
     function build(): void {
-      const m = Math.min(s.W, s.H);
       cx = s.W / 2; cy = s.H / 2;
-      edge = clamp(m * 0.075, 30, 80);
+      edge = clamp(Math.min(s.W, s.H) * 0.075, 30, 80);
       const R = Math.hypot(s.W, s.H) / 2 / Math.cos(Math.PI / 10) * 1.05;
       const n = Math.max(1, Math.ceil(Math.log(R / edge) / Math.log(PHI)));
       let tris: Tri[] = [];
@@ -52,7 +55,8 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
             const px = ax + (bx - ax) / PHI, py = ay + (by - ay) / PHI;
             next.push([0, qx, qy, px, py, bx, by], [1, px, py, qx, qy, ax, ay]);
           } else {
-            const ux = bx + (ax - bx) / PHI, uy = by + (ay - by) / PHI, vx = bx + (qx - bx) / PHI, vy = by + (qy - by) / PHI;
+            const ux = bx + (ax - bx) / PHI, uy = by + (ay - by) / PHI;
+            const vx = bx + (qx - bx) / PHI, vy = by + (qy - by) / PHI;
             next.push([1, vx, vy, qx, qy, ax, ay], [1, ux, uy, vx, vy, bx, by], [0, vx, vy, ux, uy, ax, ay]);
           }
         }
@@ -76,7 +80,9 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         const r = Math.hypot(t.x - cx, t.y - cy), th = Math.atan2(t.y - cy, t.x - cx);
         const j = (rng.random() - 0.5) * edge * 0.8;
         if (layout === 0) t.d = r + j;
-        else if (layout === 1) t.d = r * 0.6 + (((th - r / (edge * 4) + th0) % (TAU / 5) + TAU) % (TAU / 5)) / (TAU / 5) * edge * 7 + j * 0.5;
+        else if (layout === 1) {
+          t.d = r * 0.6 + (((th - r / (edge * 4) + th0) % (TAU / 5) + TAU) % (TAU / 5)) / (TAU / 5) * edge * 7 + j * 0.5;
+        }
         else t.d = r * (1 + 0.3 * Math.cos(5 * (th - rot))) + j;
       }
       tiles.sort((a, b) => a.d - b.d);
@@ -93,35 +99,32 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       return { k: t[0], p, ax: t[1], ay: t[2], x, y, d: 0, dir, half: !o };
     }
 
-    /** Adds tile t's shape, eased in by u (0..1), to ctx's path. */
-    function shape(g: CanvasRenderingContext2D, t: Tile, u: number) {
-      const sc = 0.55 + 0.45 * u, p = t.p;
-      g.moveTo(t.x + (p[0] - t.x) * sc, t.y + (p[1] - t.y) * sc);
-      for (let i = 2; i < p.length; i += 2) g.lineTo(t.x + (p[i] - t.x) * sc, t.y + (p[i + 1] - t.y) * sc);
-      g.closePath();
-    }
-
-    /** Paints one tile at ease u. */
+    /** Paints one tile at ease u (0..1): it grows from 0.55 of its size. */
     function paintTile(g: CanvasRenderingContext2D, t: Tile, u: number) {
+      const sc = 0.55 + 0.45 * u, n = t.p.length, a = smoothstep(u);
+      /** Corner i (an even index into p, wrapping), scaled about the centre. */
+      const at = (i: number): [number, number] => {
+        const j = (i + n) % n;
+        return [t.x + (t.p[j] - t.x) * sc, t.y + (t.p[j + 1] - t.y) * sc];
+      };
       g.beginPath();
-      shape(g, t, u);
-      const a = smoothstep(u);
+      g.moveTo(...at(0));
+      for (let i = 2; i < n; i += 2) g.lineTo(...at(i));
+      g.closePath();
+      g.globalAlpha = layout === 1 ? a * (s.dark ? 0.07 : 0.09)
+        : a * (layout === 0 ? (t.k ? 0.3 : 0.2) : 0.26) * (s.dark ? 1 : 1.15);
+      g.fillStyle = layout === 2 ? dirCols[t.dir] : t.k ? cFat : cThin;
+      g.fill();
+      g.globalAlpha = a * (layout === 1 ? (s.dark ? 0.22 : 0.28) : (s.dark ? 0.3 : 0.35));
+      g.strokeStyle = s.ink;
+      g.lineWidth = 1;
+      g.stroke();
       if (layout === 1) {
-        g.globalAlpha = a * (s.dark ? 0.07 : 0.09);
-        g.fillStyle = t.k ? cFat : cThin;
-        g.fill();
-        g.globalAlpha = a * (s.dark ? 0.22 : 0.28);
-        g.strokeStyle = s.ink;
-        g.lineWidth = 1;
-        g.stroke();
         // Arcs round each half's apex through the middles of its sides: across the tiling they
         // join into the closed circles and long curves of Penrose's matching rule.
         g.beginPath();
-        const sc = 0.55 + 0.45 * u, hs = t.half ? [0] : [0, 4];
-        for (const h of hs) {
-          const ax = t.x + (t.p[h] - t.x) * sc, ay = t.y + (t.p[h + 1] - t.y) * sc;
-          const bx = t.x + (t.p[(h + 2) % t.p.length] - t.x) * sc, by = t.y + (t.p[(h + 3) % t.p.length] - t.y) * sc;
-          const qx = t.x + (t.p[(h + t.p.length - 2) % t.p.length] - t.x) * sc, qy = t.y + (t.p[(h + t.p.length - 1) % t.p.length] - t.y) * sc;
+        for (const h of t.half ? [0] : [0, 4]) {
+          const [ax, ay] = at(h), [bx, by] = at(h + 2), [qx, qy] = at(h - 2);
           const r = Math.hypot(bx - ax, by - ay) * 0.5;
           let a0 = Math.atan2(by - ay, bx - ax), a1 = Math.atan2(qy - ay, qx - ax);
           if ((((a1 - a0) % TAU) + TAU) % TAU > Math.PI) [a0, a1] = [a1, a0];
@@ -132,32 +135,21 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         g.strokeStyle = t.k ? cFat : cThin;
         g.lineWidth = clamp(edge * 0.06, 1.5, 3);
         g.stroke();
-        return;
       }
-      g.globalAlpha = a * (layout === 0 ? (t.k ? 0.3 : 0.2) : 0.26) * (s.dark ? 1 : 1.15);
-      g.fillStyle = layout === 0 ? (t.k ? cFat : cThin) : dirCols[t.dir];
-      g.fill();
-      g.globalAlpha = a * (s.dark ? 0.3 : 0.35);
-      g.strokeStyle = s.ink;
-      g.lineWidth = 1;
-      g.stroke();
     }
 
     /** Paints settled tiles a..b into the pane. */
     function settle(a: number, b: number) {
-      const g = pane.getContext('2d');
       drawn = b;
-      if (!g) return;
-      g.setTransform(s.dpr, 0, 0, s.dpr, 0, 0);
-      g.lineJoin = 'round';
-      for (let i = a; i < b; i++) paintTile(g, tiles[i], 1);
+      pg.setTransform(s.dpr, 0, 0, s.dpr, 0, 0);
+      pg.lineJoin = 'round';
+      for (let i = a; i < b; i++) paintTile(pg, tiles[i], 1);
     }
 
     /** Clears the pane. */
     function wipe(): void {
-      const g = pane.getContext('2d');
-      g?.setTransform(1, 0, 0, 1, 0, 0);
-      g?.clearRect(0, 0, pane.width, pane.height);
+      pg.setTransform(1, 0, 0, 1, 0, 0);
+      pg.clearRect(0, 0, pane.width, pane.height);
       drawn = 0;
     }
 
@@ -170,21 +162,18 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         // The first lay starts part-grown, so the first frame (and reduced motion) shows it spreading.
         shown = frac * tiles.length;
         // Settled: all those whose ease has finished.
-        settle(0, clamp(Math.floor(shown - EASE * tiles.length / GROW), 0, tiles.length));
+        settle(0, settled());
       },
       step(dt) {
         clock += dt;
-        if (mode === 0) {
-          shown += dt * tiles.length / GROW;
-          const done = clamp(Math.floor(shown - EASE * tiles.length / GROW), 0, tiles.length);
-          if (done >= tiles.length) { mode = 1; clock = 0; }
-        } else if (mode === 1 && clock > HOLD) { mode = 2; clock = 0; }
-        else if (mode === 2 && clock > FADE) { mode = 3; clock = 0; }
-        else if (mode === 3 && clock > REST) {
-          rot += 0.3 + rng.random() * 0.6;
-          shown = 0; mode = 0; clock = 0;
-          build(); wipe();
-        }
+        if (mode === 0) shown += dt * tiles.length / GROW;
+        // Growing, then whole, fading and bare, each until its end; the last regrows the tiling turned.
+        if (mode === 0 ? settled() < tiles.length : clock <= [0, HOLD, FADE, REST][mode]) return;
+        clock = 0;
+        if (mode < 3) { mode++; return; }
+        rot += 0.3 + rng.random() * 0.6;
+        shown = 0; mode = 0;
+        build(); wipe();
       },
       draw() {
         const { ctx } = s;
@@ -192,10 +181,8 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         const per = tiles.length / GROW;
         const done = clamp(Math.floor(shown - EASE * per), 0, tiles.length);
         if (done > drawn) settle(drawn, done);
-        const u = mode === 2 ? clamp(clock / FADE, 0, 1) : 0;
-        const fade = 1 - smoothstep(u);
         ctx.setTransform(1, 0, 0, 1, 0, 0);
-        ctx.globalAlpha = fade;
+        ctx.globalAlpha = 1 - smoothstep(mode === 2 ? clamp(clock / FADE, 0, 1) : 0);
         ctx.drawImage(pane, 0, 0);
         ctx.setTransform(s.dpr, 0, 0, s.dpr, 0, 0);
         ctx.lineJoin = 'round';

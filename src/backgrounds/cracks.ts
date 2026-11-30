@@ -11,7 +11,7 @@ const REST = 1.5;  // seconds of bare surface before the next
 
 /** a, the heading; base, the heading a jagged crack keeps returning to; curv, turn per step; ign, the
  * parent crack it may cross while leaving it; left, steps until it gives out by itself. */
-export type Crack = {x:number, y:number, a:number, base:number, curv:number, gen:number, id:number, ign:number,
+type Crack = {x:number, y:number, a:number, base:number, curv:number, gen:number, id:number, ign:number,
   age:number, left:number, kink:number};
 
 export function start(host: HTMLElement, opts: import('./stage.js').StageOptions): () => void {
@@ -24,9 +24,10 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
     let speed = 100, acc = 0, lanes = 3, mode = 0, clock = 0, warmed = false, mains = 0;
     // The network so far at device pixels, added to as it grows; painted opaque and shown
     // translucent, so no joint between one frame's strokes and the next's shows darker.
-    const [pane, g] = offscreen(1);
+    const [pane, g] = offscreen(1) as [HTMLCanvasElement, CanvasRenderingContext2D];
 
-    const cellAt = (x: number, y: number): number => clamp(Math.floor(y / cell), 0, gh - 1) * gw + clamp(Math.floor(x / cell), 0, gw - 1);
+    const cellAt = (x: number, y: number): number =>
+      clamp(Math.floor(y / cell), 0, gh - 1) * gw + clamp(Math.floor(x / cell), 0, gw - 1);
 
     /** Sizes everything for the current screen. */
     function measure(): void {
@@ -38,8 +39,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       const size = layout === 0 ? m * 0.12 : layout === 1 ? m * 0.07 : m * 0.5;
       target = Math.round(2 * s.W * s.H / size / sp);
       speed = clamp(m * (layout === 1 ? 0.12 : 0.2), 40, 190);
-      lanes = clamp(Math.round(target * sp / (speed * GROW)), 2, layout === 1 ? 26 : 12);
-      if (layout === 2) lanes = clamp(lanes, 2, 6);
+      lanes = clamp(Math.round(target * sp / (speed * GROW)), 2, layout === 1 ? 26 : layout === 2 ? 6 : 12);
     }
 
     /** Starts the surface over, unbroken. */
@@ -48,8 +48,8 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       segs = new Float32Array(cap * 4); gens = new Uint8Array(cap); ids = new Int32Array(cap);
       grid = new Int32Array(gw * gh);
       n = 0; drawn = 0; cracks = []; nextId = 1; mode = 0; clock = 0; acc = 0;
-      g?.setTransform(1, 0, 0, 1, 0, 0);
-      g?.clearRect(0, 0, pane.width, pane.height);
+      g.setTransform(1, 0, 0, 1, 0, 0);
+      g.clearRect(0, 0, pane.width, pane.height);
       if (layout === 1) {
         // Crazing radiates from one spot.
         const x = s.W * (0.3 + rng.random() * 0.4), y = s.H * (0.3 + rng.random() * 0.4);
@@ -117,18 +117,14 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       const out = x < 0 || y < 0 || x > s.W || y > s.H;
       const k = cellAt(x, y), v = grid[k];
       const hit = !out && v !== 0 && v !== c.id && !(v === c.ign && c.age < 4);
-      add(c.x, c.y, x, y, c.gen, c.id);
+      if (n < cap) {
+        segs.set([c.x, c.y, x, y], n * 4); gens[n] = c.gen; ids[n] = c.id;
+        n++;
+      }
       grid[k] = grid[k] || c.id;
       grid[cellAt((c.x + x) / 2, (c.y + y) / 2)] ||= c.id;
       c.x = x; c.y = y;
       return !out && !hit && c.left > 0 && n < cap;
-    }
-
-    /** Records one segment. */
-    function add(x0: number, y0: number, x1: number, y1: number, gen: number, id: number) {
-      if (n >= cap) return;
-      segs.set([x0, y0, x1, y1], n * 4); gens[n] = gen; ids[n] = id;
-      n++;
     }
 
     /** Grows the network by up to k steps. */
@@ -148,7 +144,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
     /** Paints segments a..b into the pane. */
     function paint(a: number, b: number): void {
       drawn = b;
-      if (!g || b <= a) return;
+      if (b <= a) return;
       g.setTransform(s.dpr, 0, 0, s.dpr, 0, 0);
       g.lineCap = 'round';
       g.strokeStyle = color;
@@ -156,13 +152,9 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       const widths = layout === 1 ? [1.5, 1.2, 1.1, 1] : layout === 0 ? [3, 2.2, 1.6, 1.1] : [3.2, 2, 1.4, 1.1];
       for (let k = 0; k < 4; k++) {
         const p = new Path2D();
-        let any = false;
         for (let i = a; i < b; i++) {
-          if (gens[i] !== k) continue;
-          p.moveTo(segs[i * 4], segs[i * 4 + 1]); p.lineTo(segs[i * 4 + 2], segs[i * 4 + 3]);
-          any = true;
+          if (gens[i] === k) { p.moveTo(segs[i * 4], segs[i * 4 + 1]); p.lineTo(segs[i * 4 + 2], segs[i * 4 + 3]); }
         }
-        if (!any) continue;
         g.lineWidth = widths[k] * w;
         g.stroke(p);
       }
@@ -193,10 +185,10 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
           const k = Math.floor(acc);
           acc -= k;
           grow(k);
-          if (n >= target || !cracks.length) { mode = 1; clock = 0; }
-        } else if (mode === 1 && clock > HOLD) { mode = 2; clock = 0; }
-        else if (mode === 2 && clock > FADE) { mode = 3; clock = 0; }
-        else if (mode === 3 && clock > REST) { measure(); reset(); }
+        }
+        // Growing, then whole, fading and bare, each until its end; the last starts a new surface.
+        if (mode === 0 ? n < target && cracks.length : clock <= [0, HOLD, FADE, REST][mode]) return;
+        if (mode === 3) { measure(); reset(); } else { mode++; clock = 0; }
       },
       draw() {
         const { ctx } = s;

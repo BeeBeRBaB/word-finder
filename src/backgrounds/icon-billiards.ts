@@ -10,8 +10,6 @@ import { roundRect } from './paint.js';
 type Ball = {k:number, x:number, y:number, vx:number, vy:number, r:number, m:number, rot:number, w:number,
   sx:number, sy:number, tx:number, ty:number};
 
-const ease = (u: number): number => smoothstep(u);
-
 export function start(host: HTMLElement, opts: import('./stage.js').StageOptions): () => void {
   return iconStage(host, opts, (s) => {
     const { rng, layout } = s;
@@ -21,19 +19,18 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
     let broke = false;               // layout 1: the cue ball has reached the rack this shot
     const k0 = layout === 1 ? 0 : rng.int(s.n);   // the break's cue ball is the hero
 
-    const ball = (r: number): Ball => ({ k: k0 + balls.length, x: 0, y: 0, vx: 0, vy: 0, r, m: r * r, rot: rng.random() * 6, w: 0, sx: 0, sy: 0, tx: 0, ty: 0 });
+    const ball = (r: number): Ball =>
+      ({ k: k0 + balls.length, x: 0, y: 0, vx: 0, vy: 0, r, m: r * r, rot: rng.random() * 6, w: 0,
+        sx: 0, sy: 0, tx: 0, ty: 0 });
 
     /** Layout 1: where each ball sits in the rack, the cue ball (index 0) behind it. */
     function rack(): void {
-      const { W, H } = s;
-      const wide = W >= H;
-      const d = size * 0.96;
+      const { W, H } = s, wide = W >= H, d = size * 0.96;
       const lead = wide ? W * 0.55 : H * 0.42;   // the rack's apex
       let i = 1;
       for (let row = 0; i < balls.length; row++) {
         for (let c = 0; c <= row && i < balls.length; c++, i++) {
-          const along = row * d * 0.866, across = (c - row / 2) * d;
-          const b = balls[i];
+          const along = row * d * 0.866, across = (c - row / 2) * d, b = balls[i];
           b.tx = wide ? lead + along : W / 2 + across;
           b.ty = wide ? H / 2 + across : lead - along;
         }
@@ -85,8 +82,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         const a = balls[i];
         for (let j = i + 1; j < balls.length; j++) {
           const b = balls[j];
-          const dx = b.x - a.x, dy = b.y - a.y, min = a.r + b.r;
-          const d2 = dx * dx + dy * dy;
+          const dx = b.x - a.x, dy = b.y - a.y, min = a.r + b.r, d2 = dx * dx + dy * dy;
           if (d2 >= min * min || d2 === 0) continue;
           const d = Math.sqrt(d2), nx = dx / d, ny = dy / d;
           // Push apart by mass, then trade momentum along the line of centres.
@@ -123,8 +119,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         let moving = false;
         for (const b of balls) {
           // Cloth friction: a steady drag plus a little in proportion to speed.
-          const v = Math.hypot(b.vx, b.vy);
-          const nv = Math.max(0, v - (size * 0.4 + v * 0.25) * dt);
+          const v = Math.hypot(b.vx, b.vy), nv = Math.max(0, v - (size * 0.4 + v * 0.25) * dt);
           if (v > 0) { b.vx *= nv / v; b.vy *= nv / v; }
           b.w *= 1 - 0.8 * dt;
           if (nv > 0) moving = true;
@@ -136,7 +131,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         rack();
         for (const b of balls) { b.sx = b.x; b.sy = b.y; b.vx = b.vy = 0; }
       } else if (phase === 'gather') {
-        const u = ease(clamp(clock / 3, 0, 1));
+        const u = smoothstep(clamp(clock / 3, 0, 1));
         for (const b of balls) { b.x = b.sx + (b.tx - b.sx) * u; b.y = b.sy + (b.ty - b.sy) * u; }
         if (u >= 1) { phase = 'aim'; clock = 0; }
       } else if (phase === 'aim' && clock > 1) {
@@ -185,7 +180,6 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         if (layout !== 2) {
           // The table: a cushion line and six pockets.
           ctx.strokeStyle = ctx.fillStyle = s.ink;
-
           ctx.globalAlpha = 0.28;
           ctx.lineWidth = 3;
           ctx.beginPath();
@@ -194,7 +188,8 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
           ctx.globalAlpha = 0.14;
           ctx.beginPath();
           const pr = size * 0.42, long = W >= H;
-          for (const [px, py] of [[0, 0], [1, 0], [0, 1], [1, 1], long ? [0.5, 0] : [0, 0.5], long ? [0.5, 1] : [1, 0.5]]) {
+          const sides = long ? [[0.5, 0], [0.5, 1]] : [[0, 0.5], [1, 0.5]];
+          for (const [px, py] of [[0, 0], [1, 0], [0, 1], [1, 1], ...sides]) {
             const x = pad * 0.5 + px * (W - pad), y = pad * 0.5 + py * (H - pad);
             ctx.moveTo(x + pr, y); ctx.arc(x, y, pr, 0, TAU);
           }

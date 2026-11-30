@@ -38,6 +38,8 @@ export function start(host: HTMLElement, opts: IconOptions): () => void {
 
   /** @returns how far below the bottom edge its centre starts */
   const reach = (p: Riser): number => p.size * K.reach;
+  /** @returns its centre's height */
+  const yOf = (p: Riser): number => H + reach(p) - p.rise;
 
   /** The icon least seen among those shown, the hero counting half, so a small host still
    * shows them all. Ties go round in turn. */
@@ -55,7 +57,7 @@ export function start(host: HTMLElement, opts: IconOptions): () => void {
 
   /** Best of three tries at x, away from the icons shown near the same height, so none clump. */
   function across(p: Riser): number {
-    const y = H + reach(p) - p.rise;
+    const y = yOf(p);
     let best = 0, room = -1;
     for (let c = 0; c < 3; c++) {
       const x = (0.03 + rng.random() * 0.94) * W;
@@ -63,7 +65,7 @@ export function start(host: HTMLElement, opts: IconOptions): () => void {
       for (let i = 0; i < parts.length; i++) {
         const q = parts[i];
         if (q === p || q.k < 0 || !shown[i]) continue;
-        near = Math.min(near, Math.hypot(x - q.x, (y - (H + reach(q) - q.rise)) * 0.6));
+        near = Math.min(near, Math.hypot(x - q.x, (y - yOf(q)) * 0.6));
       }
       if (near > room) { room = near; best = x; }
     }
@@ -86,13 +88,12 @@ export function start(host: HTMLElement, opts: IconOptions): () => void {
     const [w, h] = hostSize(host);
     const d = Math.min(3, devicePixelRatio || 1);
     if (w === W && h === H && d === dpr && parts.length) return;
-    const remake = d !== dpr || !parts.length;
+    const fresh = !parts.length, remake = d !== dpr || fresh;
     // Icons in flight keep their place, scaled to the new size.
     const sx = W ? w / W : 1, sy = H ? h / H : 1;
     for (const p of parts) { p.rise *= sy; p.x *= sx; }
     W = w; H = h; dpr = d;
     cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
-    const fresh = !parts.length;
     while (parts.length < K.make) {
       const z = (parts.length + rng.random()) / K.make;   // spread evenly over depth; far ones drawn first
       parts.push({ k: -1, size: K.min + z * (K.max - K.min), speed: K.v0 + z * (K.v1 - K.v0), rise: 0, x: 0,
@@ -117,11 +118,10 @@ export function start(host: HTMLElement, opts: IconOptions): () => void {
     t += dt;
     for (const p of parts) {
       p.rise += p.speed * dt;
-      const y = H + reach(p) - p.rise;
       if (kind === 0) {
-        if (p.pop < 0) { if (y < H * p.top) p.pop = 0; }
+        if (p.pop < 0) { if (yOf(p) < H * p.top) p.pop = 0; }
         else if ((p.pop += dt) > POP) spawn(p, -1);
-      } else if (y < -reach(p)) spawn(p, -1);
+      } else if (yOf(p) < -reach(p)) spawn(p, -1);
     }
   }
 
@@ -132,7 +132,7 @@ export function start(host: HTMLElement, opts: IconOptions): () => void {
       const p = parts[i], spr = sprites[p.k];
       if (!spr || !shown[i]) continue;
       const w = t * p.swayF * TAU + p.ph, up = Math.min(1, Math.max(0, p.rise / (H + reach(p))));
-      let x = p.x + Math.sin(w) * p.sway, y = H + reach(p) - p.rise, s = p.size, a = p.alpha;
+      let x = p.x + Math.sin(w) * p.sway, y = yOf(p), s = p.size, a = p.alpha;
       // Leans into its sway, as a balloon on a string does.
       let tilt = Math.cos(w) * p.tilt, sx = 1, sy = 1, glow = 0, u = 0;
       if (kind === 1) {
@@ -192,8 +192,7 @@ export function start(host: HTMLElement, opts: IconOptions): () => void {
 
 /** The icon inside a thin soap film: a ring, a faint wash and a glint, drawn once. */
 function bubble(icon: HTMLCanvasElement, color: string): HTMLCanvasElement {
-  const px = icon.width, [c, g] = offscreen(px);
-  if (!g) return icon;
+  const px = icon.width, [c, g] = offscreen(px) as [HTMLCanvasElement, CanvasRenderingContext2D];
   g.strokeStyle = g.fillStyle = color;
   g.lineWidth = px * 0.03;
   g.beginPath();

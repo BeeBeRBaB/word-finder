@@ -7,7 +7,7 @@ import { stage, TAU, clamp, byArea } from './stage.js';
  * target and next the seconds until it picks a new one (from above); dir, y0, ph, k its glide
  * (from the side: travel direction, start height, swoop phase and wavelength); trail the past
  * positions as x, y pairs, oldest first, and tick the seconds until the next is kept. */
-export type Plane = {x:number, y:number, a:number, w:number, v:number, c:number, tx:number, ty:number,
+type Plane = {x:number, y:number, a:number, w:number, v:number, c:number, tx:number, ty:number,
   next:number, dir:number, y0:number, ph:number, k:number, trail:number[], tick:number};
 
 const TRAIL = 34;        // trail points kept
@@ -38,16 +38,16 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       p.y0 = s.H * (0.05 + rng.random() * 0.5);
       p.k = (260 + rng.random() * 220) * unit;
       p.ph = rng.random() * TAU;
-      p.x = p.dir > 0 ? -size * 2 : s.W + size * 2;
-      if (anywhere) p.x = rng.random() * s.W;
+      p.x = anywhere ? rng.random() * s.W : p.dir > 0 ? -size * 2 : s.W + size * 2;
       p.y = glideY(p, p.x);
       p.trail = [];
     }
 
     /** A new plane. */
     function make(i: number): Plane {
-      const p: Plane = { x: rng.random() * s.W, y: rng.random() * s.H, a: rng.random() * TAU, w: 0, v: (45 + rng.random() * 30) * unit,
-        c: (i + rng.int(2)) % nc, tx: 0, ty: 0, next: 0, dir: 1, y0: 0, ph: 0, k: 1, trail: [], tick: rng.random() * EVERY };
+      const p: Plane = { x: rng.random() * s.W, y: rng.random() * s.H, a: rng.random() * TAU, w: 0,
+        v: (45 + rng.random() * 30) * unit, c: (i + rng.int(2)) % nc, tx: 0, ty: 0, next: 0, dir: 1, y0: 0, ph: 0, k: 1,
+        trail: [], tick: rng.random() * EVERY };
       if (layout === 2) launch(p, true); else aim(p);
       return p;
     }
@@ -80,8 +80,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         });
       } else if (layout === 2) {
         for (const p of planes) {
-          const nx = p.x + p.dir * p.v * dt;
-          const ny = glideY(p, nx);
+          const nx = p.x + p.dir * p.v * dt, ny = glideY(p, nx);
           p.a = Math.atan2(ny - p.y, nx - p.x);
           p.x = nx; p.y = ny;
           if (p.x < -size * 3 || p.x > s.W + size * 3 || p.y > s.H + size * 2) launch(p, false);
@@ -107,48 +106,40 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       }
     }
 
-    /** Draws plane p seen from above, banked by its turn. */
-    function top(p: Plane): void {
-      const { ctx } = s, b = clamp(p.w / WMAX, -1, 1), S = size;
-      ctx.setTransform(s.dpr, 0, 0, s.dpr, 0, 0);
-      ctx.translate(p.x, p.y);
-      ctx.rotate(p.a);
-      // The wing on the inside of the turn tilts down and away, so it looks narrower.
-      const wl = 0.62 * (1 + 0.45 * b), wr = 0.62 * (1 - 0.45 * b);
-      ctx.fillStyle = s.colors[p.c];
-      ctx.globalAlpha = s.dark ? 0.42 + 0.12 * b : 0.46 + 0.12 * b;
-      tri(ctx, S, 0, -0.75 * S, -wl * S, -0.62 * S, 0);
-      ctx.globalAlpha = s.dark ? 0.42 - 0.12 * b : 0.46 - 0.12 * b;
-      tri(ctx, S, 0, -0.75 * S, wr * S, -0.62 * S, 0);
-      // The keel shows on the outside of the turn.
-      ctx.globalAlpha = 0.3 * Math.abs(b) + 0.05;
-      ctx.fillStyle = s.ink;
-      tri(ctx, S, 0, -0.62 * S, 0, -0.66 * S, -b * 0.2 * S);
-      ctx.globalAlpha = s.dark ? 0.4 : 0.45;
-      ctx.strokeStyle = s.ink;
-      ctx.lineWidth = 1;
-      ctx.beginPath();
-      ctx.moveTo(S, 0); ctx.lineTo(-0.62 * S, 0);
-      ctx.stroke();
-    }
-
-    /** Draws plane p from the side, nose along its glide. */
-    function side(p: Plane): void {
+    /** Draws plane p: from above, banked by its turn, or from the side, nose along its glide. */
+    function plane(p: Plane): void {
       const { ctx } = s, S = size;
       ctx.setTransform(s.dpr, 0, 0, s.dpr, 0, 0);
       ctx.translate(p.x, p.y);
       ctx.rotate(p.a);
-      if (p.dir < 0) ctx.scale(1, -1);
       ctx.fillStyle = s.colors[p.c];
-      ctx.globalAlpha = s.dark ? 0.5 : 0.52;
-      tri(ctx, S, 0, -0.85 * S, -0.34 * S, -0.7 * S, 0.02 * S);
-      ctx.globalAlpha = s.dark ? 0.3 : 0.32;
-      tri(ctx, S, 0, -0.7 * S, 0.02 * S, -0.62 * S, 0.24 * S);
+      // The crease, from the nose back to this tail.
+      let tail: [number, number];
+      if (layout === 2) {
+        if (p.dir < 0) ctx.scale(1, -1);
+        ctx.globalAlpha = s.dark ? 0.5 : 0.52;
+        tri(ctx, S, 0, -0.85 * S, -0.34 * S, -0.7 * S, 0.02 * S);
+        ctx.globalAlpha = s.dark ? 0.3 : 0.32;
+        tri(ctx, S, 0, -0.7 * S, 0.02 * S, -0.62 * S, 0.24 * S);
+        tail = [-0.7 * S, 0.02 * S];
+      } else {
+        // The wing on the inside of the turn tilts down and away, so it looks narrower.
+        const b = clamp(p.w / WMAX, -1, 1), wl = 0.62 * (1 + 0.45 * b), wr = 0.62 * (1 - 0.45 * b);
+        ctx.globalAlpha = s.dark ? 0.42 + 0.12 * b : 0.46 + 0.12 * b;
+        tri(ctx, S, 0, -0.75 * S, -wl * S, -0.62 * S, 0);
+        ctx.globalAlpha = s.dark ? 0.42 - 0.12 * b : 0.46 - 0.12 * b;
+        tri(ctx, S, 0, -0.75 * S, wr * S, -0.62 * S, 0);
+        // The keel shows on the outside of the turn.
+        ctx.globalAlpha = 0.3 * Math.abs(b) + 0.05;
+        ctx.fillStyle = s.ink;
+        tri(ctx, S, 0, -0.62 * S, 0, -0.66 * S, -b * 0.2 * S);
+        tail = [-0.62 * S, 0];
+      }
       ctx.globalAlpha = s.dark ? 0.4 : 0.45;
       ctx.strokeStyle = s.ink;
       ctx.lineWidth = 1;
       ctx.beginPath();
-      ctx.moveTo(S, 0); ctx.lineTo(-0.7 * S, 0.02 * S);
+      ctx.moveTo(S, 0); ctx.lineTo(...tail);
       ctx.stroke();
     }
 
@@ -162,8 +153,8 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         planes.length = n;
         // Keep the planes, moved with the host's new size.
         if (lastW) {
+          const fx = s.W / lastW, fy = s.H / lastH;
           for (const p of planes) {
-            const fx = s.W / lastW, fy = s.H / lastH;
             p.x *= fx; p.y *= fy; p.y0 *= fy;
             for (let i = 0; i < p.trail.length; i += 2) { p.trail[i] *= fx; p.trail[i + 1] *= fy; }
             if (layout === 0) aim(p);
@@ -194,14 +185,14 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
             ctx.stroke();
           }
         }
-        for (const p of planes) { if (layout === 2) side(p); else top(p); }
+        for (const p of planes) plane(p);
       },
     };
   });
 }
 
 /** Fills the triangle a, b, c. */
-function tri(ctx: CanvasRenderingContext2D, ax: number, ay: number, bx: number, by: number, cx: number, cy: number): void {
+function tri(ctx: CanvasRenderingContext2D, ax: number, ay: number, bx: number, by: number, cx: number, cy: number) {
   ctx.beginPath();
   ctx.moveTo(ax, ay); ctx.lineTo(bx, by); ctx.lineTo(cx, cy);
   ctx.closePath();
