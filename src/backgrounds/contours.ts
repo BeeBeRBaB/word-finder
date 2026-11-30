@@ -3,11 +3,10 @@
 
 import { stage, TAU, clamp } from './stage.js';
 
-export type Hill = {x:number, y:number, ax:number, ay:number, fx:number, fy:number, px:number, py:number, a:number, r:number, f:number};
-
 /** Each square's crossing edges by case (corner bits a=8 b=4 c=2 d=1 from top left, clockwise),
  * as edge pairs (0 top, 1 right, 2 bottom, 3 left); the saddles 5 and 10 are resolved apart. */
-const CASES = [[], [3, 2], [2, 1], [3, 1], [0, 1], [], [0, 2], [0, 3], [0, 3], [0, 2], [], [0, 1], [3, 1], [2, 1], [3, 2], []];
+const CASES = [[], [3, 2], [2, 1], [3, 1], [0, 1], [], [0, 2], [0, 3],
+  [0, 3], [0, 2], [], [0, 1], [3, 1], [2, 1], [3, 2], []];
 
 export function start(host: HTMLElement, opts: import('./stage.js').StageOptions): () => void {
   return stage(host, opts, (s) => {
@@ -15,22 +14,21 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
     const C = s.colors.length;
     let cell = 14, gw = 0, gh = 0, m = 1;
     let v = new Float32Array(0);
-    const hills: Hill[] = [];
-    const nh = layout === 1 ? 5 : 8;
-    for (let i = 0; i < nh; i++) {
+    const hills = Array.from({ length: layout === 1 ? 5 : 8 }, (_, i) => {
       // Isobars: alternate highs and lows; topo: mostly hills with a couple of hollows.
       const sign = layout === 1 ? (i % 2 ? -1 : 1) : (i % 4 === 3 ? -1 : 1);
-      hills.push({ x: rng.random(), y: rng.random(), ax: 0.12 + rng.random() * 0.25, ay: 0.1 + rng.random() * 0.25,
+      return { x: rng.random(), y: rng.random(), ax: 0.12 + rng.random() * 0.25, ay: 0.1 + rng.random() * 0.25,
         fx: 0.012 + rng.random() * 0.02, fy: 0.01 + rng.random() * 0.02, px: rng.random() * TAU, py: rng.random() * TAU,
         a: sign * (0.6 + rng.random() * 0.6), r: layout === 1 ? 0.3 + rng.random() * 0.2 : 0.1 + rng.random() * 0.16,
-        f: 0.03 + rng.random() * 0.04 });
-    }
+        f: 0.03 + rng.random() * 0.04 };
+    });
     const ph = Array.from({ length: 8 }, () => rng.random() * TAU);
     const spacing = layout === 1 ? 0.11 : layout === 2 ? 0.14 : 0.1;
     const heavy = layout === 1 ? 4 : 5;
     // Segments by stroke: [colour][heavy], each a flat list of x0, y0, x1, y1.
     const segs: number[][][] = Array.from({ length: C }, () => [[], []]);
-    let marks: { x: number; y: number; hi: boolean; }[] = [];
+    // The hills as last placed, in host px / m: the isobars label their centres.
+    let ps: ReturnType<typeof placed> = [];
 
     /** Where the hills are now, in host px, and their height scale. */
     function placed() {
@@ -72,8 +70,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         }
         return;
       }
-      const ps = placed();
-      if (layout === 1) marks = ps.map((p) => ({ x: p.x * m, y: p.y * m, hi: p.a > 0 }));
+      ps = placed();
       for (let j = 0, o = 0; j < gh; j++) {
         const y = j * cell / m;
         for (let i = 0; i < gw; i++, o++) {
@@ -116,7 +113,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
               if ((idx === 5) === joined) out.push(EX[0], EY[0], EX[3], EY[3], EX[2], EY[2], EX[1], EY[1]);
               else out.push(EX[0], EY[0], EX[1], EY[1], EX[3], EY[3], EX[2], EY[2]);
             } else {
-              const e = CASES[idx], f = e[0], g = e[1];
+              const [f, g] = CASES[idx];
               out.push(EX[f], EY[f], EX[g], EY[g]);
             }
           }
@@ -132,7 +129,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         m = Math.min(s.W, s.H);
         cell = clamp(m / 50, 9, 16);
         gw = Math.ceil(s.W / cell) + 2; gh = Math.ceil(s.H / cell) + 2;
-        if (v.length !== gw * gh) v = new Float32Array(gw * gh);
+        v = new Float32Array(gw * gh);
         field();
         trace();
       },
@@ -142,19 +139,16 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       },
       draw() {
         const { ctx } = s;
-        ctx.lineCap = 'butt';
-        for (let c = 0; c < C; c++) {
-          for (let w = 0; w < 2; w++) {
-            const list = segs[c][w];
-            if (!list.length) continue;
-            ctx.beginPath();
-            for (let i = 0; i < list.length; i += 4) { ctx.moveTo(list[i], list[i + 1]); ctx.lineTo(list[i + 2], list[i + 3]); }
-            ctx.strokeStyle = s.colors[c];
-            ctx.globalAlpha = w ? (s.dark ? 0.6 : 0.62) : (s.dark ? 0.38 : 0.42);
-            ctx.lineWidth = w ? 2.2 : 1.1;
-            ctx.stroke();
+        segs.forEach((pair, c) => pair.forEach((list, w) => {
+          ctx.beginPath();
+          for (let i = 0; i < list.length; i += 4) {
+            ctx.moveTo(list[i], list[i + 1]); ctx.lineTo(list[i + 2], list[i + 3]);
           }
-        }
+          ctx.strokeStyle = s.colors[c];
+          ctx.globalAlpha = w ? (s.dark ? 0.6 : 0.62) : (s.dark ? 0.38 : 0.42);
+          ctx.lineWidth = w ? 2.2 : 1.1;
+          ctx.stroke();
+        }));
         if (layout === 1) {
           // The centres of the pressure systems, labelled as a weather chart labels them.
           const size = clamp(m * 0.05, 18, 40);
@@ -162,9 +156,8 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
           ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
           ctx.globalAlpha = s.dark ? 0.5 : 0.55;
           ctx.fillStyle = s.ink;
-          for (const p of marks) ctx.fillText(p.hi ? 'H' : 'L', p.x, p.y);
+          for (const p of ps) ctx.fillText(p.a > 0 ? 'H' : 'L', p.x * m, p.y * m);
         }
-        ctx.globalAlpha = 1;
       },
     };
   });
