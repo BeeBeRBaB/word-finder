@@ -1,9 +1,5 @@
-// Life: Conway's Game of Life on a coarse grid, a generation every half second or so, each cell
-// easing in as it is born and out as it dies. The seed picks the variant: a soup of square
-// cells coloured by age that leaves fading ghost trails, re-seeded when it settles; a sparse
-// field of round cells where gliders and spaceships sail in from the edges past blinking
-// oscillators, each keeping its colour; or colour territories, where a newborn cell takes the
-// colour most of its parents had, so rival colonies grow and swallow one another.
+// Life: Conway's Game of Life on a coarse grid, cells easing in and out. Layouts: an age-coloured soup
+// with ghost trails; gliders and ships sailing past oscillators; colour territories that swallow each other.
 
 import { stage, clamp } from './stage.js';
 
@@ -154,8 +150,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         const first = gw === 0;
         grid();
         if (!first) return;
-        // Seed, then run some generations and show them settled, so the first frame is a
-        // world in progress.
+        // Seed and run some generations, so the first frame is a world in progress.
         if (layout === 1) {
           const n = clamp(Math.round(gw * gh / 300), 3, 10);
           for (let i = 0; i < n; i++) oscillator();

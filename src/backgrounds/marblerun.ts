@@ -1,13 +1,10 @@
-// Marble run: glass marbles ride a lift up the side of a run, roll down zig-zag ramps, dropping
-// from each ramp's end onto the next, and come back to the lift at the bottom, round and round.
-// Layout 0: runs of plain zig-zag ramps side by side. 1: fewer, longer ramps, each dropping
-// into a funnel that the marbles spiral round before falling through. 2: each run starts with
-// a corkscrew wound round a post, then ramps the rest of the way down.
+// Marble run: marbles ride a lift up, roll down zig-zag ramps and drop back to the lift. Layouts:
+// plain ramps side by side; longer ramps dropping into spiral funnels; a corkscrew, then ramps.
 
 import { stage, clamp, TAU } from './stage.js';
+import { offscreen } from './paint.js';
 
-/** a part of the loop: seconds
- * it takes and where a marble is at u 0..1 of the way through it */
+/** a part of the loop: seconds it takes and where a marble is at u 0..1 of the way through it */
 export type Seg = {d:number, at:(u:number) => [number, number]};
 /** Its loop as segments with cumulative end times, the loop's length T in seconds, M slots round
  * it; the lift's x, top y, bottom y and its start time in the loop; the drawn track (back is
@@ -56,10 +53,9 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
           return [x + dir * rad * Math.cos(th), y + depth * w * w + rad * 0.28 * Math.sin(th)];
         } });
         track.moveTo(x + rf, y); track.ellipse(x, y, rf, rf * 0.28, 0, 0, TAU);
-        track.moveTo(x - rf, y); track.lineTo(x - neck, y + depth + r);
-        track.lineTo(x - neck, y + depth + r * 2.5);
-        track.moveTo(x + rf, y); track.lineTo(x + neck, y + depth + r);
-        track.lineTo(x + neck, y + depth + r * 2.5);
+        for (const e of [-1, 1]) {
+          track.moveTo(x + e * rf, y); track.lineTo(x + e * neck, y + depth + r); track.lineTo(x + e * neck, y + depth + r * 2.5);
+        }
         return y + depth + r * 2.5;
       }
       /** A corkscrew down a post at x, from y, starting on the lift's side.
@@ -82,8 +78,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       // Up the lift, then along the top to where the run begins.
       const liftD = (bot - top) / vl;
       segs.push({ d: liftD, at: (u) => [lx, bot + (top - bot) * u] });
-      track.moveTo(lx - r * 1.4, top - r * 0.5); track.lineTo(lx - r * 1.4, bot + r * 1.2);
-      track.moveTo(lx + r * 1.4, top - r * 0.5); track.lineTo(lx + r * 1.4, bot + r * 1.2);
+      for (const e of [-1, 1]) { track.moveTo(lx + e * r * 1.4, top - r * 0.5); track.lineTo(lx + e * r * 1.4, bot + r * 1.2); }
       for (const py of [top, bot]) { track.moveTo(lx + r * 1.4, py + r); track.arc(lx, py + r, r * 1.4, 0, TAU); }
       let y = top + r * 2;
       let x = side > 0 ? b : a;
@@ -117,15 +112,13 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
           const ny = funnel(fx, ey, rf, -dir);
           drop(fx, ey + rf * 1.1 + r * 0.2, ny + r * 0.5);
           y = ny + r * 0.5;
-          x = fx; dir = -dir;
-          continue;
         } else {
           drop(ex, ey, ey + fall);
           y = ey + fall;
           // A stop at the end of the ramp turns the marble down.
           track.moveTo(ex + dir * r * 1.3, ey - r); track.lineTo(ex + dir * r * 1.3, ey + r * 1.2);
         }
-        x = ex; dir = -dir;
+        x = big ? fx : ex; dir = -dir;
       }
       const ends = new Float32Array(segs.length);
       let T = 0;
@@ -192,9 +185,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
 
 /** A glass marble in `color` with a swirl and a highlight, as a sprite. */
 function marble(color: string): HTMLCanvasElement {
-  const c = document.createElement('canvas');
-  c.width = c.height = 48;
-  const g = c.getContext('2d');
+  const [c, g] = offscreen(48);
   if (!g) return c;
   g.fillStyle = color;
   g.beginPath(); g.arc(24, 24, 22, 0, TAU); g.fill();

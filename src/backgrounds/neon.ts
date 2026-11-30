@@ -1,10 +1,8 @@
-// Neon: glass tubes, faint while off, light up from one end to the other, a bright point running
-// ahead of the glow, then hold with a slow, even breath (never a flicker) and fade back out. The
-// seed picks the variant: a wall of small signs (heart, star, moon, bolt, note and more) each on
-// its own clock, nested frames lighting from the middle outward one after another, or rows of
-// looping script that write themselves across the host.
+// Neon: glass tubes light end to end behind a bright point, breathe (never flicker) and fade. Layouts:
+// a wall of small signs on their own clocks; nested frames lighting outward; rows of looping script.
 
 import { stage, TAU, clamp } from './stage.js';
+import { softDot } from './paint.js';
 
 /** lines are strokes of x, y pairs; cum[k][i] the length along the tube to point i of stroke k. */
 export type Tube = {lines:Float32Array[], cum:Float32Array[], len:number};
@@ -72,13 +70,12 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
     let signs: Sign[] = [];
     let w = 2;
     const tip = [0, 0];
-    const sparks: HTMLCanvasElement[] = s.colors.map((c) => spark(c));
+    const sparks = s.colors.map((c) => softDot(c, 32, [[0, 1], [0.25, 0.6], [1, 0]]));
     // Glow passes: width times the tube's, and alpha. Kept narrow: wide strokes cost on big hosts.
     const PASSES = s.dark ? [[3.4, 0.14], [1, 0.8], [0.4, 0.4]] : [[3, 0.16], [1, 0.82]];
 
-    /**
-     * Adds the first `upto` of a tube's length to the path, in screen space via `map`; leaves
-     * the far end in `tip`. */
+    /** Adds the first `upto` of a tube's length to the path through move and line; leaves the far
+     * end in `tip`. */
     function trace(t: Tube, upto: number, move: (x: number,y: number) => void, line: (x: number,y: number) => void) {
       for (let k = 0; k < t.lines.length; k++) {
         const p = t.lines[k], c = t.cum[k];
@@ -204,8 +201,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         if (layout !== 0) { g.phase = 5; return; }
         g.phase = 4; g.wait = 1.2; g.kind = (g.kind + 1 + rng.int(SHAPES.length - 1)) % SHAPES.length; g.c = rng.int(nc); g.baked = false;
         g.tube = build(g);
-      } else if (g.phase === 4) { g.phase = 1; g.u = 0; }
-      else if (g.phase === 0) { g.phase = 1; g.u = 0; }
+      } else if (g.phase === 4 || g.phase === 0) { g.phase = 1; g.u = 0; }
     }
 
     return {
@@ -237,10 +233,9 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
           const co = Math.cos(g.rot) * g.sc, si = Math.sin(g.rot) * g.sc;
           const move = (x: number, y: number) => ctx.moveTo(g.x + x * co - y * si, g.y + x * si + y * co);
           const line = (x: number, y: number) => ctx.lineTo(g.x + x * co - y * si, g.y + x * si + y * co);
-          // The glass, faint, whether lit or not.
           const glass = g.phase === 4 ? clamp(1 - g.wait / 1.2, 0, 1) : g.phase === 5 ? 0 : 1;
           const off = g.phase === 3 ? Math.max(0, g.wait) / 1.6 : 1;
-          // The glass, unless the lit tube hides it.
+          // The glass, faint, unless the lit tube hides it.
           if (g.phase !== 2) {
             ctx.beginPath();
             trace(g.tube, Infinity, move, line);
@@ -268,22 +263,4 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       },
     };
   });
-}
-
-/** A small round glow, as a sprite. */
-function spark(color: string): HTMLCanvasElement {
-  const c = document.createElement('canvas');
-  c.width = c.height = 32;
-  const g = c.getContext('2d');
-  if (!g) return c;
-  g.fillStyle = color;
-  g.fillRect(0, 0, 32, 32);
-  const grad = g.createRadialGradient(16, 16, 0, 16, 16, 16);
-  grad.addColorStop(0, 'rgba(0,0,0,1)');
-  grad.addColorStop(0.25, 'rgba(0,0,0,.6)');
-  grad.addColorStop(1, 'rgba(0,0,0,0)');
-  g.globalCompositeOperation = 'destination-in';
-  g.fillStyle = grad;
-  g.fillRect(0, 0, 32, 32);
-  return c;
 }

@@ -1,10 +1,8 @@
-// Letter tiles: wooden letter tiles, each with its point value, drift and turn, and now and then
-// one flips over to its plain back or back to a new letter. The seed picks the variant: tiles
-// loose on the table drifting every way, rows of tiles riding racks with a flip rippling along
-// each row in turn, or tiles at three depths sliding down a slope and tumbling end over end.
+// Letter tiles: wooden scoring tiles drift and flip to their backs or a new letter. Layouts: loose
+// tiles drifting every way; rows riding racks, flips rippling along; tiles tumbling down a slope.
 
 import { stage, TAU, clamp } from './stage.js';
-import { roundRect } from './paint.js';
+import { roundRect, offscreen } from './paint.js';
 
 /** fl is flip progress 0..1, or -1 at rest; next counts down to the next flip; z is depth 0.55..1. */
 export type Tile = {x:number, y:number, a:number, va:number, vx:number, vy:number, ch:string, c:number,
@@ -166,14 +164,9 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
   });
 }
 
-/**
- * One tile as a sprite: a rounded square of wood tinted in `color`, its grain, and the letter with
- * its value; an empty `ch` is the back, grain only.
- * @param px sprite side */
+/** A `px`-square sprite of a wooden tile tinted `color`, with letter and value; empty `ch` is the back. */
 function paintTile(color: string, ch: string, value: number, px: number, dark: boolean): HTMLCanvasElement {
-  const c = document.createElement('canvas');
-  c.width = c.height = Math.max(8, Math.round(px));
-  const g = c.getContext('2d');
+  const [c, g] = offscreen(Math.max(8, Math.round(px)));
   if (!g) return c;
   const n = c.width, t = n / 1.1, o = (n - t) / 2, r = t * 0.15;
   g.beginPath(); roundRect(g, o, o, t, t, r);

@@ -1,10 +1,8 @@
-// Sunbeams: soft shafts of light slant down through haze, each widening, narrowing and brightening
-// on its own slow beat, while dust motes drift through and glint where a shaft catches them. The
-// seed picks the variant: forest, parallel shafts falling between trunks through gaps in a swaying
-// canopy; window, a high window whose panes throw a block of shafts that land as patches on the
-// floor; or cloud break, rays fanning from a sun hidden behind a cloud bank as it drifts slowly.
+// Sunbeams: breathing shafts of light through haze, dust motes glinting in them. Layouts: a forest
+// canopy's gaps; a high window's panes landing as floor patches; rays fanning from a sun behind cloud.
 
 import { stage, TAU, clamp, mix, byArea } from './stage.js';
+import { offscreen, softDot } from './paint.js';
 
 export type Beam = {x:number, y:number, a:number, w:number, len:number, ph:number, f:number, c:number, k:number};
 export type Mote = {x:number, y:number, vx:number, vy:number, r:number, ph:number, c:number};
@@ -15,7 +13,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
     const C = s.colors.length;
     // Shafts widen a little with distance; the fan's rays start narrow and widen a lot.
     const shafts = s.colors.map((c) => beamSprite(c, [0.7, 0.95, 0.12][layout], layout === 1 ? 0.45 : 0));
-    const glints = s.colors.map((c) => glint(c));
+    const glints = s.colors.map((c) => softDot(c, 32, [[0, 1], [0.3, 0.7], [1, 0]]));
     const lean = (rng.random() < 0.5 ? -1 : 1) * (0.32 + rng.random() * 0.12);
     const first = rng.int(C);
     // Fixed per-seed shapes, in host fractions, so a resize keeps the same scene.
@@ -33,8 +31,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
     let beams: Beam[] = [];
     const motes: Mote[] = [];
     let m = 1, sway = 0, shift = 0;
-    // The cloud break's rays, prerendered small: rotated sprites are costly to draw full size
-    // every frame, and the fan only drifts and breathes as a whole.
+    // The cloud break's rays, prerendered small: the fan only drifts and breathes as a whole.
     let fan: HTMLCanvasElement|null = null;
     const FQ = 0.25;
     // The window: its top-left corner, pane size and grid.
@@ -92,9 +89,8 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
 
     /** Renders the fan at low resolution, a little wider than the host so it can drift. */
     function renderFan(): void {
-      const c = fan = document.createElement('canvas');
-      c.width = Math.ceil(s.W * 1.2 * FQ); c.height = Math.ceil(s.H * FQ);
-      const g = c.getContext('2d');
+      const [c, g] = offscreen(Math.ceil(s.W * 1.2 * FQ), Math.ceil(s.H * FQ));
+      fan = c;
       if (!g) return;
       for (const b of beams) {
         const cs = Math.cos(b.a), sn = Math.sin(b.a);
@@ -219,21 +215,12 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
  * `tail`, its width at the top `taper` of its width at the bottom. */
 function beamSprite(color: string, taper: number, tail: number): HTMLCanvasElement {
   const W = 64, H = 256;
-  const strip = document.createElement('canvas');
-  strip.width = W; strip.height = 1;
-  const sg = strip.getContext('2d');
-  const c = document.createElement('canvas');
-  c.width = W; c.height = H;
-  const g = c.getContext('2d');
+  const [strip, sg] = offscreen(W, 1), [c, g] = offscreen(W, H);
   if (!g || !sg) return c;
   sg.fillStyle = color;
   sg.fillRect(0, 0, W, 1);
   const across = sg.createLinearGradient(0, 0, W, 0);
-  across.addColorStop(0, 'rgba(0,0,0,0)');
-  across.addColorStop(0.3, 'rgba(0,0,0,.65)');
-  across.addColorStop(0.5, 'rgba(0,0,0,1)');
-  across.addColorStop(0.7, 'rgba(0,0,0,.65)');
-  across.addColorStop(1, 'rgba(0,0,0,0)');
+  for (const [o, a] of [[0, 0], [0.3, 0.65], [0.5, 1], [0.7, 0.65], [1, 0]]) across.addColorStop(o, `rgba(0,0,0,${a})`);
   sg.globalCompositeOperation = 'destination-in';
   sg.fillStyle = across;
   sg.fillRect(0, 0, W, 1);
@@ -242,30 +229,9 @@ function beamSprite(color: string, taper: number, tail: number): HTMLCanvasEleme
     g.drawImage(strip, (W - w) / 2, y, w, 1);
   }
   const along = g.createLinearGradient(0, 0, 0, H);
-  along.addColorStop(0, 'rgba(0,0,0,0)');
-  along.addColorStop(0.12, 'rgba(0,0,0,1)');
-  along.addColorStop(0.55, 'rgba(0,0,0,.8)');
-  along.addColorStop(1, `rgba(0,0,0,${tail})`);
+  for (const [o, a] of [[0, 0], [0.12, 1], [0.55, 0.8], [1, tail]]) along.addColorStop(o, `rgba(0,0,0,${a})`);
   g.globalCompositeOperation = 'destination-in';
   g.fillStyle = along;
   g.fillRect(0, 0, W, H);
-  return c;
-}
-
-/** A small round glow, for a mote or the hidden sun. */
-function glint(color: string): HTMLCanvasElement {
-  const c = document.createElement('canvas');
-  c.width = c.height = 32;
-  const g = c.getContext('2d');
-  if (!g) return c;
-  g.fillStyle = color;
-  g.fillRect(0, 0, 32, 32);
-  const grad = g.createRadialGradient(16, 16, 0, 16, 16, 16);
-  grad.addColorStop(0, 'rgba(0,0,0,1)');
-  grad.addColorStop(0.3, 'rgba(0,0,0,.7)');
-  grad.addColorStop(1, 'rgba(0,0,0,0)');
-  g.globalCompositeOperation = 'destination-in';
-  g.fillStyle = grad;
-  g.fillRect(0, 0, 32, 32);
   return c;
 }

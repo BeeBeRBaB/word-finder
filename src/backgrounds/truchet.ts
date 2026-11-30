@@ -1,14 +1,10 @@
-// Truchet: a grid of square tiles, each holding two quarter arcs that join the midpoints of its
-// edges, so the arcs link across the whole grid into long winding paths and closed loops. Tiles
-// turn a quarter turn one at a time and the paths through them break and rejoin. The seed picks
-// the variant: thin lines, where both paths through a turned tile light up along their whole
-// new length; broad ribbons, turned by a slow diagonal wave that crosses the grid; or the
-// regions between the arcs filled in two tones, each tile flipping over like a card.
+// Truchet: quarter-arc tiles linking into winding paths that break and rejoin as tiles turn. Layouts:
+// thin lines whose rejoined paths light up; broad ribbons turned by a diagonal wave; two-tone card flips.
 
 import { stage, clamp, smoothstep } from './stage.js';
 
-/** o is 0 (arcs round top-left and
- * bottom-right corners) or 1 (top-right and bottom-left); a turn runs from `at` with o === from */
+/** o is 0 (arcs round top-left and bottom-right corners) or 1 (top-right and bottom-left); a turn
+ * runs from `at` with o === from */
 export type Tile = {o:number, from:number, at:number};
 /** arcs are tile*2+arc */
 export type Glow = {arcs:number[], at:number, c:number};
@@ -16,7 +12,7 @@ export type Glow = {arcs:number[], at:number, c:number};
 const TURN = 0.9;   // seconds a tile takes to turn
 const GLOW = 3.6;   // seconds a rejoined path stays lit
 
-const ease = (u: number): number => { const v = clamp(u, 0, 1); return smoothstep(v); };
+const ease = (u: number): number => smoothstep(clamp(u, 0, 1));
 
 export function start(host: HTMLElement, opts: import('./stage.js').StageOptions): () => void {
   return stage(host, opts, (s) => {
@@ -62,13 +58,16 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       if (s.layout === 0) turning.push(k);
     }
 
-    /** Adds one arc of a tile to the path, in the tile's own frame (its centre at 0,0). */
-    function arc(a: number, o: number) {
-      const { ctx } = s, h = cs / 2;
-      // Corner centres: o 0 uses top-left and bottom-right, o 1 top-right and bottom-left.
+    /** Arc a's corner centre and start angle for orientation o, in the tile's frame. */
+    function corner(a: number, o: number, h: number): number[] {
       const cx = (o === 0 ? (a === 0 ? -1 : 1) : (a === 0 ? 1 : -1)) * h;
       const cy = (a === 0 ? -1 : 1) * h;
-      const a0 = Math.atan2(-cy, -cx) - Math.PI / 4;
+      return [cx, cy, Math.atan2(-cy, -cx) - Math.PI / 4];
+    }
+
+    /** Adds one arc of a tile to the path, in the tile's own frame (its centre at 0,0). */
+    function arc(a: number, o: number) {
+      const { ctx } = s, h = cs / 2, [cx, cy, a0] = corner(a, o, h);
       ctx.moveTo(cx + Math.cos(a0) * h, cy + Math.sin(a0) * h);
       ctx.arc(cx, cy, h, a0, a0 + Math.PI / 2);
     }
@@ -80,9 +79,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       const par = (k % cols + Math.floor(k / cols)) % 2;
       if ((par + o) % 2 === 1) ctx.rect(-h, -h, cs, cs);
       for (let a = 0; a < 2; a++) {
-        const cx = (o === 0 ? (a === 0 ? -1 : 1) : (a === 0 ? 1 : -1)) * h;
-        const cy = (a === 0 ? -1 : 1) * h;
-        const a0 = Math.atan2(-cy, -cx) - Math.PI / 4;
+        const [cx, cy, a0] = corner(a, o, h);
         ctx.moveTo(cx, cy);
         ctx.arc(cx, cy, h, a0, a0 + Math.PI / 2);
         ctx.closePath();
