@@ -1,7 +1,5 @@
-// Rain: slanted streaks fall in three depths, near ones longer, faster and stronger, and each
-// lands with a splash ring that widens and fades. The seed picks the variant: a steady shower
-// onto a ground band at the foot, rain on a pond seen in perspective (rings over the lower half,
-// smaller toward the horizon), or gusty rain whose slant swings slowly in drifting sheets.
+// Rain: slanted streaks fall in three depths, each landing in a splash ring. Layouts: a steady
+// shower onto the ground; rain on a pond in perspective; gusty sheets whose slant swings.
 
 import { stage, clamp, mix, byArea } from './stage.js';
 

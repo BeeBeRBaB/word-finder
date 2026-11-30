@@ -1,11 +1,8 @@
-// Rainy window: rain beads on a pane in front of out-of-focus lights. Small drops land and merge
-// until one grows heavy enough to run, sliding in fits and starts, sweeping up the drops in its
-// way and leaving a damp trail of tiny beads that slowly dries. The seed picks the variant: a
-// pane in drizzle, drops running straight down; a car's side window at speed, drops driven back
-// in slanting jerks past passing street lights; or a sash window whose bars catch the runners
-// until they grow and spill over.
+// Rainy window: beads merge and run down a pane before blurred lights, leaving drying trails.
+// Layouts: drizzle running straight down; a car window at speed; a sash whose bars catch runners.
 
 import { stage, TAU, clamp } from './stage.js';
+import { softDot } from './paint.js';
 
 export type Bead = {x:number, y:number, r:number, held:boolean};
 /** go: px left in this slide, rest: s left in this pause, gap: px until it drops a bead. */
@@ -22,7 +19,8 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
     const C = s.colors.length;
     // Water is clear: beads in one pale tone, the colour left to the lights behind.
     const water = bead(s.dark ? '#dfe8f0' : '#6a7480', s.dark);
-    const lightSprites = s.colors.map((c) => disc(c));
+    // Out-of-focus lights: flat discs with a soft edge.
+    const lightSprites = s.colors.map((c) => softDot(c, 64, [[0, 0.8], [0.75, 1], [0.9, 0.6], [1, 0]]));
     // Which way runners go: down, or driven back and down on the car window.
     const dx = layout === 1 ? -0.93 : 0, dy = layout === 1 ? 0.37 : 1;
     let beads: Bead[] = [];
@@ -189,43 +187,13 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
 
 /** A water bead: clear middle, a coloured rim, a highlight up-left and a shade down-right. */
 function bead(color: string, dark: boolean): HTMLCanvasElement {
-  const c = document.createElement('canvas');
-  c.width = c.height = 40;
+  const c = softDot(color, 40, [[0, 0.3], [0.65, 0.45], [0.88, 1], [1, 0]]);
   const g = c.getContext('2d');
   if (!g) return c;
-  g.fillStyle = color;
-  g.fillRect(0, 0, 40, 40);
-  const grad = g.createRadialGradient(20, 20, 0, 20, 20, 20);
-  grad.addColorStop(0, 'rgba(0,0,0,.3)');
-  grad.addColorStop(0.65, 'rgba(0,0,0,.45)');
-  grad.addColorStop(0.88, 'rgba(0,0,0,1)');
-  grad.addColorStop(1, 'rgba(0,0,0,0)');
-  g.globalCompositeOperation = 'destination-in';
-  g.fillStyle = grad;
-  g.fillRect(0, 0, 40, 40);
   g.globalCompositeOperation = 'source-over';
   g.fillStyle = dark ? 'rgba(0,0,0,.35)' : 'rgba(0,0,0,.22)';
   g.beginPath(); g.arc(20, 20, 17, 0.1 * Math.PI, 0.9 * Math.PI); g.arc(20, 17, 15, 0.85 * Math.PI, 0.15 * Math.PI, true); g.fill();
   g.fillStyle = 'rgba(255,255,255,.85)';
   g.beginPath(); g.ellipse(13, 12, 5, 3.4, -0.6, 0, TAU); g.fill();
-  return c;
-}
-
-/** An out-of-focus light: a flat disc with a soft edge. */
-function disc(color: string): HTMLCanvasElement {
-  const c = document.createElement('canvas');
-  c.width = c.height = 64;
-  const g = c.getContext('2d');
-  if (!g) return c;
-  g.fillStyle = color;
-  g.fillRect(0, 0, 64, 64);
-  const grad = g.createRadialGradient(32, 32, 0, 32, 32, 32);
-  grad.addColorStop(0, 'rgba(0,0,0,.8)');
-  grad.addColorStop(0.75, 'rgba(0,0,0,1)');
-  grad.addColorStop(0.9, 'rgba(0,0,0,.6)');
-  grad.addColorStop(1, 'rgba(0,0,0,0)');
-  g.globalCompositeOperation = 'destination-in';
-  g.fillStyle = grad;
-  g.fillRect(0, 0, 64, 64);
   return c;
 }

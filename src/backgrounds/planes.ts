@@ -1,8 +1,5 @@
-// Paper planes: folded darts glide in long banking curves, each leaving a faint trail; a banked
-// plane shows its inner wing foreshortened and a slice of keel. The seed picks the variant: planes
-// seen from above wandering freely, each steering for a far point and banking into the turn; a
-// flight of planes in a V following a lead plane round a slow figure of eight; or planes seen
-// from the side, launched in turn from either edge and gliding across in gentle swoops.
+// Paper planes: folded darts glide in banking curves, leaving faint trails. Layouts: seen from
+// above, wandering; a V flying a figure of eight; seen from the side, gliding across in swoops.
 
 import { stage, TAU, clamp, byArea } from './stage.js';
 
