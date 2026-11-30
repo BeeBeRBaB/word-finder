@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { findAndDrag, leaveHidden, dragCells, openBoard, skipAhead, blockServiceWorker, lazyChunk, DEV, controlled } from './helpers.js';
+import { findAndDrag, leaveHidden, dragCells, openBoard, skipAhead, blockServiceWorker, lazyChunk, DEV, controlled, painted, goOnline, setHidden } from './helpers.js';
 import { buildPuzzle, runKey, spanOf } from '../../src/puzzle.js';
 import { makeRng } from '../../src/rng.js';
 import { PRESETS } from '../../src/layout.js';
@@ -109,12 +109,6 @@ test('the service worker only falls back to index.html for navigations', async (
   expect(result.rejected).toBe(true);
 });
 
-/** Whether the background's canvas has anything drawn on it. */
-const painted = (page: import('@playwright/test').Page) => page.locator('#bg canvas').first().evaluate(c => {
-  const cv = (c as HTMLCanvasElement);
-  return !!cv.getContext('2d')?.getImageData(0, 0, cv.width, cv.height).data.some((v, i) => i % 4 === 3 && v > 0);
-});
-
 // A first visit deals before the worker controls the page, so nothing cached that board's word
 // pool or its background, and the next launch offline said "Offline", or lost the background.
 test('the board and background from a first visit come back offline', async ({ page, context }) => {
@@ -165,16 +159,12 @@ test('a page an update took over reloads when next hidden, keeping its board', a
   await openBoard(page, '/?subject=nature/birds');
   expect(await page.evaluate(controlled)).toBe(true);
   const letters = await page.locator('#letters').textContent();
-  const hide = (hidden: boolean) => page.evaluate((h) => {
-    Object.defineProperty(document, 'hidden', { value: h, configurable: true });
-    document.dispatchEvent(new Event('visibilitychange'));
-  }, hidden);
   /** Hidden and shown again; whether the page is still the one marked. */
   const stays = async () => {
-    await hide(true);
+    await setHidden(page, true);
     await page.waitForTimeout(500);   // a reload, had one started, would have begun
     const same = await page.evaluate(() => (window as any).mark === 1);
-    await hide(false);
+    await setHidden(page, false);
     return same;
   };
   await page.evaluate(() => { (window as any).mark = 1; });
@@ -196,7 +186,7 @@ test('a page an update took over reloads when next hidden, keeping its board', a
   await page.locator('#toast-undo').click();
   await expect(page.locator('#toast')).toBeHidden();
   const reloaded = page.waitForEvent('load');
-  await hide(true);
+  await setHidden(page, true);
   await reloaded;
   await page.locator('.cell').first().waitFor();
   expect(await page.evaluate(() => (window as any).mark)).toBeUndefined();
@@ -220,7 +210,7 @@ test('a launch that failed offline is tried again online, and gives way to a boa
   };
   await offlineLaunch();
   await page.unroute(pool);
-  await page.evaluate(() => window.dispatchEvent(new Event('online')));
+  await goOnline(page);
   await page.locator('#picker-cancel').click();
   await expect.poll(() => page.locator('#letters').textContent()).toBe(letters);
   // Again, with the save's pool slow this time, and Food dealt from New game meanwhile.
@@ -230,7 +220,7 @@ test('a launch that failed offline is tried again online, and gives way to a boa
   let release: () => void = (): void => {};
   const held = new Promise((r) => { release = () => r(undefined); });
   await page.route(pool, async (route) => { await held; await route.continue(); });
-  await page.evaluate(() => window.dispatchEvent(new Event('online')));
+  await goOnline(page);
   await page.locator('#picker-select').selectOption('food');
   await page.locator('#picker-start').click();
   await expect(page.locator('#category')).toHaveText('Food & Drink');

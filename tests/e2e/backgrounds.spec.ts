@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { openBoard, handPickedBackground, findAndDrag, pickBackground, lazyChunk, lazyChunkPath } from './helpers.js';
+import { openBoard, handPickedBackground, findAndDrag, pickBackground, lazyChunk, lazyChunkPath, painted, goOnline, wearTheme } from './helpers.js';
 import { BACKGROUNDS, findBackground, resolveBackground } from '../../src/backgrounds.js';
 import { MOTIONS } from '../../src/backgrounds/subject-motion.js';
 import { GLASS_SHARES } from '../../src/glass-shares.js';
@@ -10,12 +10,6 @@ import type { Page } from '@playwright/test';
 
 // The animated modules load on first use; a cached copy must not stand in for the one under test.
 test.use({ serviceWorkers: 'block' });
-
-/** Whether the canvas in `sel` has anything drawn on it. */
-const painted = (page: Page, sel: string) => page.locator(sel).evaluate(c => {
-  const cv = (c as HTMLCanvasElement);
-  return !!cv.getContext('2d')?.getImageData(0, 0, cv.width, cv.height).data.some((v, i) => i % 4 === 3 && v > 0);
-});
 
 async function openPage(page: Page) {
   await page.locator('#appearance').click();
@@ -129,8 +123,7 @@ test('a pick in the menu shows and closes it, and outlasts a new theme, Theme mo
   await page.locator('#bg-back').click();
   await expect(page.locator('#settings-bg')).toHaveAccessibleName('Background Snowfall');
   // A new theme leaves a Manual pick alone.
-  await page.locator('#settings-theme').click();
-  await wearLook(page, 'broadsheet/light');
+  await wearTheme(page, 'broadsheet', 'light');
   await page.locator('#theme-back').click();
   await expect(page.locator('#settings-bg')).toHaveAccessibleName('Background Snowfall');
   await expect(page.locator('#bg canvas')).toHaveCount(1);
@@ -168,8 +161,7 @@ test('Random picks again for every new game, and Undo and a reload keep the boar
   await page.locator('#bg-back').click();
   await expect(page.locator('#settings-bg')).toHaveAccessibleName(new RegExp(` Random$`));
   // Not a new theme or a resize: only a new game picks again.
-  await page.locator('#settings-theme').click();
-  await wearLook(page, 'arcade/light');
+  await wearTheme(page, 'arcade', 'light');
   await page.locator('#theme-back').click();
   await page.locator('#settings-bg').click();
   await page.setViewportSize({ width: 1100, height: 760 });
@@ -343,7 +335,7 @@ test('a background that could not load draws once the device is back online', as
   await page.unroute(lazyChunk('backgrounds', 'snowfall'));
   // Again until the failed load has settled: one asked for while it is still failing fails with it.
   await expect.poll(async () => {
-    await page.evaluate(() => dispatchEvent(new Event('online')));
+    await goOnline(page);
     return page.locator('#bg canvas').count();
   }).toBe(1);
 });
@@ -364,7 +356,7 @@ async function motionFailsOnce(page: Page) {
 test('Subject motion whose motion could not load draws once the device is back online', async ({ page }) => {
   await motionFailsOnce(page);
   await expect.poll(async () => {
-    await page.evaluate(() => dispatchEvent(new Event('online')));
+    await goOnline(page);
     return page.locator('#bg canvas').count();
   }).toBe(1);
 });
@@ -460,7 +452,7 @@ test('icons that failed to load offline draw once the device is back online', as
   await page.waitForTimeout(1000);
   expect(await painted(page, '#bg > canvas')).toBe(false);
   await page.unroute(lazyChunk('icons'));
-  await page.evaluate(() => window.dispatchEvent(new Event('online')));
+  await goOnline(page);
   await expect.poll(() => painted(page, '#bg > canvas')).toBe(true);
 });
 
@@ -474,7 +466,7 @@ test('the title card shows the subject\'s icon once its drawings load, and nothi
   await expect(page.locator('#badge')).toBeEmpty();
   await expect(page.locator('#badge')).toBeHidden();
   await page.unroute(lazyChunk('icons'));
-  await page.evaluate(() => window.dispatchEvent(new Event('online')));
+  await goOnline(page);
   await expect(page.locator('#badge svg')).toBeVisible();
   expect(await page.locator('#badge svg').innerHTML()).not.toBe('');
 });
@@ -563,8 +555,7 @@ test('the Settings row shows the background in use and how it was chosen', async
   await row.click();
   await setMode(page, 'theme');
   await page.locator('#bg-back').click();
-  await page.locator('#settings-theme').click();
-  await wearLook(page, 'graphite/dark');
+  await wearTheme(page, 'graphite', 'dark');
   await page.locator('#theme-back').click();
   await expect(row.locator('.bgname')).toHaveText('Constellation');
   expect(await row.locator('.bgname').evaluate(n => n.scrollWidth <= n.clientWidth)).toBe(true);
