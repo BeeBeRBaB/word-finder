@@ -6,14 +6,14 @@ import { softDot, offscreen } from './paint.js';
 
 const SW = 120, SH = 150;  // lantern sprite size
 
-export type Lantern = {x:number, y:number, z:number, ph:number, f:number, c:number, vx:number};
-
 export function start(host: HTMLElement, opts: import('./stage.js').StageOptions): () => void {
   return stage(host, opts, (s) => {
     const { rng, layout } = s;
-    const C = s.colors.length;
     const bodies = s.colors.map((c) => lantern(c, s.dark));
     const halos = s.colors.map((c) => softDot(c, 64, [[0, 1], [0.3, 0.55], [0.65, 0.15], [1, 0]]));
+    const newLantern = () => ({ x: 0, y: 0, z: 0.35 + 0.65 * rng.random() ** 1.5, ph: rng.random() * TAU,
+      f: 0.08 + rng.random() * 0.08, c: rng.int(s.colors.length), vx: (rng.random() - 0.5) * 12 });
+    type Lantern = ReturnType<typeof newLantern>;
     let lanterns: Lantern[] = [];
     let m = 1, size = 40, lastW = 0, lastH = 0;
     // Release: where they lift off, across; off to one side of the middle, where the board sits.
@@ -24,40 +24,28 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
     /** Puts p back at the bottom of its run. @param anywhere spread up the sky too */
     function launch(p: Lantern, anywhere: boolean) {
       const r = rng.random();
-      if (layout === 1) {
-        p.x = s.W * spot + (rng.random() - 0.5) * m * 0.12;
-        p.y = anywhere ? s.H * (0.1 + 0.95 * r) : s.H + size * (0.5 + rng.random());
-        // Spread grows with height, as though they had drifted apart from the start.
-        if (anywhere) p.x += (1 - p.y / s.H) * s.W * 0.45 * (p.vx / 6);
-      } else if (layout === 2) {
-        p.x = rng.random() * s.W;
-        p.y = anywhere ? shore() * (0.05 + 0.95 * r) : shore() - 2;
-      } else {
-        p.x = rng.random() * s.W;
-        p.y = anywhere ? s.H * (1.1 * r) : s.H + size * (1 + rng.random());
-      }
+      p.x = layout === 1 ? s.W * spot + (rng.random() - 0.5) * m * 0.12 : rng.random() * s.W;
+      if (layout === 2) p.y = anywhere ? shore() * (0.05 + 0.95 * r) : shore() - 2;
+      else if (anywhere) p.y = s.H * (layout === 1 ? 0.1 + 0.95 * r : 1.1 * r);
+      else p.y = s.H + size * ((layout === 1 ? 0.5 : 1) + rng.random());
+      // Spread grows with height, as though they had drifted apart from the start.
+      if (layout === 1 && anywhere) p.x += (1 - p.y / s.H) * s.W * 0.45 * (p.vx / 6);
+      return p;
     }
 
     /** Scale at p's height: in the release and the lake, lanterns shrink as they climb away. */
-    function scaleOf(p: Lantern): number {
-      if (layout === 1) return p.z * (0.5 + 0.5 * clamp(p.y / s.H, 0, 1.1));
-      if (layout === 2) return p.z * (0.4 + 0.6 * clamp(p.y / shore(), 0, 1));
-      return p.z;
-    }
+    const scaleOf = (p: Lantern) => layout === 1 ? p.z * (0.5 + 0.5 * clamp(p.y / s.H, 0, 1.1))
+      : layout === 2 ? p.z * (0.4 + 0.6 * clamp(p.y / shore(), 0, 1)) : p.z;
 
     return {
       lay() {
         m = Math.min(s.W, s.H);
         size = clamp(m / 13, 24, 64);
-        if (lastW && (lastW !== s.W || lastH !== s.H)) for (const p of lanterns) { p.x *= s.W / lastW; p.y *= s.H / lastH; }
+        // Where they were, scaled to the new size (none yet on the first lay).
+        for (const p of lanterns) { p.x *= s.W / lastW; p.y *= s.H / lastH; }
         lastW = s.W; lastH = s.H;
         const n = byArea(s, 26000, 14, 42);
-        while (lanterns.length < n) {
-          const p = { x: 0, y: 0, z: 0.35 + 0.65 * rng.random() ** 1.5, ph: rng.random() * TAU,
-            f: 0.08 + rng.random() * 0.08, c: rng.int(C), vx: (rng.random() - 0.5) * 12 };
-          launch(p, true);
-          lanterns.push(p);
-        }
+        while (lanterns.length < n) lanterns.push(launch(newLantern(), true));
         lanterns.length = n;
         lanterns.sort((a, b) => a.z - b.z);
       },
@@ -71,8 +59,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         }
       },
       draw() {
-        const { ctx } = s;
-        const t = s.t;
+        const { ctx, t } = s;
         if (layout === 2) {
           // The far shore: one faint line, and the water's shimmer lines below it.
           const y0 = shore();
@@ -102,22 +89,18 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
           ctx.globalCompositeOperation = 'source-over';
         }
         for (const p of lanterns) {
-          const sc = scaleOf(p), d = size * sc;
-          const sway = Math.sin(t * p.f * TAU + p.ph);
-          const x = p.x + sway * d * 0.35, y = p.y;
-          const breath = 0.8 + 0.2 * Math.sin(t * 0.55 + p.ph * 3);
-          const fade = 0.55 + 0.45 * clamp(sc / p.z * 1.2, 0, 1);
+          const sc = scaleOf(p), d = size * sc, h = d * SH / SW, hd = d * 2.6;
+          const x = p.x + Math.sin(t * p.f * TAU + p.ph) * d * 0.35;
+          const breath = 0.8 + 0.2 * Math.sin(t * 0.55 + p.ph * 3), fade = 0.55 + 0.45 * clamp(sc / p.z * 1.2, 0, 1);
           // Halo first, then the lantern on it, tilted with its sway.
           if (s.dark) ctx.globalCompositeOperation = 'lighter';
           ctx.globalAlpha = (s.dark ? 0.34 : 0.2) * breath * fade;
-          const hd = d * 2.6;
-          ctx.drawImage(halos[p.c], x - hd / 2, y + d * 0.1 - hd / 2, hd, hd);
+          ctx.drawImage(halos[p.c], x - hd / 2, p.y + d * 0.1 - hd / 2, hd, hd);
           ctx.globalCompositeOperation = 'source-over';
           ctx.globalAlpha = (s.dark ? 0.5 : 0.6) * (0.85 + 0.15 * breath) * fade;
-          const w = d, h = d * SH / SW;
-          ctx.setTransform(s.dpr, 0, 0, s.dpr, x * s.dpr, y * s.dpr);
+          ctx.setTransform(s.dpr, 0, 0, s.dpr, x * s.dpr, p.y * s.dpr);
           ctx.rotate(Math.cos(t * p.f * TAU + p.ph) * 0.07);
-          ctx.drawImage(bodies[p.c], -w / 2, -h * 0.55, w, h);
+          ctx.drawImage(bodies[p.c], -d / 2, -h * 0.55, d, h);
           ctx.setTransform(s.dpr, 0, 0, s.dpr, 0, 0);
         }
       },
@@ -161,13 +144,11 @@ function lantern(color: string, dark: boolean): HTMLCanvasElement {
   g.beginPath();
   g.ellipse(60, 123, 22, 4, 0, 0, TAU);
   g.stroke();
-  g.fillStyle = 'rgba(255,190,90,.95)';
-  g.beginPath();
-  g.ellipse(60, 132, 6, 11, 0, 0, TAU);
-  g.fill();
-  g.fillStyle = 'rgba(255,250,220,1)';
-  g.beginPath();
-  g.ellipse(60, 134, 3, 6, 0, 0, TAU);
-  g.fill();
+  for (const [y, rx, ry, fill] of [[132, 6, 11, 'rgba(255,190,90,.95)'], [134, 3, 6, 'rgba(255,250,220,1)']] as const) {
+    g.fillStyle = fill;
+    g.beginPath();
+    g.ellipse(60, y, rx, ry, 0, 0, TAU);
+    g.fill();
+  }
   return c;
 }

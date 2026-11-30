@@ -7,50 +7,33 @@ const WORDS = ['HELLO', 'SEEK', 'FIND', 'WORDS', 'PLAY', 'SOLVE', 'SPELL', 'HUNT
   'GRID', 'FOUND', 'BRAVO', 'SWARM', 'DREAM', 'SHINE', 'FLOCK', 'BUZZ', 'HAPPY', 'LUCKY', 'FOCUS', 'WONDER',
   'SPARK', 'BLOOM', 'DRIFT', 'GATHER', 'LETTERS', 'PUZZLE', 'SEARCH', 'GLOW', 'CALM', 'BREEZE', 'MAGIC'];
 const SW = 360, SH = 120;  // the canvas a word is sampled from
-const FORM = 3.2;  // specks take about this long to arrive
-const HOLD = 3;    // then hold the word this long
-const FREE = 5;    // and roam this long before the next
+const FORM = 3.2, HOLD = 3, FREE = 5;  // seconds: the specks arrive, hold the word, then roam before the next
+
+const font = (px: number) => `700 ${px}px 'Space Grotesk',system-ui,sans-serif`;
+/** `v` carried to the far side once 10px past either edge of `size`. */
+const wrap = (v: number, size: number) => v < -10 ? v + (size + 20) : v > size + 10 ? v - (size + 20) : v;
 
 export function start(host: HTMLElement, opts: import('./stage.js').StageOptions): () => void {
   return stage(host, opts, (s) => {
     const { rng, layout } = s;
-    const nc = s.colors.length;
     let n = 0, sz = 2;
     let px = new Float32Array(0), py = px, vx = px, vy = px, tx = px, ty = px, wait = px, orb = px;
-    let clock = 0, phase = 0, until = 0, word = '';
+    let t = 0, phase = 0, until = 0, word = '';
     // Where the word sits and the swarm's centre (layout 2).
-    let wx = 0, wy = 0, ww = 0, cx = 0, cy = 0, wu = 0.5;
-    const sample = document.createElement('canvas');
-    sample.width = SW; sample.height = SH;
-    const sg = sample.getContext('2d', { willReadFrequently: true });
-    let ink: Float32Array = new Float32Array(0);
-    let inkN = 0, inkW = 0;
-
-    /** Samples a word's letters into `ink`. */
-    function sampleWord(w: string): void {
-      if (!sg) return;
-      sg.clearRect(0, 0, SW, SH);
-      const font = (f: number) => `700 ${f}px 'Space Grotesk',system-ui,sans-serif`;
-      sg.font = font(100);
-      const f = Math.min(100, Math.floor(100 * (SW - 16) / sg.measureText(w).width));
-      sg.font = font(f); sg.textAlign = 'center'; sg.textBaseline = 'middle'; sg.fillStyle = '#000';
-      sg.fillText(w, SW / 2, SH / 2);
-      inkW = sg.measureText(w).width;
-      const data = sg.getImageData(0, 0, SW, SH).data;
-      const pts = [];
-      for (let y = 1; y < SH; y += 2) for (let x = 1; x < SW; x += 2) if (data[(y * SW + x) * 4 + 3] > 140) pts.push(x, y);
-      ink = new Float32Array(pts); inkN = pts.length / 2;
-    }
+    let wx = 0, wy = 0, cx = 0, cy = 0, wu = 0.5;
+    const sg = Object.assign(document.createElement('canvas'), { width: SW, height: SH })
+      .getContext('2d', { willReadFrequently: true })!;
+    sg.textAlign = 'center'; sg.textBaseline = 'middle';
+    // The word's inked sample points as x, y pairs, and its width in sample px.
+    let ink: number[] = [], inkW = 0;
 
     /** Places the word for the size and gives every speck a point of it. @param fresh a new word, not a resize */
     function aim(fresh: boolean): void {
-      if (!inkN) return;
-      const m = Math.min(s.W, s.H);
-      const k = Math.min((layout === 2 ? Math.min(s.W * 0.6, m * 0.95) : s.W * 0.84) / inkW, s.H * (layout === 2 ? 0.26 : 0.34) / (SH * 0.6));
-      ww = inkW * k;
+      const wide = layout === 2 ? Math.min(s.W * 0.6, Math.min(s.W, s.H) * 0.95) : s.W * 0.84;
+      const k = Math.min(wide / inkW, s.H * (layout === 2 ? 0.26 : 0.34) / (SH * 0.6));
       if (layout === 2) {
         // Wherever the swarm is, kept on the host.
-        wx = clamp(cx, ww / 2 + 10, s.W - ww / 2 - 10); wy = clamp(cy, SH * k * 0.4, s.H - SH * k * 0.4);
+        wx = clamp(cx, inkW * k / 2 + 10, s.W - inkW * k / 2 - 10); wy = clamp(cy, SH * k * 0.4, s.H - SH * k * 0.4);
       } else {
         // Centred across, at a fresh height each word, so a tall host shows it above or below the board.
         const hh = SH * k * 0.35 + s.H * 0.06;
@@ -58,63 +41,59 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         wx = s.W / 2; wy = hh + Math.max(0, s.H - 2 * hh) * wu;
       }
       for (let i = 0; i < n; i++) {
-        const j = (i * 7919) % inkN;
+        const j = (i * 7919) % (ink.length / 2);
         tx[i] = wx + (ink[j * 2] - SW / 2 + (rng.random() - 0.5) * 2) * k;
         ty[i] = wy + (ink[j * 2 + 1] - SH / 2 + (rng.random() - 0.5) * 2) * k;
       }
     }
 
-    /** Picks the next word and starts the specks toward it. */
+    /** Picks the next word, samples its letters and starts the specks toward it. */
     function nextWord(): void {
-      let w = WORDS[rng.int(WORDS.length)];
-      while (w === word) w = WORDS[rng.int(WORDS.length)];
-      word = w;
-      sampleWord(w);
+      const last = word;
+      do word = WORDS[rng.int(WORDS.length)]; while (word === last);
+      sg.clearRect(0, 0, SW, SH);
+      sg.font = font(100);
+      sg.font = font(Math.min(100, Math.floor(100 * (SW - 16) / sg.measureText(word).width)));
+      sg.fillText(word, SW / 2, SH / 2);
+      inkW = sg.measureText(word).width;
+      const data = sg.getImageData(0, 0, SW, SH).data;
+      ink = [];
+      for (let y = 1; y < SH; y += 2) {
+        for (let x = 1; x < SW; x += 2) if (data[(y * SW + x) * 4 + 3] > 140) ink.push(x, y);
+      }
       aim(true);
       for (let i = 0; i < n; i++) wait[i] = rng.random() * 1.2;
-      phase = 0; until = clock + FORM + HOLD;
+      phase = 0; until = t + FORM + HOLD;
     }
 
-    /** Sizes the speck arrays for the area, keeping the specks there were. */
-    function count(): void {
-      const m = byArea(s, 900, 500, 1400);
-      sz = clamp(Math.min(s.W, s.H) / 260, 2, 3.2);
-      if (m === n) return;
-      const grow = (a: Float32Array) => { const b = new Float32Array(m); b.set(a.subarray(0, Math.min(n, m))); return b; };
-      px = grow(px); py = grow(py); vx = grow(vx); vy = grow(vy); tx = grow(tx); ty = grow(ty); wait = grow(wait); orb = grow(orb);
-      for (let i = n; i < m; i++) {
-        px[i] = rng.random() * s.W; py[i] = rng.random() * s.H;
-        orb[i] = 0.25 + 0.75 * Math.sqrt(rng.random());
-      }
-      n = m;
-    }
-
-    /** Advances everything by dt. */
     function step(dt: number): void {
-      clock += dt;
-      const t = clock, m = Math.min(s.W, s.H);
+      t += dt;
+      const m = Math.min(s.W, s.H);
+      // The swarm's centre roams the host on a slow figure.
       if (layout === 2) {
-        // The swarm's centre roams the host on a slow figure.
         cx = s.W * (0.5 + 0.34 * Math.sin(t * 0.11 + 1)); cy = s.H * (0.5 + 0.3 * Math.sin(t * 0.17));
       }
-      if (phase === 0 && clock > until) {
-        phase = 1; until = clock + FREE;
+      if (t > until && phase === 1) nextWord();
+      else if (t > until) {
+        phase = 1; until = t + FREE;
         // Breaking up: a gentle push out from the word.
         for (let i = 0; i < n; i++) {
           const a = rng.random() * TAU, v = (12 + rng.random() * 30) * m / 600;
           vx[i] += Math.cos(a) * v + (px[i] - wx) * 0.15; vy[i] += Math.sin(a) * v + (py[i] - wy) * 0.15;
           wait[i] = rng.random() * 0.8;
         }
-      } else if (phase === 1 && clock > until) nextWord();
-      const e = Math.exp(-dt * 1.4);
+      }
       if (phase === 0) {
         // A spring to each point, a little short of critical so specks settle with a small sway.
-        const K = 5, D = 3.6;
+        const e = Math.exp(-dt * 1.4);
         for (let i = 0; i < n; i++) {
-          if (wait[i] > 0) { wait[i] -= dt; px[i] += vx[i] * dt; py[i] += vy[i] * dt; vx[i] *= e; vy[i] *= e; continue; }
+          if (wait[i] > 0) {
+            wait[i] -= dt; px[i] += vx[i] * dt; py[i] += vy[i] * dt; vx[i] *= e; vy[i] *= e;
+            continue;
+          }
           const jx = Math.sin(t * 1.3 + i) * 0.5, jy = Math.cos(t * 1.1 + i * 1.7) * 0.5;
-          vx[i] += ((tx[i] + jx - px[i]) * K - vx[i] * D) * dt;
-          vy[i] += ((ty[i] + jy - py[i]) * K - vy[i] * D) * dt;
+          vx[i] += ((tx[i] + jx - px[i]) * 5 - vx[i] * 3.6) * dt;
+          vy[i] += ((ty[i] + jy - py[i]) * 5 - vy[i] * 3.6) * dt;
           px[i] += vx[i] * dt; py[i] += vy[i] * dt;
         }
         return;
@@ -136,34 +115,40 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         if (wait[i] > 0) wait[i] -= dt;
         else { vx[i] += (dx - vx[i]) * f; vy[i] += (dy - vy[i]) * f; }
         px[i] += vx[i] * dt; py[i] += vy[i] * dt;
-        if (layout !== 2) {
-          if (px[i] < -10) px[i] += s.W + 20; else if (px[i] > s.W + 10) px[i] -= s.W + 20;
-          if (py[i] < -10) py[i] += s.H + 20; else if (py[i] > s.H + 10) py[i] -= s.H + 20;
-        }
+        if (layout !== 2) { px[i] = wrap(px[i], s.W); py[i] = wrap(py[i], s.H); }
       }
     }
 
     return {
       lay() {
-        const was = n, ow = s.W, oh = s.H;
-        count();
-        if (!word) {
-          if (layout === 2) {
-            step(0);
-            for (let i = 0; i < n; i++) { const a = rng.random() * TAU, r = orb[i] * Math.min(ow, oh) * 0.2; px[i] = cx + Math.cos(a) * r; py[i] = cy + Math.sin(a) * r; }
+        // Speck arrays sized for the area, keeping the specks there were.
+        const m = byArea(s, 900, 500, 1400);
+        sz = clamp(Math.min(s.W, s.H) / 260, 2, 3.2);
+        if (m !== n) {
+          const grow = (a: Float32Array) => { const b = new Float32Array(m); b.set(a.subarray(0, m)); return b; };
+          [px, py, vx, vy, tx, ty, wait, orb] = [px, py, vx, vy, tx, ty, wait, orb].map(grow);
+          for (let i = n; i < m; i++) {
+            px[i] = rng.random() * s.W; py[i] = rng.random() * s.H;
+            orb[i] = 0.25 + 0.75 * Math.sqrt(rng.random());
           }
-          nextWord();
-          // Warm up: the specks most of the way into the first word.
-          for (let k = 0; k < 40; k++) step(1 / 15);
-          return;
+          n = m;
         }
-        if (was) aim(false);
+        if (word) return aim(false);
+        if (layout === 2) {
+          step(0);
+          for (let i = 0; i < n; i++) {
+            const a = rng.random() * TAU, r = orb[i] * Math.min(s.W, s.H) * 0.2;
+            px[i] = cx + Math.cos(a) * r; py[i] = cy + Math.sin(a) * r;
+          }
+        }
+        nextWord();
+        // Warm up: the specks most of the way into the first word.
+        for (let k = 0; k < 40; k++) step(1 / 15);
       },
       step,
       draw() {
-        const { ctx } = s;
+        const { ctx } = s, nc = s.colors.length, h = sz / 2;
         ctx.globalAlpha = s.dark ? 0.62 : 0.68;
-        const h = sz / 2;
         for (let c = 0; c < nc; c++) {
           ctx.fillStyle = s.colors[c];
           for (let i = c; i < n; i += nc) ctx.fillRect(px[i] - h, py[i] - h, sz, sz);
