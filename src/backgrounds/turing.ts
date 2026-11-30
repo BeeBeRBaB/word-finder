@@ -14,27 +14,25 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
     const { layout, rng } = s;
     const off = document.createElement('canvas');
     const g = (off.getContext('2d') as CanvasRenderingContext2D);
-    let img: ImageData|null = null;
-    let cell = 8, gw = 0, gh = 0;
-    let U = new Float32Array(0), V = new Float32Array(0), U2 = U, V2 = V;
+    let img!: ImageData, pixels!: Uint32Array;
+    let cell = 8, gw = 0, gh = 0, seedClock = 0, rateClock = 0;
+    let U = new Float32Array(0), V = U, U2 = U, V2 = U;
     /** Per-cell feed and kill rates, refreshed a few times a second. */
     let F = U, K = U;
-    let seedClock = 0, rateClock = 0, warmed = false;
     const ph = Array.from({ length: 6 }, () => rng.random() * TAU);
 
-    // Palette over V: clear below the threshold, then rim colour to core colour.
-    const rgb = s.colors.map(rgbOf);
-    const c0 = rgb[0], c1 = rgb[1 % rgb.length], c2 = rgb[2 % rgb.length];
+    // Palette over V, one RGBA pixel an entry: clear below the threshold, then rim colour to core colour.
+    const [c0, c1, c2] = [0, 1, 2].map((i) => rgbOf(s.colors[i % s.colors.length]));
     const A = s.dark ? 0.46 : 0.42;
-    const pr = new Uint8ClampedArray(LUT), pg = new Uint8ClampedArray(LUT), pb = new Uint8ClampedArray(LUT), pa = new Uint8ClampedArray(LUT);
+    const bytes = new Uint8ClampedArray(LUT * 4);
     for (let j = 0; j < LUT; j++) {
       const v = j / LUT * 0.5;
-      const e = clamp((v - 0.08) / 0.22, 0, 1), a = smoothstep(e);
+      const a = smoothstep(clamp((v - 0.08) / 0.22, 0, 1));
       const u = clamp((v - 0.18) / 0.16, 0, 1);
       const lo = u < 0.5 ? c0 : c1, hi = u < 0.5 ? c1 : c2, f = u < 0.5 ? u * 2 : u * 2 - 1;
-      pr[j] = lo[0] + (hi[0] - lo[0]) * f; pg[j] = lo[1] + (hi[1] - lo[1]) * f; pb[j] = lo[2] + (hi[2] - lo[2]) * f;
-      pa[j] = 255 * A * a;
+      bytes.set([...lo.map((c, k) => c + (hi[k] - c) * f), 255 * A * a], j * 4);
     }
+    const lut = new Uint32Array(bytes.buffer);
 
     /** Feed and kill rates for every cell at time t. */
     function rates(t: number): void {
@@ -45,18 +43,19 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
           if (layout === 0) {
             // Mitosis, with a kill rate that swells past the spots' limit in slow travelling waves.
             F[i] = 0.0367;
-            K[i] = 0.0641 + 0.0026 * Math.sin(X * 5.1 + Y * 2.3 - t * 0.045 + ph[0]) * Math.sin(Y * 4.3 - X * 1.7 + t * 0.031 + ph[1]);
+            K[i] = 0.0641 + 0.0026 * Math.sin(X * 5.1 + Y * 2.3 - t * 0.045 + ph[0])
+              * Math.sin(Y * 4.3 - X * 1.7 + t * 0.031 + ph[1]);
           } else if (layout === 1) {
             // Labyrinth to spots and back: the feed rate sweeps on a minute-long cycle, offset across the host.
             F[i] = 0.033 + 0.007 * Math.sin(t * 0.09 + X * 1.6 + Y * 1.1 + ph[2]);
             K[i] = 0.0585 + 0.001 * Math.sin(t * 0.05 + ph[3] + X * 2);
           } else {
             // Pearson's map: feed across, kill down, the map sliding slowly diagonally.
-            const a = (X + 0.18 * Math.sin(t * 0.021 + ph[4]) + 1) % 1, b = (Y + 0.18 * Math.cos(t * 0.017 + ph[5]) + 1) % 1;
-            const ta = Math.abs(a * 2 - 1), tb = Math.abs(b * 2 - 1);
-            F[i] = 0.024 + 0.032 * ta;
+            const a = (X + 0.18 * Math.sin(t * 0.021 + ph[4]) + 1) % 1;
+            const b = (Y + 0.18 * Math.cos(t * 0.017 + ph[5]) + 1) % 1;
+            F[i] = 0.024 + 0.032 * Math.abs(a * 2 - 1);
             // Kill rises with feed too, keeping clear of the corner where V floods the whole map.
-            K[i] = 0.0595 + 0.0055 * tb + (F[i] - 0.024) * 0.06;
+            K[i] = 0.0595 + 0.0055 * Math.abs(b * 2 - 1) + (F[i] - 0.024) * 0.06;
           }
         }
       }
@@ -65,11 +64,9 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
     /** A small square of V at a random place, to nucleate a pattern. */
     function seedAt(r: number): void {
       const cx = rng.int(gw), cy = rng.int(gh);
-      for (let y = -r; y <= r; y++) {
-        for (let x = -r; x <= r; x++) {
-          const i = ((cy + y + gh) % gh) * gw + (cx + x + gw) % gw;
-          U[i] = 0.5; V[i] = 0.25 + rng.random() * 0.05;
-        }
+      for (let y = -r; y <= r; y++) for (let x = -r; x <= r; x++) {
+        const i = ((cy + y + gh) % gh) * gw + (cx + x + gw) % gw;
+        U[i] = 0.5; V[i] = 0.25 + rng.random() * 0.05;
       }
     }
 
@@ -89,37 +86,30 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
             V2[i] = v + 0.4 * lv + uvv - (F[i] + K[i]) * v;
           }
         }
-        let t = U; U = U2; U2 = t;
-        t = V; V = V2; V2 = t;
+        [U, U2, V, V2] = [U2, U, V2, V];
       }
     }
 
     return {
       lay() {
-        const m = Math.min(s.W, s.H);
-        cell = clamp(m / 100, 4, 10);
+        cell = clamp(Math.min(s.W, s.H) / 100, 4, 10);
         while ((s.W / cell + 1) * (s.H / cell + 1) > MAX_CELLS) cell += 0.5;
-        const nw = Math.ceil(s.W / cell) + 1, nh = Math.ceil(s.H / cell) + 1;
         const oU = U, oV = V, ow = gw, oh = gh;
-        gw = nw; gh = nh;
+        gw = Math.ceil(s.W / cell) + 1; gh = Math.ceil(s.H / cell) + 1;
         const n = gw * gh;
-        U = new Float32Array(n).fill(1); V = new Float32Array(n);
-        U2 = new Float32Array(n); V2 = new Float32Array(n);
-        F = new Float32Array(n); K = new Float32Array(n);
-        if (ow) {
-          // Keep the pattern: resample the old grid by nearest cell.
-          for (let y = 0; y < gh; y++) {
-            for (let x = 0; x < gw; x++) {
-              const j = Math.min(oh - 1, Math.floor(y * oh / gh)) * ow + Math.min(ow - 1, Math.floor(x * ow / gw));
-              U[y * gw + x] = oU[j]; V[y * gw + x] = oV[j];
-            }
-          }
-        }
+        U = new Float32Array(n).fill(1);
+        [V, U2, V2, F, K] = Array.from({ length: 5 }, () => new Float32Array(n));
         off.width = gw; off.height = gh;
         img = g.createImageData(gw, gh);
+        pixels = new Uint32Array(img.data.buffer);
         rates(s.t);
-        if (!warmed) {
-          warmed = true;
+        if (ow) {
+          // Keep the pattern: resample the old grid by nearest cell.
+          for (let y = 0; y < gh; y++) for (let x = 0; x < gw; x++) {
+            const j = Math.min(oh - 1, Math.floor(y * oh / gh)) * ow + Math.min(ow - 1, Math.floor(x * ow / gw));
+            U[y * gw + x] = oU[j]; V[y * gw + x] = oV[j];
+          }
+        } else {
           const k = clamp(Math.round(n / (layout === 1 ? 70 : 260)), 12, 240);
           for (let i = 0; i < k; i++) seedAt(2 + rng.int(2));
           react(WARM);
@@ -133,12 +123,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         react(ITERS);
       },
       draw() {
-        if (!img) return;
-        const d = img.data, n = gw * gh;
-        for (let i = 0, o = 0; i < n; i++, o += 4) {
-          const j = Math.min(LUT - 1, Math.max(0, (V[i] * 2 * LUT) | 0));
-          d[o] = pr[j]; d[o + 1] = pg[j]; d[o + 2] = pb[j]; d[o + 3] = pa[j];
-        }
+        for (let i = 0; i < pixels.length; i++) pixels[i] = lut[Math.min(LUT - 1, Math.max(0, (V[i] * 2 * LUT) | 0))];
         g.putImageData(img, 0, 0);
         const { ctx } = s;
         ctx.imageSmoothingEnabled = true;

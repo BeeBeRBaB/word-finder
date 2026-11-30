@@ -4,10 +4,6 @@
 import { stage, TAU, clamp, mix, byArea } from './stage.js';
 import { offscreen, softDot } from './paint.js';
 
-/** A flake at x, y with depth z (0 far .. 1 near), a sway phase and rate, its colour, whether it is
- * a crystal, and the crystal's angle and turn rate. */
-export type Flake = {x:number, y:number, z:number, ph:number, f:number, c:number, star:boolean, a:number, spin:number};
-
 const SPR = 48;      // sprite size in px
 const COL = 8;       // drift column width in CSS px
 
@@ -16,39 +12,32 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
     const { rng, layout } = s;
     const dots = s.colors.map((c) => softDot(c, SPR, [[0, 1], [0.45, 0.9], [0.7, 0.3], [1, 0]]));
     const stars = s.colors.map((c) => crystal(c));
-    const flakes: Flake[] = [];
     /** Drift height per column (variant 2). */
-    let drift: Float32Array = new Float32Array(0);
+    let drift = new Float32Array(0), driftFill!: CanvasGradient;
     let unit = 1, maxDrift = 0, lastW = 0, lastH = 0;
-    let driftFill: CanvasGradient|string = s.ink;
 
-    function launch(p: Flake, anywhere: boolean): Flake {
-      p.z = rng.random() ** 1.2;
-      p.x = rng.random() * s.W;
-      p.y = anywhere ? rng.random() * s.H : -20 * unit - rng.random() * 40 * unit;
-      p.ph = rng.random() * TAU;
-      p.f = 0.15 + rng.random() * 0.25;
-      p.c = rng.int(dots.length);
-      p.star = p.z > 0.5 && rng.random() < 0.45;
-      p.a = rng.random() * TAU;
-      p.spin = (rng.random() - 0.5) * 0.6;
-      return p;
+    /** A flake at x, y with depth z (0 far .. 1 near), a sway phase and rate, its colour, whether it is
+     * a crystal, and the crystal's angle and turn rate; p, when given, made over as a new one. */
+    function launch(anywhere: boolean, p = {}) {
+      const z = rng.random() ** 1.2;
+      return Object.assign(p, { z, x: rng.random() * s.W,
+        y: anywhere ? rng.random() * s.H : -20 * unit - rng.random() * 40 * unit, ph: rng.random() * TAU,
+        f: 0.15 + rng.random() * 0.25, c: rng.int(dots.length),
+        star: z > 0.5 && rng.random() < 0.45, a: rng.random() * TAU, spin: (rng.random() - 0.5) * 0.6 });
     }
+    const flakes: ReturnType<typeof launch>[] = [];
     /** Size in px: a dot's radius, or a crystal's arm. */
-    const size = (p: Flake): number => (p.star ? mix(6, 13, p.z) : mix(3.4, 7.5, p.z)) * unit;
+    const size = (p: typeof flakes[number]) => (p.star ? mix(6, 13, p.z) : mix(3.4, 7.5, p.z)) * unit;
     /** Wind in px/s at x for a flake of depth z. */
     function wind(x: number, z: number): number {
       let w = (layout === 2 ? 6 : 14) * Math.sin(s.t * 0.06 + s.seed) + 6 * Math.sin(s.t * 0.17);
       if (layout === 1) {
         // A gust front crosses left to right every 14s, strongest where it is now.
         const u = (s.t % 14) / 14, gx = mix(-0.4, 1.4, u) * s.W;
-        const g = Math.exp(-(((x - gx) / (s.W * 0.22)) ** 2));
-        w += g * 110;
+        w += Math.exp(-(((x - gx) / (s.W * 0.22)) ** 2)) * 110;
       }
       return w * unit * mix(0.5, 1, z);
     }
-    /** Drift height at x (variant 2). */
-    const driftAt = (x: number): number => drift.length ? drift[clamp(Math.floor(x / COL), 0, drift.length - 1)] : 0;
 
     return {
       lay() {
@@ -56,7 +45,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         const n = byArea(s, 4500, 90, 320);
         // Stretch the flakes to the new size so none pile up at an edge.
         if (lastW) for (const p of flakes) { p.x *= s.W / lastW; p.y *= s.H / lastH; }
-        while (flakes.length < n) flakes.push(launch({ x: 0, y: 0, z: 0, ph: 0, f: 0, c: 0, star: false, a: 0, spin: 0 }, true));
+        while (flakes.length < n) flakes.push(launch(true));
         flakes.length = n;
         lastW = s.W; lastH = s.H;
         if (layout === 2) {
@@ -68,9 +57,8 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
             drift[i] = old.length ? old[Math.floor(i * old.length / cols)]
               : maxDrift * (0.45 + 0.2 * Math.sin(i * COL / s.W * 7 + s.seed) + 0.1 * Math.sin(i * COL / s.W * 17));
           }
-          const g = s.ctx.createLinearGradient(0, 0, s.W, 0);
-          s.colors.forEach((c, i) => g.addColorStop(s.colors.length > 1 ? i / (s.colors.length - 1) : 0, c));
-          driftFill = g;
+          driftFill = s.ctx.createLinearGradient(0, 0, s.W, 0);
+          s.colors.forEach((c, i) => driftFill.addColorStop(s.colors.length > 1 ? i / (s.colors.length - 1) : 0, c));
         }
       },
       step(dt) {
@@ -80,15 +68,14 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
           p.y += mix(16, 55, p.z) * unit * dt;
           p.a += p.spin * dt;
           if (p.x < -30) p.x += s.W + 60; else if (p.x > s.W + 30) p.x -= s.W + 60;
-          if (layout === 2 && p.z > 0.3 && p.y > s.H - driftAt(p.x)) {
+          if (layout === 2 && p.z > 0.3 && p.y > s.H - drift[clamp(Math.floor(p.x / COL), 0, drift.length - 1)]) {
             // Settle: heap the column it landed in and its neighbours a little.
             const i = Math.floor(p.x / COL);
-            for (let k = -2; k <= 2; k++) {
-              const j = i + k;
-              if (j >= 0 && j < drift.length) drift[j] = Math.min(maxDrift, drift[j] + size(p) * 0.35 * (1 - Math.abs(k) / 3));
+            for (let j = Math.max(0, i - 2); j <= Math.min(drift.length - 1, i + 2); j++) {
+              drift[j] = Math.min(maxDrift, drift[j] + size(p) * 0.35 * (1 - Math.abs(j - i) / 3));
             }
-            launch(p, false);
-          } else if (p.y > s.H + 20) launch(p, false);
+            launch(false, p);
+          } else if (p.y > s.H + 20) launch(false, p);
         }
         if (drift.length) {
           // Slump toward neighbours and melt slowly, so the drift stays soft and never fills up.
