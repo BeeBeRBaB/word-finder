@@ -10,9 +10,8 @@ const MOON_W = 0.7;   // rad/s a moon circles its planet
 export function start(host: HTMLElement, opts: import('./stage.js').StageOptions): () => void {
   return iconStage(host, opts, (s) => {
     const { rng, layout } = s;
-    /** A planet, or a rock of the belt: orbit radius r (CSS px, along the long axis), angle a, rate w
-     * rad/s, size px, and how many moons it has. x, y, z (depth, -1 behind .. 1 in front) are where
-     * draw() last put it. */
+    /** A planet or belt rock: orbit radius r (CSS px, along the long axis), angle a, rate w rad/s, size px,
+     * moons; x, y, z (depth, -1 behind .. 1 in front) where draw() last put it. */
     const body = (k: number, r: number, a: number, w: number, size: number, moons: number) =>
       ({ k, r, a, w, size, moons, x: 0, y: 0, z: 0 });
     let bodies: ReturnType<typeof body>[] = [];

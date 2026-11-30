@@ -20,9 +20,8 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
     let F = new Float32Array(0), R = F, G = F, B = F;
     const count = (): number => layout === 2 ? 2 * byArea(s, 110000, 4, 8) : byArea(s, 70000, 7, 14);
 
-    /** Ball i of `cols` x `rows` pair homes, at x, y of radius r (a fraction of the host's shorter side) in
-     * colour c; a and turn steer a wanderer; ph and f set an orbit's or a pair's phase and rate; ox, oy are a
-     * pair's centre as a fraction of the host. A pair is one cell dividing, so both halves share its colour. */
+    /** Ball i: r a fraction of the host's shorter side; a, turn steer a wanderer; ph, f an orbit's or pair's
+     * phase and rate; ox, oy a pair's centre. A pair is one cell dividing, so both halves share a colour. */
     function ball(i: number, cols: number, rows: number) {
       const j = Math.floor(i / 2);
       return { x: rng.random() * s.W, y: rng.random() * s.H,

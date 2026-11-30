@@ -21,9 +21,9 @@ export function start(host: HTMLElement, opts: IconOptions): () => void {
   let W = 0, H = 0, dpr = 1, n = 0, pitch = 0;
 
   // Depths step by the golden ratio, so the first three lanes (a small host's) span near to far.
+  const z0 = rng.random();
   // A lane is an endless procession: icon k sits at (k + dir*s) gaps from the anchor edge, so it
   // wraps with no seam. at is the lane's place across the host (a fraction), vis its fade.
-  const z0 = rng.random();
   const lanes = Array.from({ length: LANES }, (_, i) => {
     const z = (z0 + i * 0.618) % 1;
     const speed = layout === 1 ? 10 + z * 24 : 13 + z * 13 + rng.random() * 4;
