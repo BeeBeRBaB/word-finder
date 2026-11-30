@@ -1,9 +1,5 @@
-// Wireframe: 3D wireframe solids (cube, octahedron, icosahedron, dodecahedron, torus) turning
-// slowly in perspective, each edge fainter the further back it lies, so the depth reads without
-// shading. The seed picks the variant: a few solids of different kinds spread over the host, each
-// on its own axis; two nested sets (icosahedron, cube, octahedron), one toward each end, each
-// shell turning its own way; or a drift of many small solids floating slowly upward at different
-// depths, the far ones smaller and fainter.
+// Wireframe: turning 3D wireframe solids, edges fainter further back. Layouts: a few solids of
+// different kinds; two nested sets of shells, one toward each end; many small solids drifting up.
 
 import { stage, TAU, clamp, mix } from './stage.js';
 
@@ -82,8 +78,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       solids = [];
       const area = s.W * s.H;
       if (layout === 1) {
-        // Nested shells, largest outside, each turning its own way.
-        // Two nested sets, one toward each end of the long side, clear of the board in the middle.
+        // Shells nested largest outside, a set toward each end of the long side, clear of the board.
         const wide = s.W >= s.H;
         for (const [a, b] of [[0.17, 0.36], [0.83, 0.64]]) {
           const c0 = rng.int(colors.length);
