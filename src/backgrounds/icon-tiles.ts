@@ -19,18 +19,17 @@ export function start(host: HTMLElement, opts: IconOptions): () => void {
   const { cv, ctx, reduced, layout, ids, rng, sprites, load, hue } = kit;
   const m = ids.length - 1;
   // 0 drifts on a diagonal, 1 sideways, 2 up or down; which way by seed.
-  const deg = layout === 0 ? 90 * rng.int(4) + 30 + rng.random() * 15 : layout === 1 ? 180 * rng.int(2) : 90 + 180 * rng.int(2);
+  const deg =
+    layout === 0 ? 90 * rng.int(4) + 30 + rng.random() * 15 : layout === 1 ? 180 * rng.int(2) : 90 + 180 * rng.int(2);
   const vx = Math.cos(deg * Math.PI / 180) * SPEED / PITCH, vy = Math.sin(deg * Math.PI / 180) * SPEED / PITCH;
   // The wave runs roughly across the direction of travel, so it reads as a motion of its own.
   const wa = (deg + 70 + rng.random() * 40) * Math.PI / 180;
   const kx = Math.cos(wa) * 2 * Math.PI / WAVE, ky = Math.sin(wa) * 2 * Math.PI / WAVE;
   // Scroll offset in column pitches from the host's centre: a resize scales the picture, never reshuffles it.
-  let ox = rng.random() * 2, oy = rng.random() * 2 * ROW;
-  let W = 0, H = 0, dpr = 1, cell = 64, t = 0;
+  let ox = rng.random() * 2, oy = rng.random() * 2 * ROW, W = 0, H = 0, dpr = 1, cell = 64, t = 0;
 
-  function resize(): void {
-    const [w, h] = hostSize(host);
-    const d = Math.min(3, devicePixelRatio || 1);
+  function resize() {
+    const [w, h] = hostSize(host), d = Math.min(3, devicePixelRatio || 1);
     if (w === W && h === H && d === dpr) return;
     const remake = d !== dpr || !W;
     W = w; H = h; dpr = d;
@@ -41,7 +40,7 @@ export function start(host: HTMLElement, opts: IconOptions): () => void {
     if (remake) load(SPRITE * dpr, draw, i => hue(i ? 2 : 0)); else draw();
   }
 
-  function draw(): void {
+  function draw() {
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.clearRect(0, 0, cv.width, cv.height);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -68,8 +67,6 @@ export function start(host: HTMLElement, opts: IconOptions): () => void {
         }
       }
     }
-    ctx.setTransform(1, 0, 0, 1, 0, 0);
-    ctx.globalAlpha = 1;
   }
 
   resize();
@@ -79,5 +76,4 @@ export function start(host: HTMLElement, opts: IconOptions): () => void {
     ox -= vx * dt; oy -= vy * dt;
     draw();
   });
-
 }

@@ -5,8 +5,8 @@ import { hostSize } from './frame-loop.js';
 import { facingOf, iconBase, type IconOptions } from './icon-scene.js';
 
 /** along is the distance travelled from the entry edge, across the position on the other axis. */
-type Drifter = {k:number, d:number, size:number, speed:number, along:number, across:number,
-  sway:number, swayF:number, tilt:number, tiltF:number, ph:number, alpha:number};
+type Drifter = Record<'k' | 'size' | 'speed' | 'along' | 'across' | 'sway' | 'swayF' | 'tilt' | 'tiltF' | 'ph'
+  | 'alpha', number>;
 
 const SPRITE = 80;   // largest drawn edge in CSS px
 const MAX = 30;      // icons made; a small host draws an even spread of them over depth
@@ -24,16 +24,15 @@ export function start(host: HTMLElement, opts: IconOptions): () => void {
   let W = 0, H = 0, dpr = 1, t = 0, next = 0;
 
   /** @param anywhere true on (re)size: place mid-flight */
-  function spawn(p: Drifter, anywhere: boolean): void {
+  function spawn(p: Drifter, anywhere: boolean) {
     const span = dir === 2 ? W : H, cross = dir === 2 ? H : W;
     p.k = next++ % ids.length;
     p.across = rng.random() * cross;
     p.along = anywhere ? rng.random() * (span + p.size) : -p.size * (0.6 + rng.random());
   }
 
-  function resize(): void {
-    const [w, h] = hostSize(host);
-    const d = Math.min(3, devicePixelRatio || 1);
+  function resize() {
+    const [w, h] = hostSize(host), d = Math.min(3, devicePixelRatio || 1);
     if (w === W && h === H && d === dpr && parts.length) return;
     const remake = d !== dpr || !parts.length;
     // Icons in flight keep their place, scaled to the new size.
@@ -43,7 +42,7 @@ export function start(host: HTMLElement, opts: IconOptions): () => void {
     cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
     while (parts.length < MAX) {
       const z = (parts.length + rng.random()) / MAX;   // spread evenly over depth; far ones drawn first
-      const p: Drifter = { k: 0, d: z, size: 28 + z * 52, speed: 10 + z * 22, along: 0, across: 0,
+      const p: Drifter = { k: 0, size: 28 + z * 52, speed: 10 + z * 22, along: 0, across: 0,
         sway: 6 + rng.random() * 18, swayF: 0.15 + rng.random() * 0.25, tilt: 5 + rng.random() * 12,
         tiltF: 0.2 + rng.random() * 0.3, ph: rng.random() * 6.3, alpha: 0.32 + z * 0.38 };
       spawn(p, true);
@@ -54,24 +53,21 @@ export function start(host: HTMLElement, opts: IconOptions): () => void {
     if (remake) load(SPRITE * dpr, draw); else draw();
   }
 
-  function draw(): void {
+  function draw() {
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.clearRect(0, 0, cv.width, cv.height);
     for (let i = 0; i < parts.length; i++) {
       const p = parts[i], spr = sprites[p.k];
       if (!spr || !shown[i]) continue;
       const off = Math.sin(t * p.swayF * 6.28 + p.ph) * p.sway;
-      let x, y;
-      if (dir === 2) { x = back ? W - p.along : p.along; y = p.across + off; }
-      else { x = p.across + off; y = dir === 0 ? H - p.along : p.along; }
+      const x = dir !== 2 ? p.across + off : back ? W - p.along : p.along;
+      const y = dir === 2 ? p.across + off : dir === 0 ? H - p.along : p.along;
       const a = Math.sin(t * p.tiltF * 6.28 + p.ph * 1.7) * p.tilt * Math.PI / 180;
       const cos = Math.cos(a) * dpr, sin = Math.sin(a) * dpr;
       ctx.setTransform(cos * mirror[p.k], sin * mirror[p.k], -sin, cos, x * dpr, y * dpr);
       ctx.globalAlpha = p.alpha;
       ctx.drawImage(spr, -p.size / 2, -p.size / 2, p.size, p.size);
     }
-    ctx.setTransform(1, 0, 0, 1, 0, 0);
-    ctx.globalAlpha = 1;
   }
 
   resize();
