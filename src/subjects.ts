@@ -26,7 +26,7 @@ const realImport = (): (category: string) => Promise<{ WORDS: Record<string,stri
 
 /** `importFn` (default: the category chunk's real dynamic import) is injected so a test can fail a load
  * without a network and observe the memoisation. */
-export function makeSubjectLoader(importFn?: (category: string) => Promise<{ WORDS: Record<string,string>; }>): { loadCategory: (id: string) => Promise<CategoryData>; loadSubject: (id: string) => Promise<Subject>; } {
+export function makeSubjectLoader(importFn?: (category: string) => Promise<{ WORDS: Record<string,string>; }>) {
   const load = importFn ?? realImport();
   const cache: Map<string,Record<string,string>> = new Map();
 

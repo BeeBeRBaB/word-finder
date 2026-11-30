@@ -47,8 +47,8 @@ export function resolveSeed(search: string): number {
   return Number.isFinite(n) ? n : 0;
 }
 
-export type CategoryRef = {id:string, name:string};
-export type Target = {subject:string|null, category:string};
+type CategoryRef = {id:string, name:string};
+type Target = {subject:string|null, category:string};
 
 /** What to deal, from the URL. `?subject=` is checked on shape only (loadSubject reports a missing one).
  * Pinned branches must not touch `rng`, or one `?seed=` would deal different grids. */
@@ -56,15 +56,10 @@ export function resolveTarget(search: string, categories: CategoryRef[], rng: Rn
   const p = new URLSearchParams(search);
   const ids = new Set(categories.map(c => c.id));
 
-  const subject = p.get('subject');
-  if (subject !== null) {
-    const slash = subject.indexOf('/');
-    if (slash > 0) {
-      const category = subject.slice(0, slash);
-      const slug = subject.slice(slash + 1);
-      if (slug.length > 0 && ids.has(category)) return { subject, category };
-    }
-  }
+  // A subject names its category before its first slash, and something after it.
+  const subject = p.get('subject') ?? '';
+  const of = /^([^/]+)\/./s.exec(subject)?.[1];
+  if (of && ids.has(of)) return { subject, category: of };
 
   const category = p.get('category');
   if (category !== null && ids.has(category)) return { subject: null, category };
