@@ -5,7 +5,7 @@
 // glint shimmers on the crests below it.
 
 import { stage, TAU, clamp } from './stage.js';
-import { rgbOf, hash01 } from './paint.js';
+import { rgbOf, hash01, softDot } from './paint.js';
 
 export type Swell = {base:number, A:number, k:number, w:number, ph:number, c:number, depth:number, u:number, grad:CanvasGradient|string};
 
@@ -18,7 +18,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
     const seedPh = Array.from({ length: 64 }, () => rng.random() * TAU);
     let swells: Swell[] = [];
     let horizon = 0, moonX = 0, moonY = 0, moonR = 0;
-    const moon = glow(s.colors[0]);
+    const moon = softDot(s.colors[0], 64, [[0, 0.8], [0.35, 0.3], [1, 0]]);
     // Sample buffers, reused every frame.
     let xs = new Float32Array(0), ys = new Float32Array(0), cr = new Float32Array(0);
 
@@ -178,21 +178,3 @@ function foamDark(c: number[]): string {
 }
 
 function rgba(c: number[], a: number): string { return `rgba(${c[0]},${c[1]},${c[2]},${a.toFixed(3)})`; }
-
-/** A soft round glow, as a sprite. */
-function glow(color: string): HTMLCanvasElement {
-  const c = document.createElement('canvas');
-  c.width = c.height = 64;
-  const g = c.getContext('2d');
-  if (!g) return c;
-  g.fillStyle = color;
-  g.fillRect(0, 0, 64, 64);
-  const grad = g.createRadialGradient(32, 32, 0, 32, 32, 32);
-  grad.addColorStop(0, 'rgba(0,0,0,.8)');
-  grad.addColorStop(0.35, 'rgba(0,0,0,.3)');
-  grad.addColorStop(1, 'rgba(0,0,0,0)');
-  g.globalCompositeOperation = 'destination-in';
-  g.fillStyle = grad;
-  g.fillRect(0, 0, 64, 64);
-  return c;
-}

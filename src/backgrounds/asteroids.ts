@@ -1,7 +1,5 @@
-// Asteroids: wireframe rocks drift and slowly turn, wrapping round the edges; when two meet they
-// split gently into smaller ones with a puff of grit, and fresh rocks drift in to keep the field
-// full. The seed picks the variant: rocks alone, splitting on collision; rocks passing through each
-// other while a little ship turns and picks them off; or three depths of rocks streaming one way.
+// Asteroids: wireframe rocks drift, turn, wrap and split. Layouts: rocks splitting on collision;
+// a ship turning to pick off rocks; three depths of rocks streaming one way.
 
 import { stage, TAU, clamp, byArea } from './stage.js';
 
@@ -24,6 +22,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
     let grit: Grit[] = [];
     const me = { x: 0, y: 0, vx: 0, vy: 0, a: 0, cool: 1 };
     let shots: { x: number; y: number; vx: number; vy: number; t: number; }[] = [];
+    const depth = (): number => layered ? [0.25, 0.6, 1][rng.int(3)] : 1;
 
     function rock(size: number, z: number, x: number, y: number): Rock {
       const n = 9 + rng.int(4);
@@ -44,10 +43,8 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
 
     /** A big rock drifting in from just beyond an edge. */
     function arrive() {
-      const z = layered ? [0.25, 0.6, 1][rng.int(3)] : 1;
-      const r = rock(3, z, 0, 0);
+      const r = rock(3, depth(), 0, 0);
       const m = r.R + 4;
-      // From the edge it heads away from, so it drifts on screen.
       if (Math.abs(r.vx) > Math.abs(r.vy)) { r.x = r.vx > 0 ? -m : s.W + m; r.y = rng.random() * s.H; }
       else { r.y = r.vy > 0 ? -m : s.H + m; r.x = rng.random() * s.W; }
       rocks.push(r);
@@ -164,11 +161,10 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         target = byArea(s, 30000, 14, 56) * (layered ? 1.4 : 1);
         if (!rocks.length) {
           flow = Math.PI + (rng.random() - 0.5) * 0.8;
-          // A field already going: rocks of every size, spread over the host, fully faded in.
+          // A field already going: rocks of every size, fully faded in.
           while (mass() < target) {
             const size = [3, 3, 2, 1][rng.int(4)];
-            const z = layered ? [0.25, 0.6, 1][rng.int(3)] : 1;
-            const r = rock(size, z, rng.random() * s.W, rng.random() * s.H);
+            const r = rock(size, depth(), rng.random() * s.W, rng.random() * s.H);
             r.fade = 1;
             if (ship && Math.hypot(r.x - s.W / 2, r.y - s.H / 2) < r.R + 70) continue;
             rocks.push(r);

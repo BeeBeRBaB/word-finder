@@ -6,6 +6,7 @@
 // page, a field of bumpers and two balls in play.
 
 import { stage, clamp, byArea } from './stage.js';
+import { softDot } from './paint.js';
 
 const UP = 0.45;       // radians a flipper's tip lifts above level
 const DOWN = 0.5;      // radians it hangs below level at rest
@@ -32,7 +33,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
     const nc = s.colors.length;
     const L = s.layout;
     const cache = document.createElement('canvas');
-    const glows: HTMLCanvasElement[] = s.colors.map(glow);
+    const glows = s.colors.map((c) => softDot(c, 64, [[0, 1], [0.4, 0.5], [1, 0]]));
     let tables: Table[] = [];
     let key = '';
 
@@ -316,22 +317,4 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       },
     };
   });
-}
-
-/** A round glow, as a sprite. */
-function glow(color: string): HTMLCanvasElement {
-  const c = document.createElement('canvas');
-  c.width = c.height = 64;
-  const g = c.getContext('2d');
-  if (!g) return c;
-  g.fillStyle = color;
-  g.fillRect(0, 0, 64, 64);
-  const grad = g.createRadialGradient(32, 32, 0, 32, 32, 32);
-  grad.addColorStop(0, 'rgba(0,0,0,1)');
-  grad.addColorStop(0.4, 'rgba(0,0,0,.5)');
-  grad.addColorStop(1, 'rgba(0,0,0,0)');
-  g.globalCompositeOperation = 'destination-in';
-  g.fillStyle = grad;
-  g.fillRect(0, 0, 64, 64);
-  return c;
 }

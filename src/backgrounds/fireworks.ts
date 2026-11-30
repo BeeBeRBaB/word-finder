@@ -5,6 +5,7 @@
 // fired in salvos from a row of mortars; tilted rings round a core of another colour.
 
 import { stage, TAU, clamp } from './stage.js';
+import { softDot } from './paint.js';
 
 /** Climbs from (x0, y0) to (x1, y1) in T seconds, then bursts as `kind` in colour c. */
 export type Rocket = {x0:number, y0:number, x1:number, y1:number, age:number, T:number, kind:number, c:number};
@@ -28,7 +29,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
   return stage(host, opts, (s) => {
     const { rng, layout } = s;
     const nc = s.colors.length;
-    const dots = s.colors.map((c) => dot(c));
+    const dots = s.colors.map((c) => softDot(c, 16, [[0, 1], [0.45, 0.8], [1, 0]]));
     const rockets: Rocket[] = [];
     const bursts: Burst[] = [];
     let wait = 0, warm = false;
@@ -174,22 +175,4 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       },
     };
   });
-}
-
-/** A small round spark with a soft rim, as a sprite. */
-function dot(color: string): HTMLCanvasElement {
-  const c = document.createElement('canvas');
-  c.width = c.height = 16;
-  const g = c.getContext('2d');
-  if (!g) return c;
-  g.fillStyle = color;
-  g.fillRect(0, 0, 16, 16);
-  const grad = g.createRadialGradient(8, 8, 0, 8, 8, 8);
-  grad.addColorStop(0, 'rgba(0,0,0,1)');
-  grad.addColorStop(0.45, 'rgba(0,0,0,.8)');
-  grad.addColorStop(1, 'rgba(0,0,0,0)');
-  g.globalCompositeOperation = 'destination-in';
-  g.fillStyle = grad;
-  g.fillRect(0, 0, 16, 16);
-  return c;
 }
