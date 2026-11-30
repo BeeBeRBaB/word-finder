@@ -1,11 +1,8 @@
-// Hourglass: sand runs through the necks of hourglasses, the top falling away in a dip and the
-// pile below growing to a peak, and when the top is empty the glass turns over, the sand
-// sliding level as it goes, and runs again. Each runs at its own pace.
-// Layout 0: a grid of equal glasses. 1: shelves of glasses of mixed sizes, each turning over
-// where it stands. 2: a few tall glasses, their streams falling grain by grain.
+// Hourglass: sand runs through each neck and the glass turns over when empty. Layouts: a grid of
+// equal glasses; shelves of mixed sizes; a few tall glasses with streams falling grain by grain.
 
 import { stage, clamp } from './stage.js';
-import { roundRect } from './paint.js';
+import { roundRect, offscreen } from './paint.js';
 
 /** Neck at x, y; bulb height hb and half width rb; colour c; the upper bulb's outline (x, y pairs
  * about the neck; the lower bulb is its mirror) and its area cap; sand area a in the bulb drawn
@@ -199,7 +196,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       const half = g.rb * 1.25 + 3, tall = g.hb * 1.14 + 3, d = s.dpr;
       const w = Math.ceil(half * 2 * d) + 2, h = Math.ceil(tall * 2 * d) + 2;
       if (!g.spr || g.spr.width !== w || g.spr.height !== h) {
-        g.spr = document.createElement('canvas'); g.spr.width = w; g.spr.height = h;
+        g.spr = offscreen(w, h)[0];
       }
       const c2 = g.spr.getContext('2d');
       if (!c2) { g.spr = null; return; }

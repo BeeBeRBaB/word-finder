@@ -1,10 +1,7 @@
-// Abacus: beads slide along their rods counting up, and each time a rod passes nine its beads
-// fall back and one on the next rod moves, the carry rippling along. The seed picks the variant:
-// sorobans (one bead above the beam, four below) down the page, counting in ones at their own
-// pace; a school counting frame of ten beads a wire; or a grid of small two-and-five suanpans,
-// each counting in its own steps.
+// Abacus: beads slide along rods counting up, carries rippling to the next rod. Layouts: sorobans
+// down the page; a school counting frame of ten beads a wire; a grid of small suanpans.
 
-import { roundRect } from './paint.js';
+import { roundRect, offscreen } from './paint.js';
 import { stage, clamp, mix } from './stage.js';
 
 const RIPPLE = 0.17;   // s for a carry to reach the next rod
@@ -37,10 +34,10 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       const digits = new Int8Array(n);
       // A count with a few high digits and the low rods near a carry.
       for (let r = 0; r < n; r++) digits[r] = r < 2 ? 6 + rng.int(4) : r < n - 2 && rng.random() < 0.6 ? rng.int(10) : 0;
+      const [cv, lg] = offscreen(1);
       const f = { kind, n, x: 0, y: 0, p: 0, bh: 0, digits, shown: Int8Array.from(digits), pend: new Int8Array(n).fill(-1),
         at: new Float32Array(n), pos: new Float32Array(n * per), step, every, clock: rng.random() * every, c: rng.int(nc),
-        moving: new Uint8Array(n), cv: document.createElement('canvas'), lg: (null as any) };
-      f.lg = (f.cv.getContext('2d') as CanvasRenderingContext2D);
+        moving: new Uint8Array(n), cv, lg: lg as CanvasRenderingContext2D };
       for (let r = 0; r < n; r++) for (let b = 0; b < per; b++) f.pos[r * per + b] = target(f, r, b);
       return f;
     }
@@ -152,10 +149,9 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       const key = `${kind}|${col}|${w.toFixed(1)}|${h.toFixed(1)}`;
       let c = sprites.get(key);
       if (c) return c;
-      c = document.createElement('canvas');
-      const d = s.dpr, pad = 2;
-      c.width = Math.ceil((w + pad * 2) * d); c.height = Math.ceil((h + pad * 2) * d);
-      const g = (c.getContext('2d') as CanvasRenderingContext2D);
+      const d = s.dpr, pad = 2, [cv, g0] = offscreen(Math.ceil((w + pad * 2) * d), Math.ceil((h + pad * 2) * d));
+      const g = g0 as CanvasRenderingContext2D;
+      c = cv;
       g.setTransform(d, 0, 0, d, pad * d, pad * d);
       g.beginPath();
       if (kind === 0) {
@@ -235,8 +231,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
             plan.push({ kind: 1, n, p, bh, x: (W - fw) / 2, y: H * (i + 0.5) / k - fh / 2, step: 1, every: 0.75 + i * 0.4 });
           }
         } else {
-          // A grid of small suanpans, each counting in its own steps.
-          // At most about 16, however big the page.
+          // A grid of small suanpans, each counting in its own steps; at most about 16.
           const box = Math.max(clamp(m * 0.42, 160, 300), Math.sqrt(W * H / 16));
           const cols = Math.max(1, Math.floor(W / (box * 1.15))), rows = Math.max(1, Math.floor(H / (box * 0.9)));
           const steps = [1, 3, 7, 12, 25, 9, 2, 50, 5, 11, 4, 101];

@@ -1,11 +1,8 @@
-// Pegboard: balls drop one by one from a funnel through rows of pegs, bouncing left or right at
-// each, and pile up in bins below, the columns growing into a bell curve; when a bin is full the
-// floor gives way, the piles slide out and filling starts again. The seed picks the variant: one
-// large triangle of pegs; a few small boards side by side, each its own colour and rhythm; or a
-// field of pegs the full width of the page fed by two or three funnels, the piles making a range
-// of overlapping humps where their colours mix.
+// Pegboard: balls bounce through pegs into bins that grow a bell curve, then empty. Layouts: one
+// large triangle; small boards side by side; a full-width field fed by two or three funnels.
 
 import { stage, clamp } from './stage.js';
+import { offscreen } from './paint.js';
 
 const HOP = 0.2;       // s from one peg row to the next
 const DRAIN = 1.6;     // s for full bins to empty
@@ -190,9 +187,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
 
 /** A ball with a highlight, as a sprite. */
 function ball(color: string): HTMLCanvasElement {
-  const c = document.createElement('canvas');
-  c.width = c.height = 40;
-  const g = c.getContext('2d');
+  const [c, g] = offscreen(40);
   if (!g) return c;
   g.fillStyle = color;
   g.beginPath(); g.arc(20, 20, 19, 0, 6.2832); g.fill();

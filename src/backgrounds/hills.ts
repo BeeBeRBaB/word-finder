@@ -1,11 +1,8 @@
-// Paper hills: layers of cut-paper hills, each casting a soft shadow on the one behind, scroll
-// past at their own speeds under a paper sun (a moon on a dark page), in the look's colours. The
-// seed picks the variant: rolling hills dotted with round trees under drifting paper clouds; a
-// mountain range, jagged ridges with pines on the near slopes; or karst, steep sugarloaf peaks
-// rising out of bands of mist, as in a Chinese landscape.
+// Paper hills: cut-paper layers scroll past under a paper sun or moon. Layouts: rolling hills
+// with trees and clouds; jagged ridges with pines; karst peaks in bands of mist.
 
 import { stage, TAU, clamp, mix } from './stage.js';
-import { rgbOf } from './paint.js';
+import { rgbOf, offscreen } from './paint.js';
 
 const NL = 4;          // paper layers
 const KNOTS = 64;      // ridge points kept per layer for the mountains
@@ -68,9 +65,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
     function build(i: number): Layer {
       const base = s.H * (0.6 + 0.09 * i), amp = m * (layout === 0 ? 0.16 : 0.3) * (1 - i * 0.12);
       const top = Math.max(0, base - amp * 1.25 - 24 - m * 0.12);
-      const cv = document.createElement('canvas');
-      cv.width = Math.ceil(s.W * rd); cv.height = Math.ceil((s.H - top) * rd);
-      const g = cv.getContext('2d');
+      const [cv, g] = offscreen(Math.ceil(s.W * rd), Math.ceil((s.H - top) * rd));
       const layer = { cv, top, speed: (3 + i * 5) * m / 600 };
       if (!g) return layer;
       g.setTransform(rd, 0, 0, rd, 0, -top * rd);
@@ -121,9 +116,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
     /** A paper cloud sprite. */
     function cloud(c: Cloud): HTMLCanvasElement {
       const r = m * 0.05 * c.r, w = r * 5, h = r * 3;
-      const cv = document.createElement('canvas');
-      cv.width = Math.ceil(w * rd); cv.height = Math.ceil(h * rd);
-      const g = cv.getContext('2d');
+      const [cv, g] = offscreen(Math.ceil(w * rd), Math.ceil(h * rd));
       if (!g) return cv;
       g.setTransform(rd, 0, 0, rd, 0, 0);
       g.shadowColor = s.dark ? 'rgba(0,0,0,.5)' : 'rgba(40,30,20,.22)';

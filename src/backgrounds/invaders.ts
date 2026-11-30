@@ -1,10 +1,8 @@
-// Invaders: rows of little pixel aliens march side to side in steps, flexing their legs, and drop
-// a row at each edge; a wave that is cleared or lands gives way to a new one. The seed picks the
-// variant: one big formation picked off by a cannon below, several small squadrons marching in
-// bands down the whole screen, or a full battle with bunkers worn away by bombs and shots and a
-// saucer gliding over the top now and then.
+// Invaders: pixel aliens march side to side and drop a row at each edge. Layouts: one formation
+// over a cannon; small squadrons in bands; a full battle with bunkers and a saucer.
 
 import { stage, clamp } from './stage.js';
+import { offscreen } from './paint.js';
 
 // Bitmaps, one string per row, '#' lit. Two frames per alien.
 const ART = {
@@ -54,9 +52,8 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       if (cv) return cv;
       const art = ART[name];
       const d = p * s.dpr;
-      cv = document.createElement('canvas');
-      cv.width = Math.ceil(art[0].length * d); cv.height = Math.ceil(art.length * d);
-      const g = cv.getContext('2d');
+      let g;
+      [cv, g] = offscreen(Math.ceil(art[0].length * d), Math.ceil(art.length * d));
       if (g) {
         g.fillStyle = s.colors[c];
         // Whole device pixels per bitmap pixel, so edges stay crisp.
