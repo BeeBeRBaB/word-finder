@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { basename, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import ts from 'typescript';
+import { parseSync } from 'vite';
 
 // Comments naming `<name>.js` where only `<name>.ts` exists mislead. Imports keep `.js` on purpose,
 // so only comments are scanned; `sw.js` names the built worker.
@@ -22,22 +22,12 @@ function walk(dir: string, out: string[] = []): string[] {
 const all = walk(ROOT);
 const tsNames = new Set(all.filter((f) => f.endsWith('.ts') && !f.endsWith('.d.ts')).map((f) => basename(f, '.ts')));
 
-/** Every comment in a piece of TypeScript/JavaScript, as [offset, text], taken from the parsed tree
+/** Every comment in a piece of TypeScript/JavaScript, as [offset, text], from Vite's parser (oxc),
  * so strings, templates and regex literals are never mistaken for comments. */
 function scriptComments(code: string): [number, string][] {
-  const sf = ts.createSourceFile('x.ts', code, ts.ScriptTarget.Latest, true);
-  const seen = new Map<number, string>();
-  const take = (ranges: ts.CommentRange[] | undefined) => {
-    for (const r of ranges ?? []) seen.set(r.pos, code.slice(r.pos, r.end));
-  };
-  const visit = (n: ts.Node) => {
-    take(ts.getLeadingCommentRanges(code, n.getFullStart()));
-    take(ts.getTrailingCommentRanges(code, n.end));
-    n.forEachChild(visit);
-  };
-  visit(sf);
-  take(ts.getLeadingCommentRanges(code, sf.endOfFileToken.getFullStart()));
-  return [...seen];
+  const { comments, errors } = parseSync('x.ts', code);
+  if (errors.length) throw new Error(`could not parse: ${errors[0].message}`);
+  return comments.map((c): [number, string] => [c.start, code.slice(c.start, c.end)]);
 }
 
 function cssComments(css: string, base = 0): [number, string][] {
@@ -75,7 +65,7 @@ const scanned = all.filter((f) => {
     || rel === 'index.html' || rel === 'src/styles.css';
 });
 
-// Every .ts file through the TypeScript scanner: about 5s on a CI runner, so it gets more than the default.
+// Every .ts file through the parser: well under 1s here, with room for a slow CI runner.
 test('no comment names a .js module whose .ts now exists', { timeout: 30_000 }, () => {
   assert.ok(scanned.length > 20, 'the scan found too few files to mean anything');
   const stale = scanned.flatMap((f) => staleNames(f, readFileSync(f, 'utf8')));

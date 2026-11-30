@@ -55,7 +55,7 @@ the main way a small change turns into a long session.
 
 | When | Run | Cost |
 | --- | --- | --- |
-| Every edit | the PostToolUse hook — automatic, nothing to type | ~2s |
+| Every edit | the PostToolUse hook — automatic, nothing to type | ~1s |
 | Before committing | the one e2e spec covering what you touched | ~5s |
 | Before pushing | `npm run typecheck`, then `npm test` in full, **once** | ~8 min here |
 | After pushing | `npm run test:live` | ~4s |
@@ -160,7 +160,7 @@ hand-counted got lengths wrong. Run the pools through a script and read the fail
 A `PostToolUse` hook ([.claude/hooks/verify.sh](.claude/hooks/verify.sh)) runs after
 every edit to `src/**/*.ts`, `src/styles.css`, `index.html`, `vite.config.ts` or
 `tools/vite/*.ts`: it runs the unit tests that import the edited file (`vitest related`) and
-`tsc` over the app and the worker, all at once and incrementally. It takes about 2s and blocks on failure.
+`tsc` (TypeScript 7, the native compiler) over the app and the worker, all at once and incrementally. It takes about 1s and blocks on failure.
 
 A `SessionStart` hook ([.claude/hooks/cloud-session.sh](.claude/hooks/cloud-session.sh)) runs only
 in cloud threads: it runs `npm ci` when `node_modules` is missing and makes Chromium trust the
