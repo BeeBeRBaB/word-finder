@@ -1,29 +1,25 @@
-// Fluttering icons: the subject's icons fly smooth wandering curves, each wingbeat a quick
-// squash and bob, banking into their turns. The seed picks the variant: free wandering, loose
-// flocks crossing the host, or a lazy swirl around a drifting point that icons peel off and rejoin.
-// Each icon is rasterised once into a sprite canvas in its own colour.
+// Fluttering icons: the subject's icons fly wandering curves, beating and banking into turns.
+// Layouts: free wandering, loose flocks crossing the host, or a swirl round a drifting point.
 
-import { makeRng } from '../rng.js';
-import { frameLoop, hostCanvas, hostSize } from './frame-loop.js';
-import { facingOf, iconSprites, iconsFor, sceneColors, variantOf, withHero } from './icon-scene.js';
+import { hostSize } from './frame-loop.js';
+import { facingOf, iconBase, type IconOptions } from './icon-scene.js';
+import { TAU, clamp } from './stage.js';
 
-export type BackgroundOptions = {colors:string[], dark:boolean, reducedMotion:boolean, subject:string, seed?:number};
 /** x, y is the centre in CSS px, vx, vy the smoothed velocity and turn the smoothed rate of turn
  * (rad/s); face mirrors a sprite drawn facing a side, -1 to 1; beat is wingbeats a second.
  * h is the heading a wanderer meanders about; u, v its slot in a flock (along and across the
  * heading) or its orbit in the swirl (radius and angle); w its sines as amplitude, rate, phase. */
-export type Flier = {k:number, d:number, size:number, speed:number, alpha:number, x:number, y:number,
+type Flier = {k:number, d:number, size:number, speed:number, alpha:number, x:number, y:number,
   vx:number, vy:number, head:number, turn:number, face:number, beat:number, ph:number,
   h:number, u:number, v:number, w:number[]};
 /** x, y is its leader's slot; sp its spacing; fore, aft and half how far it reaches ahead of
  * that slot, behind it and to either side, icons and their wobble included. */
-export type Flock = {x:number, y:number, h:number, speed:number, sp:number, fore:number, aft:number,
+type Flock = {x:number, y:number, h:number, speed:number, sp:number, fore:number, aft:number,
   half:number, w:number[], n:number, birds:Flier[]};
 
 const SPRITE = 80;   // largest drawn edge in CSS px
 const MAX = 28;      // icons made; a small host draws an even spread of them over depth
 const FLOCKS = 7;    // flocks of up to five made for the flock variant
-const TAU = Math.PI * 2;
 // The loose bunch's slots, along and across, apart enough that no two icons sit on each other.
 const BUNCH = [0, 0, -0.7, 1.05, -1.05, -0.8, -1.85, 0.35, -0.3, -1.9];
 
@@ -34,47 +30,20 @@ function wave(w: number[], i: number, n: number, t: number): number {
   return s;
 }
 
-const clamp = (v: number, lo: number, hi: number): number => Math.max(lo, Math.min(hi, v));
-
-/**
- * @param host positioned element the canvas fills
- * @returns stop: undoes everything start did
- */
-export function start(host: HTMLElement, opts: BackgroundOptions): () => void {
-  const subject = opts.subject;
-  const colors = sceneColors(opts.colors, opts.dark === false ? '#555' : '#bbb');
-  const reduced = !!opts.reducedMotion;
-  const { layout, hero, seed } = variantOf(subject, opts.seed ?? 0);
-  const ids = withHero(iconsFor(subject), hero);
-  // Icons drawn facing a side, -1 left and 1 right: a flier mirrors them to face its way.
+export function start(host: HTMLElement, opts: IconOptions): () => void {
+  const kit = iconBase(host, opts);
+  if (!kit) return () => {};
+  const { cv, ctx, reduced, layout, ids, rng, sprites, load } = kit;
   const facing = ids.map(id => facingOf(id));
-  const rng = makeRng(seed);
   const span = (lo: number, hi: number): number => lo + rng.random() * (hi - lo);
-  const hue0 = rng.int(colors.length);
   // Flocks fly left to right at 1, back at -1; the swirl turns clockwise at 1.
   const dir = rng.random() < 0.5 ? 1 : -1;
   // The swirl's centre drifts on a slow Lissajous: rate and phase across, then down.
   const drift = [span(0.04, 0.06), span(0, TAU), span(0.05, 0.08), span(0, TAU)];
-
-  const layer = hostCanvas(host);
-  if (!layer) return () => {};
-  const { cv, ctx } = layer;
-  const sprites: (HTMLCanvasElement|null)[] = ids.map(() => null);
   const birds: Flier[] = [];
   const flocks: Flock[] = [];
   let shown: boolean[] = [];
   let W = 0, H = 0, dpr = 1, t = 0, next = 0, settling = false;
-  let cancel = () => {};
-
-  /** Sprites are drawn at the device pixel ratio of the last resize that changed it. */
-  function makeSprites(): void {
-    // One still loading from before a density change would land over the new one.
-    cancel();
-    cancel = iconSprites(ids, i => colors[(hue0 + i) % colors.length], Math.round(SPRITE * dpr), (i, s) => {
-      sprites[i] = s;
-      draw();
-    }, opts);
-  }
 
   /** A flier of icon k at depth z, nearer ones larger, faster, slower to beat and more opaque. */
   function flier(k: number, z: number): Flier {
@@ -174,8 +143,7 @@ export function start(host: HTMLElement, opts: BackgroundOptions): () => void {
     const d = Math.min(3, devicePixelRatio || 1);
     if (w === W && h === H && d === dpr && birds.length) return;
     const first = !birds.length, remake = d !== dpr || first;
-    // Icons in flight keep their place, scaled to the new size, so dragging a window edge
-    // does not reshuffle the field.
+    // Icons in flight keep their place, scaled to the new size.
     const sx = W ? w / W : 1, sy = H ? h / H : 1;
     for (const p of birds) { p.x *= sx; p.y *= sy; }
     for (const f of flocks) { f.x *= sx; f.y *= sy; }
@@ -194,7 +162,7 @@ export function start(host: HTMLElement, opts: BackgroundOptions): () => void {
     // Reduced motion never flies them on, so flocks placed along the launch size's crossings
     // (their spacing fixed in px) would stay part off a host that grew: place them again.
     if (reduced && !first && layout === 1) { flocks.forEach((f, i) => launch(f, i, true)); settle(); }
-    if (remake) makeSprites(); else draw();
+    if (remake) load(SPRITE * dpr, draw); else draw();
   }
 
   /** Placed, then a moment of flight, so a still frame already banks and faces its way. */
@@ -277,9 +245,9 @@ export function start(host: HTMLElement, opts: BackgroundOptions): () => void {
   resize();
   settle();
   draw();
-  const stop = frameLoop(host, resize, (dt) => {
+  return kit.run(resize, (dt) => {
     step(dt);
     draw();
-  }, reduced);
-  return () => { cancel(); stop(); cv.remove(); birds.length = 0; flocks.length = 0; };
+  });
+
 }
