@@ -2,7 +2,7 @@
 // between mountain ranges; wireframe hills either side of a valley; a highway on a curving grid.
 
 import { stage, TAU, clamp } from './stage.js';
-import { offscreen, softDot } from './paint.js';
+import { disc, offscreen, softDot } from './paint.js';
 
 const NEAR = 0.7;    // depth of the nearest grid row (1 is the bottom edge)
 const FAR = 13;      // depth where the grid has faded out
@@ -12,34 +12,32 @@ const ROLL = 0.42;   // grid rows a second
 
 export function start(host: HTMLElement, opts: import('./stage.js').StageOptions): () => void {
   return stage(host, opts, (s) => {
-    const { rng, layout } = s;
+    const { rng, layout, ctx } = s;
     const col = (i: number) => s.colors[i % s.colors.length];
     let hz = 0, F = 1, vx = 0, sunX = 0, sunY = 0, sunR = 1, curve = 0;
     let sun = document.createElement('canvas');
     const halo = softDot(col(3), 128, [[0.3, 0.8], [0.55, 0.25], [1, 0]]);
-    let stars: { x: number; y: number; r: number; ph: number; }[] = [];
-    let ranges: number[][] = [];
+    const star = () => ({ x: rng.random() * s.W, y: rng.random() * (hz - 12), r: 0.6 + rng.random() * 1.1,
+      ph: rng.random() * TAU });
+    let stars: ReturnType<typeof star>[] = [];
+    let ranges: Path2D[] = [];
     // Phases for the hills, from the seed.
     const ph = Array.from({ length: 4 }, () => rng.random() * TAU);
     const side = rng.sign();
 
     /** Ground height at lateral X on world row w (hills variant only). */
     function height(X: number, w: number): number {
-      if (layout !== 1) return 0;
       const a = Math.abs(X) - 1.1;
-      if (a <= 0) return 0;
+      if (layout !== 1 || a <= 0) return 0;
       const n = 0.6 + 0.28 * Math.sin(w * 0.33 + X * 0.9 + ph[0]) + 0.12 * Math.sin(w * 0.8 - X * 1.7 + ph[1]);
       return Math.min(2.4, a * a * 0.4 + a * 0.15) * n;
     }
 
     /** Screen point for ground X at depth z on world row w. */
-    function project(X: number, z: number, w: number): [number,number] {
+    function project(X: number, z: number, w: number) {
       const k = F / z;
-      return [vx + (X + curve * z * z) * k, hz + (1 - height(X, w)) * k];
+      return [vx + (X + curve * z * z) * k, hz + (1 - height(X, w)) * k] as const;
     }
-
-    /** A row's alpha by depth: full near, gone by FAR. */
-    const fade = (z: number): number => clamp(1 - (z - 1.5) / (FAR - 1.5), 0, 1) ** 2.4;
 
     return {
       lay() {
@@ -50,27 +48,23 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         sunR = clamp(m * (layout === 1 ? 0.3 : 0.25), 60, 300);
         sunX = layout === 2 ? s.W / 2 + side * Math.min(s.W * 0.2, sunR * 1.2) : s.W / 2;
         sunY = hz - sunR * (layout === 1 ? 0.35 : 0.5);
-        sun = disc(col(1), col(3), Math.ceil(sunR * 2 * s.dpr));
-        stars = Array.from({ length: clamp(Math.round(s.W * hz / 9000), 25, 120) }, () => ({
-          x: rng.random() * s.W, y: rng.random() * (hz - 12), r: 0.6 + rng.random() * 1.1, ph: rng.random() * TAU }));
-        ranges = [];
-        if (layout === 0) {
-          // Two ranges, left and right of the sun, each a jagged run of peaks.
-          for (const [x0, x1] of [[-20, s.W / 2 - sunR * 1.1], [s.W / 2 + sunR * 1.1, s.W + 20]]) {
-            const pts = [x0, hz];
-            const n = Math.max(3, Math.round((x1 - x0) / clamp(m * 0.08, 30, 80)));
-            for (let i = 1; i < n; i++) {
-              const u = i / n, edge = Math.sin(u * Math.PI) ** 0.6;
-              pts.push(x0 + (x1 - x0) * u, hz - edge * (0.3 + 0.7 * rng.random()) * clamp(m * 0.13, 30, 120));
-            }
-            pts.push(x1, hz);
-            ranges.push(pts);
+        sun = sunSprite(col(1), col(3), Math.ceil(sunR * 2 * s.dpr));
+        stars = Array.from({ length: clamp(Math.round(s.W * hz / 9000), 25, 120) }, star);
+        // Two ranges, left and right of the sun, each a jagged run of peaks.
+        ranges = layout !== 0 ? [] : [[-20, s.W / 2 - sunR * 1.1], [s.W / 2 + sunR * 1.1, s.W + 20]].map(([x0, x1]) => {
+          const path = new Path2D();
+          path.moveTo(x0, hz);
+          const n = Math.max(3, Math.round((x1 - x0) / clamp(m * 0.08, 30, 80)));
+          for (let i = 1; i < n; i++) {
+            const u = i / n, edge = Math.sin(u * Math.PI) ** 0.6;
+            path.lineTo(x0 + (x1 - x0) * u, hz - edge * (0.3 + 0.7 * rng.random()) * clamp(m * 0.13, 30, 120));
           }
-        }
+          path.lineTo(x1, hz);
+          return path;
+        });
       },
       step() {},
       draw() {
-        const { ctx } = s;
         const t = s.t, dark = s.dark;
         /** A line along ground X from depth z0 on row w0 to z1 on row w1. */
         const seg = (X: number, z0: number, w0: number, z1: number, w1: number) => {
@@ -100,30 +94,29 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         ctx.globalAlpha = dark ? 0.5 : 0.46;
         const top = sunY - sunR, bot = Math.min(sunY + sunR, hz), zone = sunY - sunR * 0.15;
         const sc = sun.width / (sunR * 2), n = 7, phase = (t * 0.07) % 1;
+        /** Draws the sun's slice from y0 down to y1. */
+        const strip = (y0: number, y1: number) =>
+          ctx.drawImage(sun, 0, (y0 - top) * sc, sun.width, (y1 - y0) * sc, sunX - sunR, y0, sunR * 2, y1 - y0);
         let y = top;
-        for (let k = -1; k <= n; k++) {
+        for (let k = 0; k <= n; k++) {
           const u = (k + phase) / n;
-          if (u < 0) continue;
           const gy = zone + u * (bot - zone), gh = (0.12 + 0.88 * u) * sunR * 0.09;
           const y1 = Math.min(bot, gy - gh / 2);
-          if (y1 > y) ctx.drawImage(sun, 0, (y - top) * sc, sun.width, (y1 - y) * sc, sunX - sunR, y, sunR * 2, y1 - y);
+          if (y1 > y) strip(y, y1);
           y = Math.max(y, gy + gh / 2);
           if (y >= bot) break;
         }
-        if (y < bot) ctx.drawImage(sun, 0, (y - top) * sc, sun.width, (bot - y) * sc, sunX - sunR, y, sunR * 2, bot - y);
+        if (y < bot) strip(y, bot);
 
         // Mountain ranges on the horizon.
-        for (const pts of ranges) {
-          ctx.beginPath();
-          ctx.moveTo(pts[0], pts[1]);
-          for (let i = 2; i < pts.length; i += 2) ctx.lineTo(pts[i], pts[i + 1]);
+        for (const path of ranges) {
           ctx.globalAlpha = dark ? 0.16 : 0.18;
           ctx.fillStyle = col(4);
-          ctx.fill();
+          ctx.fill(path);
           ctx.globalAlpha = dark ? 0.5 : 0.55;
           ctx.strokeStyle = col(4);
           ctx.lineWidth = 1.5;
-          ctx.stroke();
+          ctx.stroke(path);
         }
 
         // The grid: rows across at even depths rolling nearer, and columns run as segments
@@ -132,13 +125,13 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         const lw = clamp(Math.min(s.W, s.H) / 400, 1.5, 2.5);
         ctx.lineCap = 'round';
         if (dark) ctx.globalCompositeOperation = 'lighter';
-        ctx.strokeStyle = col(2);
         const rows = Math.ceil((FAR - NEAR) / DZ) + 1;
-        const zs: number[] = [];
-        for (let k = 0; k <= rows; k++) zs.push(NEAR + (k + 1 - frac) * DZ);
+        const zs = Array.from({ length: rows + 1 }, (_, k) => NEAR + (k + 1 - frac) * DZ);
         for (let k = 0; k < rows; k++) {
-          const z = zs[k], z2 = zs[k + 1], w = whole + k, a = fade(z);
+          // A row's alpha by depth: full near, gone by FAR.
+          const z = zs[k], z2 = zs[k + 1], w = whole + k, a = clamp(1 - (z - 1.5) / (FAR - 1.5), 0, 1) ** 2.4;
           if (a <= 0.01) continue;
+          ctx.strokeStyle = col(2);
           // Columns across what this band can see, with margin for the curve and the hills.
           const span = (s.W / F) * z2 * 0.5 + 6 + Math.abs(curve) * z2 * z2;
           const c0 = Math.floor((-span - curve * z * z) / DX), c1 = Math.ceil((span - curve * z * z) / DX);
@@ -146,8 +139,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
           ctx.moveTo(...project(c0 * DX, z, w));
           for (let c = c0 + 1; c <= c1; c++) ctx.lineTo(...project(c * DX, z, w));
           for (let c = c0; c <= c1; c++) {
-            const X = c * DX;
-            if (layout !== 2 || Math.abs(X) >= 0.5) seg(X, z, w, z2, w + 1);
+            if (layout !== 2 || Math.abs(c * DX) >= 0.5) seg(c * DX, z, w, z2, w + 1);
           }
           for (let pass = dark ? 0 : 1; pass < 2; pass++) {
             // In the dark, a wide faint stroke under the line for a neon glow.
@@ -164,7 +156,6 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
             ctx.lineWidth = lw * 1.3;
             ctx.globalAlpha = a * (dark ? 0.7 : 0.62);
             ctx.stroke();
-            ctx.strokeStyle = col(2);
           }
         }
 
@@ -183,7 +174,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
 }
 
 /** The sun: a disc shading from `top` to `bottom`, as a sprite. */
-function disc(top: string, bottom: string, n: number): HTMLCanvasElement {
+function sunSprite(top: string, bottom: string, n: number): HTMLCanvasElement {
   n = Math.max(8, n);
   const [c, g] = offscreen(n);
   if (!g) return c;
@@ -191,8 +182,6 @@ function disc(top: string, bottom: string, n: number): HTMLCanvasElement {
   grad.addColorStop(0.1, top);
   grad.addColorStop(0.9, bottom);
   g.fillStyle = grad;
-  g.beginPath();
-  g.arc(n / 2, n / 2, n / 2, 0, TAU);
-  g.fill();
+  disc(g, n / 2, n / 2, n / 2);
   return c;
 }

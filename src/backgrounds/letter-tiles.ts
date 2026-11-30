@@ -4,37 +4,34 @@
 import { stage, TAU, clamp } from './stage.js';
 import { roundRect, offscreen } from './paint.js';
 
-/** fl is flip progress 0..1, or -1 at rest; next counts down to the next flip; z is depth 0.55..1. */
-export type Tile = {x:number, y:number, a:number, va:number, vx:number, vy:number, ch:string, c:number,
-  face:boolean, fl:number, next:number, z:number, row:number};
-export type Rack = {y:number, v:number, tilt:number, wait:number, lead:number};
-
 const LETTERS = 'AAAAABBCCDDEEEEEEFFGGHHIIIIIJKLLLMMNNNNOOOOOPPQRRRRSSSSTTTTTUUUVVWWXYYZ';
-const VALUES = ({ A: 1, B: 3, C: 3, D: 2, E: 1, F: 4, G: 2, H: 4,
-  I: 1, J: 8, K: 5, L: 1, M: 3, N: 1, O: 1, P: 3, Q: 10, R: 1, S: 1, T: 1, U: 1, V: 4, W: 4, X: 8, Y: 4, Z: 10 } as Record<string,number>);
+const VALUES = ({ A: 1, B: 3, C: 3, D: 2, E: 1, F: 4, G: 2, H: 4, I: 1, J: 8, K: 5, L: 1, M: 3,
+  N: 1, O: 1, P: 3, Q: 10, R: 1, S: 1, T: 1, U: 1, V: 4, W: 4, X: 8, Y: 4, Z: 10 } as Record<string,number>);
 const FLIP = 1.3;   // seconds a flip takes
 
 export function start(host: HTMLElement, opts: import('./stage.js').StageOptions): () => void {
   return stage(host, opts, (s) => {
-    const { rng, layout } = s;
-    let tiles: Tile[] = [];
-    let racks: Rack[] = [];
+    const { rng, layout, ctx } = s;
     /** Sprites by colour and letter ('' is the back), drawn at the largest tile size. */
-    const sprites: Map<string,HTMLCanvasElement> = new Map();
+    const sprites = new Map<string, HTMLCanvasElement>();
     let size = 40, spriteSize = 0;
     s.onDpr = () => sprites.clear();
 
     const letter = () => LETTERS[rng.int(LETTERS.length)];
-    const tile = (x: number, y: number, row: number): Tile => ({ x, y, a: (rng.random() - 0.5) * 0.5, va: (rng.random() - 0.5) * 0.3,
-      vx: 0, vy: 0, ch: letter(), c: rng.int(s.colors.length), face: rng.random() < 0.85,
-      fl: -1, next: 3 + rng.random() * 12, z: 1, row });
+    /** fl is flip progress 0..1, or -1 at rest; next counts down to the next flip; z is depth 0.55..1. */
+    const tile = (x: number, y: number, row: number) => ({ x, y, a: (rng.random() - 0.5) * 0.5,
+      va: (rng.random() - 0.5) * 0.3, vx: 0, vy: 0, ch: letter(), c: rng.int(s.colors.length),
+      face: rng.random() < 0.85, fl: -1, next: 3 + rng.random() * 12, z: 1, row });
+    type Tile = ReturnType<typeof tile>;
+    let tiles: Tile[] = [];
+    const rack = (y: number, r: number) => ({ y, v: (r % 2 ? -1 : 1) * (9 + rng.random() * 8),
+      tilt: (rng.random() - 0.5) * 0.08, wait: 1 + rng.random() * 6, lead: -1 });
+    let racks: ReturnType<typeof rack>[] = [];
 
     function sprite(p: Tile): HTMLCanvasElement {
-      const ch = p.face ? p.ch : '';
-      const key = p.c + ch;
-      let c = sprites.get(key);
-      if (!c) { c = paintTile(s.colors[p.c], ch, VALUES[ch] ?? 0, spriteSize * s.dpr, s.dark); sprites.set(key, c); }
-      return c;
+      const ch = p.face ? p.ch : '', key = p.c + ch;
+      if (!sprites.has(key)) sprites.set(key, paintTile(s.colors[p.c], ch, spriteSize * s.dpr, s.dark));
+      return sprites.get(key)!;
     }
 
     /** Lays racks of tile groups (words) with gaps, spaced down the host. */
@@ -43,16 +40,13 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       const gap = s.H / rows, top = gap * 0.45;
       racks = []; tiles = [];
       for (let r = 0; r < rows; r++) {
-        racks.push({ y: top + r * gap, v: (r % 2 ? -1 : 1) * (9 + rng.random() * 8),
-          tilt: (rng.random() - 0.5) * 0.08, wait: 1 + rng.random() * 6, lead: -1 });
+        racks.push(rack(top + r * gap, r));
         const span = s.W + size * 4;
         let x = -size * 2 + rng.random() * size;
         while (x < span - size * 2) {
           const word = 3 + rng.int(5);
           for (let i = 0; i < word && x < span - size * 2; i++, x += size * 1.12) {
-            const p = tile(x, racks[r].y, r);
-            p.a = 0; p.va = 0; p.face = true; p.next = Infinity;
-            tiles.push(p);
+            tiles.push({ ...tile(x, racks[r].y, r), a: 0, va: 0, face: true, next: Infinity });
           }
           x += size * (1.6 + rng.random() * 3);
         }
@@ -83,12 +77,10 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         while (tiles.length < n) tiles.push(tile(rng.random() * s.W, rng.random() * s.H, 0));
         tiles.length = n;
         for (const p of tiles) {
-          if (layout === 2) {
-            if (p.vx === 0) {
-              p.z = 0.55 + 0.45 * rng.random();
-              p.vx = 6 * p.z; p.vy = 16 * p.z;
-              p.va = (rng.random() - 0.5) * 0.25;
-            }
+          if (p.vx === 0 && layout === 2) {
+            p.z = 0.55 + 0.45 * rng.random();
+            p.vx = 6 * p.z; p.vy = 16 * p.z;
+            p.va = (rng.random() - 0.5) * 0.25;
           } else if (p.vx === 0) {
             const a = rng.random() * TAU, v = 7 + rng.random() * 10;
             p.vx = Math.cos(a) * v; p.vy = Math.sin(a) * v;
@@ -100,7 +92,6 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         for (let i = 0; i < tiles.length; i += 5) if (tiles[i].fl < 0) tiles[i].fl = 0.2 + rng.random() * 0.25;
       },
       step(dt) {
-        const pad = size;
         if (layout === 1) {
           const span = s.W + size * 4;
           for (const r of racks) {
@@ -114,25 +105,25 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
             if (p.x > span - size * 2) p.x -= span; else if (p.x < -size * 2) p.x += span;
             // The ripple runs along the rack from its leading end, about seven tiles a second.
             if (r.lead >= 0 && p.fl < 0) {
-              const along = r.v > 0 ? (s.W + size * 2 - p.x) : (p.x + size * 2);
-              const at = along / (size * 1.12) / 7;
+              const at = (r.v > 0 ? (s.W + size * 2 - p.x) : (p.x + size * 2)) / (size * 1.12) / 7;
               if (r.lead >= at && r.lead - dt < at) p.fl = 0;
             }
             if (p.fl >= 0) flipStep(p, dt);
           }
           return;
         }
+        /** A loose tile gone a tile's size off one side comes back on the other. */
+        const wrap = (v: number, len: number) =>
+          v < -size ? v + (len + size * 2) : v > len + size ? v - (len + size * 2) : v;
         for (const p of tiles) {
           const sway = layout === 2 ? Math.sin(s.t * 0.3 + p.y * 0.01) * 6 * p.z : 0;
           p.x += (p.vx + sway) * dt; p.y += p.vy * dt;
           p.a += p.va * dt;
-          if (p.x < -pad) p.x += s.W + pad * 2; else if (p.x > s.W + pad) p.x -= s.W + pad * 2;
-          if (p.y < -pad) p.y += s.H + pad * 2; else if (p.y > s.H + pad) p.y -= s.H + pad * 2;
+          p.x = wrap(p.x, s.W); p.y = wrap(p.y, s.H);
           flipStep(p, dt);
         }
       },
       draw() {
-        const { ctx } = s;
         if (layout === 1) {
           // The racks: a ledge under each row of tiles.
           ctx.lineCap = 'round';
@@ -164,8 +155,8 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
   });
 }
 
-/** A `px`-square sprite of a wooden tile tinted `color`, with letter and value; empty `ch` is the back. */
-function paintTile(color: string, ch: string, value: number, px: number, dark: boolean): HTMLCanvasElement {
+/** A `px`-square sprite of a wooden tile tinted `color`, with letter and its value; empty `ch` is the back. */
+function paintTile(color: string, ch: string, px: number, dark: boolean): HTMLCanvasElement {
   const [c, g] = offscreen(Math.max(8, Math.round(px)));
   if (!g) return c;
   const n = c.width, t = n / 1.1, o = (n - t) / 2, r = t * 0.15;
@@ -179,7 +170,8 @@ function paintTile(color: string, ch: string, value: number, px: number, dark: b
   g.globalAlpha = ch ? 0.22 : 0.35;
   for (let i = 0; i < 5; i++) {
     const y = o + t * (0.12 + i * 0.2);
-    g.beginPath(); g.moveTo(o, y); g.bezierCurveTo(o + t * 0.3, y - t * 0.08, o + t * 0.6, y + t * 0.1, o + t, y - t * 0.03); g.stroke();
+    g.beginPath(); g.moveTo(o, y);
+    g.bezierCurveTo(o + t * 0.3, y - t * 0.08, o + t * 0.6, y + t * 0.1, o + t, y - t * 0.03); g.stroke();
   }
   g.restore();
   // Bevel: the edge, lit along the top and left.
@@ -193,6 +185,6 @@ function paintTile(color: string, ch: string, value: number, px: number, dark: b
   g.font = `700 ${Math.round(t * 0.62)}px 'Space Grotesk',system-ui,sans-serif`;
   g.fillText(ch, o + t * 0.46, o + t * 0.5);
   g.font = `700 ${Math.round(t * 0.2)}px 'Space Grotesk',system-ui,sans-serif`;
-  g.fillText(String(value), o + t * 0.82, o + t * 0.8);
+  g.fillText(String(VALUES[ch]), o + t * 0.82, o + t * 0.8);
   return c;
 }

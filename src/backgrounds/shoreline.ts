@@ -11,32 +11,40 @@ const CREST = 0.11;    // incoming crest speed, units a second
 const SWASH = 5.5;     // seconds a wave runs up and drains back
 const UP = 0.3;        // share of that spent running up
 
-export type Wave = {tb:number, r:number, k1:number, p1:number, k2:number, p2:number};
-export type Foam = {v:number, u:number, age:number, life:number, r:number, q:number};
-
 export function start(host: HTMLElement, opts: import('./stage.js').StageOptions): () => void {
   return stage(host, opts, (s) => {
-    const { rng, layout } = s;
+    const { rng, layout, ctx } = s;
     const rgb = s.colors.map(rgbOf);
     const sea = rgb[nearestHue(rgb, 195)], sand = rgb[nearestHue(rgb, 40)];
     const foamCol = s.dark ? '#e9f1f5' : '#ffffff';
     const ring = ringSprite(foamCol);
-    const F = new Float32Array(NV + 1).fill(-BRK), F0 = new Float32Array(NV + 1), wet = new Float32Array(NV + 1).fill(-BRK);
-    let waves: Wave[] = [];
-    let foam: Foam[] = [];
-    const pebbles = Array.from({ length: 40 }, () => ({ v: rng.random(), u: 0.25 + rng.random() * 1.2, r: 0.5 + rng.random(), a: rng.random() * TAU }));
+    // The water's edge per column, now and last step, and how far up the sand is still wet.
+    const F = new Float32Array(NV + 1).fill(-BRK), F0 = new Float32Array(NV + 1);
+    const wet = new Float32Array(NV + 1).fill(-BRK);
+    /** The next wave, breaking at `next`. */
+    const newWave = () => ({ tb: next, r: 0.1 + rng.random() * 0.12, k1: 2 + rng.random() * 5, p1: rng.random() * TAU,
+      k2: 7 + rng.random() * 9, p2: rng.random() * TAU });
+    let waves: ReturnType<typeof newWave>[] = [];
+    /** A fleck of foam at column j, edge f. */
+    const newFoam = (j: number, f: number) => ({ v: (j + rng.random() - 0.5) / NV,
+      u: f - rng.random() * rng.random() * 0.07, age: 0, life: 3 + rng.random() * 4,
+      r: 0.3 + rng.random() * rng.random(), q: 0.6 + rng.random() * 0.4 });
+    let foam: ReturnType<typeof newFoam>[] = [];
+    const pebbles = Array.from({ length: 40 }, () => ({ v: rng.random(), u: 0.25 + rng.random() * 1.2,
+      r: 0.5 + rng.random(), a: rng.random() * TAU }));
     // Glints on the swell, riding in toward the beach and twinkling.
-    const glints = Array.from({ length: 70 }, () => ({ v: rng.random(), u: -FAR + rng.random() * (FAR - BRK), ph: rng.random() * TAU, sp: 2 + rng.random() * 3 }));
-    let T = 0, next = 2, m = 1, warmed = false;
+    const glints = Array.from({ length: 70 }, () => ({ v: rng.random(), u: -FAR + rng.random() * (FAR - BRK),
+      ph: rng.random() * TAU, sp: 2 + rng.random() * 3 }));
+    let T = 0, next = 2, m = 1;
     // Geometry: an origin and axes for a straight beach, or a centre and radius for the cove.
     let ox = 0, oy = 0, tx = 1, ty = 0, v0 = 0, v1 = 1, R0 = 1;
     let water: CanvasGradient|string = '';
 
     /** The point at v (0..1 along the shore) and u (units landward of the mean shoreline). */
-    function pt(v: number, u: number): [number,number] {
+    function pt(v: number, u: number) {
       const a = mix(v0, v1, v), d = u * m;
-      if (layout === 2) return [ox + (R0 + d) * Math.sin(a), oy + (R0 + d) * Math.cos(a)];
-      return [ox + a * tx - d * ty, oy + a * ty + d * tx];
+      if (layout === 2) return [ox + (R0 + d) * Math.sin(a), oy + (R0 + d) * Math.cos(a)] as const;
+      return [ox + a * tx - d * ty, oy + a * ty + d * tx] as const;
     }
 
     /** Sets up the shore for the current size. */
@@ -45,41 +53,38 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       const corners = [[0, 0], [s.W, 0], [0, s.H], [s.W, s.H]];
       const deep = FAR + 0.1, dry = 0.5;
       const stops = [[0, s.dark ? 0.36 : 0.42], [deep / (deep + dry) - 0.05, s.dark ? 0.24 : 0.3], [1, 0.1]];
-      let g: CanvasGradient;
       if (layout === 2) {
         R0 = Math.max(s.W, s.H) * 0.78;
         ox = s.W / 2; oy = s.H * 0.56 - R0;
-        const as = corners.map(([x, y]) => Math.atan2(x - ox, y - oy));
-        v0 = Math.min(...as) - 0.05; v1 = Math.max(...as) + 0.05;
-        g = s.ctx.createRadialGradient(ox, oy, Math.max(0, R0 - deep * m), ox, oy, R0 + dry * m);
       } else {
         const b = layout === 0 ? 0 : 0.5;
         tx = Math.cos(b); ty = Math.sin(b);
         ox = s.W * (layout === 0 ? 0.5 : 0.55); oy = s.H * (layout === 0 ? 0.42 : 0.45);
-        const as = corners.map(([x, y]) => (x - ox) * tx + (y - oy) * ty);
-        v0 = Math.min(...as) - 20; v1 = Math.max(...as) + 20;
-        g = s.ctx.createLinearGradient(ox + ty * deep * m, oy - tx * deep * m, ox - ty * dry * m, oy + tx * dry * m);
       }
+      // The shore's span: the corners' angles round the cove, or places along the beach.
+      const as = corners.map(([x, y]) => layout === 2 ? Math.atan2(x - ox, y - oy) : (x - ox) * tx + (y - oy) * ty);
+      v0 = Math.min(...as) - (layout === 2 ? 0.05 : 20); v1 = Math.max(...as) + (layout === 2 ? 0.05 : 20);
+      const g = layout === 2 ? ctx.createRadialGradient(ox, oy, Math.max(0, R0 - deep * m), ox, oy, R0 + dry * m)
+        : ctx.createLinearGradient(ox + ty * deep * m, oy - tx * deep * m, ox - ty * dry * m, oy + tx * dry * m);
       for (const [at, a] of stops) g.addColorStop(at, `rgba(${sea[0]},${sea[1]},${sea[2]},${a})`);
       water = g;
     }
 
     /** Wave w's edge at column j and time T, or -Infinity before it breaks. */
-    function edge(w: Wave, j: number): number {
+    function edge(w: (typeof waves)[number], j: number): number {
       const p = (T - w.tb) / SWASH;
       if (p < 0) return -Infinity;
       const v = j / NV, r = w.r * (0.75 + 0.18 * Math.sin(v * w.k1 + w.p1) + 0.1 * Math.sin(v * w.k2 + w.p2));
-      if (p < UP) { const x = p / UP; return -BRK + (r + BRK) * (1 - (1 - x) * (1 - x)); }
-      const x = (p - UP) / (1 - UP);
-      return r - (r + BRK + 0.04) * (1 - Math.cos(Math.PI * x)) / 2;
+      const up = p / UP, down = (p - UP) / (1 - UP);
+      return p < UP ? -BRK + (r + BRK) * (1 - (1 - up) * (1 - up))
+        : r - (r + BRK + 0.04) * (1 - Math.cos(Math.PI * down)) / 2;
     }
 
     /** Advances the sea by dt. */
     function advance(dt: number): void {
       T += dt;
       if (T >= next - (FAR - BRK) / CREST) {
-        waves.push({ tb: next, r: 0.1 + rng.random() * 0.12, k1: 2 + rng.random() * 5, p1: rng.random() * TAU,
-          k2: 7 + rng.random() * 9, p2: rng.random() * TAU });
+        waves.push(newWave());
         next += 2.4 + rng.random() * 1.8;
       }
       waves = waves.filter((w) => T - w.tb < SWASH);
@@ -91,14 +96,11 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         wet[j] = Math.max(f, wet[j] - 0.03 * dt);
         // Foam spawns where the edge surges up the sand.
         const d = f - F0[j];
-        for (let n = d * 30 + rng.random(); n >= 1 && foam.length < 800; n--) {
-          foam.push({ v: (j + rng.random() - 0.5) / NV, u: f - rng.random() * rng.random() * 0.07, age: 0, life: 3 + rng.random() * 4,
-            r: 0.3 + rng.random() * rng.random(), q: 0.6 + rng.random() * 0.4 });
-        }
+        for (let n = d * 30 + rng.random(); n >= 1 && foam.length < 800; n--) foam.push(newFoam(j, f));
       }
       for (const p of foam) {
-        const x = clamp(p.v * NV, 0, NV), j = Math.min(NV - 1, Math.floor(x)), f = mix(F[j], F[j + 1], x - j);
-        const d = mix(F[j] - F0[j], F[j + 1] - F0[j + 1], x - j);
+        const x = clamp(p.v * NV, 0, NV), j = Math.min(NV - 1, Math.floor(x));
+        const f = mix(F[j], F[j + 1], x - j), d = mix(F[j] - F0[j], F[j + 1] - F0[j + 1], x - j);
         // Riding the edge up, draining back a little slower than it.
         if (d > 0 && p.u > f - 0.03) p.u = Math.min(f, p.u + d);
         else if (d < 0) p.u += d * p.q;
@@ -112,18 +114,21 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       }
     }
 
+    build();
+    // Run the sea on a while first, so the opening frame is mid-wash.
+    for (let i = 0; i < 420; i++) advance(1 / 30);
+
     return {
-      lay() {
-        build();
-        // Run the sea on a while first, so the opening frame is mid-wash.
-        if (!warmed) { warmed = true; for (let i = 0; i < 420; i++) advance(1 / 30); }
-      },
-      step(dt) { advance(dt); },
+      lay: build,
+      step: advance,
       draw() {
-        const { ctx } = s;
-        /** Adds the line along the shore at u(j) units landward of column j. */
+        /** Starts a path along the shore at u(j) units landward of column j. */
         const trace = (u: (j: number) => number, step = 1) => {
-          for (let j = 0; j <= NV; j += step) { const [x, y] = pt(j / NV, u(j)); if (j) ctx.lineTo(x, y); else ctx.moveTo(x, y); }
+          ctx.beginPath();
+          for (let j = 0; j <= NV; j += step) {
+            const [x, y] = pt(j / NV, u(j));
+            if (j) ctx.lineTo(x, y); else ctx.moveTo(x, y);
+          }
         };
         // Pebbles on the dry sand.
         ctx.fillStyle = css(sand);
@@ -136,17 +141,15 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         ctx.fill();
         // The wet band the last wash left, drying back.
         ctx.globalAlpha = s.dark ? 0.09 : 0.12;
-        ctx.beginPath();
         trace((j) => wet[j] + 0.012);
-        for (let j = NV; j >= 0; j--) { const [x, y] = pt(j / NV, F[j]); ctx.lineTo(x, y); }
+        for (let j = NV; j >= 0; j--) ctx.lineTo(...pt(j / NV, F[j]));
         ctx.fill();
         // The water, out to the far side.
         ctx.globalAlpha = 1;
         ctx.fillStyle = water;
-        ctx.beginPath();
         trace((j) => F[j]);
         if (layout === 2) ctx.lineTo(ox, oy);
-        else { const [ax, ay] = pt(1, -40), [bx, by] = pt(0, -40); ctx.lineTo(ax, ay); ctx.lineTo(bx, by); }
+        else { ctx.lineTo(...pt(1, -40)); ctx.lineTo(...pt(0, -40)); }
         ctx.fill();
         // Glints, short dashes along the swell.
         ctx.strokeStyle = foamCol;
@@ -165,7 +168,6 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
           const k = clamp(1 - (-BRK - u) / (FAR - BRK), 0, 1);
           ctx.globalAlpha = (0.25 + 0.75 * k) * (s.dark ? 0.6 : 0.8);
           ctx.lineWidth = 1.5 + k * 2.5;
-          ctx.beginPath();
           trace((j) => u + 0.012 * Math.sin(j * 0.21 + w.p1), 2);
           ctx.stroke();
         }
@@ -178,7 +180,6 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         // The running edge.
         ctx.globalAlpha = s.dark ? 0.55 : 0.9;
         ctx.lineWidth = clamp(m * 0.004, 2, 3.5);
-        ctx.beginPath();
         trace((j) => F[j]);
         ctx.stroke();
       },
