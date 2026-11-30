@@ -1,6 +1,7 @@
 // The levels screens outside the board: the Levels dialog side, the sign-in form and the score card.
 // Each renders into a host main.ts gives it and reaches the account only through levelplay.ts.
-import { playBreakdown, make, grouped } from './scorecard.js';
+import { playBreakdown, grouped } from './scorecard.js';
+import { make } from './view.js';
 import { codeOf } from './levelplay.js';
 import { DIFFICULTY_NAMES } from './scoring.js';
 

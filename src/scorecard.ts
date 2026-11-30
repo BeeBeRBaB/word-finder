@@ -1,6 +1,8 @@
 // The end-of-level score card: scoring.ts's breakdown revealed a line at a time, then a
 // countdown to the next level. Every timer and frame is owned here and stops on cancel().
 
+import { make } from './view.js';
+
 import type { Breakdown } from './scoring.js';
 /** countdownMs: 0, negative or Infinity means Next only. footnote: a quiet line under the total.
  * scope: the card's dialog (default the host); Next takes focus at the end only from inside it, or from nowhere. */
@@ -34,15 +36,6 @@ export function formatPoints(n: number): string {
   return v > 0 ? `+${digits}` : v < 0 ? MINUS + digits : digits;
 }
 
-/** An element with its class, text and attributes, each left off when empty. */
-export function make<K extends keyof HTMLElementTagNameMap>(doc: Document, tag: K, cls = '', text = '',
-  attrs: Record<string, string> = {}): HTMLElementTagNameMap[K] {
-  const el = doc.createElement(tag);
-  if (cls) el.className = cls;
-  if (text) el.textContent = text;
-  for (const [name, value] of Object.entries(attrs)) el.setAttribute(name, value);
-  return el;
-}
 const HIDDEN = { 'aria-hidden': 'true' };
 const BUTTON = { type: 'button' };
 

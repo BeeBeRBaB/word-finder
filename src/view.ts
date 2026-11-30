@@ -14,16 +14,21 @@ export type Els = {
   picker:HTMLElement, winclose:HTMLElement, appearance:HTMLElement, solved:HTMLElement,
 };
 
+/** An element with its class, text and attributes, each left off when empty. */
+export function make<K extends keyof HTMLElementTagNameMap>(doc: Document, tag: K, cls = '', text = '',
+  attrs: Record<string, string> = {}): HTMLElementTagNameMap[K] {
+  const el = doc.createElement(tag);
+  if (cls) el.className = cls;
+  if (text) el.textContent = text;
+  for (const [name, value] of Object.entries(attrs)) el.setAttribute(name, value);
+  return el;
+}
+
 /** Build the letter cells of a new puzzle. styles.css lays them out as an n x n grid sized by the
  * board, so this runs once per puzzle, never on a resize. */
 export function renderGrid(els: Els, puzzle: Puzzle, size: number): void {
-  els.letters.innerHTML = '';
-  for (let i = 0; i < size * size; i++) {
-    const s = document.createElement('span');
-    s.className = 'cell';
-    s.textContent = puzzle.cells[i];
-    els.letters.appendChild(s);
-  }
+  const cells = Array.from({ length: size * size }, (_, i) => make(document, 'span', 'cell', puzzle.cells[i]));
+  els.letters.replaceChildren(...cells);
 }
 
 // Which colour slot each found word gets, cycling. The colours themselves live in
@@ -34,13 +39,10 @@ const PILL_CLASS = ['p1', 'p2', 'p3', 'p4'];
  * it from the cell size of the box it is in, the board or the solved mark. */
 function pillDiv(s: Selection, variant: string): HTMLDivElement {
   const dx = s.x1 - s.x0, dy = s.y1 - s.y0;
-  const d = document.createElement('div');
-  d.className = 'pill ' + variant;
-  d.style.setProperty('--x0', String(s.x0));
-  d.style.setProperty('--y0', String(s.y0));
-  d.style.setProperty('--len', String(Math.hypot(dx, dy)));
-  d.style.setProperty('--steps', String(Math.max(Math.abs(dx), Math.abs(dy))));
-  d.style.setProperty('--a', String(Math.round(Math.atan2(dy, dx) * 180 / Math.PI)));
+  const d = make(document, 'div', 'pill ' + variant);
+  const vars = { '--x0': s.x0, '--y0': s.y0, '--len': Math.hypot(dx, dy),
+    '--steps': Math.max(Math.abs(dx), Math.abs(dy)), '--a': Math.round(Math.atan2(dy, dx) * 180 / Math.PI) };
+  for (const [name, value] of Object.entries(vars)) d.style.setProperty(name, String(value));
   return d;
 }
 
@@ -74,19 +76,13 @@ export function renderSolvedShape(els: Els, state: GameState, size: number): voi
  * renders `glow` instead of `done` so it animates before being struck through. */
 export function renderList(els: Els, puzzle: Puzzle, state: GameState, justFound?: string|null): void {
   els.list.innerHTML = '';
-  const shown = document.createElement('span'), sr = document.createElement('span');
-  shown.setAttribute('aria-hidden', 'true');
-  shown.textContent = state.foundOrder.length + '/' + puzzle.words.length;
-  sr.className = 'sr';
-  sr.textContent = state.foundOrder.length + ' of ' + puzzle.words.length + ' found';
-  els.count.replaceChildren(shown, sr);
+  const n = state.foundOrder.length, of = puzzle.words.length;
+  els.count.replaceChildren(make(document, 'span', '', `${n}/${of}`, { 'aria-hidden': 'true' }),
+    make(document, 'span', 'sr', `${n} of ${of} found`));
   puzzle.words.forEach((w) => {
-    const s = document.createElement('span'), t = document.createElement('span');
-    s.className = 'w';
+    const s = make(document, 'span', 'w');
     // The text alone, which styles.css strikes through or swipes without the word's mark.
-    t.className = 't';
-    t.textContent = cap(w);
-    s.append(t);
+    s.append(make(document, 'span', 't', cap(w)));
     // A found word's mark takes its pill's colour on the board.
     if (state.found[w]) s.className = `w ${w === justFound ? 'glow' : 'done'} ${PILL_CLASS[state.foundOrder.indexOf(w) % 4]}`;
     els.list.appendChild(s);
