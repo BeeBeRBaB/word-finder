@@ -10,47 +10,48 @@ const LIFT = 0.8;      // s for one domino to stand back up
 const RIPPLE = 0.07;   // s between neighbours standing up
 const HALF = Math.PI / 2;
 
-/** In fall order, laid out falling rightward: x its centre, hit the tilt at which it strikes the
- * next, fin its tilt at rest, at when it starts to fall (s into the cycle), dur its own fall. */
-export type Piece = {x:number, h:number, t:number, hit:number, fin:number, at:number, dur:number};
-/** flip: falls leftward first; swap: changes direction every cycle. */
-export type Row = {y:number, c:number, off:number, flip:boolean, swap:boolean, x0:number, x1:number, ps:Piece[], tilt:Float32Array, F:number, L:number};
-/** a place on the chain seen from above */
-export type Spot = {x:number, y:number, a:number, f:number, c:number};
-
 const ease = (u: number): number => u <= 0 ? 0 : u >= 1 ? 1 : smoothstep(u);
 
 export function start(host: HTMLElement, opts: import('./stage.js').StageOptions): () => void {
   return stage(host, opts, (s) => {
     const { rng, layout } = s;
     const C = s.colors.length;
-    const edges = s.colors.map(edge);
+    // A domino from above while upright: its top edge.
+    const edges = s.colors.map((c) => tile(c, 64, 0.5, 6)[0]);
     const faces = s.colors.map((c) => Array.from({ length: 5 }, () => face(c, 1 + rng.int(6), rng.int(7))));
     const first = rng.int(C);
     const phase = rng.random();
+    /** A piece of height h centred on x, laid out falling rightward: hit is the tilt at which it strikes the
+     * next, fin its tilt at rest, at when it starts to fall (s into the cycle), dur its own fall. */
+    const piece = (x: number, h: number) => ({ x, h, t: h * 0.17, hit: 0, fin: 0, at: 0, dur: 0 });
+    type Piece = ReturnType<typeof piece>;
+    type Row = ReturnType<typeof row>;
+    /** A place on the chain seen from above. */
+    const spot = (x: number, y: number, a: number, c: number) => ({ x, y, a, f: 0, c });
     let rows: Row[] = [];
-    let spots: Spot[] = [];
+    let spots: ReturnType<typeof spot>[] = [];
     let w = 20, len = 40, thick = 8, gap = 22, period = 1, beat = 0.3, lane = 0;
 
-    /** Fills in when each piece is struck, its tilts, and the row's timings. */
-    function timeRow(r: Row) {
-      const n = r.ps.length;
+    /** Row i of pieces ps, in fall order, timed: when each is struck, its tilts, and the row's fall F and
+     * cycle L. It falls leftward first when flipped, and with swap changes direction every cycle. */
+    function row(ps: Piece[], i: number, y: number, swap: boolean, x0: number, x1: number) {
+      const n = ps.length;
       let at = 0;
       for (let k = 0; k < n; k++) {
-        const p = r.ps[k], q = r.ps[k + 1];
+        const p = ps[k], q = ps[k + 1];
         p.dur = FALL * Math.sqrt(p.h / 50);
         p.at = at;
         if (!q) { p.hit = HALF; p.fin = HALF; break; }
         // Its top corner meets the next one's back face; at rest it lies flush on it.
         const reach = (q.x - q.t / 2) - (p.x + p.t / 2);
         p.hit = Math.asin(clamp(reach / p.h, 0, 1));
-        p.fin = k === n - 2 ? Math.acos(clamp(q.t / p.h, 0, 1)) : Math.min(Math.acos(clamp(p.t / (reach + p.t), 0, 1)) * 0.98, 1.4);
+        p.fin = k === n - 2 ? Math.acos(clamp(q.t / p.h, 0, 1))
+          : Math.min(Math.acos(clamp(p.t / (reach + p.t), 0, 1)) * 0.98, 1.4);
         at += p.dur * Math.sqrt(p.hit / HALF);
       }
-      const last = r.ps[n - 1];
-      r.F = last.at + last.dur;
-      r.L = r.F + HOLD + n * RIPPLE + LIFT + 1.5;
-      r.tilt = new Float32Array(n);
+      const F = ps[n - 1].at + ps[n - 1].dur, L = F + HOLD + n * RIPPLE + LIFT + 1.5;
+      return { y, c: (first + i) % C, off: ((phase + i * 0.381) % 1) * L, flip: i % 2 === 1, swap, x0, x1, ps,
+        tilt: new Float32Array(n), F, L };
     }
 
     /** Lays rows across the page: uniform pieces, or growing ones. */
@@ -65,26 +66,21 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       rows = [];
       for (let i = 0; i < n; i++) {
         const ps: Piece[] = [];
-        const piece = (x: number, ph: number) => ({ x, h: ph, t: ph * 0.17, hit: 0, fin: 0, at: 0, dur: 0 });
         if (grow) {
           // Sizes grow by a fixed ratio; the most that fit, with room for the last to lie flat.
           const lo = h * 0.4, room = x1 - x0 - big * 1.05;
+          const sizes = (c: number) =>
+            Array.from({ length: c }, (_, j) => lo * Math.pow(Math.pow(big / lo, 1 / (c - 1)), j));
           let k = 4;
-          const widthOf = (c: number) => { const g = Math.pow(big / lo, 1 / (c - 1)); let sum = 0; for (let j = 0; j < c - 1; j++) sum += lo * Math.pow(g, j) * 0.62; return sum; };
-          while (k < 80 && widthOf(k + 1) < room) k++;
-          const g = Math.pow(big / lo, 1 / (k - 1));
+          while (k < 80 && sizes(k + 1).slice(0, -1).reduce((sum, ph) => sum + ph * 0.62, 0) < room) k++;
           let x = x0;
-          for (let j = 0; j < k; j++) { const ph = lo * Math.pow(g, j); ps.push(piece(x, ph)); x += ph * 0.62; }
+          for (const ph of sizes(k)) { ps.push(piece(x, ph)); x += ph * 0.62; }
         } else {
           const d = h * 0.58, k = Math.max(4, Math.floor((x1 - x0 - h) / d) + 1);
           const start = (s.W - (k - 1) * d - h) / 2 + h * 0.08;
           for (let j = 0; j < k; j++) ps.push(piece(start + j * d, h));
         }
-        const r: Row = { y: top + i * pitch, c: (first + i) % C, off: 0, flip: i % 2 === 1, swap: !grow, x0, x1, ps,
-          tilt: new Float32Array(0), F: 0, L: 1 };
-        timeRow(r);
-        r.off = ((phase + i * 0.381) % 1) * r.L;
-        rows.push(r);
+        rows.push(row(ps, i, top + i * pitch, !grow, x0, x1));
       }
     }
 
@@ -99,11 +95,10 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       const n = Math.max(2, Math.floor((s.H - w * 2) / lane));
       const y0 = (s.H - (n - 1) * lane) / 2, run = s.W - mx * 2 - lane;
       spots = [];
-      let a = 0;
       // Walk the path: straight runs joined by half turns of diameter `lane`.
-      const total = n * run + (n - 1) * Math.PI * lane / 2;
-      for (let k = 0; a < total; k++, a += gap) {
-        const leg = run + Math.PI * lane / 2, i = Math.floor(a / leg), u = a - i * leg;
+      const total = n * run + (n - 1) * Math.PI * lane / 2, leg = run + Math.PI * lane / 2;
+      for (let a = 0; a < total; a += gap) {
+        const i = Math.floor(a / leg), u = a - i * leg;
         const right = i % 2 === 0, cx = right ? mx + lane / 2 + run : mx + lane / 2;
         let x, y, ang;
         if (u < run) {
@@ -113,7 +108,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
           ang = (right ? 0 : Math.PI) + (right ? th : -th);
           x = cx + Math.sin(th) * lane / 2 * (right ? 1 : -1); y = y0 + i * lane + lane / 2 - Math.cos(th) * lane / 2;
         }
-        spots.push({ x, y, a: ang, f: 0, c: (first + Math.floor(k / 9)) % C });
+        spots.push(spot(x, y, ang, (first + Math.floor(spots.length / 9)) % C));
       }
       const fall = FALL * Math.sqrt(len / 50), hit = Math.asin(clamp((gap - thick) / len, 0, 1));
       beat = fall * Math.sqrt(hit / HALF);
@@ -194,12 +189,16 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
             const Y = (lx: number, ly: number) => py + si * lx + c * ly;
             slabs.moveTo(X(0, 0), Y(0, 0)); slabs.lineTo(X(-p.t, 0), Y(-p.t, 0));
             slabs.lineTo(X(-p.t, -p.h), Y(-p.t, -p.h)); slabs.lineTo(X(0, -p.h), Y(0, -p.h)); slabs.closePath();
-            lines.moveTo(X(-p.t * 0.85, -p.h / 2), Y(-p.t * 0.85, -p.h / 2)); lines.lineTo(X(-p.t * 0.15, -p.h / 2), Y(-p.t * 0.15, -p.h / 2));
+            lines.moveTo(X(-p.t * 0.85, -p.h / 2), Y(-p.t * 0.85, -p.h / 2));
+            lines.lineTo(X(-p.t * 0.15, -p.h / 2), Y(-p.t * 0.15, -p.h / 2));
             const pr = p.t * 0.17;
-            for (const f of [0.25, 0.75]) { const x = X(-p.t / 2, -p.h * f), y = Y(-p.t / 2, -p.h * f); pips.moveTo(x + pr, y); pips.arc(x, y, pr, 0, 6.2832); }
+            for (const f of [0.25, 0.75]) {
+              const x = X(-p.t / 2, -p.h * f), y = Y(-p.t / 2, -p.h * f);
+              pips.moveTo(x + pr, y); pips.arc(x, y, pr, 0, 6.2832);
+            }
           }
           const col = s.colors[r.c];
-          ctx.fillStyle = col; ctx.strokeStyle = col;
+          ctx.fillStyle = ctx.strokeStyle = col;
           ctx.lineJoin = 'round';
           ctx.globalAlpha = s.dark ? 0.27 : 0.3;
           ctx.fill(slabs);
@@ -214,27 +213,24 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
   });
 }
 
-/** A domino from above while upright: its top edge. */
-function edge(color: string): HTMLCanvasElement {
-  const [c, g] = offscreen(64);
-  if (!g) return c;
-  g.fillStyle = color; g.strokeStyle = color; g.lineWidth = 4;
-  g.globalAlpha = 0.5;
-  g.beginPath(); roundRect(g, 2, 2, 60, 60, 6); g.fill();
-  g.globalAlpha = 1;
-  g.stroke();
-  return c;
+/** A w x 64 domino sprite in `color`, filled at alpha and outlined, and its context. */
+function tile(color: string, w: number, alpha: number, r: number) {
+  const [c, g] = offscreen(w, 64);
+  if (g) {
+    g.fillStyle = g.strokeStyle = color;
+    g.lineWidth = 4;
+    g.globalAlpha = alpha;
+    g.beginPath(); roundRect(g, 2, 2, w - 4, 60, r); g.fill();
+    g.globalAlpha = 1;
+    g.stroke();
+  }
+  return [c, g] as const;
 }
 
 /** A domino's face, lying down: two halves of pips along x. */
 function face(color: string, a: number, b: number): HTMLCanvasElement {
-  const [c, g] = offscreen(128, 64);
+  const [c, g] = tile(color, 128, 0.35, 8);
   if (!g) return c;
-  g.fillStyle = color; g.strokeStyle = color; g.lineWidth = 4;
-  g.globalAlpha = 0.35;
-  g.beginPath(); roundRect(g, 2, 2, 124, 60, 8); g.fill();
-  g.globalAlpha = 1;
-  g.stroke();
   g.fillRect(62, 8, 4, 48);
   /** Standard pip spots on a 3x3 grid. */
   const spots = [[], [4], [0, 8], [0, 4, 8], [0, 2, 6, 8], [0, 2, 4, 6, 8], [0, 2, 3, 5, 6, 8]];
