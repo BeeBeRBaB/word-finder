@@ -4,10 +4,6 @@
 import { stage, TAU, clamp, mix, byArea, smoothstep } from './stage.js';
 import { rgbOf } from './paint.js';
 
-/** A ball at x, y of radius r (a fraction of the host's shorter side) in colour c; a, turn and v steer a wanderer; ph and f set an orbit's
- * or a pair's phase and rate; ox, oy are a pair's centre as a fraction of the host. */
-export type Ball = {x:number, y:number, r:number, c:number, a:number, turn:number, v:number, ph:number, f:number, ox:number, oy:number};
-
 const REACH = 3.2;   // radii out to which a ball adds to the field
 
 export function start(host: HTMLElement, opts: import('./stage.js').StageOptions): () => void {
@@ -16,18 +12,30 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
     const rgb = s.colors.map(rgbOf);
     const off = document.createElement('canvas');
     const g = (off.getContext('2d') as CanvasRenderingContext2D);
-    let img: ImageData|null = null;
-    let balls: Ball[] = [];
+    let img!: ImageData;
     let cell = 10, gw = 0, gh = 0, unit = 1, lastW = 0, lastH = 0;
     // Per-ball inputs to the field, in grid cells, refilled each frame.
     let bx = new Float32Array(0), by = new Float32Array(0), br = new Float32Array(0);
-    let cr = new Float32Array(0), cg = new Float32Array(0), cb = new Float32Array(0);
     // The summed field and colour-weighted sums per grid cell.
     let F = new Float32Array(0), R = F, G = F, B = F;
     const count = (): number => layout === 2 ? 2 * byArea(s, 110000, 4, 8) : byArea(s, 70000, 7, 14);
 
+    /** Ball i of `cols` x `rows` pair homes, at x, y of radius r (a fraction of the host's shorter side) in
+     * colour c; a and turn steer a wanderer; ph and f set an orbit's or a pair's phase and rate; ox, oy are a
+     * pair's centre as a fraction of the host. A pair is one cell dividing, so both halves share its colour. */
+    function ball(i: number, cols: number, rows: number) {
+      const j = Math.floor(i / 2);
+      return { x: rng.random() * s.W, y: rng.random() * s.H,
+        r: (layout === 2 ? mix(0.07, 0.1, rng.random()) : mix(0.07, 0.13, rng.random())),
+        c: (layout === 2 ? i >> 1 : i) % rgb.length, a: rng.random() * TAU, turn: 0, ph: rng.random() * TAU,
+        f: layout === 2 ? 0.12 + rng.random() * 0.1 : (0.05 + rng.random() * 0.06) * rng.sign(),
+        ox: layout === 2 ? ((j % cols) + 0.5 + (rng.random() - 0.5) * 0.4) / cols : rng.random(),
+        oy: layout === 2 ? (Math.floor(j / cols) + 0.5 + (rng.random() - 0.5) * 0.4) / rows : 0 };
+    }
+    let balls: ReturnType<typeof ball>[] = [];
+
     /** Places a ball by the clock, for the orbit and pair variants. */
-    function place(b: Ball, i: number): void {
+    function place(b: typeof balls[number], i: number): void {
       if (layout === 1) {
         // Orbits whose size breathes on a shared slow beat, so all gather, then spread.
         const breathe = 0.5 + 0.5 * Math.sin(s.t * 0.09 + s.seed);
@@ -50,26 +58,10 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
 
     function build(): void {
       const n = count();
-      balls = [];
       // Pair homes on a jittered grid so the cells cover the host.
       const cols = Math.max(2, Math.round(Math.sqrt((n / 2) * s.W / s.H))), rows = Math.ceil(n / 2 / cols);
-      for (let i = 0; i < n; i++) {
-        const j = Math.floor(i / 2);
-        balls.push({
-          x: rng.random() * s.W, y: rng.random() * s.H,
-          r: (layout === 2 ? mix(0.07, 0.1, rng.random()) : mix(0.07, 0.13, rng.random())),
-          c: (layout === 2 ? i >> 1 : i) % rgb.length, a: rng.random() * TAU, turn: 0, v: 0, ph: rng.random() * TAU,
-          f: layout === 2 ? 0.12 + rng.random() * 0.1 : (0.05 + rng.random() * 0.06) * rng.sign(),
-          ox: layout === 2 ? ((j % cols) + 0.5 + (rng.random() - 0.5) * 0.4) / cols : rng.random(),
-          oy: layout === 2 ? (Math.floor(j / cols) + 0.5 + (rng.random() - 0.5) * 0.4) / rows : 0,
-        });
-      }
-      // A pair is one cell dividing, so both halves share its colour.
-      if (layout === 2) for (let i = 1; i < n; i += 2) balls[i].c = balls[i - 1].c;
-      bx = new Float32Array(n); by = new Float32Array(n); br = new Float32Array(n);
-      cr = Float32Array.from(balls, (b) => rgb[b.c][0]);
-      cg = Float32Array.from(balls, (b) => rgb[b.c][1]);
-      cb = Float32Array.from(balls, (b) => rgb[b.c][2]);
+      balls = Array.from({ length: n }, (_, i) => ball(i, cols, rows));
+      [bx, by, br] = [0, 1, 2].map(() => new Float32Array(n));
     }
 
     return {
@@ -80,7 +72,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         gw = Math.ceil(s.W / cell) + 1; gh = Math.ceil(s.H / cell) + 1;
         off.width = gw; off.height = gh;
         img = g.createImageData(gw, gh);
-        F = new Float32Array(gw * gh); R = new Float32Array(gw * gh); G = new Float32Array(gw * gh); B = new Float32Array(gw * gh);
+        [F, R, G, B] = [0, 1, 2, 3].map(() => new Float32Array(gw * gh));
         // Keep the set across a resize, stretched to the new size, unless the count changes.
         if (count() !== balls.length) build();
         else for (const b of balls) { b.x *= s.W / lastW; b.y *= s.H / lastH; }
@@ -102,15 +94,16 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         } else balls.forEach(place);
       },
       draw() {
-        if (!img) return;
-        const d = img.data, n = balls.length;
-        const m = Math.min(s.W, s.H);
-        for (let i = 0; i < n; i++) { bx[i] = balls[i].x / cell; by[i] = balls[i].y / cell; br[i] = (balls[i].r * m / cell) ** 2; }
+        const d = img.data, n = balls.length, m = Math.min(s.W, s.H);
+        for (let i = 0; i < n; i++) {
+          bx[i] = balls[i].x / cell; by[i] = balls[i].y / cell; br[i] = (balls[i].r * m / cell) ** 2;
+        }
         const inside = s.dark ? 0.26 : 0.3, rim = s.dark ? 0.3 : 0.32;
-        F.fill(0); R.fill(0); G.fill(0); B.fill(0);
+        for (const a of [F, R, G, B]) a.fill(0);
         // Each ball adds r^2/d^2 only out to REACH radii, less its value there, so it ends at zero.
         for (let i = 0; i < n; i++) {
           const rr = br[i], cut = 1 / (REACH * REACH), lim = Math.sqrt(rr) * REACH;
+          const [cr, cg, cb] = rgb[balls[i].c];
           const x0 = Math.max(0, Math.floor(bx[i] - lim)), x1 = Math.min(gw - 1, Math.ceil(bx[i] + lim));
           const y0 = Math.max(0, Math.floor(by[i] - lim)), y1 = Math.min(gh - 1, Math.ceil(by[i] + lim));
           for (let y = y0; y <= y1; y++) {
@@ -120,7 +113,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
               const w = rr / (dx * dx + dy * dy + 0.5) - cut;
               if (w <= 0) continue;
               const k = row + x;
-              F[k] += w; R[k] += cr[i] * w; G[k] += cg[i] * w; B[k] += cb[i] * w;
+              F[k] += w; R[k] += cr * w; G[k] += cg * w; B[k] += cb * w;
             }
           }
         }
