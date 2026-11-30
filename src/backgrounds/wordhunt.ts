@@ -4,12 +4,6 @@
 import { stage, clamp, smoothstep, TAU } from './stage.js';
 import { roundRect, offscreen } from './paint.js';
 
-/** x, y the first letter's cell (y counts global rows when scrolling); at is when its pill
- * started, -1 while unfound. */
-export type Hidden = {x:number, y:number, dx:number, dy:number, text:string, c:number, at:number};
-/** rows of the scrolling grid */
-export type Block = {row:number, cv:HTMLCanvasElement, words:Hidden[]};
-
 const WORDS = ('FIND SEEK WORD GRID LETTER SEARCH PUZZLE CLUE SPELL HIDDEN CIRCLE QUEST HUNT TRACE SPOT '
   + 'LOOK SCAN READ PAGE BOOK INK PEN LIGHT STAR MOON SUN RIVER STONE CLOUD MAPLE OCEAN GARDEN FOREST '
   + 'MEADOW CANDLE LANTERN PEBBLE HARBOR ORCHID TIGER OTTER RAVEN FALCON COMET PLANET VALLEY ISLAND '
@@ -18,10 +12,15 @@ const DIRS = [[1, 0], [0, 1], [1, 1], [1, -1], [-1, 0], [0, -1], [-1, -1], [-1, 
 const GROW = 0.9;   // a pill takes this long to draw
 const FADE = 1.6;   // a finished puzzle fades out, and the next in, over this long
 const BAND = 6;     // rows per block of the scrolling grid
+/** A hidden word: x, y its first letter's cell (y counts global rows when scrolling), dx, dy its way,
+ * colour c; at is when its pill started, -1 while unfound. */
+const hidden = (x: number, y: number, dx: number, dy: number, text: string, c: number) =>
+  ({ x, y, dx, dy, text, c, at: -1 });
+type Hidden = ReturnType<typeof hidden>;
 
 export function start(host: HTMLElement, opts: import('./stage.js').StageOptions): () => void {
   return stage(host, opts, (s) => {
-    const { rng, layout } = s;
+    const { rng, layout, ctx } = s;
     const nc = s.colors.length;
     const GRID = s.dark ? 0.2 : 0.24, FILL = s.dark ? 0.16 : 0.2, EDGE = s.dark ? 0.55 : 0.62;
     const font = (px: number) => `600 ${Math.round(px)}px 'Space Grotesk',system-ui,sans-serif`;
@@ -29,13 +28,12 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
     let atlases: HTMLCanvasElement[] = [];
     /** Puzzle grid painted once (layouts 0 and 2). */
     const [layer] = offscreen(1);
-    let grid: Uint8Array = new Uint8Array(0);
     let words: Hidden[] = [];
     let clock = 0, next = 0, fade = 1, phase = 0, done = 0;   // phase 0 hunting, 1 fading out, 2 in
     // Lens (layout 2): where it is, its speed, and the word it is heading for.
     let lx = 0, ly = 0, aim = -1;
     // Scrolling grid (layout 1).
-    let blocks: Block[] = [];
+    let blocks: ReturnType<typeof newBlock>[] = [];
     const spare: HTMLCanvasElement[] = [];
     let scroll = 0;
 
@@ -43,9 +41,10 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
     function atlas(cv: HTMLCanvasElement, col: string) {
       cv.width = A * 26; cv.height = A;
       const g = cv.getContext('2d');
-      if (!g) return;
+      if (!g) return cv;
       g.font = font(A * 0.5); g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = col;
       for (let i = 0; i < 26; i++) g.fillText(String.fromCharCode(65 + i), A * (i + 0.5), A * 0.54);
+      return cv;
     }
     // The letters are cached as images, so paint them again once the app's font has arrived.
     document.fonts?.load(font(20)).then(() => {
@@ -56,10 +55,8 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
 
     /** Hides words in a w x h grid, any of eight ways, crossing only on a shared letter, and fills
      * the rest with random letters. */
-    function hide(w: number, h: number, most: number): { grid: Uint8Array; words: Hidden[]; } {
-      const g = new Uint8Array(w * h);
-      const out: Hidden[] = [];
-      const pool = WORDS.filter((t) => t.length <= Math.max(w, h));
+    function hide(w: number, h: number, most: number) {
+      const g = new Uint8Array(w * h), out: Hidden[] = [], pool = WORDS.filter((t) => t.length <= Math.max(w, h));
       for (let tries = 0; tries < most * 15 && out.length < most; tries++) {
         const text = pool[rng.int(pool.length)];
         if (out.some((o) => o.text === text)) continue;
@@ -68,14 +65,10 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         const y0 = dy < 0 ? n : 0, y1 = dy > 0 ? h - 1 - n : h - 1;
         if (x1 < x0 || y1 < y0) continue;
         const x = x0 + rng.int(x1 - x0 + 1), y = y0 + rng.int(y1 - y0 + 1);
-        let ok = true;
-        for (let i = 0; i <= n && ok; i++) {
-          const v = g[(y + dy * i) * w + x + dx * i];
-          ok = !v || v === text.charCodeAt(i);
-        }
-        if (!ok) continue;
-        for (let i = 0; i <= n; i++) g[(y + dy * i) * w + x + dx * i] = text.charCodeAt(i);
-        out.push({ x, y, dx, dy, text, c: out.length % nc, at: -1 });
+        const at = (i: number) => (y + dy * i) * w + x + dx * i;
+        if (![...text].every((_, i) => !g[at(i)] || g[at(i)] === text.charCodeAt(i))) continue;
+        for (let i = 0; i <= n; i++) g[at(i)] = text.charCodeAt(i);
+        out.push(hidden(x, y, dx, dy, text, out.length % nc));
       }
       for (let i = 0; i < g.length; i++) if (!g[i]) g[i] = 65 + rng.int(26);
       return { grid: g, words: out };
@@ -88,19 +81,23 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       c.setTransform(1, 0, 0, 1, 0, 0);
       c.clearRect(0, 0, cv.width, cv.height);
       c.setTransform(s.dpr, 0, 0, s.dpr, 0, 0);
-      for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) c.drawImage(atlases[0], (g[j * w + i] - 65) * A, 0, A, A, x + i * cs, y + j * cs, cs, cs);
+      for (let j = 0; j < h; j++) {
+        for (let i = 0; i < w; i++) {
+          c.drawImage(atlases[0], (g[j * w + i] - 65) * A, 0, A, A, x + i * cs, y + j * cs, cs, cs);
+        }
+      }
     }
 
     /** A new puzzle over the whole host (layouts 0 and 2). */
     function newPuzzle(): void {
       const p = hide(cols, rows, clamp(Math.round(cols * rows / 28), 5, 26));
-      grid = p.grid; words = rng.shuffle(p.words);
-      paintGrid(layer, grid, cols, rows, ox, oy);
+      words = rng.shuffle(p.words);
+      paintGrid(layer, p.grid, cols, rows, ox, oy);
       done = 0; aim = -1;
     }
 
     /** A block of BAND rows starting at global row `row` (layout 1). */
-    function newBlock(row: number): Block {
+    function newBlock(row: number) {
       const cv = spare.pop() ?? document.createElement('canvas');
       cv.width = Math.ceil(cols * cs * s.dpr); cv.height = Math.ceil(BAND * cs * s.dpr);
       const p = hide(cols, BAND, clamp(Math.round(cols * BAND / 26), 2, 9));
@@ -109,28 +106,27 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       return { row, cv, words: p.words };
     }
 
-    /** Screen y of a global row's top (layout 1). */
+    /** Screen y of a row's top (layouts 0 and 2 never scroll). */
     const rowY = (r: number): number => oy + r * cs - scroll;
 
     /** Keeps blocks from just above the host to just below it (layout 1). */
     function fillBlocks(): void {
-      while (blocks.length && rowY(blocks[0].row + BAND) < -cs) spare.push((blocks.shift() as Block).cv);
+      while (blocks.length && rowY(blocks[0].row + BAND) < -cs) spare.push(blocks.shift()!.cv);
       let row = blocks.length ? blocks[blocks.length - 1].row + BAND : Math.floor((scroll - oy) / cs) - 1;
       while (rowY(row) < s.H + cs) { blocks.push(newBlock(row)); row += BAND; }
     }
 
     /** A word's middle on screen. */
-    function mid(w: Hidden): [number,number] {
+    function mid(w: Hidden) {
       const n = (w.text.length - 1) / 2;
-      const y = layout === 1 ? rowY(w.y + w.dy * n) : oy + (w.y + w.dy * n) * cs;
-      return [ox + (w.x + w.dx * n + 0.5) * cs, y + cs / 2];
+      return [ox + (w.x + w.dx * n + 0.5) * cs, rowY(w.y + w.dy * n) + cs / 2];
     }
 
     /** Draws a word's pill part drawn and the letters it has reached. */
     function pill(w: Hidden, a: number) {
-      const { ctx, dpr } = s;
+      const { dpr } = s;
       const u = smoothstep(clamp((clock - w.at) / GROW, 0, 1)), n = w.text.length - 1;
-      const x = ox + (w.x + 0.5) * cs, y = (layout === 1 ? rowY(w.y) : oy + w.y * cs) + cs / 2;
+      const x = ox + (w.x + 0.5) * cs, y = rowY(w.y) + cs / 2;
       const r = cs * 0.42, len = n * cs * Math.hypot(w.dx, w.dy) * u;
       const ang = Math.atan2(w.dy, w.dx), co = Math.cos(ang), si = Math.sin(ang);
       const col = s.colors[w.c % nc];
@@ -156,26 +152,18 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         fillBlocks();
         if (clock < next) return;
         // Ring the lowest unfound word wholly inside the band, so rings start low and ride up.
-        let best: Hidden|null = null, by = -Infinity;
-        for (const b of blocks) {
-          for (const w of b.words) {
-            if (w.at >= 0) continue;
-            const ya = rowY(w.y), yb = rowY(w.y + w.dy * (w.text.length - 1));
-            const top = Math.min(ya, yb);
-            if (top > s.H * 0.15 && Math.max(ya, yb) < s.H * 0.86 && top > by) { best = w; by = top; }
-          }
+        let best: Hidden | null = null, by = -Infinity;
+        for (const w of blocks.flatMap((b) => b.words)) {
+          const ya = rowY(w.y), yb = rowY(w.y + w.dy * (w.text.length - 1)), top = Math.min(ya, yb);
+          if (w.at < 0 && top > s.H * 0.15 && Math.max(ya, yb) < s.H * 0.86 && top > by) { best = w; by = top; }
         }
         if (best) { best.at = clock; next = clock + 1.1 + rng.random() * 1.2; }
         return;
       }
-      if (phase === 1) {
-        fade -= dt / FADE;
-        if (fade <= 0) { fade = 0; phase = 2; newPuzzle(); }
-        return;
-      }
-      if (phase === 2) {
-        fade += dt / FADE;
-        if (fade >= 1) { fade = 1; phase = 0; next = clock + 0.8; }
+      if (phase) {
+        fade = clamp(fade + (phase === 1 ? -dt : dt) / FADE, 0, 1);
+        if (phase === 1 && fade === 0) { phase = 2; newPuzzle(); }
+        else if (phase === 2 && fade === 1) { phase = 0; next = clock + 0.8; }
         return;
       }
       if (done >= words.length) {
@@ -183,15 +171,16 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         return;
       }
       if (layout === 0) {
-        if (clock >= next) { words[done++].at = clock; next = clock + (done < words.length ? 1.3 + rng.random() * 0.9 : 3.5); }
+        if (clock < next) return;
+        words[done++].at = clock;
+        next = clock + (done < words.length ? 1.3 + rng.random() * 0.9 : 3.5);
         return;
       }
       // The lens heads for the nearest unfound word, rings it once there, then moves on.
       if (aim < 0) {
         let best = -1, bd = Infinity;
         for (let k = done; k < words.length; k++) {
-          const [x, y] = mid(words[k]);
-          const d = Math.hypot(x - lx, y - ly);
+          const [x, y] = mid(words[k]), d = Math.hypot(x - lx, y - ly);
           if (d < bd) { bd = d; best = k; }
         }
         [words[done], words[best]] = [words[best], words[done]];
@@ -208,11 +197,11 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
 
     /** Draws the lens: the grid inked in again under the glass, a rim and a handle. */
     function lens(a: number) {
-      const { ctx } = s;
       const R = cs * 1.7;
       ctx.save();
       ctx.beginPath(); ctx.arc(lx, ly, R, 0, TAU); ctx.clip();
-      ctx.globalAlpha = a * (s.dark ? 0.08 : 0.1); ctx.fillStyle = s.colors[0]; ctx.fillRect(lx - R, ly - R, R * 2, R * 2);
+      ctx.globalAlpha = a * (s.dark ? 0.08 : 0.1); ctx.fillStyle = s.colors[0];
+      ctx.fillRect(lx - R, ly - R, R * 2, R * 2);
       ctx.globalAlpha = a * GRID * 1.8;
       ctx.drawImage(layer, 0, 0, s.W, s.H);
       ctx.restore();
@@ -230,11 +219,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         cols = Math.floor(s.W / cs); rows = Math.floor(s.H / cs);
         ox = (s.W - cols * cs) / 2; oy = (s.H - rows * cs) / 2;
         A = Math.ceil(cs * s.dpr);
-        atlases = [s.ink, ...s.colors].map((c, k) => {
-          const cv = atlases[k] ?? document.createElement('canvas');
-          atlas(cv, c);
-          return cv;
-        });
+        atlases = [s.ink, ...s.colors].map((c, k) => atlas(atlases[k] ?? document.createElement('canvas'), c));
         if (layout === 1) {
           for (const b of blocks) spare.push(b.cv);
           blocks = [];
@@ -251,8 +236,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         phase = 0; fade = 1; clock = 10;
         // A puzzle part solved: some pills drawn, the next one mid-way.
         const k = Math.min(words.length - 1, Math.ceil(words.length * 0.45));
-        for (let i = 0; i < k; i++) words[i].at = 0;
-        done = k;
+        while (done < k) words[done++].at = 0;
         if (layout === 0) { words[done++].at = clock - GROW * 0.5; next = clock + 1; }
         else {
           const [x, y] = mid(words[done]);
@@ -261,20 +245,14 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       },
       step,
       draw() {
-        const { ctx } = s;
-        if (layout === 1) {
-          ctx.globalAlpha = GRID;
-          for (const b of blocks) ctx.drawImage(b.cv, ox, rowY(b.row), cols * cs, BAND * cs);
-          ctx.lineWidth = Math.max(1.5, cs * 0.06);
-          for (const b of blocks) for (const w of b.words) if (w.at >= 0) pill(w, 1);
-          return;
-        }
+        // The scrolling grid never fades: a is 1.
         const a = smoothstep(fade);
         ctx.globalAlpha = GRID * a;
-        ctx.drawImage(layer, 0, 0, s.W, s.H);
+        if (layout === 1) for (const b of blocks) ctx.drawImage(b.cv, ox, rowY(b.row), cols * cs, BAND * cs);
+        else ctx.drawImage(layer, 0, 0, s.W, s.H);
         if (layout === 2) lens(a);
         ctx.lineWidth = Math.max(1.5, cs * 0.06);
-        for (const w of words) if (w.at >= 0) pill(w, a);
+        for (const w of layout === 1 ? blocks.flatMap((b) => b.words) : words) if (w.at >= 0) pill(w, a);
       },
     };
   });
