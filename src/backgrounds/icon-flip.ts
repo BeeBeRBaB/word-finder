@@ -3,10 +3,7 @@
 
 import { iconStage } from './icon-stage.js';
 import { clamp } from './stage.js';
-import { roundRect } from './paint.js';
-
-/** Shows icon k; flips to nk at time due (or is mid-flip since t0); due and t0 are -1 when idle. */
-type Tile = {k:number, nk:number, due:number, t0:number};
+import { fillRoundRect } from './paint.js';
 
 const FLIP = 0.9;    // seconds one tile takes to flip
 const SWEEP = 4.5;   // seconds a wave takes to cross the board
@@ -15,13 +12,15 @@ const GAP = 8;       // seconds between waves (variants 0 and 2)
 export function start(host: HTMLElement, opts: import('./stage.js').StageOptions): () => void {
   return iconStage(host, opts, (s) => {
     const { rng, layout } = s;
-    let tiles: Tile[] = [];
+    /** Shows icon k; flips to nk at time due (or is mid-flip since t0); due and t0 are -1 when idle. */
+    const tile = (k: number, nk = 0) => ({ k, nk, due: -1, t0: -1 });
+    let tiles: ReturnType<typeof tile>[] = [];
     let cols = 1, rows = 1, cell = 60, ox = 0, oy = 0, next = 0, row = 0;
     /** @returns another icon than k */
-    const other = (k: number): number => s.n < 2 ? k : (k + 1 + rng.int(s.n - 1)) % s.n;
+    const other = (k: number) => s.n < 2 ? k : (k + 1 + rng.int(s.n - 1)) % s.n;
 
     /** Queues a wave of flips starting now. */
-    function wave(): void {
+    function wave() {
       const t = s.t;
       if (layout === 1) {
         // One row at a time, its tiles a beat apart left to right.
@@ -34,18 +33,17 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         return;
       }
       const fx = layout === 2 ? rng.random() * cols : 0, fy = layout === 2 ? rng.random() * rows : 0;
-      let far = 0;
-      for (let i = 0; i < tiles.length; i++) far = Math.max(far, dist(i % cols, Math.floor(i / cols), fx, fy));
+      const far = Math.max(1, ...tiles.map((_, i) => dist(i % cols, Math.floor(i / cols), fx, fy)));
       // The whole board turns to one icon on a sweep, a mix of two on a ring.
       const k = other(tiles[0]?.k ?? 0), k2 = other(k);
       for (let i = 0; i < tiles.length; i++) {
         const c = i % cols, r = Math.floor(i / cols), p = tiles[i];
-        p.due = t + dist(c, r, fx, fy) / Math.max(1, far) * SWEEP;
+        p.due = t + dist(c, r, fx, fy) / far * SWEEP;
         p.nk = layout === 0 ? ((c + r) % 3 ? k : k2) : (c + r) % 2 ? k : other(p.k);
       }
       next = t + GAP;
     }
-    const dist = (c: number, r: number, fx: number, fy: number): number => layout === 0 ? c + r : Math.hypot(c - fx, r - fy);
+    const dist = (c: number, r: number, fx: number, fy: number) => layout === 0 ? c + r : Math.hypot(c - fx, r - fy);
 
     return {
       lay() {
@@ -55,10 +53,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         cell = Math.min(W / cols, H / rows);
         ox = (W - cols * cell) / 2 + cell / 2; oy = (H - rows * cell) / 2 + cell / 2;
         const old = tiles;
-        tiles = [];
-        for (let i = 0; i < cols * rows; i++) {
-          tiles.push(old[i] ? { ...old[i], due: -1, t0: -1 } : { k: rng.int(s.n), nk: 0, due: -1, t0: -1 });
-        }
+        tiles = Array.from({ length: cols * rows }, (_, i) => old[i] ? tile(old[i].k, old[i].nk) : tile(rng.int(s.n)));
         if (row >= rows) row = 0;
         // A first frame mid-wave, so a still picture already shows tiles turning.
         if (!old.length) {
@@ -78,21 +73,16 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       },
       draw() {
         const { ctx, dpr, t } = s;
-        const w = cell * 0.82, h = cell * 0.82, rad = cell * 0.09, size = cell * 0.52;
+        const w = cell * 0.82, rad = cell * 0.09, size = cell * 0.52;
         for (let i = 0; i < tiles.length; i++) {
-          const p = tiles[i];
-          const x = ox + (i % cols) * cell, y = oy + Math.floor(i / cols) * cell;
-          let u = p.t0 >= 0 ? (t - p.t0) / FLIP : p.due >= 0 && t >= p.due ? (t - p.due) / FLIP : -1;
-          u = clamp(u, -1, 1);
-          const sy = u < 0 ? 1 : Math.max(0.04, Math.abs(Math.cos(u * Math.PI)));
-          const k = u >= 0.5 ? p.nk : p.k;
+          const p = tiles[i], x = ox + (i % cols) * cell, y = oy + Math.floor(i / cols) * cell;
+          const u = clamp(p.t0 >= 0 ? (t - p.t0) / FLIP : p.due >= 0 && t >= p.due ? (t - p.due) / FLIP : -1, -1, 1);
+          const sy = u < 0 ? 1 : Math.max(0.04, Math.abs(Math.cos(u * Math.PI))), k = u >= 0.5 ? p.nk : p.k;
           // The flap: a soft panel in the icon's colour, folded on the same hinge as the icon.
           ctx.setTransform(dpr, 0, 0, dpr * sy, x * dpr, y * dpr);
           ctx.fillStyle = s.hue(k);
           ctx.globalAlpha = s.dark ? 0.1 : 0.11;
-          ctx.beginPath();
-          roundRect(ctx, -w / 2, -h / 2, w, h, rad);
-          ctx.fill();
+          fillRoundRect(ctx, -w / 2, -w / 2, w, w, rad);
           ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
           s.icon(k, x, y, size, 0, 0.46, 0, sy);
           // The hinge across the middle, as on a split-flap board.
