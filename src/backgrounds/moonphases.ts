@@ -2,46 +2,69 @@
 // Earth, each in its phase from there; a calendar, a moon a day; a time-lapse arc over a horizon.
 
 import { stage, TAU, clamp, mix, byArea } from './stage.js';
-import { rgbOf, offscreen, radial, type RGB } from './paint.js';
+import { rgbOf, offscreen, radial, disc, type RGB } from './paint.js';
 
 /** Phase steps a moon is drawn at: each moon is repainted only when it moves on one. */
 const Q = 120;
 
 export function start(host: HTMLElement, opts: import('./stage.js').StageOptions): () => void {
   return stage(host, opts, (s) => {
-    const { rng } = s;
-    const L = s.layout;
-    const cols = s.colors.map(rgbOf);
-    const nc = cols.length;
-    const c0 = rng.int(nc);
+    const { rng, ctx, layout: L } = s;
+    const cols = s.colors.map(rgbOf), nc = cols.length, c0 = rng.int(nc);
     // The seas and craters, the same on every moon, as the real one always shows one face.
     const face = Array.from({ length: 9 }, (_, i) => {
       const a = rng.random() * TAU, d = Math.sqrt(rng.random()) * (i < 4 ? 0.45 : 0.75);
-      return { x: Math.cos(a) * d, y: Math.sin(a) * d, r: i < 4 ? 0.22 + rng.random() * 0.14 : 0.06 + rng.random() * 0.07, sea: i < 4 };
+      const r = i < 4 ? 0.22 + rng.random() * 0.14 : 0.06 + rng.random() * 0.07;
+      return { x: Math.cos(a) * d, y: Math.sin(a) * d, r, sea: i < 4 };
     });
     let sprites: HTMLCanvasElement[] = [];
     let spriteR = 0;
     const halo = radial(64, [[0, 'rgba(255,255,255,.8)'], [0.4, 'rgba(255,255,255,.3)'], [1, 'rgba(255,255,255,0)']]);
-    const sunLeft = rng.random() < 0.5;
+    const sd = rng.random() < 0.5 ? -1 : 1; // the side the Sun is on
     let cx = 0, cy = 0, rx = 100, ry = 100, mr = 20, n = 8, cell = 60, gx = 0, gy = 0, ncol = 7, nrow = 4;
-    let arc: { x: number; y: number; }[] = [];
-    let stars: { x: number; y: number; r: number; f: number; p: number; }[] = [];
+    /** The time-lapse arc as [x, y] points; stars as [x, y, r, rate, phase], x and y 0..1. */
+    let arc: number[][] = [], stars: number[][] = [];
+    /** Each place's moon as drawn, kept until its phase moves on a step or its colour changes. */
+    const newCache = () => ({ cv: offscreen(Math.ceil((spriteR / s.dpr + 2) * 2 * s.dpr))[0], q: -1, k: -1 });
+    let caches: ReturnType<typeof newCache>[] = [];
 
-    /** Sprites of the moon's face in each colour, at device pixels for radius r. */
-    function makeSprites(r: number) {
-      const k = Math.ceil(r * s.dpr);
-      if (k === spriteR) return;
-      spriteR = k;
-      caches = [];
-      sprites = cols.map((c) => moonFace(c, k, face));
+    /** The moon's face, radius r device px: a pale disc with darker seas and rimmed craters, darker
+     * toward the limb. */
+    function moonFace(c: RGB, r: number): HTMLCanvasElement {
+      const [cv, g] = offscreen(r * 2);
+      if (!g) return cv;
+      /** The colour taken |u| toward white (u > 0) or dark. */
+      const tone = (u: number) => `rgb(${c.map((v) => Math.round(mix(v, u > 0 ? 255 : 30, Math.abs(u)))).join(',')})`;
+      g.fillStyle = tone(0.35);
+      disc(g, r, r, r);
+      g.save();
+      g.clip();
+      for (const f of face) {
+        const x = r + f.x * r, y = r + f.y * r, rr = f.r * r;
+        g.globalAlpha = f.sea ? 0.75 : 0.8;
+        g.fillStyle = tone(f.sea ? -0.15 : -0.1);
+        if (f.sea) {
+          g.beginPath(); g.ellipse(x, y, rr, rr * 0.8, f.x * 2, 0, TAU); g.fill();
+          continue;
+        }
+        disc(g, x, y, rr);
+        g.strokeStyle = tone(0.6);
+        g.lineWidth = Math.max(1, rr * 0.25);
+        g.beginPath(); g.arc(x, y, rr, Math.PI * 0.9, Math.PI * 1.9); g.stroke();
+      }
+      g.restore();
+      // Limb darkening.
+      const grad = g.createRadialGradient(r, r, r * 0.55, r, r, r);
+      grad.addColorStop(0, 'rgba(0,0,0,1)');
+      grad.addColorStop(1, 'rgba(0,0,0,.72)');
+      g.globalCompositeOperation = 'destination-in';
+      g.fillStyle = grad;
+      g.fillRect(0, 0, r * 2, r * 2);
+      return cv;
     }
 
-    type Cache = { cv: HTMLCanvasElement; q: number; k: number; };
-    /** Each place's moon as drawn, kept until its phase moves on a step or its colour changes. */
-    let caches: Cache[] = [];
-
     /** Paints a moon of phase step q (of Q) in colour k into a cache. */
-    function paintMoon(c: Cache, q: number, k: number) {
+    function paintMoon(c: typeof caches[number], q: number, k: number) {
       const g = c.cv.getContext('2d');
       if (!g) return;
       const r = spriteR / s.dpr, o = r + 2, sp = sprites[k], p = q / Q;
@@ -57,19 +80,15 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       g.lineWidth = 1;
       g.beginPath(); g.arc(o, o, r, 0, TAU); g.stroke();
       if (q === 0) return;
-      // The lit part: a half disc on the sunward limb, closed by the terminator's half ellipse.
-      const tx = r * Math.abs(Math.cos(p * TAU));
+      // The lit part: a half disc on the sunward limb, closed by the terminator's half ellipse; per
+      // quarter of the cycle, the limb's start and end angles, then the terminator's.
+      const quarter = Math.min(3, Math.floor(p * 4)), T4 = TAU / 4, T34 = TAU * 0.75;
+      const [a0, a1, e0, e1] = [[-T4, T4, T4, -T4], [-T4, T4, T4, T34], [T4, T34, -T4, T4],
+        [T4, T34, T34, T4]][quarter];
       g.save();
       g.beginPath();
-      if (p < 0.5) {
-        g.arc(o, o, r, -TAU / 4, TAU / 4);
-        if (p < 0.25) g.ellipse(o, o, tx, r, 0, TAU / 4, -TAU / 4, true);
-        else g.ellipse(o, o, tx, r, 0, TAU / 4, TAU * 0.75, false);
-      } else {
-        g.arc(o, o, r, TAU / 4, TAU * 0.75);
-        if (p < 0.75) g.ellipse(o, o, tx, r, 0, -TAU / 4, TAU / 4, false);
-        else g.ellipse(o, o, tx, r, 0, TAU * 0.75, TAU / 4, true);
-      }
+      g.arc(o, o, r, a0, a1);
+      g.ellipse(o, o, r * Math.abs(Math.cos(p * TAU)), r, 0, e0, e1, quarter % 3 === 0);
       g.clip();
       g.globalAlpha = s.dark ? 0.6 : 0.62;
       g.drawImage(sp, o - r, o - r, r * 2, r * 2);
@@ -79,21 +98,90 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
     /** Moon number `slot` at x, y, phase p (0 new, 0.5 full), in colour k, drawn from its cache.
      * @param fade 0..1 */
     function moon(slot: number, x: number, y: number, p: number, k: number, fade: number) {
-      const { ctx } = s;
       p = ((p % 1) + 1) % 1;
-      const q = Math.round(p * Q) % Q;
-      let c = caches[slot];
-      if (!c) c = caches[slot] = { cv: offscreen(Math.ceil((spriteR / s.dpr + 2) * 2 * s.dpr))[0], q: -1, k: -1 };
+      const q = Math.round(p * Q) % Q, lit = 0.5 - 0.5 * Math.cos(p * TAU);
+      const c = caches[slot] ??= newCache();
       if (c.q !== q || c.k !== k) paintMoon(c, q, k);
-      const r = mr;
-      const lit = 0.5 - 0.5 * Math.cos(p * TAU);
       if (s.dark && L !== 1 && lit > 0.3) {
         ctx.globalAlpha = 0.1 * fade * (lit - 0.3) / 0.7;
-        ctx.drawImage(halo, x - r * 2.4, y - r * 2.4, r * 4.8, r * 4.8);
+        ctx.drawImage(halo, x - mr * 2.4, y - mr * 2.4, mr * 4.8, mr * 4.8);
       }
       ctx.globalAlpha = fade;
       const h = c.cv.width / s.dpr / 2;
       ctx.drawImage(c.cv, x - h, y - h, h * 2, h * 2);
+    }
+
+    /** Layout 0: the orbit, Earth with its day side toward the Sun, faint rays, the moons. */
+    function drawRing() {
+      ctx.strokeStyle = s.ink;
+      ctx.lineWidth = 1;
+      ctx.globalAlpha = s.dark ? 0.16 : 0.2;
+      ctx.setLineDash([3, 6]);
+      ctx.beginPath(); ctx.ellipse(cx, cy, rx, ry, 0, 0, TAU); ctx.stroke();
+      ctx.setLineDash([]);
+      // Sunlight arriving from one side.
+      ctx.globalAlpha = s.dark ? 0.1 : 0.14;
+      ctx.beginPath();
+      const x0 = sd < 0 ? 0 : s.W, x1 = sd < 0 ? s.W * 0.12 : s.W * 0.88;
+      for (let i = -3; i <= 3; i++) {
+        const y = cy + (i / 3.5) * Math.min(ry * 0.9, s.H * 0.4);
+        ctx.moveTo(x0, y); ctx.lineTo(x1, y);
+        ctx.moveTo(x1, y); ctx.lineTo(x1 + sd * 6, y - 4); ctx.moveTo(x1, y); ctx.lineTo(x1 + sd * 6, y + 4);
+      }
+      ctx.stroke();
+      // Earth: day side toward the Sun.
+      ctx.fillStyle = s.colors[(c0 + 1) % nc];
+      ctx.globalAlpha = s.dark ? 0.16 : 0.18;
+      disc(ctx, cx, cy, mr * 1.25);
+      ctx.globalAlpha = s.dark ? 0.45 : 0.5;
+      ctx.beginPath();
+      ctx.arc(cx, cy, mr * 1.25, sd < 0 ? TAU / 4 : -TAU / 4, sd < 0 ? TAU * 0.75 : TAU / 4);
+      ctx.fill();
+      // The moons round the orbit, slowly; new where the Sun is behind them, full opposite.
+      for (let i = 0; i < n; i++) {
+        const a = (i / n) * TAU + s.t * TAU / 120;
+        moon(i, cx + Math.cos(a) * rx, cy + Math.sin(a) * ry, (a - (sd < 0 ? Math.PI : 0)) / TAU, (c0 + i) % nc, 1);
+      }
+    }
+
+    /** Layout 1: a calendar of moons, a day a cell, the month rolling on a day each two seconds. */
+    function drawGrid() {
+      ctx.strokeStyle = s.ink;
+      ctx.lineWidth = 1;
+      ctx.globalAlpha = s.dark ? 0.1 : 0.13;
+      ctx.beginPath();
+      for (let i = 0; i <= ncol; i++) { ctx.moveTo(gx + i * cell, gy); ctx.lineTo(gx + i * cell, gy + nrow * cell); }
+      for (let j = 0; j <= nrow; j++) { ctx.moveTo(gx, gy + j * cell); ctx.lineTo(gx + ncol * cell, gy + j * cell); }
+      ctx.stroke();
+      for (let d = 0; d < nrow * ncol; d++) {
+        const i = d % ncol, j = Math.floor(d / ncol);
+        moon(d, gx + (i + 0.5) * cell, gy + (j + 0.5) * cell, (d + s.t / 2) / 29.53, (c0 + j) % nc, 0.85);
+      }
+    }
+
+    /** Layout 2: a horizon, and moons stepping along the arc over it, new at the ends, full at the peak. */
+    function drawArc() {
+      ctx.fillStyle = s.colors[(c0 + 2) % nc];
+      ctx.globalAlpha = s.dark ? 0.13 : 0.16;
+      ctx.beginPath();
+      ctx.moveTo(0, s.H);
+      for (let x = 0; x <= s.W + 20; x += 20) {
+        const u = x / s.W;
+        ctx.lineTo(x, s.H * 0.88 - s.H * 0.03 * (Math.sin(u * 7.1 + 1) + 0.6 * Math.sin(u * 17.3)));
+      }
+      ctx.lineTo(s.W, s.H);
+      ctx.closePath();
+      ctx.fill();
+      // Each moon moves to the next place in eight seconds.
+      const shift = (s.t / 8) % 1;
+      for (let i = -1; i < n; i++) {
+        const u = (i + shift + 0.5) / n;
+        if (u < 0 || u > 1) continue;
+        const q = u * (arc.length - 1), k = Math.floor(q), f = q - k;
+        const [ax, ay] = arc[Math.min(k, arc.length - 1)], [bx, by] = arc[Math.min(k + 1, arc.length - 1)];
+        const fade = clamp(Math.min(u, 1 - u) * n * 0.8, 0, 1);
+        moon(i + 1, mix(ax, bx, f), mix(ay, by, f), u, (c0 + ((i + n) % 3)) % nc, fade);
+      }
     }
 
     return {
@@ -113,170 +201,46 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
           mr = cell * 0.33;
         } else {
           mr = clamp(m * 0.045, 12, 46);
-          // A tall arch from low on one side to low on the other, its peak near the top.
-          arc = [];
-          const N = 200;
+          // A tall arch from low on one side to low on the other, its peak near the top, then re-spaced
+          // evenly along its length (acc), so the moons keep an even gap over the top.
+          const N = 200, raw = [], acc = [0];
           for (let i = 0; i <= N; i++) {
-            const u = i / N;
-            arc.push({ x: mix(-mr * 2, s.W + mr * 2, u), y: s.H * 0.86 - Math.sin(Math.PI * u) * s.H * 0.68 });
+            raw.push([mix(-mr * 2, s.W + mr * 2, i / N), s.H * 0.86 - Math.sin(Math.PI * (i / N)) * s.H * 0.68]);
+            if (i) acc.push(acc[i - 1] + Math.hypot(raw[i][0] - raw[i - 1][0], raw[i][1] - raw[i - 1][1]));
           }
-          // Re-spaced evenly along its length, so the moons keep an even gap over the top.
-          const acc = [0];
-          for (let i = 1; i <= N; i++) acc.push(acc[i - 1] + Math.hypot(arc[i].x - arc[i - 1].x, arc[i].y - arc[i - 1].y));
-          const len = acc[N];
-          const even = [];
+          arc = [];
           for (let i = 0, k = 0; i <= N; i++) {
-            const want = (i / N) * len;
+            const want = (i / N) * acc[N];
             while (k < N - 1 && acc[k + 1] < want) k++;
             const f = clamp((want - acc[k]) / (acc[k + 1] - acc[k] || 1), 0, 1);
-            even.push({ x: mix(arc[k].x, arc[k + 1].x, f), y: mix(arc[k].y, arc[k + 1].y, f) });
+            arc.push([mix(raw[k][0], raw[k + 1][0], f), mix(raw[k][1], raw[k + 1][1], f)]);
           }
-          arc = even;
-          n = clamp(Math.round(len / (mr * 3.2)), 7, 24);
+          n = clamp(Math.round(acc[N] / (mr * 3.2)), 7, 24);
         }
-        makeSprites(mr);
+        // Sprites of the moon's face in each colour, at device pixels for radius mr.
+        if (Math.ceil(mr * s.dpr) !== spriteR) {
+          spriteR = Math.ceil(mr * s.dpr);
+          caches = [];
+          sprites = cols.map((c) => moonFace(c, spriteR));
+        }
         const ns = byArea(s, 9000, 30, 170);
         if (stars.length !== ns) {
-          stars = [];
-          for (let i = 0; i < ns; i++) stars.push({ x: rng.random(), y: rng.random(), r: 0.6 + rng.random() * 0.9, f: 0.08 + rng.random() * 0.1, p: rng.random() * TAU });
+          stars = Array.from({ length: ns }, () => [rng.random(), rng.random(), 0.6 + rng.random() * 0.9,
+            0.08 + rng.random() * 0.1, rng.random() * TAU]);
         }
       },
       step() {},
       draw() {
-        const { ctx } = s;
-        if (L !== 1) {
-          ctx.fillStyle = s.ink;
-          for (const st of stars) {
-            const y = st.y * s.H;
-            if (L === 2 && y > s.H * 0.86) continue;
-            ctx.globalAlpha = (s.dark ? 0.2 : 0.22) + 0.16 * Math.sin(s.t * st.f * TAU + st.p);
-            ctx.fillRect(st.x * s.W, y, st.r * 1.6, st.r * 1.6);
-          }
+        ctx.fillStyle = s.ink;
+        for (const [x, y, r, f, p] of L === 1 ? [] : stars) {
+          if (L === 2 && y * s.H > s.H * 0.86) continue;
+          ctx.globalAlpha = (s.dark ? 0.2 : 0.22) + 0.16 * Math.sin(s.t * f * TAU + p);
+          ctx.fillRect(x * s.W, y * s.H, r * 1.6, r * 1.6);
         }
         if (L === 0) drawRing();
         else if (L === 1) drawGrid();
         else drawArc();
       },
     };
-
-    /** Layout 0: the orbit, Earth with its day side toward the Sun, faint rays, the moons. */
-    function drawRing() {
-      const { ctx } = s;
-      const sd = sunLeft ? -1 : 1;
-      ctx.strokeStyle = s.ink;
-      ctx.lineWidth = 1;
-      ctx.globalAlpha = s.dark ? 0.16 : 0.2;
-      ctx.setLineDash([3, 6]);
-      ctx.beginPath(); ctx.ellipse(cx, cy, rx, ry, 0, 0, TAU); ctx.stroke();
-      ctx.setLineDash([]);
-      // Sunlight arriving from one side.
-      ctx.globalAlpha = s.dark ? 0.1 : 0.14;
-      ctx.beginPath();
-      for (let i = -3; i <= 3; i++) {
-        const y = cy + (i / 3.5) * Math.min(ry * 0.9, s.H * 0.4);
-        const x0 = sd < 0 ? 0 : s.W, x1 = sd < 0 ? s.W * 0.12 : s.W * 0.88;
-        ctx.moveTo(x0, y); ctx.lineTo(x1, y);
-        ctx.moveTo(x1, y); ctx.lineTo(x1 + sd * 6, y - 4); ctx.moveTo(x1, y); ctx.lineTo(x1 + sd * 6, y + 4);
-      }
-      ctx.stroke();
-      // Earth: day side toward the Sun.
-      const er = mr * 1.25;
-      ctx.fillStyle = s.colors[(c0 + 1) % nc];
-      ctx.globalAlpha = s.dark ? 0.16 : 0.18;
-      ctx.beginPath(); ctx.arc(cx, cy, er, 0, TAU); ctx.fill();
-      ctx.globalAlpha = s.dark ? 0.45 : 0.5;
-      ctx.beginPath(); ctx.arc(cx, cy, er, sd < 0 ? TAU / 4 : -TAU / 4, sd < 0 ? TAU * 0.75 : TAU / 4); ctx.fill();
-      // The moons round the orbit, slowly; new where the Sun is behind them, full opposite.
-      const spin = s.t * TAU / 120;
-      for (let i = 0; i < n; i++) {
-        const a = (i / n) * TAU + spin;
-        const x = cx + Math.cos(a) * rx, y = cy + Math.sin(a) * ry;
-        const sunA = sd < 0 ? Math.PI : 0;
-        const p = (a - sunA) / TAU;
-        moon(i, x, y, p, (c0 + i) % nc, 1);
-      }
-    }
-
-    /** Layout 1: a calendar of moons, a day a cell, the month rolling on a day each two seconds. */
-    function drawGrid() {
-      const { ctx } = s;
-      ctx.strokeStyle = s.ink;
-      ctx.lineWidth = 1;
-      ctx.globalAlpha = s.dark ? 0.1 : 0.13;
-      ctx.beginPath();
-      for (let i = 0; i <= ncol; i++) { ctx.moveTo(gx + i * cell, gy); ctx.lineTo(gx + i * cell, gy + nrow * cell); }
-      for (let j = 0; j <= nrow; j++) { ctx.moveTo(gx, gy + j * cell); ctx.lineTo(gx + ncol * cell, gy + j * cell); }
-      ctx.stroke();
-      const day = s.t / 2;
-      for (let j = 0; j < nrow; j++) {
-        for (let i = 0; i < ncol; i++) {
-          const d = j * ncol + i;
-          moon(d, gx + (i + 0.5) * cell, gy + (j + 0.5) * cell, (d + day) / 29.53, (c0 + j) % nc, 0.85);
-        }
-      }
-    }
-
-    /** Layout 2: a horizon, and moons stepping along the arc over it, new at the ends, full at the peak. */
-    function drawArc() {
-      const { ctx } = s;
-      ctx.fillStyle = s.colors[(c0 + 2) % nc];
-      ctx.globalAlpha = s.dark ? 0.13 : 0.16;
-      ctx.beginPath();
-      ctx.moveTo(0, s.H);
-      for (let x = 0; x <= s.W + 20; x += 20) {
-        const u = x / s.W;
-        ctx.lineTo(x, s.H * 0.88 - s.H * 0.03 * (Math.sin(u * 7.1 + 1) + 0.6 * Math.sin(u * 17.3)));
-      }
-      ctx.lineTo(s.W, s.H);
-      ctx.closePath();
-      ctx.fill();
-      // Each moon moves to the next place in eight seconds.
-      const shift = (s.t / 8) % 1;
-      for (let i = -1; i < n; i++) {
-        const u = (i + shift + 0.5) / n;
-        if (u < 0 || u > 1) continue;
-        const q = u * (arc.length - 1), k = Math.floor(q), f = q - k;
-        const a = arc[Math.min(k, arc.length - 1)], b = arc[Math.min(k + 1, arc.length - 1)];
-        const fade = clamp(Math.min(u, 1 - u) * n * 0.8, 0, 1);
-        moon(i + 1, mix(a.x, b.x, f), mix(a.y, b.y, f), u, (c0 + ((i + n) % 3)) % nc, fade);
-      }
-    }
   });
-}
-
-/** The moon's face, radius r device px: a pale disc with darker seas and rimmed craters, darker
- * toward the limb. */
-function moonFace(c: RGB, r: number, face: { x: number; y: number; r: number; sea: boolean; }[]): HTMLCanvasElement {
-  const [cv, g] = offscreen(r * 2);
-  if (!g) return cv;
-  /** The colour taken |u| toward white (u > 0) or dark. */
-  const tone = (u: number): string => `rgb(${c.map((v) => Math.round(mix(v, u > 0 ? 255 : 30, Math.abs(u)))).join(',')})`;
-  g.fillStyle = tone(0.35);
-  g.beginPath(); g.arc(r, r, r, 0, TAU); g.fill();
-  g.save();
-  g.clip();
-  for (const f of face) {
-    const x = r + f.x * r, y = r + f.y * r, rr = f.r * r;
-    if (f.sea) {
-      g.fillStyle = tone(-0.15);
-      g.globalAlpha = 0.75;
-      g.beginPath(); g.ellipse(x, y, rr, rr * 0.8, f.x * 2, 0, TAU); g.fill();
-    } else {
-      g.globalAlpha = 0.8;
-      g.fillStyle = tone(-0.1);
-      g.beginPath(); g.arc(x, y, rr, 0, TAU); g.fill();
-      g.strokeStyle = tone(0.6);
-      g.lineWidth = Math.max(1, rr * 0.25);
-      g.beginPath(); g.arc(x, y, rr, Math.PI * 0.9, Math.PI * 1.9); g.stroke();
-    }
-  }
-  g.restore();
-  // Limb darkening.
-  const grad = g.createRadialGradient(r, r, r * 0.55, r, r, r);
-  grad.addColorStop(0, 'rgba(0,0,0,1)');
-  grad.addColorStop(1, 'rgba(0,0,0,.72)');
-  g.globalCompositeOperation = 'destination-in';
-  g.fillStyle = grad;
-  g.fillRect(0, 0, r * 2, r * 2);
-  return cv;
 }

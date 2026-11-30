@@ -1,20 +1,8 @@
 // Hourglass: sand runs through each neck and the glass turns over when empty. Layouts: a grid of
 // equal glasses; shelves of mixed sizes; a few tall glasses with streams falling grain by grain.
 
-import { stage, clamp } from './stage.js';
+import { stage, clamp, smoothstep } from './stage.js';
 import { roundRect, offscreen } from './paint.js';
-
-/** Neck at x, y; bulb height hb and half width rb; colour c; the upper bulb's outline (x, y pairs
- * about the neck; the lower bulb is its mirror) and its area cap; sand area a in the bulb drawn
- * above the neck at phi 0 and b in the other; area per second through the neck; the turn phi
- * and, while turning (mode 2, u 0..1), where from and which way; running (0), waiting to turn
- * (1, wait seconds); seconds it has been running. At rest it is drawn from its sprite spr at
- * ox, oy, made with sand areas da, db and pile growth dg (da -1: remake it); end is the y its
- * stream falls to. */
-export type Glass = {x:number, y:number, hb:number, rb:number, c:number, poly:Float32Array, cap:number,
-  a:number, b:number, rate:number, phi:number, from:number, way:number, mode:number, u:number,
-  wait:number, run:number, spr:HTMLCanvasElement|null, ox:number, oy:number, da:number, db:number,
-  dg:number, end:number};
 
 const STEPS = 20;       // outline points down each side of a bulb
 const TURN = 2.2;       // seconds a turn over takes
@@ -22,8 +10,8 @@ const ITER = 14;        // halvings when finding a sand level
 
 export function start(host: HTMLElement, opts: import('./stage.js').StageOptions): () => void {
   return stage(host, opts, (s) => {
-    const { rng } = s;
-    const L = s.layout;
+    const { rng, layout: L, ctx } = s;
+    type Glass = ReturnType<typeof glass>;
     let glasses: Glass[] = [];
     let shelves: number[] = [];
     let key = '';
@@ -31,27 +19,26 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
     const wx = new Float32Array(STEPS * 2 + 2), wy = new Float32Array(STEPS * 2 + 2);
     const cx = new Float32Array(STEPS * 4 + 8), cy = new Float32Array(STEPS * 4 + 8);
 
-    /** @param time seconds to run through */
-    function glass(x: number, y: number, hb: number, time: number): Glass {
-      const rb = hb * 0.6, nw = Math.max(1.2, hb * 0.045);
-      const poly = new Float32Array((STEPS + 1) * 4);
+    /** A glass, its neck at x, y, bulbs hb high and rb in half width, the upper bulb's outline px, py about
+     * the neck (the lower mirrors it) and its area cap. @param time seconds to run through */
+    function glass(x: number, y: number, hb: number, time: number) {
+      const rb = hb * 0.6, nw = Math.max(1.2, hb * 0.045), n = STEPS * 2 + 2;
+      const px = new Float32Array(n), py = new Float32Array(n);
       // Right side up from the neck, then left side back down: a round bulb pinched to the neck.
       for (let i = 0; i <= STEPS; i++) {
         const t = Math.pow(i / STEPS, 1.3);
         const w = nw + (rb - nw) * Math.sqrt(Math.max(0, 1 - ((t - 0.6) / 0.6) ** 2));
-        poly[i * 2] = w; poly[i * 2 + 1] = -t * hb;
-        poly[(2 * STEPS + 1 - i) * 2] = -w; poly[(2 * STEPS + 1 - i) * 2 + 1] = -t * hb;
+        px[i] = w; py[i] = -t * hb;
+        px[n - 1 - i] = -w; py[n - 1 - i] = -t * hb;
       }
-      let cap = 0;
-      for (let i = 0, n = STEPS * 2 + 2; i < n; i++) {
-        const j = (i + 1) % n;
-        cap += poly[i * 2] * poly[j * 2 + 1] - poly[j * 2] * poly[i * 2 + 1];
-      }
-      cap = Math.abs(cap) / 2;
-      const sand = cap * 0.72, f = rng.random();
-      return { x, y, hb, rb, c: rng.int(s.colors.length), poly, cap, a: sand * (1 - f), b: sand * f,
+      const cap = area(px, py, n), sand = cap * 0.72, f = rng.random();
+      // Sand area a in the bulb above the neck at phi 0, b in the other. The turn phi and, while turning
+      // (mode 2, u 0..1), where from and which way; mode 0 runs (run seconds so far), 1 waits to turn.
+      return { x, y, hb, rb, c: rng.int(s.colors.length), px, py, cap, a: sand * (1 - f), b: sand * f,
         rate: sand / time, phi: 0, from: 0, way: 1, mode: 0, u: 0, wait: 0, run: 9,
-        spr: null, ox: 0, oy: 0, da: -1, db: 0, dg: 0, end: NaN };
+        // At rest drawn from sprite spr at ox, oy, made at sand da, db and pile growth dg (da -1: remake
+        // it); end is the y its stream falls to.
+        spr: null as HTMLCanvasElement | null, ox: 0, oy: 0, da: -1, db: 0, dg: 0, end: NaN };
     }
 
     /** Fresh glasses for this size. */
@@ -62,8 +49,10 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         const hb = clamp(m * 0.07, 24, 64), dx = hb * 2.3, dy = hb * 3.1;
         const cols = clamp(Math.floor(s.W / dx), 2, 12), rows = clamp(Math.floor(s.H / dy), 2, 7);
         const gx = s.W / cols, gy = s.H / rows;
-        for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) {
-          glasses.push(glass(gx * (i + 0.5), gy * (j + 0.5), hb, 24 + rng.random() * 20));
+        for (let j = 0; j < rows; j++) {
+          for (let i = 0; i < cols; i++) {
+            glasses.push(glass(gx * (i + 0.5), gy * (j + 0.5), hb, 24 + rng.random() * 20));
+          }
         }
       } else if (L === 1) {
         const big = clamp(m * 0.085, 26, 76);
@@ -92,15 +81,15 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       }
     }
 
+    /** A point lx, ly about the neck, turned to the glass's angle, in page px. */
+    const at = (g: Glass, lx: number, ly: number) =>
+      [g.x + Math.cos(g.phi) * lx - Math.sin(g.phi) * ly, g.y + Math.sin(g.phi) * lx + Math.cos(g.phi) * ly];
+
     /** The bulb's outline turned to the glass's angle, into wx, wy. @param up 1 the
      * bulb above the neck at phi 0, -1 the other @returns point count */
     function place(g: Glass, up: number): number {
-      const c = Math.cos(g.phi), sn = Math.sin(g.phi), n = STEPS * 2 + 2;
-      for (let i = 0; i < n; i++) {
-        const lx = g.poly[i * 2], ly = g.poly[i * 2 + 1] * up;
-        wx[i] = g.x + c * lx - sn * ly; wy[i] = g.y + sn * lx + c * ly;
-      }
-      return n;
+      for (let i = 0; i < g.px.length; i++) [wx[i], wy[i]] = at(g, g.px[i], g.py[i] * up);
+      return g.px.length;
     }
 
     /** Clips wx, wy to the part below `level` into cx, cy. */
@@ -117,10 +106,10 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       return k;
     }
 
-    /** @returns area of cx, cy */
-    function area(k: number): number {
+    /** @returns area of the polygon of the first k points of xs, ys */
+    function area(xs: Float32Array, ys: Float32Array, k: number): number {
       let a = 0;
-      for (let i = 0; i < k; i++) { const j = (i + 1) % k; a += cx[i] * cy[j] - cx[j] * cy[i]; }
+      for (let i = 0; i < k; i++) a += xs[i] * ys[(i + 1) % k] - xs[(i + 1) % k] * ys[i];
       return Math.abs(a) / 2;
     }
 
@@ -129,11 +118,10 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
     function sand(path: Path2D, g: Glass, up: number, sand: number, shape: number): number {
       if (sand < g.cap * 0.002) return NaN;
       const n = place(g, up);
-      let lo = Infinity, hi = -Infinity;
-      for (let i = 0; i < n; i++) { lo = Math.min(lo, wy[i]); hi = Math.max(hi, wy[i]); }
+      let lo = Math.min(...wy.subarray(0, n)), hi = Math.max(...wy.subarray(0, n));
       for (let it = 0; it < ITER; it++) {
         const mid = (lo + hi) / 2;
-        if (area(clip(n, mid)) > sand) lo = mid; else hi = mid;
+        if (area(cx, cy, clip(n, mid)) > sand) lo = mid; else hi = mid;
       }
       const level = (lo + hi) / 2, k = clip(n, level);
       if (k < 3) return NaN;
@@ -143,7 +131,9 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       if (!shape) return level;
       // The surface's ends, for the peak's or dip's width.
       let l = Infinity, r = -Infinity;
-      for (let i = 0; i < k; i++) if (Math.abs(cy[i] - level) < 0.01) { l = Math.min(l, cx[i]); r = Math.max(r, cx[i]); }
+      for (let i = 0; i < k; i++) {
+        if (Math.abs(cy[i] - level) < 0.01) { l = Math.min(l, cx[i]); r = Math.max(r, cx[i]); }
+      }
       // A cone from wall to wall, never reaching past the neck.
       // The pile builds over its first seconds, and slumps flat early in a turn.
       const half = (r - l) * 0.48, mx = (l + r) / 2;
@@ -152,7 +142,8 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       const h = Math.min(half * 0.5 * grow, Math.abs(g.y - level) * 0.85);
       if (h < 0.3) return level;
       // Its own triangle, sharing the surface edge: evenodd adds a peak and cuts a dip.
-      path.moveTo(mx - half, level); path.lineTo(mx + half, level); path.lineTo(mx, level - shape * h); path.closePath();
+      path.moveTo(mx - half, level); path.lineTo(mx + half, level);
+      path.lineTo(mx, level - shape * h); path.closePath();
       return shape > 0 ? level - h : level;
     }
 
@@ -168,14 +159,14 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         for (let i = 1; i < n; i++) gp.lineTo(wx[i], wy[i]);
       }
       // Plates top and bottom and the posts between, turned with the glass.
-      const c = Math.cos(g.phi), sn = Math.sin(g.phi), pw = g.rb * 1.25, ph = g.hb * 0.12, py = g.hb * 1.02;
-      const at = (lx: number, ly: number): [number,number] => [g.x + c * lx - sn * ly, g.y + sn * lx + c * ly];
+      const pw = g.rb * 1.25, ph = g.hb * 0.12, py = g.hb * 1.02;
       for (const side of [-1, 1]) {
-        const corners = [at(-pw, side * py), at(pw, side * py), at(pw, side * (py + ph)), at(-pw, side * (py + ph))];
+        const corners = [at(g, -pw, side * py), at(g, pw, side * py), at(g, pw, side * (py + ph)),
+          at(g, -pw, side * (py + ph))];
         pl.moveTo(corners[0][0], corners[0][1]);
         for (const [qx, qy] of corners) pl.lineTo(qx, qy);
         pl.closePath();
-        const [q0x, q0y] = at(side * pw * 0.86, -py), [q1x, q1y] = at(side * pw * 0.86, py);
+        const [q0x, q0y] = at(g, side * pw * 0.86, -py), [q1x, q1y] = at(g, side * pw * 0.86, py);
         po.moveTo(q0x, q0y); po.lineTo(q1x, q1y);
       }
       const col = s.colors[g.c];
@@ -195,9 +186,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
     function cache(g: Glass, grow: number): void {
       const half = g.rb * 1.25 + 3, tall = g.hb * 1.14 + 3, d = s.dpr;
       const w = Math.ceil(half * 2 * d) + 2, h = Math.ceil(tall * 2 * d) + 2;
-      if (!g.spr || g.spr.width !== w || g.spr.height !== h) {
-        g.spr = offscreen(w, h)[0];
-      }
+      if (!g.spr || g.spr.width !== w || g.spr.height !== h) g.spr = offscreen(w, h)[0];
       const c2 = g.spr.getContext('2d');
       if (!c2) { g.spr = null; return; }
       g.ox = Math.floor((g.x - half) * d) / d; g.oy = Math.floor((g.y - tall) * d) / d;
@@ -229,15 +218,13 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
             if (g.wait <= 0) { g.mode = 2; g.u = 0; g.from = g.phi; g.way = rng.random() < 0.5 ? 1 : -1; }
           } else {
             g.u = Math.min(1, g.u + dt / TURN);
-            const e = g.u * g.u * (3 - 2 * g.u);
-            g.phi = g.from + g.way * Math.PI * e;
+            g.phi = g.from + g.way * Math.PI * smoothstep(g.u);
             if (g.u >= 1) { g.phi = g.from > 1 ? 0 : Math.PI; g.mode = 0; g.run = 0; }
           }
         }
       },
       draw() {
-        const { ctx } = s;
-        const streams: Path2D[] = s.colors.map(() => new Path2D()), grains = s.colors.map(() => new Path2D());
+        const streams = s.colors.map(() => new Path2D()), grains = s.colors.map(() => new Path2D());
         let budget = 2;
         for (const g of glasses) {
           if (g.mode === 2) { render(ctx, g); g.da = -1; }
@@ -266,7 +253,8 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         ctx.strokeStyle = s.ink; ctx.fillStyle = s.ink; ctx.lineWidth = 1.5;
         if (shelves.length) {
           const sh = new Path2D();
-          for (const y of shelves) roundRect(asCtx(sh), -4, y, s.W + 8, 5, 2);
+          // A Path2D takes every call roundRect makes.
+          for (const y of shelves) roundRect(sh as unknown as CanvasRenderingContext2D, -4, y, s.W + 8, 5, 2);
           ctx.globalAlpha = s.dark ? 0.12 : 0.14; ctx.fill(sh);
           ctx.globalAlpha = s.dark ? 0.3 : 0.38; ctx.stroke(sh);
         }
@@ -274,6 +262,3 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
     };
   });
 }
-
-/** A path, for roundRect, which uses only the calls the two share. */
-const asCtx = (p: Path2D): CanvasRenderingContext2D => ((p as unknown) as CanvasRenderingContext2D);

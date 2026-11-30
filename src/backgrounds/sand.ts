@@ -7,22 +7,17 @@ import { rgbOf, offscreen } from './paint.js';
 const WALL = 255;
 const SHADES = 8;
 
-/** x in cells (or sweep centre), w sweep rate */
-export type Spout = {x:number, w:number, ph:number, k:number};
-/** rows t0..b0 inside, hw the half width per row */
-export type Glass = {cx:number, t0:number, b0:number, mid:number, wb:number, n0:number, hw:Int16Array,
-  run:boolean, k:number, full:number, tm:number};
-
 export function start(host: HTMLElement, opts: import('./stage.js').StageOptions): () => void {
   return stage(host, opts, (s) => {
-    const { rng, layout } = s;
+    const { rng, layout, ctx } = s;
     const nc = s.colors.length;
     const [off, g] = offscreen(1) as [HTMLCanvasElement, CanvasRenderingContext2D];
     let cs = 5, gw = 0, gh = 0, ox = 0, oy = 0, frame = 0, seedBits = (s.seed * 2654435761) >>> 0 || 1;
     let grid = new Uint8Array(0), sink = new Uint8Array(0);
-    let img: ImageData|null = null;
-    let px = new Uint32Array(0);
-    let spouts: Spout[] = [];
+    let img = new ImageData(1, 1), px = new Uint32Array(0);
+    /** A spout: x in cells (or its sweep's centre), w its sweep rate, ph its phase, k its colour. */
+    const spout = (x: number, w: number, ph: number, k: number) => ({ x, w, ph, k });
+    let spouts: ReturnType<typeof spout>[] = [];
     let glasses: Glass[] = [];
     let draining = false, clock = 0, grains = 0, lastGrains = 0, quietFor = 0;
 
@@ -35,22 +30,28 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       return le ? ((A << 24) | (b << 16) | (gg << 8) | r) >>> 0 : ((r << 24) | (gg << 16) | (b << 8) | A) >>> 0;
     };
     const rgbs = s.colors.map(rgbOf);
-    for (let k = 0; k < nc && k < 30; k++) for (let j = 0; j < SHADES; j++) {
-      const f = 0.8 + 0.06 * j;
-      lut[1 + k * SHADES + j] = pack(rgbs[k].map((v) => v * f), s.dark ? 0.44 : 0.42);
+    for (let k = 0; k < nc && k < 30; k++) {
+      for (let j = 0; j < SHADES; j++) {
+        lut[1 + k * SHADES + j] = pack(rgbs[k].map((v) => v * (0.8 + 0.06 * j)), s.dark ? 0.44 : 0.42);
+      }
     }
     lut[WALL] = pack(rgbOf(s.ink), s.dark ? 0.3 : 0.32);
 
     /** A cheap random bit stream for the grain rule. */
-    const bit = (): number => { seedBits ^= seedBits << 13; seedBits ^= seedBits >>> 17; seedBits ^= seedBits << 5; return seedBits & 1; };
+    const bit = (): number => {
+      seedBits ^= seedBits << 13; seedBits ^= seedBits >>> 17; seedBits ^= seedBits << 5;
+      return seedBits & 1;
+    };
 
     /** A grain of colour k. */
     const grain = (k: number): number => 1 + (k % nc) * SHADES + rng.int(SHADES);
+    const isGrain = (v: number) => v !== 0 && v !== WALL;
+    /** Whether column nx of the row starting at `row` and of the row below are both empty. */
+    const gap = (row: number, nx: number) => nx >= 0 && nx < gw && grid[row + gw + nx] === 0 && grid[row + nx] === 0;
 
     /** Drops grains in a two-wide stream at column x of row 0. */
     function pour(x: number, k: number): void {
-      for (let i = 0; i < 2; i++) {
-        const c = Math.round(x) + i;
+      for (let c = Math.round(x); c < Math.round(x) + 2; c++) {
         if (c >= 0 && c < gw && grid[c] === 0) grid[c] = grain(k);
       }
     }
@@ -63,24 +64,19 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         const row = y * gw, below = row + gw, right = (y + frame) & 1;
         for (let i = 0; i < gw; i++) {
           const x = right ? i : gw - 1 - i, v = grid[row + x];
-          if (v === 0 || v === WALL) continue;
+          if (!isGrain(v)) continue;
           n++;
           if (grid[below + x] === 0) { grid[below + x] = v; grid[row + x] = 0; continue; }
           // Slide down a diagonal, only through a gap a grain fits (the side is clear too).
-          const a = bit() ? 1 : -1;
-          let nx = x + a;
-          if (nx < 0 || nx >= gw || grid[below + nx] !== 0 || grid[row + nx] !== 0) {
-            nx = x - a;
-            if (nx < 0 || nx >= gw || grid[below + nx] !== 0 || grid[row + nx] !== 0) continue;
-          }
+          const a = bit() ? 1 : -1, nx = gap(row, x + a) ? x + a : gap(row, x - a) ? x - a : -1;
+          if (nx < 0) continue;
           grid[below + nx] = v; grid[row + x] = 0;
         }
       }
       // The floor: grains leave through the columns that sink.
       const last = (gh - 1) * gw;
       for (let x = 0; x < gw; x++) {
-        const v = grid[last + x];
-        if (v === 0 || v === WALL) continue;
+        if (!isGrain(grid[last + x])) continue;
         // A sieve floor lets some grains through each step, so piles sink keeping their shape.
         if (sink[x] === 2 || (sink[x] && bit() && bit())) grid[last + x] = 0; else n++;
       }
@@ -94,10 +90,8 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
 
     /** Fills empty cells of column x from row `from` up, `h` cells, in strata. */
     function heap(x: number, from: number, h: number, band: number, ph: number): void {
-      for (let j = 0; j < h; j++) {
-        const y = from - j;
-        if (y < 0) break;
-        const p = y * gw + x;
+      for (let j = 0; j < h && from - j >= 0; j++) {
+        const p = (from - j) * gw + x;
         if (grid[p] === 0) grid[p] = grain(Math.floor(j / band + ph));
       }
     }
@@ -111,9 +105,38 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       for (let x = q.cx - h - 2; x <= q.cx + h + 1; x++) grid[(q.b0 + 1) * gw + x] = q.run ? WALL : 0;
     }
 
+    /** Hourglass i in a slot `slot` cells wide: rows t0..b0 inside, hw the half width per row, n0 the
+     * neck's; run while it runs, k its colour, full the top bulb's cells, tm seconds in this state. */
+    function glass(i: number, slot: number, band: number) {
+      const t0 = Math.round(gh * 0.12), b0 = gh - Math.round(gh * 0.08), mid = Math.round((t0 + b0) / 2);
+      const wb = Math.round(Math.min(slot * 0.38, (b0 - t0) * 0.3)), n0 = cs > 4 ? 2 : 3;
+      const hw = new Int16Array(b0 - t0 + 1);
+      // Walls steeper than a pile's 45 degrees by the neck, rounding out to upright, so each bulb empties.
+      for (let y = t0; y <= b0; y++) {
+        const u = Math.min(1, Math.abs(y - mid) * 0.7 / (2 * (wb - n0)));
+        hw[y - t0] = Math.round(n0 + (wb - n0) * (1 - (1 - u) * (1 - u)));
+      }
+      const q = { cx: Math.round(slot * (i + 0.5)), t0, b0, mid, n0, hw, run: true, k: rng.int(nc), full: 0, tm: 0 };
+      for (let y = t0; y <= b0; y++) {
+        for (let k = hw[y - t0]; k <= hw[y - t0] + 1; k++) { wall(q.cx - k - 1, y); wall(q.cx + k, y); }
+      }
+      for (let x = q.cx - hw[0] - 2; x <= q.cx + hw[0] + 1; x++) wall(x, t0 - 1);
+      // Part run already: the top holds a share of the sand, the bottom the rest, in strata.
+      const share = 0.25 + rng.random() * 0.5, peak = Math.round((b0 - mid) * (1 - share) * 0.8);
+      for (let y = t0; y < mid; y++) q.full += 2 * hw[y - t0];
+      for (let x = q.cx - wb; x < q.cx + wb; x++) heap(x, mid - 1, Math.round((mid - t0) * share), band, q.k);
+      for (let x = q.cx - wb; x < q.cx + wb; x++) {
+        heap(x, b0, clamp(peak - Math.abs(x - q.cx) + Math.round(wb * 0.3), 0, b0 - mid), band, q.k + 2);
+      }
+      return q;
+    }
+    type Glass = ReturnType<typeof glass>;
+
     /** Whether any of the spout's grains are still on their way to the top of glass q. */
     function falling(q: Glass): boolean {
-      for (let y = 0; y < q.t0; y++) for (let x = q.cx - 3; x < q.cx + 3; x++) { const v = grid[y * gw + x]; if (v && v !== WALL) return true; }
+      for (let y = 0; y < q.t0; y++) {
+        for (let x = q.cx - 3; x < q.cx + 3; x++) if (isGrain(grid[y * gw + x])) return true;
+      }
       return false;
     }
 
@@ -121,8 +144,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
     function count(q: Glass, a: number, b: number): number {
       let n = 0;
       for (let y = a; y <= b; y++) {
-        const h = q.hw[y - q.t0], row = y * gw;
-        for (let x = q.cx - h; x < q.cx + h; x++) { const v = grid[row + x]; if (v && v !== WALL) n++; }
+        for (let x = q.cx - q.hw[y - q.t0]; x < q.cx + q.hw[y - q.t0]; x++) if (isGrain(grid[y * gw + x])) n++;
       }
       return n;
     }
@@ -140,81 +162,56 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       draining = false; clock = 0; quietFor = 0;
       const band = Math.max(3, Math.round(gh / 28));
       if (layout === 2) {
-        const nh = clamp(Math.round(s.W / (s.H * 0.62)), 1, 4), slot = gw / nh;
+        const nh = clamp(Math.round(s.W / (s.H * 0.62)), 1, 4);
         sink.fill(2);
-        glasses = [];
-        for (let i = 0; i < nh; i++) {
-          const t0 = Math.round(gh * 0.12), b0 = gh - Math.round(gh * 0.08), mid = Math.round((t0 + b0) / 2);
-          const wb = Math.round(Math.min(slot * 0.38, (b0 - t0) * 0.3)), n0 = cs > 4 ? 2 : 3;
-          const hw = new Int16Array(b0 - t0 + 1);
-          // Walls steeper than a pile's 45 degrees by the neck, rounding out to upright, so each bulb empties.
-          for (let y = t0; y <= b0; y++) {
-            const u = Math.min(1, Math.abs(y - mid) * 0.7 / (2 * (wb - n0)));
-            hw[y - t0] = Math.round(n0 + (wb - n0) * (1 - (1 - u) * (1 - u)));
-          }
-          const q: Glass = { cx: Math.round(slot * (i + 0.5)), t0, b0, mid, wb, n0, hw, run: true, k: rng.int(nc), full: 0, tm: 0 };
-          for (let y = t0; y <= b0; y++) {
-            const h = hw[y - t0];
-            for (let k = h; k <= h + 1; k++) { wall(q.cx - k - 1, y); wall(q.cx + k, y); }
-          }
-          for (let x = q.cx - hw[0] - 2; x <= q.cx + hw[0] + 1; x++) wall(x, t0 - 1);
-          // Part run already: the top holds a share of the sand, the bottom the rest, in strata.
-          const share = 0.25 + rng.random() * 0.5;
-          for (let y = t0; y < mid; y++) q.full += 2 * hw[y - t0];
-          const peak = Math.round((b0 - mid) * (1 - share) * 0.8);
-          for (let x = q.cx - wb; x < q.cx + wb; x++) heap(x, mid - 1, Math.round((mid - t0) * share), band, q.k);
-          for (let x = q.cx - wb; x < q.cx + wb; x++) heap(x, b0, clamp(peak - Math.abs(x - q.cx) + Math.round(wb * 0.3), 0, b0 - mid), band, q.k + 2);
-          glasses.push(q);
-        }
+        glasses = Array.from({ length: nh }, (_, i) => glass(i, gw / nh, band));
         // Clip what heap() put outside each glass, and redraw its walls.
         for (let y = 0; y < gh; y++) {
           for (let x = 0; x < gw; x++) {
-            const p = y * gw + x;
-            if (grid[p] === 0 || grid[p] === WALL) continue;
-            const q = glasses.find((o) => y >= o.t0 && y <= o.b0 && x >= o.cx - o.hw[y - o.t0] && x < o.cx + o.hw[y - o.t0]);
-            if (!q) grid[p] = 0;
+            const inside = (o: Glass) => y >= o.t0 && y <= o.b0
+              && x >= o.cx - o.hw[y - o.t0] && x < o.cx + o.hw[y - o.t0];
+            if (isGrain(grid[y * gw + x]) && !glasses.some(inside)) grid[y * gw + x] = 0;
           }
         }
         for (const q of glasses) gates(q);
+        return;
+      }
+      // Shelves first, so the spouts can be set above them.
+      spouts = [];
+      if (layout === 1) {
+        const m = byArea(s, 220000, 2, 6), band = gw / m;
+        // One shelf to each band across, so none overlap.
+        for (let i = 0; i < m; i++) {
+          const L = Math.round(band * (0.55 + rng.random() * 0.25)), side = rng.random() < 0.5 ? 1 : -1;
+          const x0 = Math.round(band * i + (band - L) * rng.random());
+          const y0 = Math.round(gh * (0.3 + rng.random() * 0.38));
+          for (let j = 0, py = y0; j <= L; j++) {
+            const y = y0 + Math.round(j * 0.32);
+            for (let yy = py; yy <= y; yy++) wall(side > 0 ? x0 + j : x0 + L - j, yy);
+            py = y;
+          }
+          // The spout pours on the shelf's high end, which is x0 when it slopes down to the right.
+          spouts.push(spout(side > 0 ? x0 + 3 : x0 + L - 4, 0, 0, rng.int(nc)));
+        }
       } else {
-        // Shelves first, so the spouts can be set above them.
-        spouts = [];
-        if (layout === 1) {
-          const m = byArea(s, 220000, 2, 6);
-          // One shelf to each band across, so none overlap.
-          for (let i = 0; i < m; i++) {
-            const band = gw / m, L = Math.round(band * (0.55 + rng.random() * 0.25)), side = rng.random() < 0.5 ? 1 : -1;
-            const x0 = Math.round(band * i + (band - L) * rng.random());
-            const y0 = Math.round(gh * (0.3 + rng.random() * 0.38));
-            let py = y0;
-            for (let j = 0; j <= L; j++) {
-              const y = y0 + Math.round(j * 0.32);
-              for (let yy = py; yy <= y; yy++) wall(side > 0 ? x0 + j : x0 + L - j, yy);
-              py = y;
-            }
-            // The spout pours on the shelf's high end, which is x0 when it slopes down to the right.
-            spouts.push({ x: side > 0 ? x0 + 3 : x0 + L - 4, w: 0, ph: 0, k: rng.int(nc) });
-          }
-        } else {
-          const m = clamp(Math.round(s.W / 360), 2, 5);
-          for (let i = 0; i < m; i++) spouts.push({ x: gw * (i + 0.5) / m, w: 0.05 + rng.random() * 0.05, ph: rng.random() * 6.28, k: i });
+        const m = clamp(Math.round(s.W / 360), 2, 5);
+        for (let i = 0; i < m; i++) {
+          spouts.push(spout(gw * (i + 0.5) / m, 0.05 + rng.random() * 0.05, rng.random() * 6.28, i));
         }
-        // Settled piles to start from: mounds under the spouts in strata, the old grains kept.
-        const top = new Float32Array(gw);
-        for (const sp of spouts) {
-          const h = gh * (0.12 + rng.random() * 0.14), at = layout === 0 ? gw * (0.15 + rng.random() * 0.7) : sp.x;
-          for (let x = 0; x < gw; x++) top[x] = Math.max(top[x], h - Math.abs(x - at) * 0.9);
-        }
-        for (let x = 0; x < gw; x++) heap(x, gh - 1, Math.round(top[x]), band, 0);
-        if (was.gw && layout === 0) {
-          // Keep what was there, set on the floor and centred.
-          const dx = (was.gw - gw) >> 1;
-          for (let y = 1; y <= Math.min(gh, was.gh); y++) {
-            for (let x = 0; x < gw; x++) {
-              const X = x + dx;
-              if (X >= 0 && X < was.gw) grid[(gh - y) * gw + x] = was.grid[(was.gh - y) * was.gw + X];
-            }
-          }
+      }
+      // Settled piles to start from: mounds under the spouts in strata, the old grains kept.
+      const top = new Float32Array(gw);
+      for (const sp of spouts) {
+        const h = gh * (0.12 + rng.random() * 0.14), at = layout === 0 ? gw * (0.15 + rng.random() * 0.7) : sp.x;
+        for (let x = 0; x < gw; x++) top[x] = Math.max(top[x], h - Math.abs(x - at) * 0.9);
+      }
+      for (let x = 0; x < gw; x++) heap(x, gh - 1, Math.round(top[x]), band, 0);
+      if (!was.gw || layout !== 0) return;
+      // Keep what was there, set on the floor and centred.
+      const dx = (was.gw - gw) >> 1;
+      for (let y = 1; y <= Math.min(gh, was.gh); y++) {
+        for (let x = Math.max(0, -dx); x < gw && x + dx < was.gw; x++) {
+          grid[(gh - y) * gw + x] = was.grid[(was.gh - y) * was.gw + x + dx];
         }
       }
     }
@@ -225,13 +222,15 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       if (layout === 2) {
         for (const q of glasses) {
           q.tm += dt;
-          if (q.run) {
-            if (count(q, q.t0, q.mid - 1) < 3 && q.tm > 3) { q.run = false; q.tm = 0; gates(q); }
-          } else if (q.tm < 30 && count(q, q.t0, q.mid - 1) < q.full * 0.55) {
-            // Refill from the spout, a new colour every few seconds for strata.
+          // Run till the top is empty; then refill it from the spout, a new colour every few seconds for
+          // strata, and run again once the bottom has dropped out and no grain is still falling.
+          if (!q.run && q.tm < 30 && count(q, q.t0, q.mid - 1) < q.full * 0.55) {
             if (frame % 70 === 0) q.k++;
             pour(q.cx - 1, q.k); pour(q.cx - 1, q.k);
-          } else if (count(q, q.mid, q.b0) === 0 && !falling(q)) { q.run = true; q.tm = 0; gates(q); }
+          } else if (q.run ? count(q, q.t0, q.mid - 1) < 3 && q.tm > 3 : count(q, q.mid, q.b0) === 0 && !falling(q)) {
+            q.run = !q.run; q.tm = 0;
+            gates(q);
+          }
         }
       } else if (!draining) {
         for (const sp of spouts) {
@@ -258,8 +257,6 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       },
       step,
       draw() {
-        if (!img) return;
-        const { ctx } = s;
         for (let p = 0; p < grid.length; p++) px[p] = lut[grid[p]];
         g.putImageData(img, 0, 0);
         ctx.imageSmoothingEnabled = false;
