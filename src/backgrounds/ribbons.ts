@@ -1,11 +1,7 @@
 // Ribbons: twisting two-coloured ribbons, faces brighter toward the light. Layouts: free flight
 // behind wandering heads; full-width streamers rippling in a wind; knots on 3D Lissajous loops.
 
-
 import { stage, TAU, clamp, byArea } from './stage.js';
-
-export type Pt = {x:number, y:number, th:number, z:number};
-export type Ribbon = {pts:Pt[], x:number, y:number, a:number, th:number, z:number, f:number[], ph:number[], c:number, cx:number, cy:number, R:number, moved:number};
 
 const LEVELS = 4;   // shading steps per face
 
@@ -14,14 +10,18 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
     const { rng, layout } = s;
     const C = s.colors.length;
     let ribbons: Ribbon[] = [];
-    const pool: Pt[] = [];
-    let m = 1, width = 20, gap = 8, len = 0, warmed = false;
-    // Scratch for one ribbon's edges.
-    let ax = new Float32Array(0), ay = new Float32Array(0), bx = new Float32Array(0), by = new Float32Array(0);
-    let sh = new Float32Array(0);
+    let m = 1, width = 20, gap = 8, len = 0;
+    // Scratch for one ribbon's edges and shades.
+    const scratch = (n: number) => Array.from({ length: 5 }, () => new Float32Array(n));
+    let [ax, ay, bx, by, sh] = scratch(0);
+    /** A spine point: place, twist and depth. Streamers hand back this one, rewritten for each read. */
+    const tmp = { x: 0, y: 0, th: 0, z: 0 };
+    type Pt = typeof tmp;
+    type Ribbon = ReturnType<typeof ribbon>;
 
-    function ribbon(i: number): Ribbon {
-      return { pts: [], x: rng.random() * s.W, y: rng.random() * s.H, a: rng.random() * TAU, th: rng.random() * TAU, z: 0,
+    function ribbon(i: number) {
+      return { pts: [] as Pt[], x: rng.random() * s.W, y: rng.random() * s.H, a: rng.random() * TAU,
+        th: rng.random() * TAU, z: 0,
         f: [0.17 + rng.random() * 0.2, 0.31 + rng.random() * 0.25, 0.05 + rng.random() * 0.05],
         ph: [rng.random() * TAU, rng.random() * TAU, rng.random() * TAU], c: i % C, cx: 0, cy: 0, R: 0, moved: 0 };
     }
@@ -57,15 +57,13 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       r.moved += Math.hypot(r.x - ox, r.y - oy);
       if (r.moved >= gap || !r.pts.length) {
         r.moved = 0;
-        const p = pool.pop() ?? { x: 0, y: 0, th: 0, z: 0 };
-        p.x = r.x; p.y = r.y; p.th = r.th; p.z = r.z;
-        r.pts.unshift(p);
-        while (r.pts.length > len) pool.push((r.pts.pop() as Pt));
+        r.pts.unshift({ x: r.x, y: r.y, th: r.th, z: r.z });
+        if (r.pts.length > len) r.pts.length = len;
       }
     }
 
     /** Fills and edges one ribbon through n spine points read by `at`. */
-    function paint(at: (i: number) => Pt, n: number, r: Ribbon, taper: boolean) {
+    function paint(at: (i: number) => Pt, n: number, r: Ribbon) {
       const { ctx } = s;
       if (n < 2) return;
       for (let i = 0; i < n; i++) {
@@ -78,7 +76,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         const l = Math.hypot(tx, ty) || 1;
         tx /= l; ty /= l;
         const near = layout === 2 ? 1 / (1 + 0.35 * -p.z) : 1;
-        const tail = taper ? Math.min(1, (n - 1 - i) / (n * 0.35)) * Math.min(1, (i + 2) / 6) : 1;
+        const tail = layout !== 1 ? Math.min(1, (n - 1 - i) / (n * 0.35)) * Math.min(1, (i + 2) / 6) : 1;
         const c = Math.cos(p.th), h = width * 0.5 * c * near * (0.25 + 0.75 * tail);
         ax[i] = p.x - ty * h; ay[i] = p.y + tx * h;
         bx[i] = p.x + ty * h; by[i] = p.y - tx * h;
@@ -86,24 +84,16 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         const lit = layout === 2 ? Math.abs(c) * 0.55 + (p.z + 1) * 0.225 : Math.abs(c);
         sh[i] = (c >= 0 ? 1 : -1) * (1 + Math.min(LEVELS - 1, Math.floor(lit * LEVELS)));
       }
-      for (let side = -1; side <= 1; side += 2) {
+      for (const side of [-1, 1]) {
         for (let lv = 0; lv < LEVELS; lv++) {
           ctx.beginPath();
-          let any = false;
           for (let i = 0; i < n - 1; i++) {
-            const k = sh[i];
-            if ((k > 0 ? 1 : -1) !== side || Math.abs(k) - 1 !== lv) continue;
+            if (sh[i] !== side * (lv + 1)) continue;
             // Every quad wound the same way, so overlaps in one path fill once.
-            const j = i + 1;
-            if (k > 0) {
-              ctx.moveTo(ax[i], ay[i]); ctx.lineTo(ax[j], ay[j]); ctx.lineTo(bx[j], by[j]); ctx.lineTo(bx[i], by[i]);
-            } else {
-              ctx.moveTo(bx[i], by[i]); ctx.lineTo(bx[j], by[j]); ctx.lineTo(ax[j], ay[j]); ctx.lineTo(ax[i], ay[i]);
-            }
+            const j = i + 1, [px, py, qx, qy] = side > 0 ? [ax, ay, bx, by] : [bx, by, ax, ay];
+            ctx.moveTo(px[i], py[i]); ctx.lineTo(px[j], py[j]); ctx.lineTo(qx[j], qy[j]); ctx.lineTo(qx[i], qy[i]);
             ctx.closePath();
-            any = true;
           }
-          if (!any) continue;
           ctx.fillStyle = s.colors[side > 0 ? r.c : (r.c + 1) % C];
           ctx.globalAlpha = (s.dark ? 0.16 : 0.2) + lv * (s.dark ? 0.12 : 0.13) + (side > 0 ? 0.04 : 0);
           ctx.fill();
@@ -114,19 +104,16 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       ctx.strokeStyle = s.colors[r.c];
       ctx.lineWidth = 1;
       ctx.beginPath();
-      ctx.moveTo(ax[0], ay[0]);
-      for (let i = 1; i < n; i++) ctx.lineTo(ax[i], ay[i]);
-      ctx.moveTo(bx[0], by[0]);
-      for (let i = 1; i < n; i++) ctx.lineTo(bx[i], by[i]);
+      for (const [xs, ys] of [[ax, ay], [bx, by]]) {
+        ctx.moveTo(xs[0], ys[0]);
+        for (let i = 1; i < n; i++) ctx.lineTo(xs[i], ys[i]);
+      }
       ctx.stroke();
     }
 
-    const tmp: Pt = { x: 0, y: 0, th: 0, z: 0 };
-    let sr = (null as Ribbon|null);
-
-    /** Streamers: the spine point i of the current ribbon sr. */
-    function streamer(i: number): Pt {
-      const r = (sr as Ribbon), t = s.t;
+    /** Streamers: the spine point i of ribbon r. */
+    function streamer(r: Ribbon, i: number): Pt {
+      const t = s.t;
       const x = -20 + i * gap, k = TAU / (m * (0.9 + r.f[0]));
       tmp.x = x;
       tmp.y = r.cy + (x - s.W / 2) * r.f[2] * 0.6 + r.R * Math.sin(k * x - t * 0.45 + r.ph[0])
@@ -137,6 +124,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
 
     return {
       lay() {
+        const cold = !ribbons.length;
         m = Math.min(s.W, s.H);
         width = clamp(m * 0.05, 16, 48);
         gap = clamp(m * 0.012, 5, 10);
@@ -157,29 +145,22 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
           r.x = Math.min(r.x, s.W); r.y = Math.min(r.y, s.H);
         });
         const max = layout === 1 ? Math.ceil((s.W + 40) / gap) + 1 : len + 1;
-        if (ax.length < max) {
-          ax = new Float32Array(max); ay = new Float32Array(max); bx = new Float32Array(max); by = new Float32Array(max);
-          sh = new Float32Array(max);
-        }
+        if (ax.length < max) [ax, ay, bx, by, sh] = scratch(max);
         // Grow the trails over the last 40s, so the first frame (and reduced motion) shows whole
         // ribbons; knots again on every resize, as their loops have moved.
-        if (layout === 2 || (!warmed && layout === 0)) {
-          warmed = true;
+        if (layout === 2 || (cold && layout === 0)) {
           const dt = 1 / 30;
-          for (const r of ribbons) { pool.push(...r.pts); r.pts.length = 0; }
+          for (const r of ribbons) r.pts.length = 0;
           for (let k = 0; k <= 1200; k++) for (const r of ribbons) advance(r, s.t - 40 + k * dt, dt);
         }
       },
       step(dt) {
-        if (layout === 1) return;
-        for (const r of ribbons) advance(r, s.t, dt);
+        if (layout !== 1) for (const r of ribbons) advance(r, s.t, dt);
       },
       draw() {
-        if (layout === 1) {
-          const n = Math.ceil((s.W + 40) / gap) + 1;
-          for (const r of ribbons) { sr = r; paint(streamer, n, r, false); }
-        } else {
-          for (const r of ribbons) paint((i) => r.pts[i], r.pts.length, r, true);
+        for (const r of ribbons) {
+          if (layout === 1) paint((i) => streamer(r, i), Math.ceil((s.W + 40) / gap) + 1, r);
+          else paint((i) => r.pts[i], r.pts.length, r);
         }
         s.ctx.globalAlpha = 1;
       },

@@ -4,50 +4,43 @@
 import { stage, TAU, clamp, byArea, smoothstep } from './stage.js';
 import { softDot } from './paint.js';
 
-export type Chain = {x:Float32Array, y:Float32Array, ax:number, arm:boolean};
-/** A chain's ax is where it hangs on the rim, -1..1 across; seg its link length. p is the pulse,
- * 0..1 through a beat; z depth, 0 far to 1 near. */
-export type Jelly = {x:number, y:number, vx:number, vy:number, w:number, h:number, z:number, p:number, f:number,
-  ph:number, tilt:number, c:number, seg:number, ch:Chain[]};
-
 export function start(host: HTMLElement, opts: import('./stage.js').StageOptions): () => void {
   return stage(host, opts, (s) => {
-    const { rng } = s;
-    const L = s.layout;
+    const { rng, layout: L } = s;
     const nc = s.colors.length;
     const glows = s.colors.map((c) => softDot(c, 64, [[0, 0.8], [0.45, 0.3], [1, 0]]));
     const drift = L === 2 ? rng.sign() : 0;
-    let jellies: Jelly[] = [];
+    let jellies: ReturnType<typeof jelly>[] = [];
     let u = 8, oW = 0, oH = 0;
 
     const [per, lo, hi, k, m, sf, hf] = [[55000, 7, 16, 7, 14, 0.26, 0.8], [90000, 7, 10, 16, 6, 0.1, 0.55],
       [130000, 3, 8, 8, 26, 0.3, 1.05]][L];
 
-    /** A jelly below the bottom edge, or for a first frame the i-th of n spread over the screen. */
-    function jelly(i?: number, n?: number): Jelly {
-      const anywhere = i !== undefined && n !== undefined;
+    /** A jelly below the bottom edge, or for a first frame the i-th of n spread over the screen. seg is
+     * its link length; p the pulse, 0..1 through a beat; z depth, 0 far to 1 near. */
+    function jelly(i = 0, n = 0) {
+      const anywhere = n > 0;
       const z = L === 0 ? rng.random() : 1;
       const w = L === 0 ? u * (1.3 + 2.6 * z) : L === 1 ? u * (3.6 + rng.random() * 2) : u * (2 + rng.random() * 1.1);
-      const h = w * hf;
       // Spread a first frame's jellies: columns in order, rows by a golden-ratio stride.
       const x = anywhere ? (i + 0.15 + rng.random() * 0.7) / n * s.W : rng.random() * s.W;
       const y = anywhere ? ((i * 0.618 + rng.random() * 0.3) % 1) * (s.H + w) + w * 0.5 : s.H + w * 1.5;
-      const ch: Chain[] = [];
       const seg = w * sf;
-      for (let i = 0; i < k; i++) ch.push(chain(x, y, -0.9 + 1.8 * i / (k - 1), m, seg, false));
-      if (L === 2) for (let i = 0; i < 4; i++) ch.push(chain(x, y, -0.3 + 0.2 * i, 14, w * 0.26, true));
-      return { x, y, vx: 0, vy: 0, w, h, z, p: rng.random(), f: 0.3 + rng.random() * 0.15, ph: rng.random() * TAU,
-        tilt: 0, c: rng.int(nc), seg, ch };
+      const ch = Array.from({ length: k }, (_, j) => chain(x, y, -0.9 + 1.8 * j / (k - 1), m, seg, false));
+      if (L === 2) for (let j = 0; j < 4; j++) ch.push(chain(x, y, -0.3 + 0.2 * j, 14, w * 0.26, true));
+      return { x, y, vx: 0, vy: 0, w, h: w * hf, z, p: rng.random(), f: 0.3 + rng.random() * 0.15,
+        ph: rng.random() * TAU, tilt: 0, c: rng.int(nc), seg, ch };
     }
 
-    function chain(x: number, y: number, ax: number, m: number, seg: number, arm: boolean): Chain {
+    /** m links hanging from x, y; ax is where it hangs on the rim, -1..1 across. */
+    function chain(x: number, y: number, ax: number, m: number, seg: number, arm: boolean) {
       const c = { x: new Float32Array(m), y: new Float32Array(m), ax, arm };
       for (let i = 0; i < m; i++) { c.x[i] = x; c.y[i] = y + i * seg; }
       return c;
     }
 
     /** How contracted the bell is, 0 relaxed to 1 squeezed: quick to close, slow to open. */
-    const squeeze = (p: number) => { const c = p < 0.25 ? p / 0.25 : 1 - (p - 0.25) / 0.75; return smoothstep(c); };
+    const squeeze = (p: number) => smoothstep(p < 0.25 ? p / 0.25 : 1 - (p - 0.25) / 0.75);
 
     function advance(dt: number) {
       const t = s.t;
@@ -63,15 +56,13 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         b.vx = b.vx * drag + drift * u * 1.4 * (1 - drag);
         b.vy *= drag;
         b.x += b.vx * dt; b.y += b.vy * dt;
-        const tail = b.seg * (b.ch[0].x.length + 2);
-        if (b.y < -tail - b.h) { jellies[j] = jelly(); continue; }
+        if (b.y < -b.seg * (b.ch[0].x.length + 2) - b.h) { jellies[j] = jelly(); continue; }
         if (b.x < -b.w * 3) moveBy(b, s.W + b.w * 6, 0);
         else if (b.x > s.W + b.w * 3) moveBy(b, -s.W - b.w * 6, 0);
         // Chains: the first link on the rim, the rest following at link length, swaying and sinking.
         const cs = Math.cos(b.tilt), sn = Math.sin(b.tilt);
         const bw = b.w * (1 - 0.22 * squeeze(b.p));
-        for (let k = 0; k < b.ch.length; k++) {
-          const c = b.ch[k];
+        b.ch.forEach((c, k) => {
           const lx = c.ax * bw * (c.arm ? 1 : 0.92);
           c.x[0] = b.x + lx * cs; c.y[0] = b.y + lx * sn;
           const seg = c.arm ? b.w * 0.26 : b.seg;
@@ -82,11 +73,11 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
             const d = Math.hypot(dx, dy) || 1;
             c.x[i] = c.x[i - 1] + dx / d * seg; c.y[i] = c.y[i - 1] + dy / d * seg;
           }
-        }
+        });
       }
     }
 
-    function moveBy(b: Jelly, dx: number, dy: number) {
+    function moveBy(b: ReturnType<typeof jelly>, dx: number, dy: number) {
       b.x += dx; b.y += dy;
       for (const c of b.ch) for (let i = 0; i < c.x.length; i++) { c.x[i] += dx; c.y[i] += dy; }
     }
@@ -94,10 +85,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
     return {
       lay() {
         u = clamp(Math.min(s.W, s.H) / 60, 7, 13);
-        if (oW) for (const b of jellies) {
-          const sx = s.W / oW, sy = s.H / oH;
-          moveBy(b, b.x * (sx - 1), b.y * (sy - 1));
-        }
+        if (oW) for (const b of jellies) moveBy(b, b.x * (s.W / oW - 1), b.y * (s.H / oH - 1));
         const n = byArea(s, per, lo, hi);
         const first = !jellies.length;
         jellies.length = Math.min(jellies.length, n);
@@ -123,13 +111,9 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
             for (const c of b.ch) {
               if (c.arm !== arm) continue;
               ctx.moveTo(c.x[0], c.y[0]);
+              // Frills: an arm wavers either side of its chain.
               for (let i = 1; i < c.x.length; i++) {
-                if (!arm) ctx.lineTo(c.x[i], c.y[i]);
-                else {
-                  // Frills: the arm wavers either side of its chain.
-                  const o = Math.sin(i * 1.7 + s.t * 1.5) * b.w * 0.07;
-                  ctx.lineTo(c.x[i] + o, c.y[i]);
-                }
+                ctx.lineTo(c.x[i] + (arm ? Math.sin(i * 1.7 + s.t * 1.5) * b.w * 0.07 : 0), c.y[i]);
               }
             }
             ctx.lineWidth = arm ? Math.max(2, b.w * 0.13) : Math.max(1, b.w * 0.03);
@@ -169,9 +153,9 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
           ctx.moveTo(-bw * 0.62, 0);
           ctx.bezierCurveTo(-bw * 0.62, -bh * 0.85, bw * 0.62, -bh * 0.85, bw * 0.62, 0);
           if (L === 1) {
+            const rx = bw * 0.15;
             for (let i = 0; i < 4; i++) {
               const a = TAU * (i + 0.5) / 4;
-              const rx = bw * 0.15;
               const gx = Math.cos(a) * bw * 0.3, gy = -bh * 0.42 + Math.sin(a) * bh * 0.2;
               ctx.moveTo(gx + rx, gy);
               ctx.ellipse(gx, gy, rx, rx * 0.6, 0, 0, TAU);
