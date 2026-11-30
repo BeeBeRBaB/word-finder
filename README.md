@@ -7,7 +7,7 @@
 </p>
 
 <p align="center">
-  <img src="docs/screenshots/laptop.jpg" alt="A 13 by 13 word search about rockets, with five words found and pixel-art planets drifting behind the word list" width="860">
+  <img src="docs/screenshots/laptop.jpg" alt="A 13 by 13 word search about rockets, with five words found" width="860">
 </p>
 
 ## What it is
@@ -20,7 +20,7 @@ hidden across, down, diagonally and backwards. Drag across a word to find it.
   <tr>
     <td align="center"><img src="docs/screenshots/iphone.jpg" alt="A penguin puzzle on an iPhone in the Grove light theme" width="250"><br><sub>On an iPhone</sub></td>
     <td align="center"><img src="docs/screenshots/iphone-won.jpg" alt="The Puzzle solved card over a finished desserts grid" width="250"><br><sub>Puzzle solved</sub></td>
-    <td align="center"><img src="docs/screenshots/iphone-themes.jpg" alt="The Theme page, with a Light and a Dark tile for each of seven themes" width="250"><br><sub>Seven themes, light or dark</sub></td>
+    <td align="center"><img src="docs/screenshots/iphone-themes.jpg" alt="The Theme page, with a light and a dark version of each theme" width="250"><br><sub>Themes, light or dark</sub></td>
   </tr>
 </table>
 
@@ -33,16 +33,16 @@ hidden across, down, diagonally and backwards. Drag across a word to find it.
   streaks and for speed, and your progress follows you to any device. Random play never needs
   an account.
 - **Art for every subject.** Each subject gets its own animated scene of its icons, behind
-  the whole screen, in one colour or in full colour. Or choose another animated background such as Snowfall,
-  Galaxy or Koi.
-- **Seven themes**, each in a light and a dark version, all checked for readable
-  contrast.
+  the whole screen, in full colour. Or choose another animated background such as Snowfall,
+  Galaxy or Koi pond.
+- **14 themes**, each with its own look in a light and a dark version, all checked for
+  readable contrast.
 - **Made for touch.** The same 13×13 board with 12 words on every device, sized to your
   screen (on a phone, edge to edge), and every button is easy to tap.
 - **Installable and offline.** After your first visit it plays with no connection.
 
 <p align="center">
-  <img src="docs/screenshots/ipad.jpg" alt="A Vikings puzzle on an iPad in landscape, Broadsheet light theme, with a temple drawing behind the word list" width="760">
+  <img src="docs/screenshots/ipad.jpg" alt="A Vikings puzzle on an iPad in landscape, in a light theme" width="760">
   <br><sub>On an iPad in landscape</sub>
 </p>
 
