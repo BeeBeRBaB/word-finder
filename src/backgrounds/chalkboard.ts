@@ -1,11 +1,8 @@
-// Chalkboard: sums, graphs and diagrams are written in chalk stroke by stroke, a chalk stick
-// at the tip, then wiped away. The seed picks the variant: a board of mixed working laid out in
-// a grid, written in reading order, held, then wiped clean by a damp cloth swept across it;
-// columns of worked algebra, line by line, the oldest column rubbed out with a felt eraser and
-// written again; or larger diagrams scattered about, the oldest erased as each new one goes up.
+// Chalkboard: sums, graphs and diagrams chalked stroke by stroke, then wiped. Layouts: a grid of
+// mixed working swept by a damp cloth; columns of algebra felt-erased in turn; scattered diagrams.
 
 import { stage, clamp, mix, byArea } from './stage.js';
-import { roundRect } from './paint.js';
+import { offscreen, roundRect } from './paint.js';
 
 // A hand-drawn stroke font, 6 wide and 10 tall (y down); s: rounded strokes that are smoothed.
 const FONT: Record<string,{ k: number[][]; s?: boolean; }> = {
@@ -56,6 +53,13 @@ function smooth(k: number[]): number[] {
 
 /** points x,y,... in the figure's px, and the length to each */
 export type Stroke = {p:number[], L:number[]};
+
+/** The point d px along polyline p, whose lengths are L. */
+function along({ p, L }: Stroke, d: number): [number, number] {
+  const i = Math.max(1, L.findIndex((l) => l >= d));
+  const t = clamp((d - L[i - 1]) / ((L[i] - L[i - 1]) || 1), 0, 1);
+  return [mix(p[i * 2 - 2], p[i * 2], t), mix(p[i * 2 - 1], p[i * 2 + 1], t)];
+}
 /** x, y, w, h its box on screen; ks its strokes, written up to stroke si, dd px along it; c its
  * colour; cv its own small canvas holding the chalk so far; fade when it began to fade (-1 not);
  * col the column it belongs to (algebra). */
@@ -241,8 +245,11 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       const { g } = f;
       g.setTransform(s.dpr, 0, 0, s.dpr, (pad - f.x) * s.dpr, (pad - f.y) * s.dpr);
       g.lineCap = g.lineJoin = 'round';
+      chalk(f);
+    }
+    function chalk({ g, c }: Fig) {
       g.lineWidth = cw;
-      g.strokeStyle = g.createPattern(grain[f.c], 'repeat') ?? s.colors[f.c];
+      g.strokeStyle = g.createPattern(grain[c], 'repeat') ?? s.colors[c];
     }
     /** Redraws a figure's canvas to how far it is written. */
     function render(f: Fig) {
@@ -268,6 +275,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       g.stroke();
     }
     function free(f: Fig) { f.cv.width = f.cv.height = 1; pool.push(f.cv); }
+    const rubOut = (f: Fig) => rub(f.x - pad, f.y - pad, f.w + pad * 2, f.h + pad * 2, [f]);
 
     /** A place for a figure of w by h that overlaps no other (layout 2), or null. */
     function room(w: number, h: number) {
@@ -340,16 +348,13 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         return rub(b.x, b.y, b.w, b.h, mine);
       }
       const most = byArea(s, 170000, 3, 9);
-      if (busy.length >= most && task?.kind !== 'erase') {
-        const f = busy[0];
-        return rub(f.x - pad, f.y - pad, f.w + pad * 2, f.h + pad * 2, [f]);
-      }
+      if (busy.length >= most && task?.kind !== 'erase') return rubOut(busy[0]);
       const kinds = [() => graph(1.3), () => shape(1.3), () => pie(1.2), numberLine, column, () => graph(1)];
       for (let t = 0; t < 6; t++) {
         const made = kinds[rng.int(kinds.length)](), at = room(made[1], made[2]);
         if (at) { const f = fig(made, at.x, at.y); figs.push(f); return { kind: 'write', f }; }
       }
-      return busy.length ? rub(busy[0].x - pad, busy[0].y - pad, busy[0].w + pad * 2, busy[0].h + pad * 2, [busy[0]]) : { kind: 'wait', until: s.t + 1 };
+      return busy.length ? rubOut(busy[0]) : { kind: 'wait', until: s.t + 1 };
     }
 
     /** Advances whatever is under way by dt. */
@@ -367,9 +372,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         const d0 = f.dd, end = k.L[k.L.length - 1];
         f.dd = Math.min(end, f.dd + v * dt);
         draw(f, k, d0, f.dd);
-        const i = Math.max(1, k.L.findIndex((l) => l >= f.dd));
-        const t = clamp((f.dd - k.L[i - 1]) / ((k.L[i] - k.L[i - 1]) || 1), 0, 1);
-        pen.x = mix(k.p[i * 2 - 2], k.p[i * 2], t); pen.y = mix(k.p[i * 2 - 1], k.p[i * 2 + 1], t);
+        [pen.x, pen.y] = along(k, f.dd);
         if (f.dd >= end) {
           f.si++; f.dd = 0;
           if (f.si >= f.ks.length) { task = next(); pen.lift = task.kind === 'write' ? 0.5 : 0; }
@@ -389,8 +392,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
           draw(f, task, d0, task.d);
           g.globalCompositeOperation = 'source-over';
           g.globalAlpha = 1;
-          g.lineWidth = cw;
-          g.strokeStyle = g.createPattern(grain[f.c], 'repeat') ?? s.colors[f.c];
+          chalk(f);
         }
         if (task.d >= end) { for (const f of task.figs) f.fade = s.t; task = next(); }
         return;
@@ -502,9 +504,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
           ctx.setTransform(s.dpr, 0, 0, s.dpr, 0, 0);
         } else if (task?.kind === 'erase') {
           // The felt eraser, on its way.
-          const { p, L, d } = task, i = Math.max(1, L.findIndex((l) => l >= d));
-          const t = clamp((d - L[i - 1]) / ((L[i] - L[i - 1]) || 1), 0, 1);
-          const x = mix(p[i * 2 - 2], p[i * 2], t), y = mix(p[i * 2 - 1], p[i * 2 + 1], t), w = eh * 1.9, h = eh * 0.85;
+          const [x, y] = along(task, task.d), w = eh * 1.9, h = eh * 0.85;
           ctx.globalAlpha = s.dark ? 0.3 : 0.26;
           ctx.fillStyle = s.ink;
           ctx.beginPath();
@@ -524,10 +524,9 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
 
 /** Chalk grain in a colour: specks of it with gaps between, as a small tile. */
 function dust(color: string): HTMLCanvasElement {
-  const c = document.createElement('canvas');
-  c.width = c.height = 32;
-  const g = c.getContext('2d');
+  const [c, g] = offscreen(32);
   if (!g) return c;
+
   g.fillStyle = color;
   g.fillRect(0, 0, 32, 32);
   g.globalCompositeOperation = 'destination-out';

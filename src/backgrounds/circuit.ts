@@ -1,10 +1,8 @@
-// Circuit: circuit-board traces routed on a grid in straight runs and 45-degree bends, ending in
-// pads, with pulses of light running along them and each pad warming as a pulse arrives. The
-// seed picks the variant: a dense board of single traces with vias, pulses running anywhere; a
-// few chips whose pins fan out into traces, pulses running out of them and back in; or wide
-// buses of parallel traces sweeping across the board, pulses crossing them as whole words.
+// Circuit: grid-routed traces with pulses of light that warm the pads they reach. Layouts: a
+// dense board of single traces; chips whose pins fan out; wide buses carrying whole words.
 
 import { stage, TAU, clamp, byArea } from './stage.js';
+import { offscreen, softDot } from './paint.js';
 
 const DX = [1, 1, 0, -1, -1, -1, 0, 1];
 const DY = [0, 1, 1, 1, 0, -1, -1, -1];
@@ -19,9 +17,8 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
   return stage(host, opts, (s) => {
     const { rng, layout } = s;
     const nc = s.colors.length;
-    const board = document.createElement('canvas');
-    const gb = (board.getContext('2d') as CanvasRenderingContext2D);
-    const glows = s.colors.map((c) => glow(c));
+    const [board, gb] = offscreen(300, 150) as [HTMLCanvasElement, CanvasRenderingContext2D];
+    const glows = s.colors.map((c) => softDot(c, 48, [[0, 1], [0.2, 0.75], [0.55, 0.2], [1, 0]]));
     let p = 20, R = 1, cols = 0, rows = 0, ox = 0, oy = 0, spawn = 0;
     let occ = new Int16Array(0);
     let traces: Trace[] = [];
@@ -36,11 +33,8 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
     const X = (i: number) => ox + i * p;
     const Y = (j: number) => oy + j * p;
 
-    /** Walks a route from node i, j heading d, marking nodes with `id`.
-     * @param turn
-     * chance of a 45-degree turn a step @param straight steps before any turn
-     * @param halo nodes kept clear round the route, ahead and to the sides
-     * @returns the nodes as i, j pairs */
+    /** Walks a route from node i, j heading d, marking nodes with `id`; turn is the chance of a
+     * 45-degree turn a step, after `straight` steps, halo the nodes kept clear round it. */
     function walk(i: number, j: number, d: number, max: number, turn: number, id: number, straight: number = 0, halo: number = 0): number[] {
       const at = [i, j];
       occ[j * cols + i] = id;
@@ -92,8 +86,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       }
     }
 
-    /** A trace through points in px, with a pad at the ends asked for.
-     * @returns its index */
+    /** A trace through points in px, with a pad at the ends asked for; returns its index. */
     function addTrace(xs: number[], ys: number[], k: number, a: boolean, b: boolean): number {
       const len = [0];
       for (let n = 1; n < xs.length; n++) len.push(len[n - 1] + Math.hypot(xs[n] - xs[n - 1], ys[n] - ys[n - 1]));
@@ -264,19 +257,15 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
     function launch(): void {
       if (!traces.length) return;
       const v = (70 + rng.random() * 60) * R, l = (26 + rng.random() * 26) * R;
+      const go = (t: number, dir: number) => pulses.push({ t, s: dir > 0 ? 0 : traces[t].len[traces[t].len.length - 1], v, dir, l });
       if (layout === 2 && buses.length && rng.random() < 0.75) {
         const ids = buses[rng.int(buses.length)], dir = rng.random() < 0.5 ? 1 : -1;
-        for (const t of ids) {
-          if (rng.random() < 0.3) continue;
-          const L = traces[t].len[traces[t].len.length - 1];
-          pulses.push({ t, s: dir > 0 ? 0 : L, v, dir, l });
-        }
+        for (const t of ids) if (rng.random() >= 0.3) go(t, dir);
         return;
       }
-      const t = rng.int(traces.length), L = traces[t].len[traces[t].len.length - 1];
       // Off a chip: out along the trace, or back in to the pin.
-      const dir = rng.random() < 0.5 ? 1 : -1;
-      pulses.push({ t, s: dir > 0 ? 0 : L, v, dir, l });
+      go(rng.int(traces.length), rng.random() < 0.5 ? 1 : -1);
+
     }
 
     /** The point `d` px along trace t. */
@@ -359,23 +348,4 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       },
     };
   });
-}
-
-/** A round glow with a bright core, as a sprite. */
-function glow(color: string): HTMLCanvasElement {
-  const c = document.createElement('canvas');
-  c.width = c.height = 48;
-  const g = c.getContext('2d');
-  if (!g) return c;
-  g.fillStyle = color;
-  g.fillRect(0, 0, 48, 48);
-  const grad = g.createRadialGradient(24, 24, 0, 24, 24, 24);
-  grad.addColorStop(0, 'rgba(0,0,0,1)');
-  grad.addColorStop(0.2, 'rgba(0,0,0,.75)');
-  grad.addColorStop(0.55, 'rgba(0,0,0,.2)');
-  grad.addColorStop(1, 'rgba(0,0,0,0)');
-  g.globalCompositeOperation = 'destination-in';
-  g.fillStyle = grad;
-  g.fillRect(0, 0, 48, 48);
-  return c;
 }

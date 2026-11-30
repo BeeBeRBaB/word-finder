@@ -13,7 +13,6 @@ const N = 32;           // membrane points
 const DIVIDE = 6;       // s a division takes
 const DIE = 5;          // s a cell takes to shrink away
 
-
 export function start(host: HTMLElement, opts: import('./stage.js').StageOptions): () => void {
   return stage(host, opts, (s) => {
     const { rng, layout } = s;
