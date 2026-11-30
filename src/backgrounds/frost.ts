@@ -1,11 +1,8 @@
-// Frost: ice crystals grow across a window pane, branch by branch, until the glass is laced over;
-// after a while they melt back, newest twigs first, and the pane frosts over again. The seed picks
-// the variant: ferns, feathery fronds creeping in from all four edges of the pane; stars, six-armed
-// crystals nucleating one by one across the glass and branching until they meet; or rime,
-// aggregation, drifting specks sticking where they touch, building a coral-like crust up from the sill.
+// Frost: ice crystals lace a pane branch by branch, then melt back newest first. Layouts: ferns
+// creeping in from the edges; six-armed stars nucleating across the glass; rime crusting up from the sill.
 
 import { stage, TAU, clamp, mix, smoothstep } from './stage.js';
-import { rgbOf, nearestHue } from './paint.js';
+import { rgbOf, nearestHue, offscreen } from './paint.js';
 
 const CHUNK = 1024;  // segments per cached path
 const GROW = 45;     // seconds the frost takes to grow
@@ -30,7 +27,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
     let grid = new Int32Array(1);
     let mode = 0, clock = 0, top = 0, cycles = 0;   // mode: 0 growing, 1 holding, 2 melting, 3 resting
     // The frost so far, painted at device pixels: stroking it all every frame is too slow on a big screen.
-    const pane = document.createElement('canvas');
+    const [pane, pg] = offscreen(1);
     let drawn = 0, since = 0;
 
     /** Starts the pane over, clear, for the current size. */
@@ -97,7 +94,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
 
     /** Paints segments a..b into the pane, whole chunks from their cached paths. */
     function paint(a: number, b: number): void {
-      const g = pane.getContext('2d');
+      const g = pg;
       drawn = b;
       if (!g || b <= a) return;
       g.setTransform(s.dpr, 0, 0, s.dpr, 0, 0);
@@ -217,9 +214,8 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         // Growing adds the new segments to the pane; melting repaints it a few times a second.
         if (shown > drawn) paint(drawn, shown);
         else if (shown < drawn && (shown === 0 || ++since >= 6)) {
-          const g = pane.getContext('2d');
-          g?.setTransform(1, 0, 0, 1, 0, 0);
-          g?.clearRect(0, 0, pane.width, pane.height);
+          pg?.setTransform(1, 0, 0, 1, 0, 0);
+          pg?.clearRect(0, 0, pane.width, pane.height);
           paint(0, shown);
           since = 0;
         }

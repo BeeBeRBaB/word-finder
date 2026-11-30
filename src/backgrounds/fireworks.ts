@@ -1,8 +1,5 @@
-// Fireworks: rockets climb from the bottom on short trails and burst into sparks that slow under
-// drag, droop and fade over a few seconds, each trailing a tail that thins with age. Calm: a burst
-// grows from a point and a spark's alpha only falls, so nothing flashes. The seed picks the
-// variant: peonies and chrysanthemums launched one at a time across the sky; willows and palms
-// fired in salvos from a row of mortars; tilted rings round a core of another colour.
+// Fireworks: rockets burst into sparks that slow, droop and fade on thinning tails. Layouts:
+// peonies and chrysanthemums one at a time; willows and palms in salvos; tilted rings with a core.
 
 import { stage, TAU, clamp } from './stage.js';
 import { softDot } from './paint.js';
@@ -12,17 +9,17 @@ export type Rocket = {x0:number, y0:number, x1:number, y1:number, age:number, T:
 /** Sparks as [x, y, vx, vy]; drag k (1/s), gravity g (px/s²), tail length in seconds of flight cut
  * into `segs` strokes of falling alpha, line width w. */
 export type Burst = {p:Float32Array, n:number, age:number, life:number, k:number, g:number, tail:number,
-  segs:number, w:number, c:number, head:boolean};
+  segs:number, w:number, c:number};
 
 /** Per kind: sparks per px of radius (or a count), drag, gravity, life, tail, tail strokes, width.
  * 0 peony, 1 chrysanthemum, 2 willow, 3 palm, 4 ring, 5 core. */
 const KIND = [
-  { n: 0.55, k: 1.7, g: 26, life: 2.8, tail: 0.16, segs: 1, w: 1.6, head: true },
-  { n: 0.5, k: 1.4, g: 22, life: 3.2, tail: 0.5, segs: 2, w: 1.3, head: true },
-  { n: 0.42, k: 0.95, g: 22, life: 5, tail: 0.95, segs: 3, w: 1.5, head: true },
-  { n: -11, k: 1.05, g: 26, life: 3.6, tail: 0.7, segs: 3, w: 2.6, head: true },
-  { n: 0.36, k: 1.9, g: 16, life: 2.7, tail: 0.14, segs: 1, w: 1.7, head: true },
-  { n: -22, k: 2.2, g: 18, life: 2.2, tail: 0.12, segs: 1, w: 1.4, head: true },
+  { n: 0.55, k: 1.7, g: 26, life: 2.8, tail: 0.16, segs: 1, w: 1.6 },
+  { n: 0.5, k: 1.4, g: 22, life: 3.2, tail: 0.5, segs: 2, w: 1.3 },
+  { n: 0.42, k: 0.95, g: 22, life: 5, tail: 0.95, segs: 3, w: 1.5 },
+  { n: -11, k: 1.05, g: 26, life: 3.6, tail: 0.7, segs: 3, w: 2.6 },
+  { n: 0.36, k: 1.9, g: 16, life: 2.7, tail: 0.14, segs: 1, w: 1.7 },
+  { n: -22, k: 2.2, g: 18, life: 2.2, tail: 0.12, segs: 1, w: 1.4 },
 ];
 
 export function start(host: HTMLElement, opts: import('./stage.js').StageOptions): () => void {
@@ -79,7 +76,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         p[i * 4] = x; p[i * 4 + 1] = y; p[i * 4 + 2] = dx * v; p[i * 4 + 3] = dy * v - (kind === 3 ? R * 0.25 : 0);
       }
       const g = K.g * R / 110;
-      bursts.push({ p, n, age: 0, life: K.life * (0.9 + rng.random() * 0.2), k: K.k, g, tail: K.tail, segs: K.segs, w: K.w, c, head: K.head });
+      bursts.push({ p, n, age: 0, life: K.life * (0.9 + rng.random() * 0.2), k: K.k, g, tail: K.tail, segs: K.segs, w: K.w, c });
     }
 
     function explode(r: Rocket): void {
@@ -87,12 +84,6 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       burst(r.kind, r.x1, r.y1, r.c, R);
       // Half the peonies and every ring get a small core in another colour.
       if (nc > 1 && (r.kind === 4 || (r.kind === 0 && rng.random() < 0.5))) burst(5, r.x1, r.y1, (r.c + 1 + rng.int(nc - 1)) % nc, R * 0.38);
-    }
-
-    /** Where a spark was `tau` seconds ago, under drag k and gravity g. @param E (e^(k·tau) - 1) / k @param G g(E - tau) / k */
-    function past(x: number, y: number, vx: number, vy: number, E: number, G: number, out: number[]): void {
-      out[0] = x - vx * E;
-      out[1] = y - vy * E + G;
     }
 
     function step(dt: number): void {
@@ -116,8 +107,6 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         }
       }
     }
-
-    const q: number[] = [0, 0], q2 = [0, 0];
 
     return {
       lay() {
@@ -152,7 +141,8 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
           const p = b.p, tau = Math.min(b.tail, b.age);
           ctx.strokeStyle = s.colors[b.c];
           ctx.lineWidth = b.w;
-          // The tail in strokes from newest to oldest, each fainter than the one before.
+          // The tail in strokes, newest first, each fainter; a spark t s ago, under drag k and gravity g,
+          // was at p - v·E + G, E = (e^(k·t) - 1) / k, G = g(E - t) / k.
           for (let k = 0; k < b.segs; k++) {
             const t0 = tau * k / b.segs, t1 = tau * (k + 1) / b.segs;
             const E0 = (Math.exp(b.k * t0) - 1) / b.k, G0 = b.g * (E0 - t0) / b.k;
@@ -160,14 +150,11 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
             ctx.globalAlpha = A * 0.8 * (1 - k / b.segs);
             ctx.beginPath();
             for (let j = 0; j < b.n * 4; j += 4) {
-              past(p[j], p[j + 1], p[j + 2], p[j + 3], E0, G0, q);
-              past(p[j], p[j + 1], p[j + 2], p[j + 3], E1, G1, q2);
-              ctx.moveTo(q[0], q[1]);
-              ctx.lineTo(q2[0], q2[1]);
+              ctx.moveTo(p[j] - p[j + 2] * E0, p[j + 1] - p[j + 3] * E0 + G0);
+              ctx.lineTo(p[j] - p[j + 2] * E1, p[j + 1] - p[j + 3] * E1 + G1);
             }
             ctx.stroke();
           }
-          if (!b.head) continue;
           ctx.globalAlpha = A;
           const img = dots[b.c], d = b.w + 2;
           for (let j = 0; j < b.n * 4; j += 4) ctx.drawImage(img, p[j] - d, p[j + 1] - d, d * 2, d * 2);
