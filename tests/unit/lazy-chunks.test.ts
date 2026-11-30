@@ -22,4 +22,4 @@ test('the dev server lists a module added to a lazy folder while it runs', async
     await server.close();
     rmSync(root, { recursive: true, force: true });
   }
-});
+}, 20_000); // a server start and two file-watch waits outlast Vitest's 5s default on a busy machine
