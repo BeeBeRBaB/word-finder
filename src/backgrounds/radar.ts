@@ -4,13 +4,6 @@
 import { stage, TAU, clamp, byArea } from './stage.js';
 import { rgbOf, softDot } from './paint.js';
 
-/** Position and velocity in scope radii (per second); e is its last echoes as [x, y, time], h the newest. */
-export type Contact = {x:number, y:number, vx:number, vy:number, e:Float32Array, h:number};
-/** Centre and radius in px; beam bearing a turning at w rad/s, nodding between a0 and a1 when they
- * differ; clutter as [x, y, last hit] in radii, drifting with `wind` (radii/s) when it has one. */
-export type Scope = {cx:number, cy:number, R:number, a:number, w:number, a0:number, a1:number,
-  cons:Contact[], clut:Float32Array, nclut:number, wind:number[]|null, c:number};
-
 const ECHOES = 4;
 
 export function start(host: HTMLElement, opts: import('./stage.js').StageOptions): () => void {
@@ -19,11 +12,12 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
     const nc = s.colors.length;
     const blips = s.colors.map((c) => softDot(c, 16, [[0, 1], [0.5, 0.75], [1, 0]]));
     const rgb = s.colors.map(rgbOf);
-    const scopes: Scope[] = [];
+    const scopes: ReturnType<typeof scope>[] = [];
     let now = 0, warm = false;
 
-    /** A contact at a random place inside the scope, or at its rim heading in. */
-    function contact(rim: boolean): Contact {
+    /** A contact at a random place inside the scope, or at its rim heading in: position and velocity in
+     * scope radii (per second); e is its last echoes as [x, y, time], h the newest. */
+    function contact(rim: boolean) {
       const a = rng.random() * TAU, r = rim ? 0.98 : 0.15 + 0.8 * Math.sqrt(rng.random());
       const h = rim ? a + Math.PI + (rng.random() - 0.5) * 1.4 : rng.random() * TAU;
       const v = 0.006 + rng.random() * 0.014;
@@ -31,8 +25,10 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         e: new Float32Array(ECHOES * 3).fill(-1e9), h: 0 };
     }
 
-    /** @param n contacts @param sector half-width, 0 for a full circle */
-    function scope(n: number, weather: boolean, sector: number): Scope {
+    /** Centre and radius in px; beam bearing a turning at w rad/s, nodding between a0 and a1 when they
+     * differ; clutter as [x, y, last hit] in radii, drifting with `wind` (radii/s) when it has one.
+     * @param n contacts @param sector half-width, 0 for a full circle */
+    function scope(n: number, weather: boolean, sector: number) {
       // Clutter in a few clumps: coastline for a surface radar, rain cells for weather.
       const clumps = weather ? 5 + rng.int(3) : 3 + rng.int(2), per = weather ? 40 : layout === 2 ? 14 : 30;
       const clut = new Float32Array(clumps * per * 3);
@@ -72,7 +68,6 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
     function swept(t: number, a: number, b: number): boolean {
       const u = ((b >= a ? t - a : a - t) % TAU + TAU) % TAU;
       return u <= Math.abs(b - a) && u > 0;
-
     }
 
     function step(dt: number): void {
@@ -130,12 +125,12 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         const A = s.dark ? 1 : 1.1;
         for (const sc of scopes) {
           const { cx, cy, R } = sc, col = s.colors[sc.c];
-          const period = sc.a1 !== sc.a0 ? (sc.a1 - sc.a0) * 2 / Math.abs(sc.w) : TAU / Math.abs(sc.w);
+          const full = sc.a1 === sc.a0;
+          const period = !full ? (sc.a1 - sc.a0) * 2 / Math.abs(sc.w) : TAU / Math.abs(sc.w);
           // Range rings, cross hairs and bearing ticks.
           ctx.strokeStyle = col;
           ctx.lineWidth = 1.2;
           ctx.globalAlpha = 0.22 * A;
-          const full = sc.a1 === sc.a0;
           const lo = full ? 0 : sc.a0, hi = full ? TAU : sc.a1;
           const rings = R > 260 ? 5 : 4;
           ctx.beginPath();
@@ -163,8 +158,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
           ctx.stroke();
           // The wedge behind the beam: one fill, a conic gradient fading toward its tail.
           const dir = Math.sign(sc.w);
-          let span = 0.75;
-          if (!full) span = Math.min(span, dir > 0 ? sc.a - sc.a0 : sc.a1 - sc.a);
+          const span = full ? 0.75 : Math.min(0.75, dir > 0 ? sc.a - sc.a0 : sc.a1 - sc.a);
           if (span > 0.01) {
             const from = dir > 0 ? sc.a - span : sc.a;
             const [r, gr, b] = rgb[sc.c], top = s.dark ? 0.22 : 0.19;
@@ -194,8 +188,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
           if (s.dark) ctx.globalCompositeOperation = 'lighter';
           const tau = period * 0.4, img = blips[sc.c], img2 = blips[(sc.c + 1) % nc];
           const cs = clamp(R * 0.008, 1.8, 3.4), bs = clamp(R * 0.016, 4.5, 8);
-          const cl = sc.clut;
-          for (let i = 0; i < sc.nclut * 3; i += 3) {
+          for (let i = 0, cl = sc.clut; i < sc.nclut * 3; i += 3) {
             const f = Math.exp((cl[i + 2] - now) / tau);
             if (f < 0.06) continue;
             ctx.globalAlpha = 0.55 * f;

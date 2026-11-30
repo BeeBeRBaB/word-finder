@@ -3,12 +3,6 @@
 
 import { stage, TAU, clamp, mix, smoothstep } from './stage.js';
 
-/** A curve and its arms (turned copies about its start), in curve units, one segment long each,
- * drawn into its cell of the host. */
-export type Curve = {deg:number, arms:number, px:number[], py:number[], level:number, max:number,
-  bands:Path2D[], all:Path2D, nx:number[], ny:number[], phase:number, u:number, wait:number,
-  alpha:number, cell:number[], view:number[], from:number[], to:number[], pace:number, c0:number};
-
 const UNFOLD = 2.6, REST = 1.1, HOLD = 7, FADE = 2.4;
 // The quarter-turn dragon most of the time, and lacier folds between.
 const ANGLES = [90, 120, 90, 100, 90, 108];
@@ -17,6 +11,9 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
   return stage(host, opts, (s) => {
     const { rng } = s;
     const col = (k: number) => s.colors[k % s.colors.length];
+    /** A curve and its arms (turned copies about its start), in curve units, one segment long each,
+     * drawn into its cell of the host. */
+    type Curve = ReturnType<typeof curve>;
     let curves: Curve[] = [];
     // The first curve is always the quarter-turn dragon.
     let turn = 2 * rng.int(3);
@@ -48,7 +45,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         const add = (xs: number[], ys: number[]) => {
           for (let i = 0; i < xs.length; i++) {
             const x = xs[i] * ca - ys[i] * sa, y = xs[i] * sa + ys[i] * ca;
-            if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
+            x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y);
           }
         };
         add(c.px, c.py);
@@ -99,8 +96,9 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       nextPoints(c);
     }
 
-    function curve(cell: number[], arms: number, deg: number): Curve {
-      const c: Curve = { deg, arms, px: [], py: [], level: 0, max: 0, bands: [], all: new Path2D(), nx: [], ny: [],
+    function curve(cell: number[], arms: number, deg: number) {
+      const c = { deg, arms, px: [] as number[], py: [] as number[], level: 0, max: 0, bands: [] as Path2D[],
+        all: new Path2D(), nx: [] as number[], ny: [] as number[],
         phase: 0, u: 0, wait: 0, alpha: 0, cell, view: [0, 0, 1], from: [0, 0, 1], to: [0, 0, 1],
         pace: 0.85 + rng.random() * 0.3, c0: 0 };
       reset(c, deg);
@@ -112,14 +110,14 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       while (c.level < Math.min(level, c.max)) settle(c);
       c.alpha = 1;
       refit(c);
-      if (c.level >= c.max) { c.phase = 2; c.u = 0; } else { c.phase = 0; c.u = 0.45; }
+      const done = c.level >= c.max;
+      c.phase = done ? 2 : 0; c.u = done ? 0 : 0.45;
     }
 
     /** Cells [centre x, centre y, width, height] for this size. */
     function cells(): number[][] {
       if (s.layout !== 2) return [[s.W / 2, s.H / 2, s.W * 0.86, s.H * 0.84]];
-      const m = Math.min(s.W, s.H);
-      const cs = clamp(m * 0.5, 170, 440);
+      const cs = clamp(Math.min(s.W, s.H) * 0.5, 170, 440);
       let cols = Math.max(1, Math.round(s.W / cs)), rows = Math.max(1, Math.round(s.H / cs));
       while (cols * rows > 6) { if (cols >= rows) cols--; else rows--; }
       const cw = s.W / cols, ch = s.H / rows;
@@ -171,8 +169,8 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
             c.wait += d;
             if (c.wait > HOLD) c.alpha = clamp(1 - (c.wait - HOLD) / FADE, 0, 1);
             if (c.wait > HOLD + FADE) {
-              if (s.layout === 1) { reset(c, 90); c.arms = c.arms === 4 ? 2 : 4; c.max = maxLevel(c); c.to = fit(c, true); }
-              else reset(c, nextDeg());
+              if (s.layout === 1) c.arms = c.arms === 4 ? 2 : 4;
+              reset(c, s.layout === 1 ? 90 : nextDeg());
               // Start a few levels in, small at the centre, so the first folds are not lost.
               warm(c, 2); c.alpha = 0; c.u = 0;
             }
