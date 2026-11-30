@@ -1,15 +1,11 @@
-// Galaxy: a spiral galaxy of thousands of star points turning slowly, inner stars faster than
-// outer ones, the arms held by each orbit's ellipse being turned a little more than the one
-// inside it; a soft core and drifting dust clouds glow along the arms. The seed picks the
-// variant: a two-armed spiral seen face-on, a barred spiral tilted away from the viewer, or a
-// large spiral with a small companion turning the other way.
+// Galaxy: thousands of stars on turned elliptical orbits, the arms where the orbits crowd. Layouts:
+// a two-armed spiral face-on; a tilted barred spiral; a large spiral with a counter-turning companion.
 
 import { stage, TAU, clamp, byArea } from './stage.js';
+import { softDot } from './paint.js';
 
-/** One galaxy: centre, radius, inclination (y squash), position angle, spin direction, how far the
- * orbits turn from core to rim, bar length; per star [semi-major, cos and sin of its starting
- * phase, ellipse ratio, cos and sin of its ellipse's turn, speed bin], sorted into batches by colour and size that end at
- * `ends`; and its dust clouds. */
+/** One galaxy; per star [semi-major, cos and sin of its starting phase, ellipse ratio, cos and sin
+ * of its ellipse's turn, speed bin], in batches by colour and size that end at `ends`. */
 export type Disc = {x:number, y:number, R:number, inc:number, pa:number, spin:number, twist:number,
   bar:number, stars:Float32Array, ends:number[], dust:Float32Array, nd:number};
 
@@ -25,7 +21,6 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
     const cw = new Float32Array(BINS), sw = new Float32Array(BINS);
     const core = glow(s.colors[1 % nc], 0.25);
     const puffs = s.colors.map((c) => glow(c, 0.05));
-
 
     /** Angular speed at semi-major a: inner orbits turn faster. */
     const omega = (a: number): number => 0.11 / (a + 0.25);
@@ -70,7 +65,6 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       const pc = Math.cos(d.pa), ps = Math.sin(d.pa);
       return [d.x + gx * pc - gy * ps, d.y + gx * ps + gy * pc];
     }
-
 
     return {
       lay() {
@@ -158,20 +152,4 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
 }
 
 /** A soft round glow as a sprite, held near full to `hold` of its radius. */
-function glow(color: string, hold: number): HTMLCanvasElement {
-  const c = document.createElement('canvas');
-  c.width = c.height = 128;
-  const g = c.getContext('2d');
-  if (!g) return c;
-  g.fillStyle = color;
-  g.fillRect(0, 0, 128, 128);
-  const grad = g.createRadialGradient(64, 64, 0, 64, 64, 64);
-  grad.addColorStop(0, 'rgba(0,0,0,1)');
-  grad.addColorStop(hold, 'rgba(0,0,0,.6)');
-  grad.addColorStop(0.55, 'rgba(0,0,0,.15)');
-  grad.addColorStop(1, 'rgba(0,0,0,0)');
-  g.globalCompositeOperation = 'destination-in';
-  g.fillStyle = grad;
-  g.fillRect(0, 0, 128, 128);
-  return c;
-}
+const glow = (color: string, hold: number): HTMLCanvasElement => softDot(color, 128, [[0, 1], [hold, 0.6], [0.55, 0.15], [1, 0]]);
