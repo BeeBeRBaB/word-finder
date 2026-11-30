@@ -8,9 +8,8 @@ import { TAU, smoothstep } from './stage.js';
 const SPRITE = 80;   // largest drawn edge in CSS px
 const EDGE = 0.2;    // narrowest a flip gets, as a share of the width, eased in rather than clipped
 
-/** Per variant: icons made, fewest shown, host area per icon; tilt and spin in degrees, rock the
- * 3D wobble in radians, turn the share of each flip cycle spent turning over, wind and gust px/s.
- * Pairs run far to near (size px, speed px/s, alpha) or low to high (sway px, swayF Hz, gap s). */
+/** Per variant: icons made, fewest shown, area per icon; tilt, spin in degrees, rock in radians, turn the
+ * share of a flip spent turning over, wind, gust px/s; pairs far to near or low to high (sway, swayF, gap). */
 const STYLES = [
   // 0 leaves: few, large and slow, swinging like a pendulum and turning over every few seconds.
   { max: 22, min: 7, per: 38000, size: [42, 80], speed: [13, 24], sway: [22, 44], swayF: [0.14, 0.22],

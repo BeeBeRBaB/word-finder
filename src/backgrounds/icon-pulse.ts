@@ -99,9 +99,8 @@ export function start(host: HTMLElement, opts: IconOptions): () => void {
   /** The heartbeat's lub and its softer dub. */
   const lubdub = (s: number) => Math.max(Math.exp(-(s * s) / 0.011), 0.62 * Math.exp(-((s - 0.3) ** 2) / 0.013));
 
-  /** One equaliser column's loudness: a beat kicks it to a new height that then falls away.
-   * Strong beats hit most columns and reach high, weak ones hit a few, low.
-   * @param i column @returns 0..1 of the host's height */
+  /** Column i's loudness, 0..1 of the host's height: a beat kicks it to a new height that then falls
+   * away. Strong beats hit most columns and reach high, weak ones hit a few, low. */
   function level(i: number): number {
     const b = Math.floor(t / beat), s = t - b * beat;
     let L = 0;

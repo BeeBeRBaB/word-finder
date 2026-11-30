@@ -46,9 +46,8 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       return { ops, k: 0, clock: 0, phase: 0, pt: 0, dt: clamp(RUN / Math.max(1, ops.length / 3), 1 / 90, 0.25) };
     }
 
-    /** A row of n bars part way through sort algo. order is the value at each slot (0..n-1), px each
-     * value's shown slot, easing to its place, hot its highlight. x, y, w, h is the box (rows and
-     * chart: left, baseline, width, tallest bar; ring: centre, outer and inner radius). */
+    /** A row of n bars part way through sort algo: order the value at each slot, px each value's shown
+     * slot, hot its highlight; x, y, w, h the box (left, baseline, width, tallest; ring: centre, radii). */
     function row(n: number, algo: number) {
       const order = Int32Array.from(rng.shuffle([...Array(n).keys()]));
       const r = { n, order, px: new Float32Array(n), hot: new Float32Array(n), algo, x: 0, y: 0, w: 0, h: 0,

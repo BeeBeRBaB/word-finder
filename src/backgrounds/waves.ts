@@ -42,9 +42,8 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         - v.A * 0.45 * Math.sin(v.k * 0.57 * x0 * dir - v.w * 0.75 * t + v.ph * 0.7);
     }
 
-    /** Fills xs, ys, cr with the swell's surface, from beyond the left edge to beyond the right
-     * (the crests lean, so a point can sit up to 0.75/k from where it rests).
-     * @returns the count of samples */
+    /** Fills xs, ys, cr with the swell's surface past both edges (a leaning crest's point can sit
+     * up to 0.75/k from where it rests). @returns the count of samples */
     function surface(v: Swell, t: number): number {
       const o = Math.ceil(0.75 / v.k / STEP) + 1, n = Math.ceil(s.W / STEP) + 2 * o + 1;
       for (let i = 0; i < n; i++) { at(v, (i - o) * STEP, t); xs[i] = px; ys[i] = py; cr[i] = pc; }
