@@ -6,7 +6,7 @@ const KEY = 'wordfinder-save-v1';
 export const isRecord = (o: unknown): o is Record<string,unknown> => !!o && typeof o === 'object' && !Array.isArray(o);
 
 import type { Placement } from './puzzle.js';
-export type FoundWord = {word:string,x0:number,y0:number,x1:number,y1:number,revealed?:boolean};
+type FoundWord = {word:string,x0:number,y0:number,x1:number,y1:number,revealed?:boolean};
 /** `cells`/`placements` are the board as dealt (optional: older saves regenerate from the seed);
  * `bg`/`style` its Random picks. */
 export type SaveData = {seed:number, subjectId:string, size:number, count:number, found:FoundWord[],
@@ -55,10 +55,8 @@ export function makeStorage(store?: Pick<Storage,'getItem'|'setItem'>|null) {
       if (!s) return null;
       try {
         const d = (JSON.parse(s) as SaveData);
-        if (typeof d?.seed !== 'number') return null;
-        if (typeof d.subjectId !== 'string') return null;
-        if (typeof d.size !== 'number' || typeof d.count !== 'number') return null;
-        if (!Array.isArray(d.found)) return null;
+        if (typeof d?.seed !== 'number' || typeof d.subjectId !== 'string' || typeof d.size !== 'number'
+          || typeof d.count !== 'number' || !Array.isArray(d.found)) return null;
         d.found = d.found.filter((f) => typeof f?.word === 'string');
         // Unlike the fields above, a bad board costs only itself: restore falls back to
         // the seed, as it did before boards were saved.
