@@ -18,9 +18,8 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
     type Pen = ReturnType<typeof pen>;
     let now = 0, warm = false;
 
-    /** Pen i of n: drawn at (ox, oy), k px per unit (the ring is radius 1); wheel radius rho, pen hole d; th
-     * runs 0..end at `rate` rad/s; buf a ring of [x, y, time, colour], n ending at head, each fading after
-     * `life` s. A sliding pen's ring wanders a Lissajous path (amplitudes ax, ay), the figure sz units. */
+    /** Pen i of n, at (ox, oy), k px per unit (ring radius 1): wheel radius rho, hole d; buf a ring of [x, y, time,
+     * colour], n ending at head, fading after `life` s. A slide wanders a Lissajous path, the figure sz units. */
     function pen(i: number, n: number, p0: number) {
       // Spread round their paths, so the ribbons start apart.
       const slide = layout === 2 ? { ax: 0, ay: 0, fx: 0.035 + rng.random() * 0.03, fy: 0.05 + rng.random() * 0.03,
