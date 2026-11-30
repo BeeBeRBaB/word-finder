@@ -3,23 +3,17 @@
 
 import { stage, TAU, clamp, byArea, smoothstep } from './stage.js';
 
-/** A drop: where it landed, the radius it blooms to (tau sets how fast), its age and life in
- * seconds, its strength a, and its sprite, painted at full bloom, half its side in CSS px. */
-export type Drop = {x:number, y:number, R:number, age:number, life:number, tau:number, a:number,
-  spr:HTMLCanvasElement, half:number};
-
 const N = 36;          // points round a drop's rim
 const SCALE = 0.5;     // the layer's size against the host
 
 export function start(host: HTMLElement, opts: import('./stage.js').StageOptions): () => void {
   return stage(host, opts, (s) => {
     const { rng, layout } = s;
-    const drops: Drop[] = [];
+    const drops: ReturnType<typeof drop>[] = [];
     const spare: HTMLCanvasElement[] = [];
     let unit = 300, clock = 0, due = 0, W0 = 0, H0 = 0;
     const last = new Float32Array(6);   // where each brush last let a drop fall
     const ph = Array.from({ length: 12 }, () => rng.random() * TAU);
-    const A = s.dark ? 0.3 : 0.36;
     const xs = new Float32Array(N), ys = new Float32Array(N);
 
     /** An edge: a few low harmonics with random phases. */
@@ -31,21 +25,20 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       }
       return e;
     }
-    /** @param sx stretch along rot @param a strength */
-    function drop(x: number, y: number, R: number, c: number, life: number, sx: number = 1, rot: number = 0, a: number = 1): void {
+    /** A drop landing at x, y and blooming to R (tau sets how fast), its age and life in seconds, its
+     * strength a, its sprite painted at full bloom and half its side in CSS px. @param sx stretch along rot */
+    function drop(x: number, y: number, R: number, c: number, life: number, sx = 1, rot = 0, a = 1) {
       const spr = spare.pop() ?? document.createElement('canvas');
       // A spare sprite is kept as it is when its size is near enough: resizing reallocates it.
       const need = Math.max(4, Math.ceil((R * 1.3 * Math.max(1, sx) + 2) * 2 * SCALE));
       if (spr.width < need || spr.width > need * 1.5) spr.width = spr.height = need;
-      const half = spr.width / 2 / SCALE;
       paint(spr, R, sx, rot, s.colors[c]);
-      drops.push({ x, y, R, age: 0, life, tau: 0.6 + rng.random() * 0.8, a, spr, half });
+      return { x, y, age: 0, life, tau: 0.6 + rng.random() * 0.8, a, spr, half: spr.width / 2 / SCALE };
     }
 
     /** Paints a drop at full bloom: a wet halo, the body, its darker rim and a denser core. */
     function paint(spr: HTMLCanvasElement, R: number, sx: number, rot: number, color: string): void {
-      const g = spr.getContext('2d');
-      if (!g) return;
+      const g = spr.getContext('2d')!;
       const m = spr.width / 2;
       g.setTransform(1, 0, 0, 1, 0, 0);
       g.clearRect(0, 0, spr.width, spr.height);
@@ -55,10 +48,10 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       for (let i = 0; i < N; i++) base[i] += 1 + fringe[i];
       const core = edge(0.15);
       for (let i = 0; i < N; i++) core[i] += 1;
-      rim(g, base, R * 1.07, sx, rot); g.globalAlpha = 0.3; g.fill();
-      rim(g, base, R, sx, rot); g.globalAlpha = 0.5; g.fill();
+      rim(g, base, R * 1.07, sx, rot, 0.3);
+      rim(g, base, R, sx, rot, 0.5);
       g.globalAlpha = 0.55; g.lineWidth = Math.max(1, R * 0.06); g.stroke();
-      rim(g, core, R * 0.5, sx, rot); g.globalAlpha = 0.3; g.fill();
+      rim(g, core, R * 0.5, sx, rot, 0.3);
     }
 
     /** Lands the next drop, brush stroke or splatter, and says when the one after is due.
@@ -76,8 +69,8 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
           if (Math.hypot(x - last[b * 2], y - last[b * 2 + 1]) < m * 0.055) continue;
           last[b * 2] = x; last[b * 2 + 1] = y;
           const c = (Math.floor(clock / 7) + b * 2) % s.colors.length;
-          drop(x + (rng.random() - 0.5) * m * 0.05, y + (rng.random() - 0.5) * m * 0.05,
-            m * (0.05 + rng.random() * 0.04), c, 9 + rng.random() * 3, 1, 0, 0.85);
+          drops.push(drop(x + (rng.random() - 0.5) * m * 0.05, y + (rng.random() - 0.5) * m * 0.05,
+            m * (0.05 + rng.random() * 0.04), c, 9 + rng.random() * 3, 1, 0, 0.85));
         }
         return 0.1;
       }
@@ -85,32 +78,30 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       const c = rng.int(s.colors.length);
       if (layout === 2) {
         const R = m * (0.09 + rng.random() * 0.06);
-        drop(x, y, R, c, 13 + rng.random() * 4);
-        const k = 5 + rng.int(6);
-        for (let i = 0; i < k; i++) {
+        drops.push(drop(x, y, R, c, 13 + rng.random() * 4));
+        for (let i = 0, k = 5 + rng.int(6); i < k; i++) {
           const a = rng.random() * TAU, d = R * (1.25 + rng.random() * 1.5), r = R * (0.08 + rng.random() * 0.18);
           // Far satellites fly out stretched along their way.
-          drop(x + Math.cos(a) * d, y + Math.sin(a) * d, r, c, 11 + rng.random() * 4, 1 + (d / R - 1.2) * 0.9, a);
+          drops.push(drop(x + Math.cos(a) * d, y + Math.sin(a) * d, r, c, 11 + rng.random() * 4,
+            1 + (d / R - 1.2) * 0.9, a));
         }
         return 2.2 + rng.random() * 1.6;
       }
-      drop(x, y, m * (0.06 + rng.random() * 0.09), c, 12 + rng.random() * 6);
-      const want = byArea(s, 60000, 9, 18);
-      return 15 / want * (0.6 + rng.random() * 0.8);
+      drops.push(drop(x, y, m * (0.06 + rng.random() * 0.09), c, 12 + rng.random() * 6));
+      return 15 / byArea(s, 60000, 9, 18) * (0.6 + rng.random() * 0.8);
     }
 
     function advance(dt: number): void {
       clock += dt;
       for (const d of drops) d.age += dt;
-      for (let i = drops.length - 1; i >= 0; i--) {
+      for (let i = drops.length - 1; i >= 0; i--)
         if (drops[i].age > drops[i].life) spare.push(drops.splice(i, 1)[0].spr);
-      }
       due -= dt;
       while (due <= 0) due += spawn();
     }
 
-    /** Traces a rim round the origin: radius R times each of `e`, stretched sx along rot. */
-    function rim(g: CanvasRenderingContext2D, e: Float32Array, R: number, sx: number, rot: number): void {
+    /** Fills a rim round the origin at alpha: radius R times each of `e`, stretched sx along rot. */
+    function rim(g: CanvasRenderingContext2D, e: Float32Array, R: number, sx: number, rot: number, alpha: number) {
       const ca = Math.cos(rot), sa = Math.sin(rot);
       for (let i = 0; i < N; i++) {
         const a = i / N * TAU, u = Math.cos(a) * R * e[i] * sx, v = Math.sin(a) * R * e[i];
@@ -124,31 +115,30 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         g.quadraticCurveTo(xs[i], ys[i], (xs[i] + xs[j]) / 2, (ys[i] + ys[j]) / 2);
       }
       g.closePath();
+      g.globalAlpha = alpha;
+      g.fill();
     }
 
     return {
       lay() {
         unit = Math.min(s.W, s.H);
-        if (W0 && (W0 !== s.W || H0 !== s.H)) {
-          for (const d of drops) { d.x *= s.W / W0; d.y *= s.H / H0; }
-        }
+        // Where they were, scaled to the new size (none yet on the first lay).
+        for (const d of drops) { d.x *= s.W / W0; d.y *= s.H / H0; }
         W0 = s.W; H0 = s.H;
         // First time: run the paint a while so the page starts with blooms at every stage.
         if (!clock) for (let i = 0; i < 60; i++) advance(0.25);
       },
-      step(dt) { advance(dt); },
+      step: advance,
       draw() {
         const { ctx } = s;
-        ctx.imageSmoothingEnabled = true;
         ctx.imageSmoothingQuality = 'low';
         // Pigment glows on dark and deepens on light; a brush trail's many drops simply cover.
         ctx.globalCompositeOperation = layout === 1 ? 'source-over' : s.dark ? 'lighter' : 'multiply';
         for (const d of drops) {
           // Out fast, then slower and slower, as a drop soaks into wet paper.
           const k = 1 - Math.exp(-d.age / d.tau);
-          const fadeAt = d.life * 0.4;
-          const u = clamp((d.age - fadeAt) / (d.life - fadeAt), 0, 1);
-          const a = A * d.a * clamp(d.age / 0.25, 0, 1) * (1 - smoothstep(u));
+          const fadeAt = d.life * 0.4, u = clamp((d.age - fadeAt) / (d.life - fadeAt), 0, 1);
+          const a = (s.dark ? 0.3 : 0.36) * d.a * clamp(d.age / 0.25, 0, 1) * (1 - smoothstep(u));
           if (a <= 0.003 || k < 0.01) continue;
           const h = d.half * k;
           ctx.globalAlpha = a;
