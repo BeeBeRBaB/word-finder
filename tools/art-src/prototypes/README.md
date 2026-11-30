@@ -12,8 +12,6 @@ here can drift from what ships. Run from the repo root.
 
 `--serve` uses a new port each run, so no service worker from an app visit can answer.
 
-All of them are capped at exactly 30fps at any refresh rate (handoff question 5, answered yes on
-2026-10-02) by the one loop they share, `src/backgrounds/frame-loop.ts`: each draw books the next
-1/30s slot. With `--hz=N` the check fails any module that draws more than 1fps away from 30.
-Measured at 60, 100, 120, 144 and 165Hz, all draw 30fps; run one `--hz` at a time, since parallel
-runs starve the first module of frames.
+All of them draw at exactly 30fps at any refresh rate, through the loop they share
+(`src/backgrounds/frame-loop.ts`). With `--hz=N` the check fails any module more than 1fps away from
+30; run one `--hz` at a time, since parallel runs starve the first module of frames.
