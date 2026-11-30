@@ -8,19 +8,26 @@ const STEP = 6;    // px between a road's samples
 const CHUNKS = 8;  // a streak's fade, in steps of alpha
 
 /** a centre line sampled every STEP px, with unit normals; n samples; loop when it closes on itself */
-export type Road = {xs:Float32Array, ys:Float32Array, nx:Float32Array, ny:Float32Array, n:number, len:number, loop:boolean};
-export type Lane = {road:Road, off:number, dir:number, cars:{at:number, v:number, len:number}[]};
+type Road = {xs:Float32Array, ys:Float32Array, nx:Float32Array, ny:Float32Array, n:number, len:number, loop:boolean};
+
+/** Adds samples i0..i1 of a road, `off` px to its side, as one polyline; indices wrap around the road. */
+function trace(g: CanvasRenderingContext2D, r: Road, off: number, i0: number, i1: number) {
+  for (let i = i0; i <= i1; i++) {
+    const j = ((i % r.n) + r.n) % r.n, x = r.xs[j] + r.nx[j] * off, y = r.ys[j] + r.ny[j] * off;
+    if (i === i0) g.moveTo(x, y); else g.lineTo(x, y);
+  }
+}
 
 export function start(host: HTMLElement, opts: import('./stage.js').StageOptions): () => void {
   return stage(host, opts, (s) => {
     const { rng, layout, colors } = s;
-    let lanes: Lane[] = [];
+    let lanes: {road:Road, off:number, dir:number, cars:{at:number, v:number, len:number}[]}[] = [];
     let m = 0, w = 2;
     const seedPh = rng.random() * TAU, seedPh2 = rng.random() * TAU;
     const tail = colors[0], head = colors[1 % colors.length], lamp = colors[2 % colors.length];
     const base = document.createElement('canvas');
     const bg = (base.getContext('2d') as CanvasRenderingContext2D);
-    const halo = glow(lamp);
+    const halo = softDot(lamp, 48, [[0, 1], [0.12, 0.85], [0.4, 0.2], [1, 0]]);
 
     /** Samples a curve given as a function of 0..1 into a road. */
     function road(f: (u: number) => number[], loop: boolean = false): Road {
@@ -61,7 +68,8 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
           const a = sp * (k + 0.5), down = k % 2 === 0;
           // The road comes in and leaves past the edges; the inner ends turn short of them.
           const last = k === runs - 1;
-          const b0 = k === 0 || (last && !down) ? -0.15 * short : short * 0.12, b1 = last && down ? short * 1.15 : short * 0.88;
+          const b0 = k === 0 || (last && !down) ? -0.15 * short : short * 0.12;
+          const b1 = last && down ? short * 1.15 : short * 0.88;
           for (let i = 0; i <= 24; i++) {
             const u = i / 24, b = down ? mix(b0, b1, u) : mix(b1, b0, u);
             // A sway that is zero at both ends, so the run meets its half turns square.
@@ -99,29 +107,21 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       base.width = Math.round(s.W * s.dpr); base.height = Math.round(s.H * s.dpr);
       bg.setTransform(s.dpr, 0, 0, s.dpr, 0, 0);
       bg.lineCap = 'round'; bg.lineJoin = 'round';
+      bg.globalAlpha = s.dark ? 0.09 : 0.12;
+      bg.lineWidth = w * 1.4;
       for (const ln of lanes) {
-        const { road: r, off } = ln;
         bg.strokeStyle = ln.dir > 0 ? tail : head;
-        bg.globalAlpha = s.dark ? 0.09 : 0.12;
-        bg.lineWidth = w * 1.4;
         bg.beginPath();
-        for (let i = 0; i < r.n; i++) {
-          const x = r.xs[i] + r.nx[i] * off, y = r.ys[i] + r.ny[i] * off;
-          if (i) bg.lineTo(x, y); else bg.moveTo(x, y);
-        }
+        trace(bg, ln.road, ln.off, 0, ln.road.n - 1);
         bg.stroke();
       }
-      // Street lamps along the first lane's outer edge of each road.
-      const seen = new Set();
-      for (const ln of lanes) {
-        if (seen.has(ln.road)) continue;
-        seen.add(ln.road);
-        const r = ln.road, edge = Math.max(...lanes.filter((l) => l.road === r).map((l) => Math.abs(l.off))) + w * 3;
-        const gap = Math.round(clamp(m * 0.2, 80, 170) / STEP);
+      // Street lamps along the outer edge of each road.
+      const gap = Math.round(clamp(m * 0.2, 80, 170) / STEP), d = w * 7;
+      bg.globalAlpha = s.dark ? 0.35 : 0.4;
+      for (const r of new Set(lanes.map((l) => l.road))) {
+        const edge = Math.max(...lanes.filter((l) => l.road === r).map((l) => Math.abs(l.off))) + w * 3;
         for (let i = gap >> 1; i < r.n; i += gap) {
-          const x = r.xs[i] + r.nx[i] * edge, y = r.ys[i] + r.ny[i] * edge, d = w * 7;
-          bg.globalAlpha = s.dark ? 0.35 : 0.4;
-          bg.drawImage(halo, x - d, y - d, d * 2, d * 2);
+          bg.drawImage(halo, r.xs[i] + r.nx[i] * edge - d, r.ys[i] + r.ny[i] * edge - d, d * 2, d * 2);
         }
       }
     }
@@ -137,18 +137,16 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         const old = lanes;
         lanes = [];
         for (const { r, lanes: k } of roads()) {
-          for (const dir of [1, -1]) {
-            if (r.loop && dir < 0) continue;
+          for (const dir of r.loop ? [1] : [1, -1]) {
             for (let i = 0; i < k; i++) {
               const off = r.loop ? 0 : dir * (0.75 + i) * gap;
               lanes.push({ road: r, off, dir, cars: [] });
             }
           }
         }
-        let li = 0;
-        for (const ln of lanes) {
-          const was = old[li++];
-          const L = clamp(m * 0.4, 120, 380);
+        const L = clamp(m * 0.4, 120, 380);
+        lanes.forEach((ln, li) => {
+          const was = old[li];
           const count = Math.max(1, Math.round(ln.road.len / (L * 1.25)));
           const lv = clamp(m * 0.15, 55, 120) * (0.8 + rng.random() * 0.4);
           for (let c = 0; c < count; c++) {
@@ -156,7 +154,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
             const at = prev ? prev.at / was.road.len * ln.road.len : (c + rng.random() * 0.7) / count * ln.road.len;
             ln.cars.push({ at, v: lv * (0.92 + rng.random() * 0.16), len: L * (0.7 + rng.random() * 0.6) });
           }
-        }
+        });
         paintBase();
       },
       step(dt) {
@@ -167,7 +165,6 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       },
       draw() {
         const { ctx } = s;
-        ctx.globalAlpha = 1;
         ctx.drawImage(base, 0, 0, s.W, s.H);
         // Butt ends, so the fade steps meet without a brighter dot where they overlap.
         ctx.lineCap = 'butt'; ctx.lineJoin = 'round';
@@ -178,24 +175,15 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
             ctx.beginPath();
             for (const ln of lanes) {
               if (ln.dir !== dir) continue;
-              const { road: r, off } = ln;
+              const r = ln.road;
               for (const c of ln.cars) {
                 // The streak runs from its head back along the lane; chunk 0 is the faint far end.
                 const h = c.at, tl = h - dir * c.len;
                 const a = mix(tl, h, k / CHUNKS), b = mix(tl, h, (k + 1) / CHUNKS);
-                let i0 = Math.round(Math.min(a, b) / STEP), i1 = Math.round(Math.max(a, b) / STEP);
-                if (r.loop) {
-                  for (let i = i0; i <= i1; i++) {
-                    const j = ((i % r.n) + r.n) % r.n, x = r.xs[j], y = r.ys[j];
-                    if (i === i0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
-                  }
-                  continue;
-                }
-                i0 = Math.max(0, i0); i1 = Math.min(r.n - 1, i1);
-                for (let i = i0; i <= i1; i++) {
-                  const x = r.xs[i] + r.nx[i] * off, y = r.ys[i] + r.ny[i] * off;
-                  if (i === i0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
-                }
+                const i0 = Math.round(Math.min(a, b) / STEP), i1 = Math.round(Math.max(a, b) / STEP);
+                // A loop wraps round; an open road's streak stops at its ends.
+                if (r.loop) trace(ctx, r, ln.off, i0, i1);
+                else trace(ctx, r, ln.off, Math.max(0, i0), Math.min(r.n - 1, i1));
               }
             }
             const u = (k + 1) / CHUNKS;
@@ -212,6 +200,3 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
     };
   });
 }
-
-/** A soft round glow, as a sprite. */
-const glow = (color: string): HTMLCanvasElement => softDot(color, 48, [[0, 1], [0.12, 0.85], [0.4, 0.2], [1, 0]]);

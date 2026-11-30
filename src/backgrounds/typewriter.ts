@@ -4,12 +4,12 @@
 import { stage, TAU, clamp, smoothstep } from './stage.js';
 
 /** a finished line, prerendered */
-export type Line = {text:string, c:number, cv:HTMLCanvasElement};
+type Line = {text:string, c:number, cv:HTMLCanvasElement};
 /** A sheet of paper: its box in the host (turned by rot about its centre), its finished lines,
  * the line being typed and how much of it is; roll runs 0..1 as the paper rolls up a line, back
  * 1..0 as the carriage returns; para counts lines left in the paragraph; words are queued text;
  * struck holds when each typed letter of the line landed. */
-export type Sheet = {x:number, y:number, w:number, h:number, rot:number, cols:number, lines:Line[],
+type Sheet = {x:number, y:number, w:number, h:number, rot:number, cols:number, lines:Line[],
   text:string, c:number, typed:number, wait:number, roll:number, back:number, para:number,
   words:string[], struck:number[]};
 
@@ -49,8 +49,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       if (!sh.lines.length || sh.lines[sh.lines.length - 1].text === '') line = '    ';
       for (;;) {
         if (!sh.words.length) sentence(sh);
-        const w = sh.words[0];
-        const add = (line.trim() ? ' ' : '') + w;
+        const add = (line.trim() ? ' ' : '') + sh.words[0];
         if (line.length + add.length > sh.cols) break;
         line += add; sh.words.shift();
       }
@@ -61,9 +60,8 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
     /** Renders a finished line once, each letter with a little of a typewriter's unevenness. */
     function render(ln: Line): void {
       const cv = ln.cv, w = Math.max(1, Math.ceil((ln.text.length * cw + 4) * s.dpr)), h = Math.ceil(lh * s.dpr);
-      if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
-      const g = cv.getContext('2d');
-      if (!g) return;
+      cv.width = w; cv.height = h;
+      const g = cv.getContext('2d')!;
       g.setTransform(s.dpr, 0, 0, s.dpr, 0, 0);
       g.clearRect(0, 0, w, h);
       g.font = font(); g.textBaseline = 'alphabetic'; g.fillStyle = s.colors[ln.c];
@@ -123,14 +121,12 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         lh = fs * 1.75;
         s.ctx.font = font();
         cw = s.ctx.measureText('M').width || fs * 0.6;
-        const old = sheets;
         if (layout === 1) {
           const cols = Math.max(1, Math.round(s.W / 440)), rows = s.H > s.W * 1.2 ? 2 : 1;
-          const cellW = s.W / cols, cellH = s.H / rows;
+          const cellW = s.W / cols, cellH = s.H / rows, w = cellW * 0.82, h = cellH * 0.8;
           sheets = [];
           for (let r = 0; r < rows; r++) {
             for (let c = 0; c < cols; c++) {
-              const w = cellW * 0.82, h = cellH * 0.8;
               sheets.push(sheet(c * cellW + (cellW - w) / 2, r * cellH + (cellH - h) / 2, w, h,
                 (rng.random() - 0.5) * 0.09, Math.floor((w - fs * 2.4) / cw)));
             }
@@ -138,7 +134,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         } else {
           const cols = layout === 2 ? clamp(Math.floor(s.W * 0.75 / cw), 18, 64)
             : Math.floor((s.W - Math.max(fs * 2, s.W * 0.06) * 2) / cw);
-          const sh = old[0];
+          const sh = sheets[0];
           if (sh && sh.cols === cols) {
             // Same width: keep the text, re-rendered at the new size.
             sh.w = s.W; sh.h = s.H;
@@ -167,14 +163,13 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
             ctx.strokeRect(0, 0, sh.w, sh.h);
             ctx.beginPath(); ctx.rect(0, 0, sh.w, sh.h); ctx.clip();
           }
-          const e = smoothstep(sh.roll);
           const base = sh.h - (layout === 1 ? pad : layout === 2 ? sh.h * 0.22 : lh * 1.6);
-          const by = base + lh * (1 - e);
+          const by = base + lh * (1 - smoothstep(sh.roll));
           // The carriage: the page sits so that the next letter lands on the guide.
           const guide = sh.w / 2;
-          const b = smoothstep(sh.back);
           const lastLen = sh.lines.length ? sh.lines[sh.lines.length - 1].text.length : 0;
-          const left = layout === 2 ? guide - (sh.typed + b * Math.max(0, lastLen - sh.typed)) * cw : pad;
+          const back = smoothstep(sh.back) * Math.max(0, lastLen - sh.typed);
+          const left = layout === 2 ? guide - (sh.typed + back) * cw : pad;
           // Finished lines, dimmer the higher they have rolled.
           for (let k = sh.lines.length - 1, y = by - lh; k >= 0 && y > -lh; k--, y -= lh) {
             const ln = sh.lines[k];
@@ -191,9 +186,8 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
             ctx.fillText(sh.text[i], left + i * cw, by);
           }
           // The caret, a soft pulse, never a blink.
-          const cx = left + sh.typed * cw;
           ctx.globalAlpha = (0.22 + 0.4 * pulse) * (sh.back > 0 ? 0.4 : 1);
-          ctx.fillRect(cx, by + fs * 0.18, cw * 0.9, Math.max(2, fs * 0.12));
+          ctx.fillRect(left + sh.typed * cw, by + fs * 0.18, cw * 0.9, Math.max(2, fs * 0.12));
           if (layout === 2) {
             // The paper bail, platen roller and type guide, fixed while the page slides.
             ctx.strokeStyle = s.ink; ctx.lineWidth = 1.5;
