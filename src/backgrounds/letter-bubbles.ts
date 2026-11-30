@@ -2,22 +2,9 @@
 // Each bubble owns one small sprite canvas, repainted only when it respawns.
 import { frameLoop, hostCanvas, hostSize } from './frame-loop.js';
 
-type Bubble = {
-  spr:HTMLCanvasElement, r:number, vy:number, depth:number, x0:number, wa:number, wf:number,
-  ph:number, y0:number, y:number, popY:number, pop:number, ch:string, ci:number, half:number,
-};
-
 const DARK = ['#ff7aa2', '#ffb35c', '#ffe46b', '#6ee7b7', '#67c8ff', '#ff8f70'];
 const LIGHT = ['#d63f73', '#d8701a', '#b08a00', '#169a68', '#1a82c8', '#c2410c'];
 const LETTERS = 'AAABCDEEEEFGHIIIJKLMNNOOOPQRRSSSTTTUUVWXYZ';
-
-/** Every field is overwritten by spawn() before the first draw. */
-function bubble(): Bubble {
-  return {
-    spr: document.createElement('canvas'), r: 0, vy: 0, depth: 0, x0: 0, wa: 0, wf: 0,
-    ph: 0, y0: 0, y: 0, popY: 0, pop: 0, ch: 'A', ci: 0, half: 0,
-  };
-}
 
 export function start(host: HTMLElement, opts: {dark:boolean, reducedMotion:boolean}): () => void {
   const dark = opts.dark !== false;
@@ -27,6 +14,7 @@ export function start(host: HTMLElement, opts: {dark:boolean, reducedMotion:bool
   if (!layer) return () => {};
   const { cv, ctx } = layer;
   const parts: Bubble[] = [];
+  type Bubble = ReturnType<typeof spawn>;
   let W = 0, H = 0, dpr = 1, n = 0, t = 0;
   const rnd = (a: number, b: number): number => a + Math.random() * (b - a);
 
@@ -59,22 +47,17 @@ export function start(host: HTMLElement, opts: {dark:boolean, reducedMotion:bool
     c.fillText(p.ch, m, m + R * 0.06);
   }
 
-  /** @param seed true on (re)size: place anywhere, already visible */
-  function spawn(p: Bubble, seed: boolean): void {
-    const d = Math.random();               // depth: small bubbles are far, slow, faint
-    p.r = 11 + d * 22;
-    p.vy = 10 + d * 22;
-    p.depth = 0.45 + d * 0.55;
-    p.x0 = rnd(0, W);
-    p.wa = rnd(6, 18); p.wf = rnd(0.5, 1.2); p.ph = rnd(0, 6.3);
-    p.y0 = seed ? rnd(0, H + p.r) : H + p.r + rnd(0, 60);
-    p.y = p.y0;
-    if (seed) p.y0 += 200;                  // already faded in
-    p.popY = Math.min(rnd(-p.r * 2, H * 0.55), p.y - 60);
-    p.pop = 0;
-    p.ch = LETTERS[(Math.random() * LETTERS.length) | 0];
-    p.ci = (Math.random() * pal.length) | 0;
-    paint(p);
+  /** A bubble, or p made over as a new one; depth d makes small bubbles far, slow and faint.
+   * @param seed true on (re)size: place anywhere, already visible */
+  function spawn(seed: boolean, p = { spr: document.createElement('canvas'), half: 0 }) {
+    const d = Math.random(), r = 11 + d * 22;
+    const x0 = rnd(0, W), wa = rnd(6, 18), wf = rnd(0.5, 1.2), ph = rnd(0, 6.3);
+    const y = seed ? rnd(0, H + r) : H + r + rnd(0, 60);
+    const b = Object.assign(p, { r, vy: 10 + d * 22, depth: 0.45 + d * 0.55, x0, wa, wf, ph, y, y0: seed ? y + 200 : y,
+      popY: Math.min(rnd(-r * 2, H * 0.55), y - 60), pop: 0, ch: LETTERS[(Math.random() * LETTERS.length) | 0],
+      ci: (Math.random() * pal.length) | 0 });
+    paint(b);
+    return b;
   }
 
   function resize(): void {
@@ -85,18 +68,15 @@ export function start(host: HTMLElement, opts: {dark:boolean, reducedMotion:bool
     W = w; H = h; dpr = d;
     cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
     n = Math.max(12, Math.min(46, Math.round(W * H / 32000)));
-    while (parts.length < n) parts.push(bubble());
     // The field carries on across a resize, stretched to the new box; only bubbles it gains are new.
-    for (let i = 0; i < n; i++) {
-      const p = parts[i];
-      if (i >= was) { spawn(p, true); continue; }
+    for (const p of parts.slice(0, Math.min(was, n))) {
       const dy = p.y * (sy - 1);
       p.x0 *= sx; p.y += dy; p.y0 += dy; p.popY *= sy;
       if (repaint) paint(p);
     }
+    for (let i = was; i < n; i++) parts[i] = spawn(true, parts[i]);
     draw();
   }
-
 
   function draw(): void {
     ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -105,11 +85,9 @@ export function start(host: HTMLElement, opts: {dark:boolean, reducedMotion:bool
     for (let i = 0; i < n; i++) {
       const p = parts[i];
       const x = p.x0 + Math.sin(t * p.wf + p.ph) * p.wa;
-      let a = Math.min(1, (p.y0 - p.y) / 120) * p.depth * base;
-      let k = 1;
-      if (p.pop > 0) { k = 1 + p.pop * 0.35; a *= 1 - p.pop; }
+      const a = Math.min(1, (p.y0 - p.y) / 120) * p.depth * base * (p.pop > 0 ? 1 - p.pop : 1);
       if (a <= 0.01) continue;
-      const h = p.half * k;
+      const h = p.half * (p.pop > 0 ? 1 + p.pop * 0.35 : 1);
       ctx.globalAlpha = a;
       ctx.drawImage(p.spr, (x - h) * dpr, (p.y - h) * dpr, 2 * h * dpr, 2 * h * dpr);
     }
@@ -125,11 +103,10 @@ export function start(host: HTMLElement, opts: {dark:boolean, reducedMotion:bool
       p.y -= p.vy * dt;
       if (p.pop > 0 || p.y < p.popY) {
         p.pop += dt / 0.5;
-        if (p.pop >= 1) spawn(p, false);
+        if (p.pop >= 1) spawn(false, p);
       }
     }
     draw();
   }, reduced);
   return () => { stop(); cv.remove(); };
-
 }

@@ -4,11 +4,6 @@
 import { hostSize } from './frame-loop.js';
 import { facingOf, iconBase, type IconOptions } from './icon-scene.js';
 
-/** A lane is an endless procession: icon k sits at (k + dir*s) gaps from the anchor edge, so it
- * wraps with no seam. at is the lane's place across the host (a fraction), vis its fade. */
-type Lane = {z:number, dir:number, speed:number, salt:number, seq:number[], s:number, ph:number,
-  at:number, vis:number, size:number, gap:number, stride:number, alpha:number};
-
 const SPRITE = 80;   // largest drawn edge in CSS px
 const LANES = 6;     // lanes made; the host's size shows 3 to 6 of them
 const PITCH = 140;   // CSS px across per lane, before the 3..6 clamp
@@ -26,25 +21,22 @@ export function start(host: HTMLElement, opts: IconOptions): () => void {
   let W = 0, H = 0, dpr = 1, n = 0, pitch = 0;
 
   // Depths step by the golden ratio, so the first three lanes (a small host's) span near to far.
+  // A lane is an endless procession: icon k sits at (k + dir*s) gaps from the anchor edge, so it
+  // wraps with no seam. at is the lane's place across the host (a fraction), vis its fade.
   const z0 = rng.random();
-  const lanes: Lane[] = [];
-  for (let i = 0; i < LANES; i++) {
+  const lanes = Array.from({ length: LANES }, (_, i) => {
     const z = (z0 + i * 0.618) % 1;
     const speed = layout === 1 ? 10 + z * 24 : 13 + z * 13 + rng.random() * 4;
     // The hero takes every third place; the rest follow in a shuffled order of the lane's own.
     const rest = rng.shuffle(ids.map((_, k) => k).slice(1));
-    const seq: number[] = [];
-    for (let q = 0; q < Math.max(1, Math.ceil(rest.length / 2)); q++) {
-      seq.push(0);
-      if (rest.length) seq.push(rest[(2 * q) % rest.length], rest[(2 * q + 1) % rest.length]);
-    }
-    lanes.push({ z, dir: layout === 0 || vert ? (i & 1 ? -dir0 : dir0) : dir0, speed, salt: rng.int(1 << 30),
+    const seq = Array.from({ length: Math.max(1, Math.ceil(rest.length / 2)) }, (_, q) =>
+      rest.length ? [0, rest[(2 * q) % rest.length], rest[(2 * q + 1) % rest.length]] : [0]).flat();
+    return { z, dir: layout === 0 || vert ? (i & 1 ? -dir0 : dir0) : dir0, speed, salt: rng.int(1 << 30),
       seq, s: rng.random() * seq.length, ph: rng.random() * 6.28, at: 0, vis: 0, size: 0, gap: 0, stride: 0,
-      alpha: 0.32 + z * 0.38 });
-  }
+      alpha: 0.32 + z * 0.38 };
+  });
   // Far lanes first, so a near one's hop passes in front.
   const order = lanes.slice().sort((a, b) => a.z - b.z);
-
 
   /** Sizes follow the host smoothly; only the lane count steps, and lanes glide to their new place.
    * @param snap place lanes at once (first paint, reduced motion) */
@@ -59,11 +51,11 @@ export function start(host: HTMLElement, opts: IconOptions): () => void {
     for (const L of lanes) { L.size = 28 + L.z * (big - 28); inv += 1 / L.size / LANES; }
     // Spaced in proportion to size, so far lanes come thick and near ones sparse, like perspective.
     const space = Math.max(SPACE, nc * span * inv / MOST);
-    for (const L of lanes) {
+    lanes.forEach((L, i) => {
       L.gap = L.size * space;
       L.stride = L.size * 0.6;
-      if (snap) { const i = lanes.indexOf(L); L.at = (i + 0.5) / n; L.vis = i < n ? 1 : 0; }
-    }
+      if (snap) { L.at = (i + 0.5) / n; L.vis = i < n ? 1 : 0; }
+    });
   }
 
   function resize(): void {
@@ -106,21 +98,17 @@ export function start(host: HTMLElement, opts: IconOptions): () => void {
         hsh ^= hsh >>> 13;
         const ik = L.seq[((k % L.seq.length) + L.seq.length) % L.seq.length], spr = sprites[ik];
         if (!spr) continue;
-        const j1 = (hsh & 1023) / 1023 - 0.5, j2 = ((hsh >>> 10) & 1023) / 1023 - 0.5, j3 = ((hsh >>> 20) & 1023) / 1023;
+        const j1 = (hsh & 1023) / 1023 - 0.5, j2 = ((hsh >>> 10) & 1023) / 1023 - 0.5;
+        const j3 = ((hsh >>> 20) & 1023) / 1023;
         const along = (k + off + j1 * 0.4) * gap;
         // Mostly in step with the lane, as a parade would be, with a little stagger.
         const ph = L.ph + j3 * 1.2, lift = Math.abs(Math.sin(ph)) * size * 0.14;
-        let x, y, a, face = 1;
-        if (vert) {
-          // Seen from above: a step surges forward, and the icon rocks foot to foot.
-          x = base + j2 * pitch * 0.1; y = along + dir * lift;
-          a = Math.cos(ph) * 6;
-        } else {
-          x = along; y = base + j2 * pitch * 0.08 - lift;
-          a = dir * (7 + Math.cos(2 * ph) * 3);
-          // Mirrored before the lean, so it still leans the way it goes.
-          if (facing[ik]) face = dir * facing[ik];
-        }
+        // Seen from above (vert), a step surges forward and the icon rocks foot to foot; from the side
+        // it hops and leans, mirrored first so it still leans the way it goes.
+        const x = vert ? base + j2 * pitch * 0.1 : along;
+        const y = vert ? along + dir * lift : base + j2 * pitch * 0.08 - lift;
+        const a = vert ? Math.cos(ph) * 6 : dir * (7 + Math.cos(2 * ph) * 3);
+        const face = !vert && facing[ik] ? dir * facing[ik] : 1;
         const r = a * Math.PI / 180, cos = Math.cos(r) * dpr, sin = Math.sin(r) * dpr;
         ctx.setTransform(cos * face, sin * face, -sin, cos, x * dpr, y * dpr);
         ctx.drawImage(spr, -size / 2, -size / 2, size, size);
@@ -135,5 +123,4 @@ export function start(host: HTMLElement, opts: IconOptions): () => void {
     step(dt);
     draw();
   });
-
 }
