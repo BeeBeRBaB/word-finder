@@ -23,11 +23,17 @@ function tokensIn(selector: string): Set<string> {
 // Declared only in the base blocks: the same in every look (GLOBAL) or in every look of a flavour (FLAVOUR).
 const GLOBAL = ['--win-bar', '--hairline', '--key'];
 const FLAVOUR = ['--pill-miss', '--miss-bar', '--pill-edge'];
+// A theme's shape, the same in both its flavours: declared in dark blocks only. Anything else is a colour.
+const SHAPE = ['--float-r', '--float-r2', '--radius-ctl', '--radius-pill', '--card-edge', '--reach-t', '--reach-r', '--reach-b',
+  '--board-outline', '--board-outline-offset', '--board-texture', '--tex', '--board-margin', '--band-texture', '--col-rule',
+  '--thread', '--fab-r', '--fab-shadow'];
 
 test('the light palette declares the dark one\'s colours; shape and shared tokens sit in the dark block only', () => {
   const dark = tokensIn(DEFAULT_DARK), light = tokensIn(LIGHT_ONLY);
   assert.deepEqual([...light].filter(t => !dark.has(t)), [], 'declared only in the light palette');
-  for (const t of [...GLOBAL, ...FLAVOUR]) assert.ok(dark.has(t), `${t} missing from the dark palette`);
+  assert.deepEqual([...dark].filter(t => !light.has(t)).sort(), [...SHAPE, ...GLOBAL].sort(),
+    'the dark palette alone may declare only shape and global tokens: a colour needs a light value too');
+  for (const t of FLAVOUR) assert.ok(dark.has(t), `${t} missing from the dark palette`);
   for (const t of FLAVOUR) assert.ok(light.has(t), `${t} missing from the light palette`);
   assert.ok(light.size >= 25, `only ${light.size} tokens — did the palette blocks move?`);
 });
@@ -39,10 +45,9 @@ const THEME_BLOCKS = [...css.matchAll(/^(:root\[data-theme="[\w-]+"\][^{]*)\{/gm
 test('every theme\'s light block declares the colours, and its dark block the colours and shape tokens', () => {
   const dark = tokensIn(DEFAULT_DARK), light = tokensIn(LIGHT_ONLY);
   const colours = [...light].filter(t => !FLAVOUR.includes(t));
-  const shape = [...dark].filter(t => !light.has(t) && !GLOBAL.includes(t));
   assert.ok(THEME_BLOCKS.length >= 2, 'no theme blocks found — did the selector shape change?');
   for (const sel of THEME_BLOCKS) {
-    const want = sel.endsWith('[data-appearance="light"]') ? colours : [...colours, ...shape];
+    const want = sel.endsWith('[data-appearance="light"]') ? colours : [...colours, ...SHAPE];
     assert.deepEqual([...tokensIn(sel)].sort(), want.sort(), `${sel} declares the wrong tokens`);
   }
 });
