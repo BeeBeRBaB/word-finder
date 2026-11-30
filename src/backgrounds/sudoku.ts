@@ -1,24 +1,13 @@
 // Sudoku: a puzzle is pencil-marked, solved surest cell first crossing marks out, then cleared.
 // Layouts: one big grid; several smaller ones on their own clocks; one killer sudoku with cages.
 
-import { roundRect, offscreen } from './paint.js';
+import { roundRect, offscreen, fillRoundRect } from './paint.js';
 import { stage, clamp } from './stage.js';
 
 const MARK = 0.06;   // s between cells being pencilled in
 const WRITE = 0.8;   // s between digits written in
 const HOLD = 3.5;    // s a full grid holds
 const WAVE = 0.05;   // s the clearing wave takes per cell along a diagonal
-
-/** Per cell (row major): the solution, the digit written, given or not, shown at all, its pencil
- * marks as bits, marks fading in and out, its animation (0 none, 1 marks, 2 clearing, 3 fading
- * in, 4 being written) from t0 for dur s, and its cage; sums at a cage's first cell. phase 0
- * dealing, 1 pencilling, 2 solving, 3 holding, 4 clearing. cv: the lines and settled cells, a
- * canvas of its own so a change uploads only the grid (2px margin round it). */
-export type Grid = {x:number, y:number, cs:number, killer:boolean, sol:Int8Array, val:Int8Array,
-  given:Uint8Array, show:Uint8Array, marks:Uint16Array, inM:Uint16Array, outM:Uint16Array,
-  kind:Uint8Array, t0:Float32Array, dur:Float32Array, active:number[], cage:Int16Array,
-  sums:Int16Array, phase:number, pt:number, next:number, order:number[], clock:number,
-  cv:HTMLCanvasElement, lg:CanvasRenderingContext2D};
 
 /** @returns the 20 cells sharing a row, column or box with i */
 function peers(i: number): number[] {
@@ -36,17 +25,17 @@ const PEERS = Array.from({ length: 81 }, (_, i) => peers(i));
 export function start(host: HTMLElement, opts: import('./stage.js').StageOptions): () => void {
   return stage(host, opts, (s) => {
     const { rng, layout } = s;
-    const nc = s.colors.length;
-    const GIVEN = s.dark ? 0.5 : 0.56, DIGIT = s.dark ? 0.6 : 0.66, PEN = s.dark ? 0.42 : 0.46;
+    const nc = s.colors.length, GIVEN = s.dark ? 0.5 : 0.56, DIGIT = s.dark ? 0.6 : 0.66, PEN = s.dark ? 0.42 : 0.46;
     const LINE = s.dark ? 0.2 : 0.24, BOX = s.dark ? 0.42 : 0.46, CAGE = s.dark ? 0.4 : 0.45;
     const font = (px: number) => `600 ${Math.round(px)}px 'Space Grotesk',system-ui,sans-serif`;
     /** Digits 1-9: a row in ink, a row in each colour, then a row of small ink pencil marks. */
-    const atlas = document.createElement('canvas');
+    const [atlas, ag] = offscreen(300, 150) as [HTMLCanvasElement, CanvasRenderingContext2D];
+    type Grid = ReturnType<typeof grid>;
     let grids: Grid[] = [];
     let live = false, A = 0;   // A: the atlas's glyph cell, in CSS px
 
     /** A solved grid: the standard pattern with rows, columns, bands, stacks and digits shuffled. */
-    function solution(): Int8Array {
+    function solution() {
       const digits = rng.shuffle([1, 2, 3, 4, 5, 6, 7, 8, 9]);
       const lines = (): number[] => rng.shuffle([0, 1, 2]).flatMap((b) => rng.shuffle([0, 1, 2]).map((k) => b * 3 + k));
       const rows = lines(), cols = lines(), out = new Int8Array(81);
@@ -66,7 +55,8 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         g.cage[i] = id;
         for (let tries = 0; cells.length < want && tries < 12; tries++) {
           const from = cells[rng.int(cells.length)], r = Math.floor(from / 9), c = from % 9;
-          const nb = [r > 0 ? from - 9 : -1, r < 8 ? from + 9 : -1, c > 0 ? from - 1 : -1, c < 8 ? from + 1 : -1][rng.int(4)];
+          const nb = [r > 0 ? from - 9 : -1, r < 8 ? from + 9 : -1, c > 0 ? from - 1 : -1,
+            c < 8 ? from + 1 : -1][rng.int(4)];
           if (nb < 0 || g.cage[nb] >= 0 || cells.some((q) => g.sol[q] === g.sol[nb])) continue;
           g.cage[nb] = id; cells.push(nb);
         }
@@ -75,13 +65,18 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       }
     }
 
-    function grid(killer: boolean): Grid {
+    /** Per cell (row major): the solution, the digit written, given or not, shown at all, its pencil
+     * marks as bits, marks fading in and out, its animation (0 none, 1 marks, 2 clearing, 3 fading
+     * in, 4 being written) from t0 for dur s, and its cage; sums at a cage's first cell. phase 0
+     * dealing, 1 pencilling, 2 solving, 3 holding, 4 clearing. cv: the lines and settled cells, a
+     * canvas of its own so a change uploads only the grid (2px margin round it). */
+    function grid(killer: boolean) {
       const [cv, lg] = offscreen(1);
-      const g: Grid = { x: 0, y: 0, cs: 0, killer, sol: new Int8Array(81), val: new Int8Array(81), given: new Uint8Array(81),
+      const g = { x: 0, y: 0, cs: 0, killer, sol: new Int8Array(81), val: new Int8Array(81), given: new Uint8Array(81),
         show: new Uint8Array(81), marks: new Uint16Array(81), inM: new Uint16Array(81), outM: new Uint16Array(81),
-        kind: new Uint8Array(81), t0: new Float32Array(81), dur: new Float32Array(81), active: [],
-        cage: new Int16Array(81), sums: new Int16Array(81), phase: 0, pt: 0, next: 0, order: [], clock: 0,
-        cv, lg: lg as CanvasRenderingContext2D };
+        kind: new Uint8Array(81), t0: new Float32Array(81), dur: new Float32Array(81), active: [] as number[],
+        cage: new Int16Array(81), sums: new Int16Array(81), phase: 0, pt: 0, next: 0, order: [] as number[], clock: 0,
+        cv, lg: lg! };
       deal(g);
       return g;
     }
@@ -97,7 +92,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         g.marks[i] = 0; g.show[i] = 1;
         animate(g, i, 3, g.clock + rng.random() * 0.8, 0.8);
       }
-      g.phase = 0; g.pt = 0; g.next = 0;
+      Object.assign(g, { phase: 0, pt: 0, next: 0 });
       // Old cages' dashes reach the cell edges, which a cell's own repaint leaves alone.
       if (g.killer && live) paintGrid(g);
       g.order = [...Array(81).keys()].filter((i) => !g.given[i]);
@@ -105,10 +100,9 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
 
     /** Ends cell i's animation. */
     function finish(g: Grid, i: number) {
-      if (g.kind[i] === 2) { g.show[i] = 0; g.val[i] = 0; g.marks[i] = 0; }
+      if (g.kind[i] === 2) g.show[i] = g.val[i] = g.marks[i] = 0;
       g.kind[i] = 0; g.inM[i] = g.outM[i] = 0;
-      const k = g.active.indexOf(i);
-      if (k >= 0) g.active.splice(k, 1);
+      g.active.splice(g.active.indexOf(i), 1);
     }
 
     function animate(g: Grid, i: number, kind: number, t0: number, dur: number) {
@@ -132,7 +126,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         if (g.clock >= g.t0[i] + g.dur[i]) { finish(g, i); paintCell(g.lg, g, i, true); }
       }
       if (g.phase === 0) {
-        if (g.pt > 1.8) { g.phase = 1; g.pt = 0; g.next = 0; }
+        if (g.pt > 1.8) Object.assign(g, { phase: 1, pt: 0, next: 0 });
       } else if (g.phase === 1) {
         while (g.pt > MARK * g.next && g.next < g.order.length) {
           const i = g.order[g.next++];
@@ -140,7 +134,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
           animate(g, i, 1, g.clock, 0.45);
           g.inM[i] = g.marks[i];
         }
-        if (g.next >= g.order.length && g.pt > MARK * g.next + 0.8) { g.phase = 2; g.pt = WRITE; }
+        if (g.next >= g.order.length && g.pt > MARK * g.next + 0.8) Object.assign(g, { phase: 2, pt: WRITE });
       } else if (g.phase === 2) {
         if (g.pt < WRITE) return;
         g.pt = 0;
@@ -152,7 +146,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
           for (let m = g.marks[i]; m; m &= m - 1) n++;
           if (n < bn) { bn = n; best = i; ties = 1; } else if (n === bn && rng.int(++ties) === 0) best = i;
         }
-        if (best < 0) { g.phase = 3; g.pt = 0; return; }
+        if (best < 0) { Object.assign(g, { phase: 3, pt: 0 }); return; }
         const d = g.sol[best], bit = 1 << d;
         animate(g, best, 4, g.clock, 0.6);
         g.outM[best] = g.marks[best]; g.marks[best] = 0; g.val[best] = d;
@@ -165,13 +159,13 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       } else if (g.phase === 3) {
         if (g.pt > HOLD) {
           for (let i = 0; i < 81; i++) animate(g, i, 2, g.clock + (Math.floor(i / 9) + i % 9) * WAVE, 0.6);
-          g.phase = 4; g.pt = 0;
+          Object.assign(g, { phase: 4, pt: 0 });
         }
       } else if (g.pt > 16 * WAVE + 1) deal(g);
     }
 
     /** Where cell i's top left is. */
-    const at = (g: Grid, i: number): [number,number] => [g.x + (i % 9) * g.cs, g.y + Math.floor(i / 9) * g.cs];
+    const at = (g: Grid, i: number) => [g.x + (i % 9) * g.cs, g.y + Math.floor(i / 9) * g.cs];
 
     function clearCell(g: Grid, i: number) {
       if (!live) return;
@@ -180,11 +174,9 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
     }
 
     /** Paints cell i as it is now: into the layer once settled, else each frame. */
-    function paintCell(ctx: CanvasRenderingContext2D, g: Grid, i: number, settled: boolean = false) {
-      if (settled && !live) return;
-      if (!g.show[i]) return;
-      const [x, y] = at(g, i), cs = g.cs, kind = g.kind[i];
-      const p = kind ? clamp((g.clock - g.t0[i]) / g.dur[i], 0, 1) : 1;
+    function paintCell(ctx: CanvasRenderingContext2D, g: Grid, i: number, settled = false) {
+      if ((settled && !live) || !g.show[i]) return;
+      const [x, y] = at(g, i), cs = g.cs, kind = g.kind[i], p = kind ? clamp((g.clock - g.t0[i]) / g.dur[i], 0, 1) : 1;
       const a = kind === 2 ? 1 - p : kind === 3 ? p : 1;
       if (a <= 0) return;
       const d = g.val[i];
@@ -192,7 +184,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         // A soft wash behind the digit being written, fading as it settles.
         ctx.globalAlpha = (s.dark ? 0.2 : 0.24) * (1 - p);
         ctx.fillStyle = s.colors[d % nc];
-        ctx.beginPath(); roundRect(ctx, x + 3, y + 3, cs - 6, cs - 6, cs * 0.16); ctx.fill();
+        fillRoundRect(ctx, x + 3, y + 3, cs - 6, cs - 6, cs * 0.16);
       }
       if (g.killer) {
         // This cell's share of its cage's dashed outline, and the sum in a cage's first cell.
@@ -203,10 +195,13 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         ctx.setLineDash([3, 3]);
         ctx.beginPath();
         const x0 = L ? x + e : x, x1 = R ? x + cs - e : x + cs, y0 = T ? y + e : y, y1 = B ? y + cs - e : y + cs;
-        if (T) { ctx.moveTo(x0, y + e); ctx.lineTo(x1, y + e); }
-        if (B) { ctx.moveTo(x0, y + cs - e); ctx.lineTo(x1, y + cs - e); }
-        if (L) { ctx.moveTo(x + e, y0); ctx.lineTo(x + e, y1); }
-        if (R) { ctx.moveTo(x + cs - e, y0); ctx.lineTo(x + cs - e, y1); }
+        const edge = (on: boolean, ax: number, ay: number, bx: number, by: number) => {
+          if (on) { ctx.moveTo(ax, ay); ctx.lineTo(bx, by); }
+        };
+        edge(T, x0, y + e, x1, y + e);
+        edge(B, x0, y + cs - e, x1, y + cs - e);
+        edge(L, x + e, y0, x + e, y1);
+        edge(R, x + cs - e, y0, x + cs - e, y1);
         ctx.stroke();
         ctx.setLineDash([]);
         if (g.sums[i]) {
@@ -221,14 +216,11 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         ctx.drawImage(atlas, (d - 1) * A * s.dpr, row * A * s.dpr, A * s.dpr, A * s.dpr, x, y, cs, cs);
       }
       const m = g.marks[i] | g.outM[i];
-      if (!m) return;
       const top = g.killer ? 0.28 : 0.08, side = 0.08, sw = A * s.dpr / 3, sy = (1 + nc) * A * s.dpr;
       const w = cs * (1 - side * 2) / 3, h = cs * (1 - top - side) / 3, q = Math.min(w, h);
       for (let b = 1; b <= 9; b++) {
-        const bit = 1 << b;
-        if (!(m & bit)) continue;
-        const f = g.marks[i] & bit ? (g.inM[i] & bit ? p : 1) : 1 - p;
-        if (f <= 0) continue;
+        const bit = 1 << b, f = g.marks[i] & bit ? (g.inM[i] & bit ? p : 1) : 1 - p;
+        if (!(m & bit) || f <= 0) continue;
         ctx.globalAlpha = a * f * PEN;
         const cx = x + cs * side + ((b - 1) % 3 + 0.5) * w, cy = y + cs * top + (Math.floor((b - 1) / 3) + 0.5) * h;
         ctx.drawImage(atlas, (b - 1) * sw, sy, sw, sw, cx - q / 2, cy - q / 2, q, q);
@@ -237,17 +229,16 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
 
     /** Paints the digits into the atlas, at A px a glyph cell. */
     function paintAtlas() {
-      const d = s.dpr, a = A * d;
+      const a = A * s.dpr;
       atlas.width = Math.ceil(a * 9); atlas.height = Math.ceil(a * (1 + nc) + a / 3);
-      const g = (atlas.getContext('2d') as CanvasRenderingContext2D);
-      g.textAlign = 'center'; g.textBaseline = 'middle';
+      ag.textAlign = 'center'; ag.textBaseline = 'middle';
       for (let row = 0; row <= nc; row++) {
-        g.fillStyle = row ? s.colors[row - 1] : s.ink;
-        g.font = font(a * 0.52);
-        for (let k = 0; k < 9; k++) g.fillText(String(k + 1), a * (k + 0.5), a * (row + 0.54));
+        ag.fillStyle = row ? s.colors[row - 1] : s.ink;
+        ag.font = font(a * 0.52);
+        for (let k = 0; k < 9; k++) ag.fillText(String(k + 1), a * (k + 0.5), a * (row + 0.54));
       }
-      g.fillStyle = s.ink; g.font = font(a / 3 * 0.82);
-      for (let k = 0; k < 9; k++) g.fillText(String(k + 1), a / 3 * (k + 0.5), a * (1 + nc) + a / 6 * 1.08);
+      ag.fillStyle = s.ink; ag.font = font(a / 3 * 0.82);
+      for (let k = 0; k < 9; k++) ag.fillText(String(k + 1), a / 3 * (k + 0.5), a * (1 + nc) + a / 6 * 1.08);
     }
 
     /** Paints every grid. */
@@ -259,7 +250,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
     /** Paints g's lines and settled cells into its canvas, which works in page px. */
     function paintGrid(g: Grid) {
       const cs = g.cs, size = cs * 9, d = s.dpr, lg = g.lg;
-      g.cv.width = Math.ceil((size + 4) * d); g.cv.height = g.cv.width;
+      g.cv.width = g.cv.height = Math.ceil((size + 4) * d);
       lg.setTransform(d, 0, 0, d, (2 - g.x) * d, (2 - g.y) * d);
       lg.strokeStyle = s.ink; lg.lineCap = 'butt';
       for (let k = 1; k < 9; k++) {
@@ -275,25 +266,20 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       for (let i = 0; i < 81; i++) if (!g.kind[i]) paintCell(lg, g, i, true);
       lg.globalAlpha = 1;
     }
-    document.fonts?.load(font(20)).then(() => { if (s.cv.isConnected && A) { paintAtlas(); paintAll(); s.paint(); } }, () => {});
-
-    /** Runs g for a while unseen, so the first frame is part way through. */
-    function warm(g: Grid) {
-      const n = 30 * (5 + rng.random() * 40);
-      for (let k = 0; k < n; k++) advance(g, 1 / 30);
-    }
+    document.fonts?.load(font(20)).then(() => {
+      if (s.cv.isConnected && A) { paintAtlas(); paintAll(); s.paint(); }
+    }, () => {});
 
     return {
       lay() {
-        const { W, H } = s;
-        const m = Math.min(W, H);
-        const spots: [number,number,number][] = [];
+        const { W, H } = s, spots: number[][] = [];
         if (layout === 1) {
-          const size = clamp(m * 0.44, 200, 340);
+          const size = clamp(Math.min(W, H) * 0.44, 200, 340);
           const cols = Math.max(1, Math.floor(W / (size * 1.15))), rows = Math.max(1, Math.floor(H / (size * 1.12)));
           for (let i = 0; i < cols * rows; i++) {
             const c = i % cols, r = Math.floor(i / cols), cs = Math.floor(size * (0.86 + ((i * 5) % 3) * 0.07) / 9);
-            const jx = (W / cols - cs * 9) * 0.22 * (r % 2 ? 1 : -1), jy = (H / rows - cs * 9) * 0.22 * (c % 2 ? 1 : -1);
+            const jx = (W / cols - cs * 9) * 0.22 * (r % 2 ? 1 : -1),
+              jy = (H / rows - cs * 9) * 0.22 * (c % 2 ? 1 : -1);
             spots.push([W * (c + 0.5) / cols - cs * 4.5 + jx, H * (r + 0.5) / rows - cs * 4.5 + jy, cs]);
           }
         } else {
@@ -304,7 +290,11 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         const fresh = grids.length !== spots.length;
         while (grids.length < spots.length) grids.push(grid(layout === 2));
         grids.length = spots.length;
-        if (fresh) for (const g of grids) warm(g);
+        // New grids run a while unseen, so the first frame is part way through.
+        if (fresh) for (const g of grids) {
+          const n = 30 * (5 + rng.random() * 40);
+          for (let k = 0; k < n; k++) advance(g, 1 / 30);
+        }
         grids.forEach((g, i) => { [g.x, g.y, g.cs] = spots[i]; g.x = Math.round(g.x); g.y = Math.round(g.y); });
         A = Math.max(...grids.map((g) => g.cs));
         paintAtlas();
