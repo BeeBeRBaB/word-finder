@@ -4,7 +4,7 @@
 // the variant: straight rows, as in a temple garden; wave rows, rippling like water; or sweeping
 // arcs, centred off one corner.
 
-import { stage, TAU, clamp } from './stage.js';
+import { stage, TAU, clamp, byArea } from './stage.js';
 
 const TINES = 5;
 
@@ -31,7 +31,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
 
     /** Places the stones, apart from each other, for the current size. */
     function place(): void {
-      const n = clamp(Math.round(s.W * s.H / 260000), 2, 6);
+      const n = byArea(s, 260000, 2, 6);
       stones = [];
       for (const q of seeds) {
         if (stones.length >= n) break;

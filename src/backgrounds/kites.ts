@@ -4,7 +4,7 @@
 // 1: kite trains, a line of matching kites stacked along one string, a ripple running up it.
 // 2: stunt kites on two lines each, tracing slow loops and figure eights, long tails trailing.
 
-import { stage, TAU, clamp, mix } from './stage.js';
+import { stage, TAU, clamp, mix, byArea } from './stage.js';
 
 export type Pt = {x:number, y:number, px:number, py:number};
 /** hx, hy its home in units of the host; x, y, a (roll), sx (foreshortening) now; z its size in
@@ -123,7 +123,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         ground = s.H * 0.93;
         const fresh = !kites.length;
         if (L === 0) {
-          const n = clamp(Math.round(s.W * s.H / 80000), 4, 11);
+          const n = byArea(s, 80000, 4, 11);
           if (kites.length !== n) {
             kites = [];
             // Homes spread over the sky on a jittered grid, so they never bunch.

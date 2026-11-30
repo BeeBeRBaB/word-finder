@@ -4,7 +4,7 @@
 // of big balls that is lifted, let go and runs down, then lifted again with a different count.
 // 2: cradles of mixed sizes scattered about, each lifted and let go at its own time.
 
-import { stage, clamp } from './stage.js';
+import { stage, clamp, byArea } from './stage.js';
 import { roundRect } from './paint.js';
 
 /** Middle x and rail y, string length L and ball radius r, n balls with k lifted, the frame ex
@@ -64,7 +64,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         }
       } else {
         const sizes = [0.04, 0.03, 0.021];
-        const want = clamp(Math.round(s.W * s.H / 90000), 4, 14);
+        const want = byArea(s, 90000, 4, 14);
         const boxes: number[][] = [];
         for (let tries = 0; tries < 400 && cradles.length < want; tries++) {
           // Two big ones first, then a few middling, then small ones in the gaps.

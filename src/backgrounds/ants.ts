@@ -4,7 +4,7 @@
 // with piles all around, a star of trails; two colonies in two colours from opposite sides
 // foraging the same piles; or a nest across the host from its food, the trails winding round stones.
 
-import { stage, TAU, clamp } from './stage.js';
+import { stage, TAU, clamp, byArea } from './stage.js';
 import { rgbOf } from './paint.js';
 
 const LUT = 64;
@@ -184,13 +184,13 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         img = g.createImageData(gw, gh);
         if (!warmed) {
           if (layout === 2) {
-            const k = clamp(Math.round(s.W * s.H / 160000), 3, 7);
+            const k = byArea(s, 160000, 3, 7);
             for (let i = 0; i < k; i++) stones.push({ fx: 0.3 + 0.3 * (i + rng.random()) / k, fy: 0.15 + rng.random() * 0.7, fr: 0.04 + rng.random() * 0.05 });
           }
-          const np = layout === 2 ? 2 : layout === 1 ? 3 : clamp(Math.round(s.W * s.H / 200000), 3, 5);
+          const np = layout === 2 ? 2 : layout === 1 ? 3 : byArea(s, 200000, 3, 5);
           for (let i = 0; i < np; i++) piles.push(newPile());
         }
-        const want = clamp(Math.round(s.W * s.H / 5000), 50, 220);
+        const want = byArea(s, 5000, 50, 220);
         while (ants.length < want) {
           const col = ants.length % cols, nest = nests[col];
           ants.push({ x: nest.fx * s.W, y: nest.fy * s.H, a: rng.random() * TAU, wan: 0, carry: false,

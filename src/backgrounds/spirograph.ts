@@ -5,7 +5,7 @@
 // and pace, some rolling outside the ring; small rings sliding across the page so the loops trail
 // out into long fading ribbons.
 
-import { stage, TAU, clamp } from './stage.js';
+import { stage, TAU, clamp, byArea } from './stage.js';
 
 /** Draws at (ox, oy), k px per unit (the fixed ring is radius 1). Wheel radius rho, pen hole d from
  * its centre, rolling outside when epi; th runs 0..end at `rate` rad/s (len: the figure's length in units). buf is a ring of [x, y, time, colour]
@@ -150,10 +150,10 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
     if (layout === 0) {
       pens = [pen(42, 0, null), pen(42, 0, null), pen(42, 0, null)];
     } else if (layout === 1) {
-      const n = clamp(Math.round(s.W * s.H / 220000), 2, 6);
+      const n = byArea(s, 220000, 2, 6);
       for (let i = 0; i < n; i++) pens.push(pen(42, 0, null));
     } else {
-      const n = clamp(Math.round(s.W * s.H / 400000), 3, 5);
+      const n = byArea(s, 400000, 3, 5);
       const p0 = rng.random() * TAU;
       for (let i = 0; i < n; i++) {
         // Spread round their paths, so the ribbons start apart.

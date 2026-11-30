@@ -4,7 +4,7 @@
 // radiant point above the page; or a sky turning slowly round its pole star, with rare large
 // fireballs that leave a glowing train hanging behind them for a few seconds.
 
-import { stage, TAU, clamp } from './stage.js';
+import { stage, TAU, clamp, byArea } from './stage.js';
 
 /** Start x, y and unit heading dx, dy (CSS px); speed v px/s, tail length len, width w; age and
  * life in seconds; colour c; train: seconds its train lingers after it burns out (0: none). */
@@ -62,7 +62,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       lay() {
         const count = layout === 2
           ? clamp(Math.round(Math.PI * pole()[2] ** 2 / 3200), 200, 1600)
-          : clamp(Math.round(s.W * s.H / 2600), 120, 700);
+          : byArea(s, 2600, 120, 700);
         if (count !== n) {
           n = count;
           sx = new Float32Array(n); sy = new Float32Array(n); sz = new Float32Array(n); sb = new Float32Array(n);

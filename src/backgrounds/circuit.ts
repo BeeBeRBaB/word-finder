@@ -4,7 +4,7 @@
 // few chips whose pins fan out into traces, pulses running out of them and back in; or wide
 // buses of parallel traces sweeping across the board, pulses crossing them as whole words.
 
-import { stage, TAU, clamp } from './stage.js';
+import { stage, TAU, clamp, byArea } from './stage.js';
 
 const DX = [1, 1, 0, -1, -1, -1, 0, 1];
 const DY = [0, 1, 1, 1, 0, -1, -1, -1];
@@ -173,7 +173,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       traces = []; pads = []; pulses = []; chips = []; vias = []; buses = [];
       const area = cols * rows;
       if (layout === 1) {
-        const n = clamp(Math.round(s.W * s.H / 300000), 2, 5);
+        const n = byArea(s, 300000, 2, 5);
         const pins: [number,number,number][] = [];
         for (let c = 0, tries = 0; c < n && tries < 60; tries++) {
           const w = 4 + rng.int(5), h = 3 + rng.int(4);

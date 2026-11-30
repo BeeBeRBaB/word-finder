@@ -3,7 +3,7 @@
 // Layout 0: vines creep in from all four edges. 1: a curtain of vines hangs from the top edge and
 // sways. 2: ivy climbs from the bottom edge, throwing side shoots that climb with it.
 
-import { stage, TAU, clamp, mix } from './stage.js';
+import { stage, TAU, clamp, mix, byArea } from './stage.js';
 
 export type Leaf = {i:number, side:number, born:number, L:number};
 export type Vine = {x:number[], y:number[], d0:number, h:number, k:number, aim:number, sg:number, len:number,
@@ -54,7 +54,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         ph: rng.random() * TAU, ax: Math.cos(ang), ay: Math.sin(ang), slot, v: u * (2.6 + rng.random() * 1.4) };
     }
 
-    const count = () => L === 0 ? clamp(Math.round(s.W * s.H / 60000), 8, 18)
+    const count = () => L === 0 ? byArea(s, 60000, 8, 18)
       : L === 1 ? clamp(Math.round(s.W / 75), 5, 24) : clamp(Math.round(s.W / 160), 4, 12);
 
     /** Grows one stem by dt at speed sp, and its side shoots. @returns all done */

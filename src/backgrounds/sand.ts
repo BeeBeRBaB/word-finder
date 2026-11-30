@@ -5,7 +5,7 @@
 // low ends and cascade to the floor; or a row of hourglasses that run through their necks, then
 // empty out below while a spout refills the top.
 
-import { stage, clamp } from './stage.js';
+import { stage, clamp, byArea } from './stage.js';
 import { rgbOf } from './paint.js';
 
 const WALL = 255;
@@ -196,7 +196,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         // Shelves first, so the spouts can be set above them.
         spouts = [];
         if (layout === 1) {
-          const m = clamp(Math.round(s.W * s.H / 220000), 2, 6);
+          const m = byArea(s, 220000, 2, 6);
           // One shelf to each band across, so none overlap.
           for (let i = 0; i < m; i++) {
             const band = gw / m, L = Math.round(band * (0.55 + rng.random() * 0.25)), side = rng.random() < 0.5 ? 1 : -1;

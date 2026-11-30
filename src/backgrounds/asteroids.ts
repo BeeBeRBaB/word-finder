@@ -3,7 +3,7 @@
 // full. The seed picks the variant: rocks alone, splitting on collision; rocks passing through each
 // other while a little ship turns and picks them off; or three depths of rocks streaming one way.
 
-import { stage, TAU, clamp } from './stage.js';
+import { stage, TAU, clamp, byArea } from './stage.js';
 
 /** size 3 big .. 1 small; R its radius; shape the radius of each vertex as a share of R; z the depth
  * (1 nearest); fade 0..1 drawn alpha; life seconds a small rock has left, Infinity for the rest. */
@@ -161,7 +161,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         const m = Math.min(s.W, s.H);
         big = clamp(m * 0.075, 30, 78);
         speed = clamp(m * 0.035, 12, 32);
-        target = clamp(Math.round(s.W * s.H / 30000), 14, 56) * (layered ? 1.4 : 1);
+        target = byArea(s, 30000, 14, 56) * (layered ? 1.4 : 1);
         if (!rocks.length) {
           flow = Math.PI + (rng.random() - 0.5) * 0.8;
           // A field already going: rocks of every size, spread over the host, fully faded in.

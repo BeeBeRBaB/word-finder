@@ -4,7 +4,7 @@
 // whole width rippling in a wind as twists run along them; or knots, ribbons following 3D Lissajous
 // loops, wider and brighter where they come near.
 
-import { stage, TAU, clamp } from './stage.js';
+import { stage, TAU, clamp, byArea } from './stage.js';
 
 export type Pt = {x:number, y:number, th:number, z:number};
 export type Ribbon = {pts:Pt[], x:number, y:number, a:number, th:number, z:number, f:number[], ph:number[], c:number, cx:number, cy:number, R:number, moved:number};
@@ -142,8 +142,8 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         m = Math.min(s.W, s.H);
         width = clamp(m * 0.05, 16, 48);
         gap = clamp(m * 0.012, 5, 10);
-        const n = layout === 1 ? clamp(Math.round(s.H / 130), 3, 8) : layout === 2 ? clamp(Math.round(s.W * s.H / 260000), 2, 4)
-          : clamp(Math.round(s.W * s.H / 200000), 3, 6);
+        const n = layout === 1 ? clamp(Math.round(s.H / 130), 3, 8) : layout === 2 ? byArea(s, 260000, 2, 4)
+          : byArea(s, 200000, 3, 6);
         while (ribbons.length < n) ribbons.push(ribbon(ribbons.length));
         ribbons.length = n;
         len = Math.round((layout === 2 ? m * 1.6 : m * 1.3) / gap);

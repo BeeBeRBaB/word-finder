@@ -1,7 +1,7 @@
 // Marbling: drops spread on a bath and a comb or stylus drags them (Jaffer's area-keeping maps).
 // Layouts: stone drops combed into chevrons; bullseyes twisted into spirals; rows of drops waved.
 
-import { stage, TAU, clamp } from './stage.js';
+import { stage, TAU, clamp, smoothstep } from './stage.js';
 
 /** a drop's outline, x, y pairs in CSS px; colour c (nc: bare paper) */
 export type Poly = {c:number, p:number[]};
@@ -26,7 +26,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
     /** A colour unlike the last drop's; bare paper is one of them. */
     const pick = (): number => (last = (last + 1 + rng.int(nc)) % (nc + 1));
 
-    const ease = (u: number): number => u * u * (3 - 2 * u);
+    const ease = (u: number): number => smoothstep(u);
 
     const rest = (dur: number): Move => ({ dur, run() {} });
 

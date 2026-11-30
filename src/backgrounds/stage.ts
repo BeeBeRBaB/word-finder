@@ -28,6 +28,12 @@ export const clamp = (v: number, lo: number, hi: number): number => Math.max(lo,
 
 export const TAU = Math.PI * 2;
 
+/** How many a host holds at one per `per` CSS px², from `lo` to `hi`. */
+export const byArea = (s: {W:number, H:number}, per: number, lo: number, hi: number): number => clamp(Math.round(s.W * s.H / per), lo, hi);
+
+/** Eases 0..1 in and out. */
+export const smoothstep = (u: number): number => u * u * (3 - 2 * u);
+
 /**
  * Starts `make`'s scene on a canvas over `host`.
  * A small resize (a window edge dragged, a toolbar shown) calls lay(). One that moves either side

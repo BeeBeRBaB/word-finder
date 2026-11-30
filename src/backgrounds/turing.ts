@@ -1,7 +1,7 @@
 // Turing patterns: Gray-Scott reaction-diffusion on a coarse grid, scaled up smooth. Layouts: dividing
 // spots under drifting kill waves; a labyrinth sweeping to spots and back; Pearson's drifting map.
 
-import { stage, TAU, clamp } from './stage.js';
+import { stage, TAU, clamp, smoothstep } from './stage.js';
 import { rgbOf } from './paint.js';
 
 const LUT = 256;
@@ -29,7 +29,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
     const pr = new Uint8ClampedArray(LUT), pg = new Uint8ClampedArray(LUT), pb = new Uint8ClampedArray(LUT), pa = new Uint8ClampedArray(LUT);
     for (let j = 0; j < LUT; j++) {
       const v = j / LUT * 0.5;
-      const e = clamp((v - 0.08) / 0.22, 0, 1), a = e * e * (3 - 2 * e);
+      const e = clamp((v - 0.08) / 0.22, 0, 1), a = smoothstep(e);
       const u = clamp((v - 0.18) / 0.16, 0, 1);
       const lo = u < 0.5 ? c0 : c1, hi = u < 0.5 ? c1 : c2, f = u < 0.5 ? u * 2 : u * 2 - 1;
       pr[j] = lo[0] + (hi[0] - lo[0]) * f; pg[j] = lo[1] + (hi[1] - lo[1]) * f; pb[j] = lo[2] + (hi[2] - lo[2]) * f;

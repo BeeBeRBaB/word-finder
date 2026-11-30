@@ -4,7 +4,7 @@
 // a sparse dish of cells wandering every way; a packed colony in the middle of the page where
 // cells divide and others shrink away; or a current carrying cells across, quicker mid-stream.
 
-import { stage, TAU, clamp, mix } from './stage.js';
+import { stage, TAU, clamp, mix, smoothstep } from './stage.js';
 
 /** Centre x, y and velocity (CSS px, px/s); radius r growing g px/s; colour c; p the division's
  * progress 0..1 (-1 when not dividing) along axis ax; die 0..1 how far it has shrunk away; l its
@@ -16,7 +16,7 @@ const N = 32;           // membrane points
 const DIVIDE = 6;       // s a division takes
 const DIE = 5;          // s a cell takes to shrink away
 
-const smooth = (u: number): number => u * u * (3 - 2 * u);
+const smooth = (u: number): number => smoothstep(u);
 
 export function start(host: HTMLElement, opts: import('./stage.js').StageOptions): () => void {
   return stage(host, opts, (s) => {

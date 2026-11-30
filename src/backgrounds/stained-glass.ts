@@ -1,7 +1,7 @@
 // Stained glass: drifting Voronoi panes with dark leading, each glowing. Layouts: a loose window
 // breathing pane by pane; a rose window of counter-turning rings; leaded diamonds swept by sunlight.
 
-import { stage, TAU, clamp } from './stage.js';
+import { stage, TAU, clamp, byArea } from './stage.js';
 
 /** A pane's point: where it is, its home (diamonds), heading and speed (loose), ring, angle and
  * radius (rose), its colour and glow beat. */
@@ -46,7 +46,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         }
         return;
       }
-      const n = clamp(Math.round(s.W * s.H / 21000), 16, 72);
+      const n = byArea(s, 21000, 16, 72);
       if (layout === 2) {
         // Diamond quarries: a square lattice worked with y squashed by SQ, so panes come out tall.
         const a = Math.sqrt(2 * s.W * s.H / SQ / n);

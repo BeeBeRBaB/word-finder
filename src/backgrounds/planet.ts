@@ -5,7 +5,7 @@
 // a broad arc across the sky, a large cratered moon gliding over it. 2: rings edge-on, a string of
 // small moons shuttling along the ring plane, their shadow dots crossing the bands.
 
-import { stage, TAU, clamp, mix } from './stage.js';
+import { stage, TAU, clamp, mix, byArea } from './stage.js';
 import { rgbOf, type RGB } from './paint.js';
 
 export type Box = {x:number, y:number, w:number, h:number};
@@ -90,7 +90,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         layer.width = Math.max(1, Math.ceil(V.w * sc)); layer.height = Math.max(1, Math.ceil(V.h * sc));
         mapSphere();
         bakeRing();
-        const n = clamp(Math.round(s.W * s.H / 9000), 30, 180);
+        const n = byArea(s, 9000, 30, 180);
         if (stars.length !== n) {
           stars = [];
           for (let i = 0; i < n; i++) {

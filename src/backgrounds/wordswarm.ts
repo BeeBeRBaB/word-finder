@@ -4,7 +4,7 @@
 // a wind carrying them across and round again, or a buzzing swarm that roams the host as a ball
 // and settles into each word wherever it happens to be.
 
-import { stage, TAU, clamp } from './stage.js';
+import { stage, TAU, clamp, byArea } from './stage.js';
 
 const WORDS = ['HELLO', 'SEEK', 'FIND', 'WORDS', 'PLAY', 'SOLVE', 'SPELL', 'HUNT', 'CLUE', 'LOOK', 'QUEST',
   'GRID', 'FOUND', 'BRAVO', 'SWARM', 'DREAM', 'SHINE', 'FLOCK', 'BUZZ', 'HAPPY', 'LUCKY', 'FOCUS', 'WONDER',
@@ -80,7 +80,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
 
     /** Sizes the speck arrays for the area, keeping the specks there were. */
     function count(): void {
-      const m = clamp(Math.round(s.W * s.H / 900), 500, 1400);
+      const m = byArea(s, 900, 500, 1400);
       sz = clamp(Math.min(s.W, s.H) / 260, 2, 3.2);
       if (m === n) return;
       const grow = (a: Float32Array) => { const b = new Float32Array(m); b.set(a.subarray(0, Math.min(n, m))); return b; };

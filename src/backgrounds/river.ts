@@ -5,7 +5,7 @@
 // on their inner sides and a cut-off oxbow lake beside it; or two streams that meet and flow on
 // as one, their leaves keeping to their own side of the join.
 
-import { stage, clamp, TAU } from './stage.js';
+import { stage, clamp, TAU, byArea } from './stage.js';
 import { makeRng } from '../rng.js';
 
 export type Channel = {x:Float32Array, y:Float32Array, tx:Float32Array, ty:Float32Array, k:Float32Array, n:number,
@@ -285,7 +285,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         }
       }
       // Trees on the banks, in clumps, kept off the water: crowns as soft discs with a rim.
-      const clumps = clamp(Math.round(s.W * s.H / 40000), 8, 50);
+      const clumps = byArea(s, 40000, 8, 50);
       const trees: number[][] = [];
       for (let k = 0; k < clumps; k++) {
         const ch = chans[r.int(chans.length)];

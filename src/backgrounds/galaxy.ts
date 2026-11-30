@@ -4,7 +4,7 @@
 // variant: a two-armed spiral seen face-on, a barred spiral tilted away from the viewer, or a
 // large spiral with a small companion turning the other way.
 
-import { stage, TAU, clamp } from './stage.js';
+import { stage, TAU, clamp, byArea } from './stage.js';
 
 /** One galaxy: centre, radius, inclination (y squash), position angle, spin direction, how far the
  * orbits turn from core to rim, bar length; per star [semi-major, cos and sin of its starting
@@ -75,7 +75,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
     return {
       lay() {
         const m = Math.min(s.W, s.H);
-        const n = clamp(Math.round(s.W * s.H / 270), 1800, 4500);
+        const n = byArea(s, 270, 1800, 4500);
         // On a tall host the discs lie along its length.
         const long = Math.max(s.W, s.H), up = s.W < s.H ? Math.PI / 2 : 0;
         const pa = (rng.random() - 0.5) * 0.6 + up;
@@ -91,7 +91,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         } else {
           discs = [disc(s.W / 2, s.H / 2, Math.min(long * 0.5, m * 0.7), 0.86, pa, 1, 0, n)];
         }
-        field = Array.from({ length: clamp(Math.round(s.W * s.H / 9000), 40, 220) }, () => ({
+        field = Array.from({ length: byArea(s, 9000, 40, 220) }, () => ({
           x: rng.random() * s.W, y: rng.random() * s.H, r: 0.6 + rng.random() * 0.9, a: 0.15 + rng.random() * 0.3 }));
       },
       step() {},

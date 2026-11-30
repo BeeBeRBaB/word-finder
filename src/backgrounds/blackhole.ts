@@ -5,7 +5,7 @@
 // poles with knots drifting out along them. 2: off to one side, a companion star drawn out into a
 // stream of gas that curls into the disk.
 
-import { stage, TAU, clamp, mix } from './stage.js';
+import { stage, TAU, clamp, mix, byArea } from './stage.js';
 import { rgbOf, type RGB } from './paint.js';
 
 /** a bit of the companion's stream: u how far along (0..1), off its sideways offset, v its speed */
@@ -163,7 +163,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         layer.width = Math.max(1, Math.ceil(bw * sc)); layer.height = Math.max(1, Math.ceil(bh * sc));
         mapDisk();
         paintDisk();
-        const ns = clamp(Math.round(s.W * s.H / 9000), 30, 170);
+        const ns = byArea(s, 9000, 30, 170);
         if (stars.length !== ns) {
           stars = [];
           for (let i = 0; i < ns; i++) stars.push({ x: rng.random(), y: rng.random(), r: 0.6 + rng.random() * 0.9, f: 0.08 + rng.random() * 0.1, p: rng.random() * TAU });

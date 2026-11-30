@@ -6,7 +6,7 @@
 // the water, boats close in front; or a coast receding into the distance with three lights, each
 // turning at its own pace.
 
-import { stage, clamp, TAU } from './stage.js';
+import { stage, clamp, TAU, byArea } from './stage.js';
 import { makeRng } from '../rng.js';
 
 export type Light = {sx:number, sy:number, h:number, X:number, Z:number, hL:number, th:number, w:number, twin:boolean,
@@ -72,7 +72,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         }
       }
       // Boats, at depths that land on the sea in view.
-      const nb = clamp(Math.round(s.W * s.H / 160000), 3, 9);
+      const nb = byArea(s, 160000, 3, 9);
       const near = s.layout === 1;
       if (boats.length !== nb) {
         boats = [];

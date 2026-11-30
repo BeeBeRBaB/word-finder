@@ -5,7 +5,7 @@
 // laid along five spiral arms; or rhombs coloured by which of the five ways they point, laid in a
 // growing five-pointed star.
 
-import { stage, TAU, clamp } from './stage.js';
+import { stage, TAU, clamp, smoothstep } from './stage.js';
 
 const PHI = (1 + Math.sqrt(5)) / 2;
 const GROW = 32;     // seconds to cover the screen
@@ -109,7 +109,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
     function paintTile(g: CanvasRenderingContext2D, t: Tile, u: number) {
       g.beginPath();
       shape(g, t, u);
-      const a = u * u * (3 - 2 * u);
+      const a = smoothstep(u);
       if (layout === 1) {
         g.globalAlpha = a * (s.dark ? 0.07 : 0.09);
         g.fillStyle = t.k ? cFat : cThin;
@@ -197,7 +197,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         const done = clamp(Math.floor(shown - EASE * per), 0, tiles.length);
         if (done > drawn) settle(drawn, done);
         const u = mode === 2 ? clamp(clock / FADE, 0, 1) : 0;
-        const fade = 1 - u * u * (3 - 2 * u);
+        const fade = 1 - smoothstep(u);
         ctx.setTransform(1, 0, 0, 1, 0, 0);
         ctx.globalAlpha = fade;
         ctx.drawImage(pane, 0, 0);

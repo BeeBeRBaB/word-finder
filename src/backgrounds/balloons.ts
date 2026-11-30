@@ -1,7 +1,7 @@
 // Hot air balloons drift on the wind, burners lighting them now and then. Layouts: a festival over
 // hills; a mass ascent from a field, inflating and lifting off; a lake below mountains, mirrored.
 
-import { stage, TAU, clamp, mix } from './stage.js';
+import { stage, TAU, clamp, mix, byArea } from './stage.js';
 import { rgbOf, nearestHue, offscreen, radial, type RGB } from './paint.js';
 
 /** z its envelope height in CSS px, d its nearness 0..1; burn the burner's glow 0..1, fire how long
@@ -40,7 +40,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         const m = Math.min(s.W, s.H);
         S = clamp(m * 0.17, 50, 150);
         const [per, lo, hi] = [[70000, 5, 14], [85000, 5, 12], [110000, 3, 8]][L];
-        const n = clamp(Math.round(s.W * s.H / per), lo, hi);
+        const n = byArea(s, per, lo, hi);
         if (balloons.length !== n) {
           balloons = [];
           for (let i = 0; i < n; i++) balloons.push(balloon(0.3 + 0.7 * ((i + rng.random()) / n), (i * 2) % nc));

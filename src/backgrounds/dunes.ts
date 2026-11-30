@@ -5,7 +5,7 @@
 // ones faster, sand whipping off their horns; or great dune, one tall dune close up, ripples
 // climbing its windward face and a long plume of sand streaming off its brink.
 
-import { stage, TAU, clamp } from './stage.js';
+import { stage, TAU, clamp, byArea, smoothstep } from './stage.js';
 import { rgbOf, hash01 } from './paint.js';
 
 export type Grain = {x:number, y:number, vx:number, vy:number, life:number, age:number, layer:number};
@@ -57,7 +57,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       const xt = a[0] + (b[0] - a[0]) * 0.26, yt = r.base + r.h * 0.12 * hash01(k * 5 + i + salt);
       if (wx < xt) return a[1] + (yt - a[1]) * Math.sin((wx - a[0]) / (xt - a[0]) * Math.PI / 2);
       const v = (wx - xt) / (b[0] - xt);
-      return yt + (b[1] - yt) * v * v * (3 - 2 * v);
+      return yt + (b[1] - yt) * smoothstep(v);
     }
 
     /** Screen x of a wind-frame x on ridge r. */
@@ -390,7 +390,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         if (layout === 0) layRidges();
         if (layout === 2) layGreat();
         if (layout === 1) {
-          const n = clamp(Math.round(s.W * s.H / 70000), 6, 20);
+          const n = byArea(s, 70000, 6, 20);
           while (barchans.length < n) barchans.push(barchan(false));
           barchans.length = n;
           for (const b of barchans) { b.x = Math.min(b.x, s.W); b.y = Math.min(b.y, s.H); }

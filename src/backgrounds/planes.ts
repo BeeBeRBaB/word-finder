@@ -4,7 +4,7 @@
 // flight of planes in a V following a lead plane round a slow figure of eight; or planes seen
 // from the side, launched in turn from either edge and gliding across in gentle swoops.
 
-import { stage, TAU, clamp } from './stage.js';
+import { stage, TAU, clamp, byArea } from './stage.js';
 
 /** A plane: position, heading a (rad), turn rate w (rad/s), speed v (px/s), colour c; tx, ty its
  * target and next the seconds until it picks a new one (from above); dir, y0, ph, k its glide
@@ -160,7 +160,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         const m = Math.min(s.W, s.H);
         unit = clamp(m / 700, 0.6, 1.4);
         size = clamp(m * 0.04, 15, 36);
-        const n = layout === 1 ? clamp(Math.round(s.W * s.H / 120000), 5, 9) : clamp(Math.round(s.W * s.H / 85000), 5, 16);
+        const n = layout === 1 ? byArea(s, 120000, 5, 9) : byArea(s, 85000, 5, 16);
         while (planes.length < n) planes.push(make(planes.length));
         planes.length = n;
         // Keep the planes, moved with the host's new size.

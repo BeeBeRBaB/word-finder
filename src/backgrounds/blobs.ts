@@ -3,7 +3,7 @@
 // seed picks the variant: blobs wandering freely, blobs orbiting a centre that gather into one
 // and spread out again, or pairs of cells that drift and divide, merging and splitting in turn.
 
-import { stage, TAU, clamp, mix } from './stage.js';
+import { stage, TAU, clamp, mix, byArea, smoothstep } from './stage.js';
 import { rgbOf } from './paint.js';
 
 /** A ball at x, y of radius r (a fraction of the host's shorter side) in colour c; a, turn and v steer a wanderer; ph and f set an orbit's
@@ -26,7 +26,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
     let cr = new Float32Array(0), cg = new Float32Array(0), cb = new Float32Array(0);
     // The summed field and colour-weighted sums per grid cell.
     let F = new Float32Array(0), R = F, G = F, B = F;
-    const count = (): number => layout === 2 ? 2 * clamp(Math.round(s.W * s.H / 110000), 4, 8) : clamp(Math.round(s.W * s.H / 70000), 7, 14);
+    const count = (): number => layout === 2 ? 2 * byArea(s, 110000, 4, 8) : byArea(s, 70000, 7, 14);
 
     /** Places a ball by the clock, for the orbit and pair variants. */
     function place(b: Ball, i: number): void {
@@ -130,7 +130,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
           const f = F[k];
           if (f < 0.75) { d[o] = 0; continue; }
           // Soft threshold at 1, plus a band just inside it for the rim.
-          const e = Math.min(1, (f - 0.75) * 2), edge = e * e * (3 - 2 * e);
+          const e = Math.min(1, (f - 0.75) * 2), edge = smoothstep(e);
           const q = (f - 1.3) / 0.6, band = q < 1 && q > -1 ? (1 - q * q) ** 2 : 0;
           d[o - 3] = R[k] / f; d[o - 2] = G[k] / f; d[o - 1] = B[k] / f;
           d[o] = 255 * edge * (inside + rim * band);

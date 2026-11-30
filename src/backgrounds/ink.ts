@@ -4,7 +4,7 @@
 // scattered over the host, a few wandering brushes each leaving a trail of overlapping blooms
 // that shifts colour, or splatters, a big drop ringed by small and stretched satellite drops.
 
-import { stage, TAU, clamp } from './stage.js';
+import { stage, TAU, clamp, byArea, smoothstep } from './stage.js';
 
 /** A drop: where it landed, the radius it blooms to (tau sets how fast), its age and life in
  * seconds, its strength a, and its sprite, painted at full bloom, half its side in CSS px. */
@@ -100,7 +100,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         return 2.2 + rng.random() * 1.6;
       }
       drop(x, y, m * (0.06 + rng.random() * 0.09), c, 12 + rng.random() * 6);
-      const want = clamp(Math.round(s.W * s.H / 60000), 9, 18);
+      const want = byArea(s, 60000, 9, 18);
       return 15 / want * (0.6 + rng.random() * 0.8);
     }
 
@@ -154,7 +154,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
           const k = 1 - Math.exp(-d.age / d.tau);
           const fadeAt = d.life * 0.4;
           const u = clamp((d.age - fadeAt) / (d.life - fadeAt), 0, 1);
-          const a = A * d.a * clamp(d.age / 0.25, 0, 1) * (1 - u * u * (3 - 2 * u));
+          const a = A * d.a * clamp(d.age / 0.25, 0, 1) * (1 - smoothstep(u));
           if (a <= 0.003 || k < 0.01) continue;
           const h = d.half * k;
           ctx.globalAlpha = a;

@@ -4,7 +4,7 @@
 // columns of worked algebra, line by line, the oldest column rubbed out with a felt eraser and
 // written again; or larger diagrams scattered about, the oldest erased as each new one goes up.
 
-import { stage, clamp, mix } from './stage.js';
+import { stage, clamp, mix, byArea } from './stage.js';
 import { roundRect } from './paint.js';
 
 // A hand-drawn stroke font, 6 wide and 10 tall (y down); s: rounded strokes that are smoothed.
@@ -339,7 +339,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         const b = boxes[col], mine = busy.filter((f) => f.col === col);
         return rub(b.x, b.y, b.w, b.h, mine);
       }
-      const most = clamp(Math.round(s.W * s.H / 170000), 3, 9);
+      const most = byArea(s, 170000, 3, 9);
       if (busy.length >= most && task?.kind !== 'erase') {
         const f = busy[0];
         return rub(f.x - pad, f.y - pad, f.w + pad * 2, f.h + pad * 2, [f]);
@@ -440,7 +440,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       }
       // Warm up: most of a board done, the next piece part-written.
       const warm = layout === 0 ? Math.max(1, Math.round(boxes.length * (0.5 + rng.random() * 0.4)))
-        : layout === 1 ? 0 : clamp(Math.round(s.W * s.H / 170000), 3, 9) - 1;
+        : layout === 1 ? 0 : byArea(s, 170000, 3, 9) - 1;
       for (let n = 0; n < warm; n++) {
         const t = next();
         if (t.kind !== 'write') break;

@@ -1,7 +1,7 @@
 // Moon phases: moons lit to their phase over faint earthshine. Layouts: a ring orbiting a small
 // Earth, each in its phase from there; a calendar, a moon a day; a time-lapse arc over a horizon.
 
-import { stage, TAU, clamp, mix } from './stage.js';
+import { stage, TAU, clamp, mix, byArea } from './stage.js';
 import { rgbOf, offscreen, radial, type RGB } from './paint.js';
 
 /** Phase steps a moon is drawn at: each moon is repainted only when it moves on one. */
@@ -135,7 +135,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
           n = clamp(Math.round(len / (mr * 3.2)), 7, 24);
         }
         makeSprites(mr);
-        const ns = clamp(Math.round(s.W * s.H / 9000), 30, 170);
+        const ns = byArea(s, 9000, 30, 170);
         if (stars.length !== ns) {
           stars = [];
           for (let i = 0; i < ns; i++) stars.push({ x: rng.random(), y: rng.random(), r: 0.6 + rng.random() * 0.9, f: 0.08 + rng.random() * 0.1, p: rng.random() * TAU });

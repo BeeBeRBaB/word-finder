@@ -6,7 +6,7 @@
 // domino a little bigger than the one before, from a small end that swaps row to row.
 
 import { roundRect } from './paint.js';
-import { stage, clamp } from './stage.js';
+import { stage, clamp, smoothstep } from './stage.js';
 
 const FALL = 0.55;     // s for a 50px domino to fall flat untouched
 const HOLD = 2;        // s a row lies fallen
@@ -22,7 +22,7 @@ export type Row = {y:number, c:number, off:number, flip:boolean, swap:boolean, x
 /** a place on the chain seen from above */
 export type Spot = {x:number, y:number, a:number, f:number, c:number};
 
-const ease = (u: number): number => u <= 0 ? 0 : u >= 1 ? 1 : u * u * (3 - 2 * u);
+const ease = (u: number): number => u <= 0 ? 0 : u >= 1 ? 1 : smoothstep(u);
 
 export function start(host: HTMLElement, opts: import('./stage.js').StageOptions): () => void {
   return stage(host, opts, (s) => {

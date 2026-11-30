@@ -1,7 +1,7 @@
 // Embers: sparks rise on warm air, cooling and dimming as they climb. Layouts: one to three
 // campfires; a bed of coals in a gusting crosswind; an updraft whose eddies curl them into loops.
 
-import { stage, TAU, clamp } from './stage.js';
+import { stage, TAU, clamp, byArea } from './stage.js';
 import { offscreen, softDot } from './paint.js';
 
 export type Ember = {x:number, y:number, vx:number, vy:number, mx:number, my:number, up:number, age:number, dur:number, r:number,
@@ -93,7 +93,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         R = clamp(Math.min(s.W, s.H) / 700, 0.8, 1.4);
         const nf = clamp(Math.round(s.W / 650), 1, 3);
         fires = Array.from({ length: nf }, (_, i) => s.W * (i + 0.5 + bell() * 0.15) / nf);
-        const ne = clamp(Math.round(s.W * s.H / 220000), 3, 10);
+        const ne = byArea(s, 220000, 3, 10);
         while (eddies.length < ne) {
           eddies.push({ x: rng.random() * s.W, y: rng.random() * s.H, s: (rng.random() < 0.5 ? -1 : 1) * (170 + rng.random() * 90) * R,
             k: (100 + rng.random() * 90) * R });

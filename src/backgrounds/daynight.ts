@@ -5,7 +5,7 @@
 // lake that mirrors the sun and moon in glinting streaks; or a village on the hills under a low
 // winter arc, its windows lighting one by one at dusk and going out at dawn.
 
-import { stage, TAU, clamp, mix } from './stage.js';
+import { stage, TAU, clamp, mix, smoothstep } from './stage.js';
 import { rgbOf, nearestHue, type RGB } from './paint.js';
 
 const DAY = 120;  // seconds a full cycle takes
@@ -15,7 +15,7 @@ export type Star = {u:number, v:number, r:number, f:number, ph:number};
 export type Tree = {u:number, s:number, k:number};
 export type House = {u:number, w:number, thr:number[]};
 
-const smooth = (a: number, b: number, x: number): number => { const u = clamp((x - a) / (b - a), 0, 1); return u * u * (3 - 2 * u); };
+const smooth = (a: number, b: number, x: number): number => { const u = clamp((x - a) / (b - a), 0, 1); return smoothstep(u); };
 
 export function start(host: HTMLElement, opts: import('./stage.js').StageOptions): () => void {
   return stage(host, opts, (s) => {

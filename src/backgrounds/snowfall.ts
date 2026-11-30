@@ -3,7 +3,7 @@
 // the variant: a gentle fall on a wandering breeze, gusts that sweep across and drive the flakes
 // sideways in a travelling wave, or a calm fall that settles into a soft drift along the foot.
 
-import { stage, TAU, clamp, mix } from './stage.js';
+import { stage, TAU, clamp, mix, byArea } from './stage.js';
 
 /** A flake at x, y with depth z (0 far .. 1 near), a sway phase and rate, its colour, whether it is
  * a crystal, and the crystal's angle and turn rate. */
@@ -54,7 +54,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
     return {
       lay() {
         unit = clamp(Math.min(s.W, s.H) / 700, 0.75, 1.3);
-        const n = clamp(Math.round(s.W * s.H / 4500), 90, 320);
+        const n = byArea(s, 4500, 90, 320);
         // Stretch the flakes to the new size so none pile up at an edge.
         if (lastW) for (const p of flakes) { p.x *= s.W / lastW; p.y *= s.H / lastH; }
         while (flakes.length < n) flakes.push(launch({ x: 0, y: 0, z: 0, ph: 0, f: 0, c: 0, star: false, a: 0, spin: 0 }, true));

@@ -4,7 +4,7 @@
 // grid scrolling slowly up with words ringed as they pass, or a magnifying glass gliding from word
 // to word, the letters under it clearer, ringing each as it gets there.
 
-import { stage, clamp } from './stage.js';
+import { stage, clamp, smoothstep } from './stage.js';
 import { roundRect } from './paint.js';
 
 /** x, y the first letter's cell (y counts global rows when scrolling); at is when its pill
@@ -22,7 +22,7 @@ const GROW = 0.9;   // a pill takes this long to draw
 const FADE = 1.6;   // a finished puzzle fades out, and the next in, over this long
 const BAND = 6;     // rows per block of the scrolling grid
 
-const ease = (u: number): number => u * u * (3 - 2 * u);
+const ease = (u: number): number => smoothstep(u);
 
 export function start(host: HTMLElement, opts: import('./stage.js').StageOptions): () => void {
   return stage(host, opts, (s) => {

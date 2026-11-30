@@ -3,7 +3,7 @@
 // the whole pond at will, koi circle the pond round a cluster of pads in the middle, or feeding,
 // where crumbs land with a ring now and then and the nearest koi turn and rise to take them.
 
-import { stage, TAU, clamp, mix } from './stage.js';
+import { stage, TAU, clamp, mix, byArea } from './stage.js';
 
 const SEGS = 10;   // spine points per fish
 
@@ -210,10 +210,10 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
           for (const p of pads) { p.x *= fx; p.y *= fy; }
         }
         oldW = s.W; oldH = s.H;
-        const nf = clamp(Math.round(s.W * s.H / 70000), 6, 12);
+        const nf = byArea(s, 70000, 6, 12);
         while (fish.length < nf) fish.push(koi(mix(0.15, 0.85, rng.random()) * s.W, mix(0.15, 0.85, rng.random()) * s.H));
         fish.length = nf;
-        const np = clamp(Math.round(s.W * s.H / 100000), 4, 10);
+        const np = byArea(s, 100000, 4, 10);
         const pr = clamp(m * 0.075, 22, 70);
         pads.length = 0;
         // Free pads on a jittered grid, so none of the pond is left bare.

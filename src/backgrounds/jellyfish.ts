@@ -1,7 +1,7 @@
 // Jellyfish pulse upward, tentacles trailing, and come back in from below. Layouts: a mixed bloom
 // at several depths; a few large moon jellies; sea nettles with long tentacles on a current.
 
-import { stage, TAU, clamp } from './stage.js';
+import { stage, TAU, clamp, byArea, smoothstep } from './stage.js';
 import { softDot } from './paint.js';
 
 export type Chain = {x:Float32Array, y:Float32Array, ax:number, arm:boolean};
@@ -47,7 +47,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
     }
 
     /** How contracted the bell is, 0 relaxed to 1 squeezed: quick to close, slow to open. */
-    const squeeze = (p: number) => { const c = p < 0.25 ? p / 0.25 : 1 - (p - 0.25) / 0.75; return c * c * (3 - 2 * c); };
+    const squeeze = (p: number) => { const c = p < 0.25 ? p / 0.25 : 1 - (p - 0.25) / 0.75; return smoothstep(c); };
 
     function advance(dt: number) {
       const t = s.t;
@@ -98,7 +98,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
           const sx = s.W / oW, sy = s.H / oH;
           moveBy(b, b.x * (sx - 1), b.y * (sy - 1));
         }
-        const n = clamp(Math.round(s.W * s.H / per), lo, hi);
+        const n = byArea(s, per, lo, hi);
         const first = !jellies.length;
         jellies.length = Math.min(jellies.length, n);
         while (jellies.length < n) jellies.push(jelly(jellies.length, n));

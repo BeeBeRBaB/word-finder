@@ -1,7 +1,7 @@
 // Clouds: puffy clouds built from circles drift across. Layouts: a parallax sky; a sea of billowing
 // rows below high wisps; storybook, outlined cartoon clouds bobbing along lanes both ways.
 
-import { stage, TAU, clamp, mix } from './stage.js';
+import { stage, TAU, clamp, mix, byArea } from './stage.js';
 import { rgbOf, hash01, offscreen } from './paint.js';
 
 export type Sprite = {cv:HTMLCanvasElement, w:number, h:number};
@@ -115,7 +115,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         m = Math.min(s.W, s.H);
         if (layout === 1) { laySea(); return; }
         if (Math.abs(m - builtFor) > builtFor * 0.15 || !sprites.length) { build(); builtFor = m; }
-        const per = [clamp(Math.round(s.W * s.H / 90000), 5, 14), clamp(Math.round(s.W * s.H / 160000), 3, 9), clamp(Math.round(s.W * s.H / 260000), 2, 6)];
+        const per = [byArea(s, 90000, 5, 14), byArea(s, 160000, 3, 9), byArea(s, 260000, 2, 6)];
         if (layout === 2) per.fill(clamp(Math.round(s.W / 260), 2, 6));
         const kept = clouds;
         clouds = [];

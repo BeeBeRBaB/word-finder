@@ -4,7 +4,7 @@
 // crossing both ways; a steady current, fronds streaming downstream and fish holding against it in
 // drifting specks; or a deep forest in three layers of depth, drifting past slowly in parallax.
 
-import { stage, TAU, clamp } from './stage.js';
+import { stage, TAU, clamp, byArea } from './stage.js';
 
 export type Frond = {fx:number, h:number, n:number, c:number, ph:number, z:number, w:number};
 export type Fish = {x:number, y:number, dir:number, v:number, size:number, ph:number, f:number, c:number, back:boolean};
@@ -152,7 +152,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         fish.length = Math.max(nf, Math.min(fish.length, nf + 6));
         for (const f of fish) f.y = Math.min(f.y, s.H * 0.85);
         if (layout === 1) {
-          const k = clamp(Math.round(s.W * s.H / 9000), 30, 140);
+          const k = byArea(s, 9000, 30, 140);
           while (specks.length < k) specks.push({ x: rng.random() * s.W, y: rng.random() * s.H, r: 0.8 + rng.random() * 1.4, v: 0.7 + rng.random() * 0.6 });
           specks.length = k;
         }

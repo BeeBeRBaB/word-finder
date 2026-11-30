@@ -4,7 +4,7 @@
 // crystals nucleating one by one across the glass and branching until they meet; or rime,
 // aggregation, drifting specks sticking where they touch, building a coral-like crust up from the sill.
 
-import { stage, TAU, clamp, mix } from './stage.js';
+import { stage, TAU, clamp, mix, smoothstep } from './stage.js';
 import { rgbOf, nearestHue } from './paint.js';
 
 const CHUNK = 1024;  // segments per cached path
@@ -208,7 +208,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         else if (mode === 2) {
           // Newest first, so the twigs retract toward where the frost began.
           const u = clamp(clock / MELT, 0, 1);
-          shown = Math.round(n * (1 - u * u * (3 - 2 * u)));
+          shown = Math.round(n * (1 - smoothstep(u)));
           if (u >= 1) { mode = 3; clock = 0; }
         } else if (mode === 3 && clock > REST) { reset(); }
       },

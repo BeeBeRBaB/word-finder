@@ -1,7 +1,7 @@
 // Spider web: a spider spins an orb web as a real one does, dew gathers, and it fades. Layouts: one
 // large web moored to the edges; a few small staggered webs; a web swaying from a branch.
 
-import { stage, TAU, clamp } from './stage.js';
+import { stage, TAU, clamp, byArea } from './stage.js';
 import { softDot } from './paint.js';
 import { makeRng } from '../rng.js';
 
@@ -247,7 +247,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
     return {
       lay() {
         if (!webs.length) {
-          const count = layout === 1 ? clamp(Math.round(s.W * s.H / 260000), 2, 4) : 1;
+          const count = layout === 1 ? byArea(s, 260000, 2, 4) : 1;
           for (let i = 0; i < count; i++) webs.push(spec(i, count));
           geos = webs.map(build);
           // Open part way through spinning, or finished and dewy for reduced motion; small webs staggered.

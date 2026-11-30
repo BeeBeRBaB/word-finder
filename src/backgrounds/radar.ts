@@ -4,7 +4,7 @@
 // screen centre, rings running off the edges; a weather radar at the bottom edge nodding across a
 // sector over drifting rain cells; a wall of small scopes, each sweeping at its own pace.
 
-import { stage, TAU, clamp } from './stage.js';
+import { stage, TAU, clamp, byArea } from './stage.js';
 
 /** Position and velocity in scope radii (per second); e is its last echoes as [x, y, time], h the newest. */
 export type Contact = {x:number, y:number, vx:number, vy:number, e:Float32Array, h:number};
@@ -61,11 +61,11 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         cons, clut, nclut: clumps * per, wind: weather ? [Math.cos(wa) * 0.008, Math.sin(wa) * 0.008] : null, c: rng.int(nc) };
     }
 
-    if (layout === 0) scopes.push(scope(clamp(Math.round(s.W * s.H / 60000), 8, 22), false, 0));
+    if (layout === 0) scopes.push(scope(byArea(s, 60000, 8, 22), false, 0));
     else if (layout === 1) scopes.push(scope(4, true, 1.15));
     else {
       // A full grid: as many scopes as the columns and rows that suit the screen's shape.
-      const want = clamp(Math.round(s.W * s.H / 260000), 2, 6);
+      const want = byArea(s, 260000, 2, 6);
       const cols = Math.max(1, Math.round(Math.sqrt(want * s.W / s.H))), n = Math.min(6, cols * Math.ceil(want / cols));
       for (let i = 0; i < n; i++) scopes.push(scope(3 + rng.int(3), false, 0));
     }

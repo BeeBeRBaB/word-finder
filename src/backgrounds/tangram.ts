@@ -5,7 +5,7 @@
 // carried over one by one, biggest first; or a few large sets whose pieces drift loose across the
 // screen, slowly turning, then gather into a figure somewhere, hold, and drift apart again.
 
-import { stage, TAU, clamp, mix } from './stage.js';
+import { stage, TAU, clamp, mix, byArea } from './stage.js';
 
 const Q4 = Math.PI / 2;
 
@@ -175,7 +175,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
     function slots(): { cx: number; cy: number; ox: number; oy: number; }[] {
       const m = Math.min(s.W, s.H);
       if (layout === 2) {
-        const n = clamp(Math.round(s.W * s.H / 300000), 1, 5);
+        const n = byArea(s, 300000, 1, 5);
         u = clamp(m * 0.046, 14, 42);
         return Array.from({ length: n }, () => ({ cx: 0, cy: 0, ox: 0, oy: 0 }));
       }

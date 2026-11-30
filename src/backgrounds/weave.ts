@@ -1,7 +1,7 @@
 // Weave: a shuttle lays weft rows over and under the warp, the cloth growing up, resting and fading.
 // Layouts: a two-colour patterned cloth; a tartan in 2/2 twill; narrow ribbons on their own looms.
 
-import { stage, clamp } from './stage.js';
+import { stage, clamp, smoothstep } from './stage.js';
 
 /** true where the warp lies on top */
 export type Pattern = (i:number, j:number) => boolean;
@@ -171,7 +171,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
           for (const [k, p] of b.warps) { ctx.strokeStyle = s.colors[k]; ctx.stroke(p); }
           if (done >= b.rows) continue;
           // The row being laid: the shuttle runs left to right on even rows, back on odd ones.
-          const ltr = done % 2 === 0, e = frac * frac * (3 - 2 * frac);
+          const ltr = done % 2 === 0, e = smoothstep(frac);
           const sx = ltr ? left + (right - left) * e : right - (right - left) * e;
           const y = rowY(b, done), wc = s.colors[b.weft[done % b.weft.length]];
           ctx.beginPath();

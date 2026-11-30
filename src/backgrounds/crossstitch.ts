@@ -1,7 +1,7 @@
 // Cross-stitch: a needle stitches X by X on aida, half stitches out and back across each run.
 // Layouts: a sampler of small motifs; bands of border pattern, a needle each; embroidery hoops.
 
-import { stage, TAU, clamp, mix } from './stage.js';
+import { stage, TAU, clamp, mix, byArea } from './stage.js';
 
 // Motifs: rows of cells, '.' bare cloth, 1-3 the thread colour.
 const MOTIFS: string[][] = [
@@ -168,7 +168,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       g.beginPath(); g.moveTo(x0 + nx, y0 + ny); g.lineTo(x1 + nx, y1 + ny); g.stroke();
     }
 
-    const hoops = () => clamp(Math.round(s.W * s.H / 260000), 2, 6);
+    const hoops = () => byArea(s, 260000, 2, 6);
     /** Snaps a px position to the cloth's weave. */
     const snap = (v: number, o: number): number => o + Math.round((v - o) / cs) * cs;
 

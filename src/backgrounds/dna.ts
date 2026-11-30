@@ -1,7 +1,7 @@
 // DNA: turning double helices; now and then a fork unzips one and it copies itself into two.
 // Layouts: helices in rows, copied in turn; one big slanted helix between two faint ones; upright ones sliding up.
 
-import { stage, TAU, clamp } from './stage.js';
+import { stage, TAU, clamp, smoothstep } from './stage.js';
 
 /** Axis from x, y at angle a, L long (CSS px); scroll, sv its material's slide and speed. mode: 0 resting,
  * 1 copying (fork at material position fork, fs px/s), 2 parted and fading, 3 fading back in. */
@@ -13,7 +13,7 @@ const TWIST = 2.4;     // angle between the two strands, which makes the major a
 const STEP = 5;        // px between strand samples
 const SEQ = 64;        // bases per helix before its sequence repeats
 
-const smooth = (u: number): number => u * u * (3 - 2 * u);
+const smooth = (u: number): number => smoothstep(u);
 
 export function start(host: HTMLElement, opts: import('./stage.js').StageOptions): () => void {
   return stage(host, opts, (s) => {

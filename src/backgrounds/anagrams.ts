@@ -4,7 +4,7 @@
 // tiles hop past each other in their row, loose piles that gather into a word and fall apart, or
 // letter wheels whose tiles turn round a ring and then leap in to cross it as a word.
 
-import { stage, TAU, clamp, mix } from './stage.js';
+import { stage, TAU, clamp, mix, smoothstep } from './stage.js';
 import { roundRect } from './paint.js';
 
 /** k 0 a row slot, 1 its scatter spot, 2 a ring slot */
@@ -28,7 +28,7 @@ const HOLD = 2.4;   // a word stays this long
 const MIXED = 1.5;  // and the mixed-up tiles this long
 const FADE = 1.3;   // a set fades out, and the next in, over this long
 
-const ease = (u: number): number => u * u * (3 - 2 * u);
+const ease = (u: number): number => smoothstep(u);
 
 export function start(host: HTMLElement, opts: import('./stage.js').StageOptions): () => void {
   return stage(host, opts, (s) => {

@@ -5,7 +5,7 @@
 // triangle; a row of narrow tables, each its own ball and colour; or one table the size of the
 // page, a field of bumpers and two balls in play.
 
-import { stage, clamp } from './stage.js';
+import { stage, clamp, byArea } from './stage.js';
 
 const UP = 0.45;       // radians a flipper's tip lifts above level
 const DOWN = 0.5;      // radians it hangs below level at rest
@@ -211,7 +211,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         for (let i = 0; i < n; i++) tables.push(table(gx + i * (w + gx), (s.H - h) / 2, w, h, 2 + rng.int(3), 1, i));
       } else {
         const p = clamp(m * 0.04, 10, 40);
-        tables.push(table(p, p, s.W - 2 * p, s.H - 2 * p, clamp(Math.round(s.W * s.H / 75000), 5, 14), 2, 0));
+        tables.push(table(p, p, s.W - 2 * p, s.H - 2 * p, byArea(s, 75000, 5, 14), 2, 0));
       }
       // A game under way: each ball somewhere in the field.
       for (const tb of tables) {

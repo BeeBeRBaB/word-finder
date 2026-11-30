@@ -4,7 +4,7 @@
 // floor: a tiled pool with its grout lines wavering too, a pool lane with its painted stripes, or
 // sandy shallows where the net is larger and slides along with the current under a drifting glare.
 
-import { stage, TAU, clamp } from './stage.js';
+import { stage, TAU, clamp, smoothstep } from './stage.js';
 import { rgbOf } from './paint.js';
 
 const LUT = 256;
@@ -54,7 +54,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
     const pr = new Uint8ClampedArray(LUT), pg = new Uint8ClampedArray(LUT), pb = new Uint8ClampedArray(LUT), pa = new Uint8ClampedArray(LUT);
     const lut = new Uint32Array(LUT);
     for (let i = 0; i < LUT; i++) {
-      const u = i / (LUT - 1), e = u * u * (3 - 2 * u);
+      const u = i / (LUT - 1), e = smoothstep(u);
       pr[i] = lo[0] + (hi[0] - lo[0]) * e; pg[i] = lo[1] + (hi[1] - lo[1]) * e; pb[i] = lo[2] + (hi[2] - lo[2]) * e;
       pa[i] = 255 * (0.03 + A * Math.pow(u, 1.15));
       // ImageData bytes are r, g, b, a; as a little-endian word that is a<<24 | b<<16 | g<<8 | r.

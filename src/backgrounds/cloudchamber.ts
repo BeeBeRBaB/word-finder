@@ -5,7 +5,7 @@
 // one corner shooting short thick tracks all the same length, like a starburst; or showers
 // raining from the top edge, each track splitting into more as it falls.
 
-import { stage, TAU, clamp } from './stage.js';
+import { stage, TAU, clamp, smoothstep } from './stage.js';
 
 export type Spawn = {at:number, make:(x:number, y:number, a:number) => Track};
 /** Points p as x, y pairs (n of them, STEP px apart), drawn up to head, which runs v points/s;
@@ -187,7 +187,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
           const end = Math.floor(t.head);
           if (t.w === 0 || end < 2) continue;
           // Fades over its life once formed.
-          const u = clamp((t.age - t.n / t.v) / t.life, 0, 1), fade = 1 - u * u * (3 - 2 * u);
+          const u = clamp((t.age - t.n / t.v) / t.life, 0, 1), fade = 1 - smoothstep(u);
           if (fade <= 0) continue;
           ctx.beginPath();
           ctx.moveTo(t.p[0], t.p[1]);

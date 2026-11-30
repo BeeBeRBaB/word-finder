@@ -4,7 +4,7 @@
 // one pentagon with a long run of close echoes that sweep out folded ribbons; or a grid of small
 // framed panes, each bouncing its own quadrilateral in its own colour.
 
-import { stage, TAU, clamp } from './stage.js';
+import { stage, TAU, clamp, smoothstep } from './stage.js';
 import { rgbOf } from './paint.js';
 
 /** x, y 0..1 across its box; v in px/s */
@@ -46,7 +46,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       const i = Math.floor(u * nc) % nc, f = u * nc - Math.floor(u * nc);
       const A = rgb[(p.c + i) % nc], B = rgb[(p.c + i + 1) % nc];
       // An eased hold-then-blend, so each colour stays a while before it turns.
-      const e = clamp((f - 0.6) / 0.4, 0, 1), w = e * e * (3 - 2 * e);
+      const e = clamp((f - 0.6) / 0.4, 0, 1), w = smoothstep(e);
       const r = A[0] + (B[0] - A[0]) * w, g = A[1] + (B[1] - A[1]) * w, b = A[2] + (B[2] - A[2]) * w;
       return `rgba(${r | 0},${g | 0},${b | 0},${a.toFixed(3)})`;
     }

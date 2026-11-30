@@ -5,7 +5,7 @@
 // middle; a few smaller flowers on stems, swaying a little, each blooming on its own cycle; or
 // one head bigger than the screen whose seeds are born at its centre and drift outward for ever.
 
-import { stage, TAU, clamp } from './stage.js';
+import { stage, TAU, clamp, byArea, smoothstep } from './stage.js';
 
 export type Head = {x:number, y:number, R:number, n:number, c:number, t0:number, arms:number, col:number, petals:number, sway:number};
 
@@ -17,7 +17,7 @@ const FADE = 3;        // seconds it takes to fade
 const LIFE = SEED_T + PETAL_T + HOLD + FADE;
 const RATE = 7;        // seeds born a second in the endless variant
 
-const ease = (u: number): number => { const v = clamp(u, 0, 1); return v * v * (3 - 2 * v); };
+const ease = (u: number): number => { const v = clamp(u, 0, 1); return smoothstep(v); };
 
 export function start(host: HTMLElement, opts: import('./stage.js').StageOptions): () => void {
   return stage(host, opts, (s) => {
@@ -138,12 +138,12 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         heads = [head(s.W / 2, s.H / 2, clamp(Math.hypot(s.W, s.H) * 0.24, 120, 400), t)];
       } else if (s.layout === 2) {
         const h = head(s.W / 2, s.H / 2, Math.hypot(s.W, s.H) / 2 + 20, t);
-        h.n = clamp(Math.round(s.W * s.H / 900), 400, 1500);
+        h.n = byArea(s, 900, 400, 1500);
         // Its rim shows 55 arms; neighbours differ by 21, its own inverse mod 55.
         h.arms = 55; h.col = 5;
         heads = [h];
       } else {
-        const n = clamp(Math.round(s.W * s.H / 200000), 2, 6);
+        const n = byArea(s, 200000, 2, 6);
         heads = [];
         for (let i = 0; i < n; i++) heads.push(scatter(t - (i / n) * LIFE));
       }

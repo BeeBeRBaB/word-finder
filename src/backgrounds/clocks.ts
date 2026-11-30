@@ -5,7 +5,7 @@
 // counting at different rates; a grid of small clocks whose hands turn together into travelling
 // patterns of lines, waves and rings.
 
-import { stage, TAU, clamp, mix } from './stage.js';
+import { stage, TAU, clamp, mix, smoothstep } from './stage.js';
 import { makeRng } from '../rng.js';
 
 /** Centre and radius; it shows t0 + rate·t clock seconds; colour c, hand colour h; numerals or
@@ -269,7 +269,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         if (into > hold) {
           // Each hand turns forward to its next bearing, the sweep crossing the grid diagonally.
           const lag = (i + j) / (cols + rows) * 0.5;
-          const u = clamp(((into - hold) / move - lag) / 0.5, 0, 1), e = u * u * (3 - 2 * u);
+          const u = clamp(((into - hold) / move - lag) / 0.5, 0, 1), e = smoothstep(u);
           const b = pattern(k1, i, j, s.t);
           for (let h = 0; h < 2; h++) {
             const d = ((b[h] - a[h]) % TAU + TAU) % TAU;

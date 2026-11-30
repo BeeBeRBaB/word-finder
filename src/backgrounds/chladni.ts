@@ -4,7 +4,7 @@
 // changes every so often; the whole page as one plate whose modes melt slowly into each other;
 // or a round plate of rings and spokes, the spokes turning slowly.
 
-import { stage, TAU, clamp } from './stage.js';
+import { stage, TAU, clamp, smoothstep } from './stage.js';
 import { rgbOf } from './paint.js';
 
 const Q = 2;           // CSS px per sand pixel
@@ -89,7 +89,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       field(mode, u, v, f1);
       if (w > 0) {
         field(next, u, v, f2);
-        const e = w * w * (3 - 2 * w);
+        const e = smoothstep(w);
         for (let i = 0; i < 3; i++) f1[i] += (f2[i] - f1[i]) * e;
       }
     }

@@ -5,7 +5,7 @@
 // patch of small cells; or a split wall, a few long jagged fractures running in from the edges and
 // forking as they go.
 
-import { stage, TAU, clamp } from './stage.js';
+import { stage, TAU, clamp, smoothstep } from './stage.js';
 
 const GROW = 38;   // seconds the network takes to grow
 const HOLD = 10;   // seconds it stays whole
@@ -210,7 +210,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         if (mode === 3) return;
         const u = mode === 2 ? clamp(clock / FADE, 0, 1) : 0;
         ctx.setTransform(1, 0, 0, 1, 0, 0);
-        ctx.globalAlpha = (s.dark ? 0.55 : 0.6) * (1 - u * u * (3 - 2 * u));
+        ctx.globalAlpha = (s.dark ? 0.55 : 0.6) * (1 - smoothstep(u));
         ctx.drawImage(pane, 0, 0);
         ctx.setTransform(s.dpr, 0, 0, s.dpr, 0, 0);
       },

@@ -4,7 +4,7 @@
 // round slow meanders, like a wind map; or springs, particles welling out of a few drifting
 // sources and swirling down into drains, tracing arcs like field lines between poles.
 
-import { stage, TAU, clamp } from './stage.js';
+import { stage, TAU, clamp, byArea } from './stage.js';
 
 const L = 43;      // trail points kept per particle (at most 7 pieces of SEG)
 const SEG = 6;     // points per alpha step of a trail
@@ -95,7 +95,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         m = Math.min(s.W, s.H);
         speed = clamp(m * 0.08, 32, 80);
         placePoles(s.t);
-        const n = clamp(Math.round(s.W * s.H / 3000), 140, 480);
+        const n = byArea(s, 3000, 140, 480);
         while (motes.length < n) {
           const p = { hx: new Float32Array(L), hy: new Float32Array(L), head: 0, n: 1, age: 0, life: 1, c: rng.int(C) };
           spawn(p);

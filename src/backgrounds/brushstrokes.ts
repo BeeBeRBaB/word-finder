@@ -1,7 +1,7 @@
 // Brushstrokes: paint strokes sweep on, thin to dry-brush bristles, rest and fade. Layouts: loose
 // gestures at any angle; washes across the width in bands; ensō, open brushed circles.
 
-import { stage, TAU, clamp } from './stage.js';
+import { stage, TAU, clamp, byArea, smoothstep } from './stage.js';
 
 /** points along the spine with their normals and widths */
 export type Stroke = {xs:Float32Array, ys:Float32Array, nx:Float32Array, ny:Float32Array, w:Float32Array,
@@ -12,7 +12,7 @@ const M = 40;      // points along a spine
 const FADE = 3;    // seconds a stroke takes to fade
 const BODY = 0.8;  // fraction of the stroke the solid paint reaches; bristles carry on past it
 
-const ease = (u: number): number => { const v = clamp(u, 0, 1); return v * v * (3 - 2 * v); };
+const ease = (u: number): number => { const v = clamp(u, 0, 1); return smoothstep(v); };
 
 export function start(host: HTMLElement, opts: import('./stage.js').StageOptions): () => void {
   return stage(host, opts, (s) => {
@@ -94,8 +94,8 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       }, clamp(m * (0.06 + rng.random() * 0.05), 22, 90), t0);
     }
 
-    const count = () => s.layout === 2 ? clamp(Math.round(s.W * s.H / 220000), 3, 7)
-      : s.layout === 1 ? clamp(Math.round(s.H / 110), 4, 9) : clamp(Math.round(s.W * s.H / 110000), 5, 14);
+    const count = () => s.layout === 2 ? byArea(s, 220000, 3, 7)
+      : s.layout === 1 ? clamp(Math.round(s.H / 110), 4, 9) : byArea(s, 110000, 5, 14);
 
     function paint(st: Stroke) {
       const { ctx } = s, age = s.t - st.at;

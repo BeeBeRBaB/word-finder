@@ -5,7 +5,7 @@
 // out from a seed point in branching veins, thins away and re-roots elsewhere; or oat flakes the
 // mould links up with the shortest veins it can find, a flake now and then eaten and replaced.
 
-import { stage, TAU, clamp } from './stage.js';
+import { stage, TAU, clamp, byArea, smoothstep } from './stage.js';
 import { rgbOf } from './paint.js';
 
 const LUT = 256;
@@ -44,7 +44,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
     const pr = new Uint8ClampedArray(LUT), pg = new Uint8ClampedArray(LUT), pb = new Uint8ClampedArray(LUT), pa = new Uint8ClampedArray(LUT);
     for (let j = 0; j < LUT; j++) {
       // Faint scent stays clear, so the veins read thin rather than as a spread of colour.
-      const e = clamp((j - 24) / 104, 0, 1), a = e * e * (3 - 2 * e), u = clamp((j - 60) / 120, 0, 1);
+      const e = clamp((j - 24) / 104, 0, 1), a = smoothstep(e), u = clamp((j - 60) / 120, 0, 1);
       pr[j] = c0[0] + (c1[0] - c0[0]) * u; pg[j] = c0[1] + (c1[1] - c0[1]) * u; pb[j] = c0[2] + (c1[2] - c0[2]) * u;
       pa[j] = 255 * A * a;
     }
@@ -198,7 +198,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         occ = new Uint8Array(n);
         for (let i = 0, e = layout === 1 ? Math.floor(live) : ax.length; i < e; i++) occ[cellOf(i)] = Math.min(255, occ[cellOf(i)] + 1);
         if (layout === 2 && !flakes.length) {
-          const k = clamp(Math.round(s.W * s.H / 110000), 4, 9);
+          const k = byArea(s, 110000, 4, 9);
           for (let i = 0; i < k; i++) { addFlake(); flakes[i].life = 1; }
         }
         off.width = gw; off.height = gh;

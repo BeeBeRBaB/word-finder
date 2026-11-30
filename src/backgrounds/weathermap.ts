@@ -5,7 +5,7 @@
 // host; a parade of long fronts of every kind sweeping across one after another; or a chart of
 // wind barbs on a station grid, feathers growing as the wind strengthens, a cold front trailing.
 
-import { stage, clamp, TAU } from './stage.js';
+import { stage, clamp, TAU, byArea } from './stage.js';
 
 export type Centre = {x:number, y:number, a:number, sg:number, vx:number, vy:number, ph:number};
 export type Band = {x0:number, k:number, amp:number, ph:number, tilt:number, type:number};
@@ -312,7 +312,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
           centres = [];
           // Centre 0 is the fronting low (in variants 0 and 2).
           centres.push(centre(s.W * (s.layout === 1 ? 0.3 : 0.2), s.H * (0.22 + rng.random() * 0.2), true));
-          const nc = clamp(Math.round(s.W * s.H / 260000), 3, 6);
+          const nc = byArea(s, 260000, 3, 6);
           for (let k = 1; k < nc; k++) {
             centres.push(centre(s.W * (k / nc + (rng.random() - 0.5) * 0.2), s.H * (0.2 + rng.random() * 0.6), k % 2 === 0));
           }

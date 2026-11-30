@@ -4,7 +4,7 @@
 // canopy; window, a high window whose panes throw a block of shafts that land as patches on the
 // floor; or cloud break, rays fanning from a sun hidden behind a cloud bank as it drifts slowly.
 
-import { stage, TAU, clamp, mix } from './stage.js';
+import { stage, TAU, clamp, mix, byArea } from './stage.js';
 
 export type Beam = {x:number, y:number, a:number, w:number, len:number, ph:number, f:number, c:number, k:number};
 export type Mote = {x:number, y:number, vx:number, vy:number, r:number, ph:number, c:number};
@@ -108,7 +108,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       lay() {
         m = Math.min(s.W, s.H);
         build();
-        const n = clamp(Math.round(s.W * s.H / 9000), 30, 170);
+        const n = byArea(s, 9000, 30, 170);
         while (motes.length < n) {
           motes.push({ x: rng.random() * s.W, y: rng.random() * s.H, vx: (rng.random() - 0.5) * 8, vy: (rng.random() - 0.3) * 6,
             r: 0.8 + rng.random() * 1.6, ph: rng.random() * TAU, c: rng.int(C) });

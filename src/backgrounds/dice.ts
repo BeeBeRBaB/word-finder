@@ -5,7 +5,7 @@
 // clock; or long lanes like a craps table, a pair thrown down each and raked back.
 
 import { roundRect } from './paint.js';
-import { stage, clamp } from './stage.js';
+import { stage, clamp, byArea } from './stage.js';
 
 // Pips on a face, in its square from -1 to 1, for 1..6.
 const PIPS = [[], [[0, 0]], [[-1, -1], [1, 1]], [[-1, -1], [0, 0], [1, 1]],
@@ -178,7 +178,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         tables.push(table(mx, my, s.W - mx, s.H - my, 5, clamp(m * 0.045, 14, 40), false));
       } else if (L === 1) {
         const h = clamp(m * 0.03, 11, 26);
-        let n = clamp(Math.round(s.W * s.H / 34000), 9, 30);
+        let n = byArea(s, 34000, 9, 30);
         while (n > 0) {
           const k = Math.min(n, 3 + rng.int(3));
           tables.push(table(0, 0, s.W, s.H, k, h, true));

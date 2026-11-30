@@ -4,7 +4,7 @@
 // low down and fanning out as they climb and recede; or a lake, lanterns rising off a far shore,
 // their light laid on the water below as wavering streaks.
 
-import { stage, TAU, clamp } from './stage.js';
+import { stage, TAU, clamp, byArea } from './stage.js';
 
 const SW = 120, SH = 150;  // lantern sprite size
 
@@ -55,7 +55,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
           for (const p of lanterns) { p.x *= s.W / lastW; p.y *= s.H / lastH; }
         }
         lastW = s.W; lastH = s.H;
-        const n = clamp(Math.round(s.W * s.H / 26000), 14, 42);
+        const n = byArea(s, 26000, 14, 42);
         while (lanterns.length < n) {
           const p = { x: 0, y: 0, z: 0.35 + 0.65 * rng.random() ** 1.5, ph: rng.random() * TAU,
             f: 0.08 + rng.random() * 0.08, c: rng.int(C), vx: (rng.random() - 0.5) * 12 };

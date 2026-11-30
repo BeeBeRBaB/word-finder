@@ -1,7 +1,7 @@
 // Fireflies: soft glows wander on slow curving paths, each pulsing on its own slow beat (never a
 // flash: a glow takes over a second to rise).
 
-import { stage, TAU, clamp } from './stage.js';
+import { stage, TAU, clamp, byArea } from './stage.js';
 import { softDot } from './paint.js';
 
 export type Fly = {x:number, y:number, a:number, turn:number, v:number, ph:number, f:number, c:number, r:number};
@@ -14,7 +14,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
 
     return {
       lay() {
-        const n = clamp(Math.round(s.W * s.H / 14000), 14, 70);
+        const n = byArea(s, 14000, 14, 70);
         while (flies.length < n) {
           flies.push({ x: rng.random() * s.W, y: rng.random() * s.H, a: rng.random() * TAU, turn: 0,
             v: 12 + rng.random() * 18, ph: rng.random() * TAU, f: 0.25 + rng.random() * 0.3,

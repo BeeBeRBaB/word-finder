@@ -1,7 +1,7 @@
 // Attractor: tailed particles follow a strange attractor turning in 3D over a faint trace of it.
 // Layouts: the Lorenz butterfly from the side; Aizawa's shell from above; Halvorsen down its axis.
 
-import { stage, TAU, clamp } from './stage.js';
+import { stage, TAU, clamp, byArea } from './stage.js';
 
 export type Flow = {f:(p:number[], o:number[]) => void, p0:number[], h:number};
 export type Mote = {p:number[], hx:Float32Array, hy:Float32Array, hz:Float32Array, i:number, c:number};
@@ -112,7 +112,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
 
     return {
       lay() {
-        const n = clamp(Math.round(s.W * s.H / 3000), 140, 440);
+        const n = byArea(s, 3000, 140, 440);
         while (motes.length < n) { const m = mote(); m.c = motes.length % nc; motes.push(m); }
         motes.length = n;
         // A tall phone crops the sides a little rather than leave the figure behind the board.

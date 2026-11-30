@@ -4,7 +4,7 @@
 // large mandala in the middle, a scattered few smaller ones each on its own cycle, or two big
 // mandalas centred on opposite corners that draw in turn and leave the middle quiet.
 
-import { stage, TAU, clamp } from './stage.js';
+import { stage, TAU, clamp, byArea, smoothstep } from './stage.js';
 
 export type Kind = 'petal'|'dots'|'circle'|'scallop'|'zigzag'|'rays';
 export type Ring = {kind:Kind, r0:number, r1:number, k:number, off:number, c:number, spin:number};
@@ -15,7 +15,7 @@ const GROW = 1.6;     // seconds a ring takes to draw
 const HOLD = 6;       // seconds the finished mandala rests
 const FADE = 3;       // seconds it takes to fade
 
-const ease = (u: number): number => { const v = clamp(u, 0, 1); return v * v * (3 - 2 * v); };
+const ease = (u: number): number => { const v = clamp(u, 0, 1); return smoothstep(v); };
 
 export function start(host: HTMLElement, opts: import('./stage.js').StageOptions): () => void {
   return stage(host, opts, (s) => {
@@ -60,7 +60,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         b.t0 = t - a.life / 2;
         ms = [a, b];
       } else {
-        const n = clamp(Math.round(s.W * s.H / 260000), 3, 5);
+        const n = byArea(s, 260000, 3, 5);
         ms = [];
         for (let i = 0; i < n; i++) ms.push(scatter(t - (i / n) * 30));
       }

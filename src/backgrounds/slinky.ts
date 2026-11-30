@@ -4,7 +4,7 @@
 // back at the top. 1: a stairwell whose flights turn back at landings. 2: stepped pyramids
 // that springs set off from at the top, walking down either side.
 
-import { stage, clamp, mix } from './stage.js';
+import { stage, clamp, mix, smoothstep } from './stage.js';
 
 /** the tread middles a spring stands on, in order */
 export type Flight = {x:number, y:number}[];
@@ -124,7 +124,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
     }
 
     /** Smooth 0..1. */
-    const ease = (u: number): number => u * u * (3 - 2 * u);
+    const ease = (u: number): number => smoothstep(u);
 
     return {
       lay() {
