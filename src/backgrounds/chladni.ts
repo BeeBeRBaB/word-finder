@@ -2,11 +2,12 @@
 // figure; the whole page melting between modes; a round plate of rings and slowly turning spokes.
 
 import { stage, TAU, clamp, smoothstep } from './stage.js';
-import { rgbOf, offscreen } from './paint.js';
+import { disc, rgbOf, offscreen } from './paint.js';
 
 const Q = 2;           // CSS px per sand pixel
 const HOLD = 16;       // s a figure holds
 const MORPH = 9;       // s one mode takes to melt into the next (page plate)
+const MAX = 15000;     // most grains
 
 /** Square and page plates: [n, m, sign]. */
 const SQUARE = [[1, 2, 1], [1, 3, -1], [2, 3, 1], [1, 4, 1], [2, 5, -1], [3, 4, -1], [1, 5, 1],
@@ -16,41 +17,42 @@ const ROUND = [[1, 2], [1, 3], [2, 2], [1, 4], [2, 3], [2, 0], [1, 5], [2, 4], [
 
 export function start(host: HTMLElement, opts: import('./stage.js').StageOptions): () => void {
   return stage(host, opts, (s) => {
-    const { rng, layout } = s;
+    const { rng, layout, ctx } = s;
     const nc = s.colors.length;
     let n = 0;
-    // Grain position in plate units (-1..1 across the plate) and colour.
-    let gu = new Float32Array(0), gv = new Float32Array(0), gc = new Uint8Array(0);
-    let gi = new Int32Array(0);         // each grain's sand pixel last frame
-    const [buf, bctx] = offscreen(1);
-    let img: ImageData|null = null;
-    let px = new Uint32Array(0), cnt = new Uint8Array(0);
+    // Grain position in plate units (-1..1 across the plate) and colour; the first n are in use.
+    const gu = new Float32Array(MAX), gv = new Float32Array(MAX), gc = new Uint8Array(MAX);
+    // The sand, a pixel per Q CSS px. (stage() starts only where canvases have a 2d context.)
+    const [buf, g] = offscreen(1), bctx = g!;
+    let img = bctx.createImageData(1, 1), px = new Uint32Array(0), cnt = new Uint8Array(0);
     // Colour per colour and stack height, as little-endian RGBA words.
-    const tone: Uint32Array[] = s.colors.map((c) => {
-      const [r, g, b] = rgbOf(c), out = new Uint32Array(5);
-      for (let k = 1; k < 5; k++) {
-        const a = Math.round(255 * (0.46 + k * 0.04));
-        out[k] = ((a << 24) | (b << 16) | (g << 8) | r) >>> 0;
-      }
+    const tone = s.colors.map((c) => {
+      const [r, g, b] = rgbOf(c), rgb = (b << 16) | (g << 8) | r, out = new Uint32Array(5);
+      for (let k = 1; k < 5; k++) out[k] = ((Math.round(255 * (0.46 + k * 0.04)) << 24) | rgb) >>> 0;
       return out;
     });
     // The plate on the page: centre and half sizes, CSS px.
     let cx = 0, cy = 0, hx = 1, hy = 1;
     const deck = layout === 2 ? ROUND : SQUARE;
     let mode = rng.int(deck.length), next = mode, w = 0, clock = 0, rot = rng.random() * TAU;
-    let laid = false;
 
     /** A new mode unlike the last. */
-    const pick = (): number => { let k = rng.int(deck.length - 1); if (k >= mode) k++; return k; };
+    const pick = (): number => {
+      const k = rng.int(deck.length - 1);
+      return k >= mode ? k + 1 : k;
+    };
 
     // Each mode is separable into 1D waves, so it is tabled once: TN steps of cos and sin for
     // each of its two wavenumbers, over the plate's width (square) or radius and turn (round).
     const TN = 1024;
-    const tabs: Float32Array[][] = deck.map((m) => {
+    const tabs = deck.map((m) => {
       const ks = layout === 2 ? [(m[0] + 0.5) * Math.PI, m[1]] : [m[0], m[1]];
       return ks.map((k, j) => {
         const span = layout === 2 && j === 1 ? TAU : Math.PI, out = new Float32Array(2 * (TN + 1));
-        for (let i = 0; i <= TN; i++) { const x = i / TN * span; out[2 * i] = Math.cos(k * x); out[2 * i + 1] = Math.sin(k * x); }
+        for (let i = 0; i <= TN; i++) {
+          const x = i / TN * span;
+          out[2 * i] = Math.cos(k * x); out[2 * i + 1] = Math.sin(k * x);
+        }
         return out;
       });
     });
@@ -59,8 +61,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
     function field(k: number, u: number, v: number, out: Float32Array): void {
       const [ta, tb] = tabs[k];
       if (layout === 2) {
-        const kr = (deck[k][0] + 0.5) * Math.PI, spokes = deck[k][1];
-        const r = Math.max(0.02, Math.hypot(u, v));
+        const kr = (deck[k][0] + 0.5) * Math.PI, spokes = deck[k][1], r = Math.max(0.02, Math.hypot(u, v));
         let th = (Math.atan2(v, u) - rot) % TAU;
         if (th < 0) th += TAU;
         const i = Math.min(TN, (r * TN) | 0) * 2, j = ((th / TAU * TN) | 0) * 2;
@@ -136,61 +137,48 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
 
     return {
       lay() {
-        const { W, H } = s, m0 = Math.min(W, H);
+        const { W, H } = s;
         cx = W / 2; cy = H / 2;
-        if (layout === 1) { hx = W / 2; hy = H / 2; } else hx = hy = m0 * (layout ? 0.47 : 0.46);
+        hx = layout === 1 ? cx : Math.min(W, H) * (layout ? 0.47 : 0.46);
+        hy = layout === 1 ? cy : hx;
         const area = layout === 1 ? W * H : layout === 0 ? 4 * hx * hy : Math.PI * hx * hy;
-        const want = clamp(Math.round(area / 45), 3000, 15000);
-        if (want !== n) {
-          const was = n;
-          const grow = <T extends Float32Array | Uint8Array | Int32Array>(a: T, b: T): T => { b.set(a.subarray(0, Math.min(a.length, b.length))); return b; };
-          gu = grow(gu, new Float32Array(want)); gv = grow(gv, new Float32Array(want));
-          gc = grow(gc, new Uint8Array(want)); gi = new Int32Array(want).fill(-1);
-          n = want;
-          if (n > was) sow(was);
-        }
+        const was = n;
+        n = clamp(Math.round(area / 45), 3000, MAX);
+        if (n > was) sow(was);
+        if (!was) for (let i = 0; i < 90; i++) shake(1 / 30);
         buf.width = Math.ceil(W / Q); buf.height = Math.ceil(H / Q);
-        img = bctx ? bctx.createImageData(buf.width, buf.height) : null;
-        px = img ? new Uint32Array(img.data.buffer) : new Uint32Array(0);
+        img = bctx.createImageData(buf.width, buf.height);
+        px = new Uint32Array(img.data.buffer);
         cnt = new Uint8Array(px.length);
-        gi.fill(-1);
-        if (!laid) { laid = true; for (let i = 0; i < 90; i++) shake(1 / 30); }
       },
       step(dt) {
         clock += dt;
-        if (layout === 1) {
-          // Hold, then melt into the next mode.
-          if (w > 0 || clock > HOLD) {
-            if (w === 0) next = pick();
-            w = Math.min(1, w + dt / MORPH);
-            if (w === 1) { mode = next; w = 0; clock = 0; }
-          }
-        } else if (clock > HOLD) { mode = pick(); clock = 0; }
+        // Hold, then melt into the next mode (at once, but on the page plate).
+        if (w === 0 && clock > HOLD) next = pick();
+        if (w > 0 || clock > HOLD) w = layout === 1 ? Math.min(1, w + dt / MORPH) : 1;
+        if (w === 1) { mode = next; w = 0; clock = 0; }
         if (layout === 2) rot += dt * 0.025;
         shake(dt);
       },
       draw() {
-        const { ctx } = s;
-        if (!img || !bctx) return;
-        // Clear last frame's grains only, then stack this frame's.
-        for (let i = 0; i < n; i++) if (gi[i] >= 0) { px[gi[i]] = 0; cnt[gi[i]] = 0; }
+        // Clear last frame's grains, then stack this frame's.
+        px.fill(0); cnt.fill(0);
         const bw = buf.width, bh = buf.height;
         for (let i = 0; i < n; i++) {
           const x = ((cx + gu[i] * hx) / Q) | 0, y = ((cy + gv[i] * hy) / Q) | 0;
-          if (x < 0 || y < 0 || x >= bw || y >= bh) { gi[i] = -1; continue; }
+          if (x < 0 || y < 0 || x >= bw || y >= bh) continue;
           const k = y * bw + x;
-          gi[i] = k;
           if (cnt[k] < 4) cnt[k]++;
           px[k] = tone[gc[i]][cnt[k]];
         }
         bctx.putImageData(img, 0, 0);
         // The plate's rim and the post it is held on.
-        ctx.strokeStyle = s.ink; ctx.fillStyle = s.ink;
+        ctx.strokeStyle = ctx.fillStyle = s.ink;
         ctx.lineWidth = 1.5;
         ctx.globalAlpha = s.dark ? 0.2 : 0.22;
-        if (layout === 0) { ctx.strokeRect(cx - hx, cy - hy, hx * 2, hy * 2); }
+        if (layout === 0) ctx.strokeRect(cx - hx, cy - hy, hx * 2, hy * 2);
         if (layout === 2) { ctx.beginPath(); ctx.arc(cx, cy, hx, 0, TAU); ctx.stroke(); }
-        if (layout !== 1) { ctx.beginPath(); ctx.arc(cx, cy, clamp(hx * 0.02, 3, 7), 0, TAU); ctx.fill(); }
+        if (layout !== 1) disc(ctx, cx, cy, clamp(hx * 0.02, 3, 7));
         ctx.globalAlpha = 1;
         ctx.imageSmoothingEnabled = false;
         ctx.drawImage(buf, 0, 0, bw * Q, bh * Q);
