@@ -4,27 +4,23 @@
 import { iconStage } from './icon-stage.js';
 import { TAU, clamp } from './stage.js';
 
-/** A flier: flock f, centre x, y and velocity in CSS px, and the way it faces (dir), which turns
- * only once it is clearly heading the other way. */
-type Boid = {k:number, f:number, x:number, y:number, vx:number, vy:number, dir:number};
-
 export function start(host: HTMLElement, opts: import('./stage.js').StageOptions): () => void {
   return iconStage(host, opts, (s) => {
     const { rng, layout } = s;
     const flocks = layout === 1 ? 2 + rng.int(2) : 1;
-    const ph = Array.from({ length: flocks * 2 }, () => rng.random() * TAU);
-    const k0 = rng.int(s.n);
-    let boids: Boid[] = [];
-    const hawk: Boid = { k: 0, f: -1, x: 0, y: 0, vx: 0, vy: 0, dir: 1 };
+    const ph = Array.from({ length: flocks * 2 }, () => rng.random() * TAU), k0 = rng.int(s.n);
+    /** A flier: flock f, centre x, y and velocity in CSS px, and the way it faces (dir), which turns
+     * only once it is clearly heading the other way. The hawk is layout 2's hero. */
+    const hawk = { k: 0, f: -1, x: 0, y: 0, vx: 0, vy: 0, dir: 1 }, boids: (typeof hawk)[] = [];
     let size = 30, vmax = 50, lastW = 0, lastH = 0;
 
     /** Where flock f is heading now: a slow loop over the host. */
-    const lead = (f: number): number[] => [
+    const lead = (f: number) => [
       s.W * (0.5 + 0.34 * Math.sin(s.t * 0.05 + ph[f * 2]) * (1 + 0.2 * Math.sin(s.t * 0.013))),
       s.H * (0.5 + 0.34 * Math.sin(s.t * 0.071 + ph[f * 2 + 1])),
     ];
 
-    function step(dt: number): void {
+    function step(dt: number) {
       const { W, H } = s;
       const see = size * 4, gap = size * 1.75, edge = size * 1.5;
       const leads = Array.from({ length: flocks }, (_, f) => lead(f));
@@ -63,8 +59,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         // The hero cruises after the flock's middle, a little slower than it and slow to turn.
         let mx = 0, my = 0;
         for (const b of boids) { mx += b.x; my += b.y; }
-        mx /= boids.length; my /= boids.length;
-        const dx = mx - hawk.x, dy = my - hawk.y, d = Math.hypot(dx, dy) || 1;
+        const dx = mx / boids.length - hawk.x, dy = my / boids.length - hawk.y, d = Math.hypot(dx, dy) || 1;
         hawk.vx += (dx / d * vmax * 0.72 - hawk.vx) * Math.min(1, 0.6 * dt);
         hawk.vy += (dy / d * vmax * 0.72 - hawk.vy) * Math.min(1, 0.6 * dt);
         hawk.x += hawk.vx * dt; hawk.y += hawk.vy * dt;
@@ -72,11 +67,9 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       }
     }
 
-    const fly = (b: Boid, sz: number, alpha: number): void => {
-      // Bank toward the heading, mirrored for one facing left.
-      const tilt = clamp(Math.atan2(b.vy, Math.abs(b.vx) + 1e-6), -0.7, 0.7) * b.dir;
-      s.icon(b.k, b.x, b.y, sz, tilt, alpha, b.dir);
-    };
+    // Banked toward the heading, mirrored for one facing left.
+    const fly = (b: typeof hawk, sz: number, alpha: number) =>
+      s.icon(b.k, b.x, b.y, sz, clamp(Math.atan2(b.vy, Math.abs(b.vx) + 1e-6), -0.7, 0.7) * b.dir, alpha, b.dir);
 
     return {
       lay() {
@@ -87,11 +80,9 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
           const n = clamp(Math.round(W * H / (size * size * 16)), 18, 44);
           for (let i = 0; i < n; i++) {
             const f = i % flocks, [tx, ty] = lead(f), a = ph[f] + (rng.random() - 0.5);
-            boids.push({
-              k: layout === 1 ? k0 + f : layout === 2 && s.n > 1 ? 1 + (k0 + i) % (s.n - 1) : k0 + i, f,
+            boids.push({ k: layout === 1 ? k0 + f : layout === 2 && s.n > 1 ? 1 + (k0 + i) % (s.n - 1) : k0 + i, f,
               x: tx + (rng.random() - 0.5) * W * 0.4, y: ty + (rng.random() - 0.5) * H * 0.4,
-              vx: Math.cos(a) * vmax * 0.8, vy: Math.sin(a) * vmax * 0.8, dir: 1,
-            });
+              vx: Math.cos(a) * vmax * 0.8, vy: Math.sin(a) * vmax * 0.8, dir: 1 });
           }
           hawk.x = W * 0.1; hawk.y = H * 0.9;
           // Fly a few seconds so the first paint is already a flock.
