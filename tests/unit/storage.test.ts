@@ -2,34 +2,39 @@ import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import { makeStorage, makeBadgeMemory, safeStore, isIconMarkup } from '../../src/storage.js';
 import { readdirSync } from 'node:fs';
-import { memStore } from './helpers.js';
+import { memStore, storeWith, throwingStore } from './helpers.js';
 import { buildPuzzle } from '../../src/puzzle.js';
 import { makeRng } from '../../src/rng.js';
 import { PRESETS } from '../../src/layout.js';
 
-test('save/load round-trips', () => {
-  const s = makeStorage(memStore());
-  const data = { seed: 42, subjectId: 'nature/birds', size: 12, count: 3, found: [{ word: 'BEACH', x0: 0, y0: 0, x1: 4, y1: 0 }] };
-  s.save(data);
-  assert.deepEqual(s.load(), data);
+const KEY = 'wordfinder-save-v1';
+
+// The save records its shape, so restore rebuilds at the saved size whatever the preset says.
+test('a save round-trips, board shape included, at a size no preset has', () => {
+  const store = memStore();
+  const data = { seed: 42, subjectId: 'nature/birds', size: 11, count: 9, found: [{ word: 'OWL', x0: 1, y0: 2, x1: 3, y1: 2 }] };
+  makeStorage(store).save(data);
+  assert.deepEqual(makeStorage(store).load(), data);
 });
 
-test('load returns null when empty', () => {
-  assert.equal(makeStorage(memStore()).load(), null);
+// A save without `size` predates deep pools and cannot be rebuilt; its absence is the whole
+// detection rule, with no migration.
+test('a save that cannot be rebuilt loads as no save, without throwing', () => {
+  for (const [what, saved] of [
+    ['nothing saved', null],
+    ['malformed JSON', '{not json'],
+    ['a legacy save with no size', { seed: 7, topicIdx: 5, found: [] }],
+    ['a non-numeric size', { seed: 7, subjectId: 'nature/birds', size: '13', count: 12, found: [] }],
+    ['no count', { seed: 7, subjectId: 'nature/birds', size: 13, found: [] }],
+    ['no subject id', { seed: 7, size: 13, count: 12, found: [] }],
+    ['a non-numeric seed', { seed: '7', subjectId: 'nature/birds', size: 13, count: 12, found: [] }],
+    ['found not a list', { seed: 7, subjectId: 'nature/birds', size: 13, count: 12, found: 'OWL' }],
+  ] as const) assert.equal(makeStorage(saved === null ? memStore() : storeWith(KEY, saved)).load(), null, what);
 });
 
 test('a throwing store degrades to null / no throw', () => {
-  const bad = { getItem() { throw new Error('nope'); }, setItem() { throw new Error('nope'); } };
-  const s = makeStorage(bad);
+  const s = makeStorage(throwingStore());
   assert.doesNotThrow(() => s.save({ seed: 1, subjectId: 'nature/birds', size: 10, count: 0, found: [] }));
-  assert.equal(s.load(), null);
-});
-
-test('load returns null on malformed JSON instead of throwing', () => {
-  const store = memStore();
-  store.setItem('wordfinder-save-v1', '{not json');
-  const s = makeStorage(store);
-  assert.doesNotThrow(() => s.load());
   assert.equal(s.load(), null);
 });
 
@@ -48,8 +53,7 @@ test('default store resolution survives a throwing localStorage getter (Safari p
 });
 
 test('safeStore reads a missing or throwing store as empty, and never throws into the caller', () => {
-  const boom = () => { throw new Error('denied'); };
-  for (const store of [null, { getItem: boom, setItem: boom, removeItem: boom }, { getItem: () => null, setItem: boom }]) {
+  for (const store of [null, throwingStore(), { getItem: () => null, setItem: throwingStore().setItem }]) {
     const kv = safeStore(store);
     assert.equal(kv.get('k'), null);
     kv.set('k', 'v');
@@ -63,49 +67,10 @@ test('safeStore reads a missing or throwing store as empty, and never throws int
   assert.equal(mem.getItem('k'), null);
 });
 
-// A save without `size` predates deep pools and cannot be rebuilt; its absence is the whole
-// detection rule, with no migration.
-test('a legacy save with no size field is discarded, not half-read', () => {
-  const store = memStore();
-  store.setItem('wordfinder-save-v1', JSON.stringify({ seed: 7, topicIdx: 5, found: [] }));
-  assert.equal(makeStorage(store).load(), null);
-});
-
-test('a save with a non-numeric size is discarded', () => {
-  const store = memStore();
-  store.setItem('wordfinder-save-v1', JSON.stringify({ seed: 7, subjectId: 'nature/birds', size: '13', count: 12, found: [] }));
-  assert.equal(makeStorage(store).load(), null);
-});
-
 test('a found entry that is not a word is dropped, keeping the rest of the save', () => {
-  const store = memStore();
   const word = { word: 'BEACH', x0: 0, y0: 0, x1: 4, y1: 0 };
-  store.setItem('wordfinder-save-v1', JSON.stringify({ seed: 7, subjectId: 'nature/birds', size: 10, count: 8, found: [null, 3, word, {}] }));
+  const store = storeWith(KEY, { seed: 7, subjectId: 'nature/birds', size: 10, count: 8, found: [null, 3, word, {}] });
   assert.deepEqual(makeStorage(store).load()?.found, [word]);
-});
-
-test('a save missing its subject id is discarded', () => {
-  const store = memStore();
-  store.setItem('wordfinder-save-v1', JSON.stringify({ seed: 7, size: 13, count: 12, found: [] }));
-  assert.equal(makeStorage(store).load(), null);
-});
-
-test('a complete save round-trips including its board shape', () => {
-  const store = memStore();
-  const data = {
-    seed: 42, subjectId: 'nature/birds', size: 10, count: 8,
-    found: [{ word: 'OWL', x0: 1, y0: 2, x1: 3, y1: 2 }],
-  };
-  makeStorage(store).save(data);
-  assert.deepEqual(makeStorage(store).load(), data);
-});
-
-// The save records its shape, so restore rebuilds at the saved size whatever the preset says.
-test('a save whose size does not match any current preset still loads', () => {
-  const store = memStore();
-  const data = { seed: 1, subjectId: 'nature/birds', size: 11, count: 9, found: [] };
-  makeStorage(store).save(data);
-  assert.equal(makeStorage(store).load()?.size, 11);
 });
 
 // Made-up words, eight of every length the full board takes: the save must not care
@@ -133,10 +98,8 @@ test('a save carries the dealt board, which its seed alone would not reproduce',
 });
 
 test('a save written before boards were stored still loads, for restore to regenerate', () => {
-  const store = memStore();
   const data = { seed: 5, subjectId: 'nature/birds', size, count, found: [{ word: 'OWL', x0: 1, y0: 2, x1: 3, y1: 2 }] };
-  store.setItem('wordfinder-save-v1', JSON.stringify(data));
-  assert.deepEqual(makeStorage(store).load(), data);
+  assert.deepEqual(makeStorage(storeWith(KEY, data)).load(), data);
 });
 
 // A list naming a word the grid does not spell is an unwinnable board. Dropping the board
@@ -164,9 +127,7 @@ test('a board that does not hold together is dropped, and the rest of the save k
     const s: Loose = structuredClone(good);
     s.found = [{ word: 'OWL', x0: 1, y0: 2, x1: 3, y1: 2 }];
     breakIt(s);
-    const store = memStore();
-    store.setItem('wordfinder-save-v1', JSON.stringify(s));
-    const back = makeStorage(store).load();
+    const back = makeStorage(storeWith(KEY, s)).load();
     assert.ok(back, `${what}: the save itself must survive`);
     assert.equal(back.cells, undefined, `${what}: cells`);
     assert.equal(back.placements, undefined, `${what}: placements`);

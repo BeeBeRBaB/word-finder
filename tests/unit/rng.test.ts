@@ -41,58 +41,25 @@ const CATS = [
   { id: 'food', name: 'Food & Drink' },
 ];
 
-test('resolveTarget honours an explicit ?subject=', () => {
-  assert.deepEqual(
-    resolveTarget('?subject=food/candy', CATS, makeRng(1)),
-    { subject: 'food/candy', category: 'food' },
-  );
-});
-
-test('resolveTarget honours an explicit ?category=', () => {
-  assert.deepEqual(
-    resolveTarget('?category=food', CATS, makeRng(1)),
-    { subject: null, category: 'food' },
-  );
-});
-
-test('resolveTarget draws a category at random when neither is given', () => {
-  const r = resolveTarget('', CATS, makeRng(1));
-  assert.equal(r.subject, null);
-  assert.ok(CATS.some(c => c.id === r.category), `got ${r.category}`);
-});
-
 // Pinning must not consume a draw, or one ?seed= would deal different grids with and without it.
-test('an explicit ?subject= does not consume rng', () => {
-  const a = makeRng(5), b = makeRng(5);
-  resolveTarget('?subject=food/candy', CATS, a);
-  assert.equal(a.int(50), b.int(50));
-});
-
-test('an explicit ?category= does not consume rng', () => {
-  const a = makeRng(5), b = makeRng(5);
-  resolveTarget('?category=food', CATS, a);
-  assert.equal(a.int(50), b.int(50));
-});
-
-test('an unknown ?subject= falls back to a random category rather than throwing', () => {
-  const r = resolveTarget('?subject=nope/nope', CATS, makeRng(1));
-  assert.equal(r.subject, null);
-  assert.ok(CATS.some(c => c.id === r.category), `got ${r.category}`);
-});
-
-test('an unknown ?category= falls back to a random category rather than throwing', () => {
-  const r = resolveTarget('?category=nope', CATS, makeRng(1));
-  assert.equal(r.subject, null);
-  assert.ok(CATS.some(c => c.id === r.category), `got ${r.category}`);
+test('resolveTarget honours an explicit ?subject= or ?category= without consuming a draw', () => {
+  for (const [search, want] of [
+    ['?subject=food/candy', { subject: 'food/candy', category: 'food' }],
+    ['?category=food', { subject: null, category: 'food' }],
+  ] as const) {
+    const a = makeRng(5), b = makeRng(5);
+    assert.deepEqual(resolveTarget(search, CATS, a), want, search);
+    assert.equal(a.int(50), b.int(50), `${search} consumed a draw`);
+  }
 });
 
 // ?topic=N was the old parameter and is deliberately NOT aliased: indices no longer
 // identify anything stable, so honouring one would silently deal the wrong subject.
-test('the retired ?topic= parameter is ignored, not honoured', () => {
-  assert.deepEqual(
-    resolveTarget('?topic=0', CATS, makeRng(1)),
-    resolveTarget('', CATS, makeRng(1)),
-  );
+test('resolveTarget draws a category when none is given, an unknown one is, or the retired ?topic=', () => {
+  const drawn = { subject: null, category: CATS[makeRng(1).int(CATS.length)].id };
+  for (const search of ['', '?subject=nope/nope', '?subject=food/', '?category=nope', '?topic=0', '?topic=1']) {
+    assert.deepEqual(resolveTarget(search, CATS, makeRng(1)), drawn, search);
+  }
 });
 
 test('sign is -1 or 1 from one draw, below a half -1', () => {

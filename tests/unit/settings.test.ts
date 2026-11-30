@@ -1,7 +1,7 @@
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import { makeSettings, normalizeSettings, pickStyle, savedStyle, DEFAULTS, CHOICES, RETIRED_STYLES, SETTINGS_KEY, STYLES } from '../../src/settings.js';
-import { memStore } from './helpers.js';
+import { memStore, storeWith, throwingStore } from './helpers.js';
 
 test('a first visit gets the defaults', () => {
   assert.deepEqual(makeSettings({ store: memStore() }).get(), { ...DEFAULTS });
@@ -20,7 +20,7 @@ test('the background is chosen by theme, at random or by hand, and the choice is
 });
 
 test('a record from before the mode keeps a background the player picked', () => {
-  const from = (rec: object) => { const store = memStore(); store.setItem(SETTINGS_KEY, JSON.stringify(rec)); return makeSettings({ store }).get(); };
+  const from = (rec: object) => makeSettings({ store: storeWith(SETTINGS_KEY, rec) }).get();
   assert.deepEqual([from({ art: 'snow', area: 'list' }).bgmode, from({ art: 'snow' }).art], ['manual', 'snow']);
   assert.equal(from({ art: 'drift' }).bgmode, 'manual', 'today\'s default was a pick then');
   assert.equal(from({ art: 'illustrated', area: 'list' }).bgmode, 'theme', 'the old default is no pick');
@@ -36,22 +36,15 @@ test('a record from before the mode keeps a background the player picked', () =>
   assert.deepEqual([old.bgmode, old.art, old.sound], ['manual', 'snow', false]);
 });
 
-test('the retired New game side (Random | Levels) loads harmlessly and is dropped', () => {
-  const store = memStore();
-  store.setItem(SETTINGS_KEY, JSON.stringify({ play: 'levels', sound: false }));
-  const got = makeSettings({ store }).get();
-  assert.equal('play' in got, false);
-  assert.equal(got.sound, false, 'the rest of the record stands');
-  assert.equal('play' in CHOICES, false);
-});
-
-// The Icons switch is gone (icons are always in their own colours): a record from before it drops
-// the key and keeps the rest.
-test('a saved icon style from the old Icons switch is dropped', () => {
-  const out = normalizeSettings({ icons: 'mono', style: 'glass' });
-  assert.equal('icons' in out, false);
-  assert.equal(out.style, 'glass');
-  assert.equal('icons' in DEFAULTS, false);
+// Each switch below is gone: the Random | Levels side of New game, the Icons switch (icons are always
+// in their own colours) and Board (every device deals one board). A record from before drops it.
+test('a retired setting loads harmlessly and is dropped, and the rest of the record stands', () => {
+  for (const [key, value] of [['play', 'levels'], ['icons', 'mono'], ['board', 'compact']]) {
+    const got = makeSettings({ store: storeWith(SETTINGS_KEY, { [key]: value, sound: false, style: 'glass' }) }).get();
+    assert.equal(key in got, false, key);
+    assert.deepEqual([got.sound, got.style], [false, 'glass'], key);
+    assert.equal(key in DEFAULTS || key in CHOICES, false, key);
+  }
 });
 
 test('a change persists and is read back', () => {
@@ -89,18 +82,15 @@ test('one bad field never costs the others', () => {
 });
 
 test('garbled or throwing storage degrades to the defaults', () => {
-  const garbled = memStore(); garbled.setItem(SETTINGS_KEY, '{not json');
-  assert.deepEqual(makeSettings({ store: garbled }).get(), { ...DEFAULTS });
-  const bad = { getItem() { throw new Error('blocked'); }, setItem() { throw new Error('blocked'); } };
-  const s = makeSettings({ store: bad });
+  assert.deepEqual(makeSettings({ store: storeWith(SETTINGS_KEY, '{not json') }).get(), { ...DEFAULTS });
+  const s = makeSettings({ store: throwingStore() });
   assert.deepEqual(s.get(), { ...DEFAULTS });
   assert.equal(s.set('sound', false).sound, false, 'applies for the session even though it cannot be stored');
   assert.equal(makeSettings({ store: null }).set('reveal', false).reveal, false);
 });
 
 test('the auto-start setting shipped before this record is carried over', () => {
-  const store = memStore(); store.setItem('wordfinder-autonext', 'off');
-  assert.equal(makeSettings({ store }).get().autoNext, false);
+  assert.equal(makeSettings({ store: storeWith('wordfinder-autonext', 'off') }).get().autoNext, false);
 });
 
 test('get() is a copy', () => {
@@ -159,15 +149,4 @@ test('the retired line and bar styles are gone: stored or saved, each is drawn a
     assert.equal(savedStyle(s), 'beads', s);
   }
   for (const s of ['blocks', 'hexes', 'diamonds', 'stars', 'wave', 'cloud', 'neon', 'brush', 'arrow', 'ribbon']) assert.ok(STYLES.includes(s), s);
-});
-
-// Every device deals one board since 2026-11-30: a Board choice stored before then is dropped quietly,
-// and the rest of the record stands.
-test('a stored board setting is dropped', () => {
-  const store = memStore();
-  store.setItem(SETTINGS_KEY, JSON.stringify({ board: 'compact', sound: false }));
-  const s = makeSettings({ store });
-  assert.equal('board' in s.get(), false);
-  assert.equal(s.get().sound, false);
-  assert.equal('board' in DEFAULTS, false);
 });

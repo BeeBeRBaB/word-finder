@@ -1,23 +1,14 @@
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
-import { KEY, parseProgress, chooseSubject, makeProgress } from '../../src/progress.js';
-import { memStore } from './helpers.js';
+import { parseProgress, chooseSubject, makeProgress } from '../../src/progress.js';
+import { memStore, throwingStore } from './helpers.js';
 
 const POOL = ['AAA', 'BBB', 'CCC', 'DDD', 'EEE', 'FFF', 'GGG', 'HHH'];
 
-test('an absent key yields a usable default record', () => {
-  const p = parseProgress(null);
-  assert.equal(p.puzzles, 0);
-  assert.equal(p.favourLeastSeen, true);
-  assert.deepEqual(p.bags, {});
-  assert.deepEqual(p.sizes, {});
-});
-
-test('an unparseable blob yields defaults rather than throwing', () => {
-  assert.equal(parseProgress('{not json').puzzles, 0);
-  assert.equal(parseProgress('null').puzzles, 0);
-  assert.equal(parseProgress('[]').puzzles, 0);
-  assert.equal(parseProgress('"a string"').puzzles, 0);
+test('an absent key or an unparseable blob yields a usable default record', () => {
+  for (const raw of [null, '{not json', 'null', '[]', '"a string"']) {
+    assert.deepEqual(parseProgress(raw), { v: 1, puzzles: 0, favourLeastSeen: true, bags: {}, sizes: {} }, String(raw));
+  }
 });
 
 test('validation is merge-tolerant: one bad field never costs the others', () => {
@@ -54,8 +45,9 @@ test('a non-object bags or sizes field falls back without throwing', () => {
   assert.deepEqual(parseProgress(JSON.stringify({ sizes: { a: -1, b: 'x', c: 3 } })).sizes, { c: 3 });
 });
 
-test('bagFor returns the whole pool when nothing is stored', () => {
+test('a subject never played has the whole pool in its bag and no coverage', () => {
   const p = makeProgress(memStore());
+  assert.equal(p.coverage('a/b'), 0);
   assert.deepEqual([...p.bagFor('a/b', POOL)].sort(), [...POOL].sort());
 });
 
@@ -89,10 +81,6 @@ test('pool drift discards only that subject bag', () => {
   assert.deepEqual([...p.bagFor('a/b', grown)].sort(), [...grown].sort(),
     'a changed pool length starts a fresh cycle');
   assert.equal(p.bagFor('c/d', POOL).has('AAA'), false, 'the other bag is untouched');
-});
-
-test('coverage is 0 for a subject never played', () => {
-  assert.equal(makeProgress(memStore()).coverage('never/played'), 0);
 });
 
 test('a bitmask round-trips through storage', () => {
@@ -135,38 +123,18 @@ test('noteSize records a category size and setFavourLeastSeen persists', () => {
   assert.equal(reloaded.favourLeastSeen, false);
 });
 
-test('isComplete needs every subject through a full cycle', () => {
-  const p = makeProgress(memStore());
-  p.noteSize('a', 2);
-  assert.equal(p.isComplete('a'), false, 'nothing played');
-  p.noteDraw('a/one', POOL, POOL);
-  assert.equal(p.isComplete('a'), false, 'one subject short');
-  p.noteDraw('a/two', POOL, POOL);
-  assert.equal(p.isComplete('a'), true);
-});
-
-test('isComplete counts only bags belonging to that category', () => {
-  const p = makeProgress(memStore());
-  p.noteSize('a', 2);
-  p.noteDraw('a/one', POOL, POOL);
-  p.noteDraw('b/two', POOL, POOL);      // another category, fully covered
-  assert.equal(p.isComplete('a'), false, 'a sibling category must not count toward this one');
-});
-
-test('isComplete ignores a subject that has been started but not finished', () => {
-  const p = makeProgress(memStore());
-  p.noteSize('a', 1);
-  p.noteDraw('a/one', POOL, POOL.slice(0, 2));   // partial cycle, c stays 0
-  assert.equal(p.isComplete('a'), false);
-});
-
-test('isComplete is false when the category size is unknown', () => {
+test('isComplete needs the category\'s size and each of its own subjects through a full cycle', () => {
   const p = makeProgress(memStore());
   p.noteDraw('a/one', POOL, POOL);
   assert.equal(p.isComplete('a'), false, 'never guess from an unknown size');
+  p.noteSize('a', 2);
+  p.noteDraw('b/two', POOL, POOL);
+  assert.equal(p.isComplete('a'), false, 'a sibling category must not count toward this one');
+  p.noteDraw('a/two', POOL, POOL.slice(0, 2));
+  assert.equal(p.isComplete('a'), false, 'a subject started but not finished');
+  p.noteDraw('a/two', POOL, POOL.slice(2));
+  assert.equal(p.isComplete('a'), true);
 });
-
-
 
 test('get() returns a copy that cannot mutate the record', () => {
   const p = makeProgress(memStore());
@@ -181,49 +149,23 @@ test('get() returns a copy that cannot mutate the record', () => {
   assert.equal(p.get().bags['a/b'].c, 0);
 });
 
-test('chooseSubject prefers the least-seen subject', () => {
-  const seen = new Map([['a/one', 1], ['a/two', 0.25], ['a/three', 0]]);
-  assert.equal(chooseSubject(['a/one', 'a/two', 'a/three'], seen, null, true, () => 0), 'a/three');
-});
-
-test('chooseSubject treats an unrecorded subject as unseen', () => {
-  const seen = new Map([['a/one', 0.5]]);
-  assert.equal(chooseSubject(['a/one', 'a/two'], seen, null, true, () => 0), 'a/two');
-});
-
-test('chooseSubject ignores coverage when the preference is off', () => {
-  const seen = new Map([['a/one', 1], ['a/two', 0]]);
-  assert.equal(chooseSubject(['a/one', 'a/two'], seen, null, false, () => 0), 'a/one',
-    'with the preference off it is a plain draw over the full list');
-});
-
-test('chooseSubject avoids the current subject while an alternative exists', () => {
-  const seen = new Map([['a/one', 0], ['a/two', 0]]);
-  for (const r of [0, 0.99]) {
-    assert.notEqual(chooseSubject(['a/one', 'a/two'], seen, 'a/one', true, () => r), 'a/one');
-  }
-});
-
-test('chooseSubject returns the only subject even when it is current', () => {
-  assert.equal(chooseSubject(['a/one'], new Map(), 'a/one', true, () => 0), 'a/one');
-});
-
-test('chooseSubject never returns undefined for a fully-covered category', () => {
-  const ids = ['a/one', 'a/two'];
-  const seen = new Map([['a/one', 1], ['a/two', 1]]);
-  for (const r of [0, 0.5, 0.99]) {
-    assert.ok(ids.includes(chooseSubject(ids, seen, null, true, () => r)),
-      'a completed category must still deal something');
+test('chooseSubject draws the least seen, not the current one while another exists, and always something', () => {
+  const one = 'a/one', two = 'a/two', three = 'a/three';
+  for (const [what, ids, seen, current, favour, draws, want] of [
+    ['least seen first', [one, two, three], [[one, 1], [two, 0.25], [three, 0]], null, true, [0], [three]],
+    ['unrecorded is unseen', [one, two], [[one, 0.5]], null, true, [0], [two]],
+    ['a plain draw with the preference off', [one, two], [[one, 1], [two, 0]], null, false, [0], [one]],
+    ['not the current one', [one, two], [[one, 0], [two, 0]], one, true, [0, 0.99], [two]],
+    ['the only one, even if current', [one], [], one, true, [0], [one]],
+    ['a fully covered category', [one, two], [[one, 1], [two, 1]], null, true, [0, 0.5, 0.99], [one, two]],
+  ] as [string, string[], [string, number][], string|null, boolean, number[], string[]][]) {
+    for (const r of draws) assert.ok(want.includes(chooseSubject(ids, new Map(seen), current, favour, () => r)), `${what} at ${r}`);
   }
 });
 
 test('a throwing store degrades silently', () => {
-  const bad = {
-    getItem() { throw new Error('SecurityError'); },
-    setItem() { throw new Error('QuotaExceeded'); },
-  };
   let p!: ReturnType<typeof makeProgress>;
-  assert.doesNotThrow(() => { p = makeProgress(bad); });
+  assert.doesNotThrow(() => { p = makeProgress(throwingStore()); });
   assert.doesNotThrow(() => p.addSolve());
   assert.doesNotThrow(() => p.noteDraw('a/b', POOL, ['AAA']));
   assert.doesNotThrow(() => p.noteSize('a', 24));
@@ -237,14 +179,4 @@ test('a null store is accepted and simply does not persist', () => {
   p.noteDraw('a/b', POOL, ['AAA']);
   assert.equal(p.get().puzzles, 1);
   assert.equal(p.bagFor('a/b', POOL).has('AAA'), false, 'in-memory state still works');
-});
-
-test('a stored record round-trips through the store', () => {
-  const store = memStore();
-  store.setItem(KEY, JSON.stringify({
-    v: 1, puzzles: 5, favourLeastSeen: false, bags: {}, sizes: { a: 3 },
-  }));
-  const p = makeProgress(store);
-  assert.equal(p.get().puzzles, 5);
-  assert.equal(p.get().favourLeastSeen, false);
 });
