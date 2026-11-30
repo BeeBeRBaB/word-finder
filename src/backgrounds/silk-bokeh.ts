@@ -5,9 +5,6 @@ import { frameLoop, hostCanvas, hostSize } from './frame-loop.js';
 import { radial, rgbOf } from './paint.js';
 import { TAU } from './stage.js';
 
-type Ribbon = {y:number, tilt:number, amp:number, len:number, sp:number, ph:number, twist:number, spread:number};
-type Dot = {img:HTMLCanvasElement, x:number, y:number, r:number, vy:number, sway:number, ph:number, tw:number};
-
 const STRANDS = 9;
 const STEP = 14; // CSS px between path points
 
@@ -25,7 +22,7 @@ const PAL = {
 };
 
 // y, tilt, amplitude as fractions of height; len = wavelength in widths; sp = rad/ms
-const RIBBONS: Ribbon[] = [
+const RIBBONS = [
   { y: 0.16, tilt: 0.12, amp: 0.06, len: 1.25, sp: 0.0002, ph: 0.3, twist: 0.8, spread: 0.07 },
   { y: 0.54, tilt: -0.18, amp: 0.08, len: 0.95, sp: -0.00016, ph: 2.2, twist: 1.3, spread: 0.09 },
   { y: 0.86, tilt: 0.1, amp: 0.05, len: 1.5, sp: 0.00018, ph: 4.1, twist: 0.65, spread: 0.06 },
@@ -34,12 +31,12 @@ const RIBBONS: Ribbon[] = [
 /** A bokeh disc: flat soft body, slightly brighter rim, feathered edge. */
 function sprite(hex: string): HTMLCanvasElement {
   const col = rgbOf(hex).join(',');
-  return radial(96, [[0, 0.55], [0.62, 0.62], [0.8, 0.85], [0.9, 0.35], [1, 0]].map(([o, a]) => [o, `rgba(${col},${a})`] as const));
+  const stops = [[0, 0.55], [0.62, 0.62], [0.8, 0.85], [0.9, 0.35], [1, 0]];
+  return radial(96, stops.map(([o, a]) => [o, `rgba(${col},${a})`] as const));
 }
 
 export function start(host: HTMLElement, opts: {dark:boolean, reducedMotion:boolean}): () => void {
   const dark = opts.dark !== false;
-  const reduced = !!opts.reducedMotion;
   const P = dark ? PAL.dark : PAL.light;
   // Seeded, so the dot field is the same every time.
   const rand = makeRng(7331).random;
@@ -49,24 +46,17 @@ export function start(host: HTMLElement, opts: {dark:boolean, reducedMotion:bool
   const { cv, ctx } = layer;
 
   const sprites = P.dot.map(sprite);
-  const dots: Dot[] = [];
-  for (let i = 0; i < 24; i++) {
-    dots.push({
-      img: sprites[i % sprites.length],
-      x: rand(), y: rand(),
-      r: 6 + 36 * rand() * rand(),     // mostly small, a few large
-      vy: 0.000012 + 0.00002 * rand(), // heights per ms
-      sway: 0.01 + 0.02 * rand(), ph: rand() * TAU, tw: 0.3 + 0.7 * rand(),
-    });
-  }
+  // r mostly small, a few large; vy in heights per ms.
+  const dots = Array.from({ length: 24 }, (_, i) => ({ img: sprites[i % sprites.length], x: rand(), y: rand(),
+    r: 6 + 36 * rand() * rand(), vy: 0.000012 + 0.00002 * rand(), sway: 0.01 + 0.02 * rand(), ph: rand() * TAU,
+    tw: 0.3 + 0.7 * rand() }));
 
   let W = 1, H = 1, dpr = 1, n = 0, count = 10, t = 0;
   let grads: CanvasGradient[] = [];
   let ys = new Float32Array(0), top = new Float32Array(0);
 
   /** @param s ms @param u share of width @param off -0.5..0.5 across the ribbon */
-
-  function strandY(r: Ribbon, s: number, u: number, off: number): number {
+  function strandY(r: typeof RIBBONS[number], s: number, u: number, off: number): number {
     return H * (r.y + r.tilt * (u - 0.5))
       + H * r.amp * Math.sin((TAU * u) / r.len + s * r.sp + r.ph)
       + H * r.amp * 0.4 * Math.sin((TAU * u * 1.7) / r.len - s * r.sp * 1.4 + r.ph * 2)
@@ -79,14 +69,12 @@ export function start(host: HTMLElement, opts: {dark:boolean, reducedMotion:bool
     ctx.clearRect(0, 0, W, H);
     const step = STEP * dpr;
 
-    for (let k = 0; k < RIBBONS.length; k++) {
-      const r = RIBBONS[k];
+    RIBBONS.forEach((r, k) => {
       ctx.strokeStyle = ctx.fillStyle = grads[k];
       // Sheen: fill between the outermost strands for a faint silk body.
       for (let i = 0; i < n; i++) {
-        const x = i * step, u = x / W;
-        top[i] = strandY(r, t, u, -0.5);
-        ys[i] = strandY(r, t, u, 0.5);
+        top[i] = strandY(r, t, i * step / W, -0.5);
+        ys[i] = strandY(r, t, i * step / W, 0.5);
       }
       ctx.globalAlpha = P.sheen;
       ctx.beginPath();
@@ -107,7 +95,7 @@ export function start(host: HTMLElement, opts: {dark:boolean, reducedMotion:bool
         }
         ctx.stroke();
       }
-    }
+    });
 
     if (dark) ctx.globalCompositeOperation = 'lighter';
     const span = H + 80 * dpr;
@@ -144,6 +132,6 @@ export function start(host: HTMLElement, opts: {dark:boolean, reducedMotion:bool
   }
 
   size();
-  const stop = frameLoop(host, size, (dt) => { t += dt * 1000; draw(); }, reduced);
+  const stop = frameLoop(host, size, (dt) => { t += dt * 1000; draw(); }, !!opts.reducedMotion);
   return () => { stop(); cv.remove(); };
 }

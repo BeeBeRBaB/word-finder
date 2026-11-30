@@ -4,12 +4,6 @@
 import { stage, TAU, clamp, mix, smoothstep } from './stage.js';
 import { rgbOf } from './paint.js';
 
-/** x, y 0..1 across its box; v in px/s */
-export type Corner = {x:number, y:number, vx:number, vy:number};
-/** a snapshot of the corners and colour mix */
-export type Echo = {xs:Float32Array, ys:Float32Array, u:number};
-export type Poly = {box:number, corners:Corner[], echoes:Echo[], c:number, ph:number, since:number};
-
 export function start(host: HTMLElement, opts: import('./stage.js').StageOptions): () => void {
   return stage(host, opts, (s) => {
     const { rng, layout } = s;
@@ -20,49 +14,53 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
     const CYCLE = 14; // seconds for a colour to ease into the next
     /** Boxes the polygons bounce in, CSS px: [x, y, w, h]. */
     let boxes: number[][] = [];
-    let polys: Poly[] = [];
-    let speed = 80, warm = true;
+    let speed = 80, warmed = 0;
     const base = rng.int(nc);
+    /** A snapshot of the corners and colour mix. */
+    const echo = () => ({ xs: new Float32Array(SIDES), ys: new Float32Array(SIDES), u: 0 });
 
-    function poly(box: number, c: number): Poly {
-      const corners: Corner[] = [];
-      for (let i = 0; i < SIDES; i++) {
-        const a = rng.random() * TAU;
+    /** Corners at x, y 0..1 across box `box`, v in px/s; the echoes newest first. */
+    function poly(box: number, c: number) {
+      const corners = Array.from({ length: SIDES }, () => {
+        const a = rng.random() * TAU, k = 0.75 + rng.random() * 0.5;
         // Keep both components well off zero so no corner slides along an edge.
-        const vx = Math.cos(a), vy = Math.sin(a);
-        const k = 0.75 + rng.random() * 0.5;
-        corners.push({ x: rng.random(), y: rng.random(),
-          vx: Math.sign(vx || 1) * Math.max(0.35, Math.abs(vx)) * k,
-          vy: Math.sign(vy || 1) * Math.max(0.35, Math.abs(vy)) * k });
-      }
-      return { box, corners, echoes: [], c, ph: rng.random(), since: 0 };
+        const firm = (v: number) => Math.sign(v || 1) * Math.max(0.35, Math.abs(v)) * k;
+        return { x: rng.random(), y: rng.random(), vx: firm(Math.cos(a)), vy: firm(Math.sin(a)) };
+      });
+      return { box, corners, echoes: [] as ReturnType<typeof echo>[], c, ph: rng.random(), since: 0 };
     }
+    let polys: ReturnType<typeof poly>[] = [];
 
-    /** The colour of `p` at mix `u` (0..1 through one palette step), with alpha. */
-    function tint(p: Poly, u: number, a: number) {
+    /** Colour c of the look at mix `u` (0..1 through one palette step), with alpha. */
+    function tint(c: number, u: number, a: number) {
       const i = Math.floor(u * nc) % nc, f = u * nc - Math.floor(u * nc);
-      const A = rgb[(p.c + i) % nc], B = rgb[(p.c + i + 1) % nc];
+      const A = rgb[(c + i) % nc], B = rgb[(c + i + 1) % nc];
       // An eased hold-then-blend, so each colour stays a while before it turns.
-      const e = clamp((f - 0.6) / 0.4, 0, 1), w = smoothstep(e);
+      const w = smoothstep(clamp((f - 0.6) / 0.4, 0, 1));
       const r = mix(A[0], B[0], w), g = mix(A[1], B[1], w), b = mix(A[2], B[2], w);
       return `rgba(${r | 0},${g | 0},${b | 0},${a.toFixed(3)})`;
     }
 
-    function advance(dt: number) {
+    /** u folded back into 0..1 off whichever edge it crossed. */
+    const fold = (u: number) => u < 0 ? -u : u > 1 ? 2 - u : u;
+
+    function step(dt: number) {
       for (const p of polys) {
         const [, , bw, bh] = boxes[p.box];
         for (const k of p.corners) {
           k.x += k.vx * speed * dt / bw;
           k.y += k.vy * speed * dt / bh;
-          if (k.x < 0) { k.x = -k.x; k.vx = Math.abs(k.vx); } else if (k.x > 1) { k.x = 2 - k.x; k.vx = -Math.abs(k.vx); }
-          if (k.y < 0) { k.y = -k.y; k.vy = Math.abs(k.vy); } else if (k.y > 1) { k.y = 2 - k.y; k.vy = -Math.abs(k.vy); }
+          // Off an edge: back inside, the speed turned inward.
+          k.vx = k.x < 0 ? Math.abs(k.vx) : k.x > 1 ? -Math.abs(k.vx) : k.vx;
+          k.vy = k.y < 0 ? Math.abs(k.vy) : k.y > 1 ? -Math.abs(k.vy) : k.vy;
+          k.x = fold(k.x);
+          k.y = fold(k.y);
         }
         p.ph = (p.ph + dt / (CYCLE * nc)) % 1;
         p.since += dt;
         if (p.since >= GAP) {
           p.since -= GAP;
-          const e = p.echoes.length >= KEEP ? (p.echoes.pop() as Echo)
-            : { xs: new Float32Array(SIDES), ys: new Float32Array(SIDES), u: 0 };
+          const e = p.echoes.length >= KEEP ? p.echoes.pop()! : echo();
           p.corners.forEach((k, i) => { e.xs[i] = k.x; e.ys[i] = k.y; });
           e.u = p.ph;
           p.echoes.unshift(e);
@@ -96,19 +94,17 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
           }
           speed *= 0.6;
         } else {
-          const pad = 2;
-          boxes = [[pad, pad, s.W - pad * 2, s.H - pad * 2]];
+          boxes = [[2, 2, s.W - 4, s.H - 4]];
         }
         const want = layout === 2 ? boxes.length : layout === 1 ? 1 : 2;
         while (polys.length < want) {
           polys.push(poly(layout === 2 ? polys.length : 0, (base + polys.length * (layout === 2 ? 1 : 2)) % nc));
         }
         polys.length = want;
-        polys.forEach((p, i) => { p.box = layout === 2 ? i : 0; });
         // First lay: run a few seconds so a still frame already has its echoes.
-        if (warm) { warm = false; for (let i = 0; i < 120; i++) advance(1 / 30); }
+        for (; warmed < 120; warmed++) step(1 / 30);
       },
-      step(dt) { advance(dt); },
+      step,
       draw() {
         const { ctx } = s;
         ctx.lineJoin = 'round';
@@ -118,27 +114,22 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
           ctx.globalAlpha = s.dark ? 0.16 : 0.2;
           ctx.lineWidth = 1.5;
           ctx.beginPath();
-          for (const b of boxes) {
-            const pad = 6;
-            ctx.rect(b[0] - pad, b[1] - pad, b[2] + pad * 2, b[3] + pad * 2);
-          }
+          for (const b of boxes) ctx.rect(b[0] - 6, b[1] - 6, b[2] + 12, b[3] + 12);
           ctx.stroke();
           ctx.globalAlpha = 1;
         }
         const top = s.dark ? 0.62 : 0.58, low = 0.08;
         for (const p of polys) {
           const b = boxes[p.box];
-          const n = p.echoes.length;
           ctx.lineWidth = layout === 1 ? 1.3 : 1.7;
           // Oldest first, so the newest outline lies on top.
-          for (let i = n - 1; i >= 0; i--) {
-            const e = p.echoes[i];
-            const f = 1 - (i + 1) / (KEEP + 1);
-            ctx.strokeStyle = tint(p, e.u, low + (top - low) * 0.8 * f * f);
+          for (let i = p.echoes.length - 1; i >= 0; i--) {
+            const e = p.echoes[i], f = 1 - (i + 1) / (KEEP + 1);
+            ctx.strokeStyle = tint(p.c, e.u, low + (top - low) * 0.8 * f * f);
             outline(b, e.xs, e.ys);
           }
           ctx.lineWidth = 2;
-          ctx.strokeStyle = tint(p, p.ph, top);
+          ctx.strokeStyle = tint(p.c, p.ph, top);
           outline(b, p.corners.map((k) => k.x), p.corners.map((k) => k.y));
         }
       },
