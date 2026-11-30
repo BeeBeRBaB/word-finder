@@ -1,55 +1,37 @@
-// Icon carousel: the subject's icons ride slow elliptical orbits, a carousel seen from slightly
-// above: the front of a ring larger and stronger, the back smaller and fainter, drawn back to front.
-// The seed picks the variant: one wide ring, two rings turning opposite ways, or one round a corner.
-// One drawn facing a side faces the way it rides, turning round at the ends of the ring.
+// Icon carousel: the subject's icons ride elliptical orbits seen from slightly above, the front larger.
+// Layouts: one wide ring, two rings turning opposite ways, or one round a corner.
 
-import { makeRng } from '../rng.js';
-import { frameLoop, hostCanvas, hostSize } from './frame-loop.js';
-import { facingOf, iconSprites, iconsFor, sceneColors, variantOf, withHero } from './icon-scene.js';
+import { hostSize } from './frame-loop.js';
+import { facingOf, iconBase, type IconOptions } from './icon-scene.js';
+import { TAU } from './stage.js';
 
-export type BackgroundOptions = {colors:string[], dark:boolean, reducedMotion:boolean, subject:string, seed?:number};
 /** Slot s sits at angle phi + s * 2pi / SLOTS and shows when s % step is 0; vis fades it in and out.
  * fam, 1 or 3 once fitted, makes the count fam * 2^k. lo and hi are the least and most sin(angle) in view. */
-export type Ring = {spin:number, phi:number, fam:number, step:number, cx:number, cy:number, rx:number, ry:number,
+type Ring = {spin:number, phi:number, fam:number, step:number, cx:number, cy:number, rx:number, ry:number,
   lo:number, hi:number, w:number, icon:number[], vis:number[]};
 
 const SPRITE = 80;   // largest drawn edge in CSS px
 const SLOTS = 192;   // places round a ring; a host shows every step-th, so a resize never moves one
-const TAU = Math.PI * 2;
 const TALL = 1.6;    // steepest ring, height over width: a tall host gets an oval track, not a small ring
 const DOTS = [0.1, 7];   // the track's dash: round dots 7px apart
 
-/**
- * @param host positioned element the canvas fills
- * @returns stop: undoes everything start did
- */
-export function start(host: HTMLElement, opts: BackgroundOptions): () => void {
-  const subject = opts.subject;
-  const colors = sceneColors(opts.colors, opts.dark === false ? '#555' : '#bbb');
-  const reduced = !!opts.reducedMotion;
-  const { layout, hero, seed } = variantOf(subject, opts.seed ?? 0);
-  const ids = withHero(iconsFor(subject), hero);
+export function start(host: HTMLElement, opts: IconOptions): () => void {
+  const kit = iconBase(host, opts);
+  if (!kit) return () => {};
+  const { cv, ctx, reduced, layout, ids, rng, sprites, load, hue } = kit;
   const facing = ids.map(id => facingOf(id));
-  const rng = makeRng(seed);
-  const hue0 = rng.int(colors.length);
   // 0 one ring, 1 two turning opposite ways, 2 one round the corner these two pick.
   const turn = rng.random() < 0.5 ? 1 : -1;
   const right = rng.random() < 0.5 ? 1 : 0, low = rng.random() < 0.5 ? 1 : 0;
   const used = ids.map(() => 0);
   const rings: Ring[] = (layout === 1 ? [turn, -turn] : [turn]).map(spin => ({ spin, phi: 0, fam: 0, step: SLOTS,
     cx: 0, cy: 0, rx: 1, ry: 1, lo: -1, hi: 1, w: 0, icon: [], vis: new Array(SLOTS).fill(0) }));
-
-  const layer = hostCanvas(host);
-  if (!layer) return () => {};
-  const { cv, ctx } = layer;
-  const sprites: (HTMLCanvasElement|null)[] = ids.map(() => null);
   // One frame's icons in view: centre, size, alpha, sprite, depth and mirror, drawn back to front by order.
   const cap = rings.length * SLOTS, X = new Float32Array(cap), Y = new Float32Array(cap), S = new Float32Array(cap);
   const A = new Float32Array(cap), K = new Uint8Array(cap), Z = new Float32Array(cap), F = new Int8Array(cap);
   const order: number[] = [];
   const bob = reduced ? 0 : 0.06;   // of an icon's size; a still frame keeps them level
   let W = 0, H = 0, dpr = 1, t = 0, sMin = 28, sMax = 80;
-  let cancel = () => {};
 
   /** Each slot's icon, assigned in the order slots show as the ring fills, so at every density an
    * icon differs from its neighbours, and mostly from theirs, where the subject has icons enough. */
@@ -71,15 +53,6 @@ export function start(host: HTMLElement, opts: BackgroundOptions): () => void {
     return icon;
   }
 
-  /** Sprites are drawn at the device pixel ratio of the last resize that changed it. */
-  function makeSprites(): void {
-    // One still loading from before a density change would land over the new one.
-    cancel();
-    cancel = iconSprites(ids, i => colors[(hue0 + i) % colors.length], Math.round(SPRITE * dpr), (i, s) => {
-      sprites[i] = s;
-      draw();
-    }, opts);
-  }
 
   /**
    * Sets a ring's ellipse, its height kept between flat and TALL times its width: a centred ring
@@ -139,7 +112,7 @@ export function start(host: HTMLElement, opts: BackgroundOptions): () => void {
       }
       if (first || reduced) for (let s = 0; s < SLOTS; s++) r.vis[s] = s % r.step ? 0 : 1;
     });
-    if (remake) makeSprites(); else draw();
+    if (remake) load(SPRITE * dpr, draw); else draw();
   }
 
   /** @param dt seconds */
@@ -159,7 +132,7 @@ export function start(host: HTMLElement, opts: BackgroundOptions): () => void {
     ctx.clearRect(0, 0, cv.width, cv.height);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     // Each ring's track, dotted like carousel lights, its back half fainter.
-    ctx.strokeStyle = colors[hue0];
+    ctx.strokeStyle = hue(0);
     ctx.lineWidth = 1.5;
     ctx.lineCap = 'round';
     ctx.setLineDash(DOTS);
@@ -203,9 +176,9 @@ export function start(host: HTMLElement, opts: BackgroundOptions): () => void {
 
   resize();
   if (!reduced) t = rng.random() * 20;
-  const stop = frameLoop(host, resize, (dt) => {
+  return kit.run(resize, (dt) => {
     step(dt);
     draw();
-  }, reduced);
-  return () => { cancel(); stop(); cv.remove(); rings.length = 0; };
+  });
+
 }
