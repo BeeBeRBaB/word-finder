@@ -230,9 +230,9 @@ random?: () => number;
       if (a) await adopt(a);
     },
 
-    signIn: async (username: string, password: string): Promise<Account> => adopt(await cloud.signIn(username, password)),
+    signIn: async (username: string, password: string) => adopt(await cloud.signIn(username, password)),
 
-    signUp: async (username: string, password: string): Promise<Account> => adopt(await cloud.signUp(username, password)),
+    signUp: async (username: string, password: string) => adopt(await cloud.signUp(username, password)),
 
     /** Forget the account and its local copy. */
     signOut(): void {

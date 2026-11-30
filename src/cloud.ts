@@ -128,7 +128,8 @@ export function makeCloud(deps: { config?: CloudConfig; fetch?: FetchLike; store
   async function send(url: string, init: Parameters<FetchLike>[1]): Promise<FetchResponse> {
     try { return await fetcher(url, init); } catch { throw new CloudError('offline'); }
   }
-  const post = (url: string, type: string, body: string) => send(url, { method: 'POST', headers: { 'Content-Type': type }, body });
+  const post = (url: string, type: string, body: string) =>
+    send(url, { method: 'POST', headers: { 'Content-Type': type }, body });
 
   /** The username as Auth knows it, once accounts are on and it is a valid one. */
   function accountName(username: string): string {
@@ -189,7 +190,8 @@ export function makeCloud(deps: { config?: CloudConfig; fetch?: FetchLike; store
     const go = (t: Session) => send(url, {
       method,
       cache: 'no-store',
-      headers: { Authorization: `Bearer ${t.idToken}`, ...(body === undefined ? {} : { 'Content-Type': 'application/json' }) },
+      headers: { Authorization: `Bearer ${t.idToken}`,
+        ...(body === undefined ? {} : { 'Content-Type': 'application/json' }) },
       ...(body === undefined ? {} : { body }),
     });
     if (now() >= s.expiresAt - EARLY) s = await refresh(s);

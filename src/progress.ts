@@ -17,20 +17,6 @@ const empty = (): Progress => ({ v: 1, puzzles: 0, favourLeastSeen: true, bags: 
 
 const isCount = (n: unknown): n is number => typeof n === 'number' && Number.isFinite(n) && n >= 0;
 
-/** Bytes to base64. Hand-rolled because this module runs in the browser, where `Buffer`
- * does not exist and `btoa` would need a binary string built first anyway. */
-function toB64(bytes: Uint8Array): string {
-  let out = '';
-  for (let i = 0; i < bytes.length; i += 3) {
-    const a = bytes[i], b = bytes[i + 1], c = bytes[i + 2];
-    out += B64[a >> 2];
-    out += B64[((a & 3) << 4) | ((b === undefined ? 0 : b) >> 4)];
-    out += b === undefined ? '=' : B64[((b & 15) << 2) | ((c === undefined ? 0 : c) >> 6)];
-    out += c === undefined ? '=' : B64[c & 63];
-  }
-  return out;
-}
-
 /** Base64 to bytes, sized for `bits` regardless of what the string actually held — a
  * truncated or padded value yields a short mask rather than an exception. */
 function fromB64(s: string, bits: number): Uint8Array {
@@ -71,10 +57,7 @@ export function parseProgress(raw: string|null): Progress {
   }
   if (isRecord(parsed.bags)) {
     for (const [k, v] of Object.entries(parsed.bags)) {
-      if (!isRecord(v)) continue;
-      if (!isCount(v.n) || v.n <= 0) continue;
-      if (!isCount(v.c)) continue;
-      if (typeof v.d !== 'string') continue;
+      if (!isRecord(v) || !isCount(v.n) || v.n <= 0 || !isCount(v.c) || typeof v.d !== 'string') continue;
       out.bags[k] = { n: v.n, c: v.c, d: v.d };
     }
   }
@@ -132,7 +115,7 @@ export function makeProgress(store?: ProgressStore|null) {
         if (i >= 0) setBit(bits, i);
       }
       if (popcount(bits, pool.length) >= pool.length) { b.c += 1; b.d = ''; }
-      else b.d = toB64(bits);
+      else b.d = btoa(String.fromCharCode(...bits));
       flush();
     },
 

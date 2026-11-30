@@ -321,8 +321,8 @@ function render(): void {
   // word, which sizes its type to fit.
   const words = state.puzzle.words;
   const vars = { '--n': state.size, '--min-cell': state.minCell, '--words': words.length,
-    '--rows': Math.ceil(words.length / 2), '--rows3': Math.ceil(words.length / 3), '--rows4': Math.ceil(words.length / 4),
-    '--longest': Math.max(...words.map(w => w.length)) };
+    '--rows': Math.ceil(words.length / 2), '--rows3': Math.ceil(words.length / 3),
+    '--rows4': Math.ceil(words.length / 4), '--longest': Math.max(...words.map(w => w.length)) };
   for (const [name, value] of Object.entries(vars)) els.app.style.setProperty(name, String(value));
   renderGrid(els, state.puzzle, state.size);
   // renderGrid rebuilds every cell, so found-ness has to be reapplied after it.
