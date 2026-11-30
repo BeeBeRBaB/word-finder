@@ -1,7 +1,5 @@
-// Turns each module in a folder into its own chunk and exports a map from the module's name to
-// its built URL, as `virtual:lazy-chunks`. The app imports a chunk by URL so a failed load can be
-// tried again under a new query (src/importer.ts): a browser keeps a failed import() for the
-// page's life, so `import.meta.glob`'s fixed specifiers could never be retried.
+// Makes each module in a folder its own chunk and exports name -> built URL as `virtual:lazy-chunks`, so a failed
+// load can retry under a new query (src/importer.ts); import.meta.glob's fixed specifiers could not.
 import { readFileSync, readdirSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import type { Plugin } from 'vite';

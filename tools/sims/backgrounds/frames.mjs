@@ -1,12 +1,6 @@
 #!/usr/bin/env node
-// Hashes every background's pixels at set frames under a stepped clock and a seeded Math.random,
-// so a refactor can prove it draws exactly what it drew before. Exits 1 on any frame that differs
-// from --base, and with --shots saves the differing frames as PNGs.
-//
-// Usage (from the repo root):
-//   npx tsx tools/sims/backgrounds/frames.mjs --out=before.json            every registry background
-//   npx tsx tools/sims/backgrounds/frames.mjs --base=before.json [--shots=dir] [file ...]
-//   WORKERS=3 (default)
+// Hashes every background's frames under a stepped clock and seeded Math.random, proving a refactor draws the same.
+// npx tsx tools/sims/backgrounds/frames.mjs --out=before.json | --base=before.json [--shots=dir] [file ...]   (WORKERS=3)
 
 import { chromium } from '@playwright/test';
 import fs from 'node:fs';

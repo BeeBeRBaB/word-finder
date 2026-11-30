@@ -1,9 +1,5 @@
-// Geometry of the Settings card (or the category picker) at many shapes: card box, off-screen
-// edges, its own scroll, column and row layout, controls that overflow the card, clipped
-// segment buttons, wrapped labels, sticky header, and which open animation ran.
-//   node tools/sims/settings/measure.mjs           (the page is this tree's Vite build)
-//   ENGINES=chromium,webkit MODES=dark,light SHAPES=390x844,844x390 node tools/sims/settings/measure.mjs
-//   PANE=picker | PAGE=bg (or theme) | THEME=arcade | RM=reduce | DATAMOTION=1 | NOFONTS=1 | SHOT=tag (PNGs to OUT, default .shots/sims)
+// Geometry of the Settings card or picker at many shapes: box, overflow, scroll, clipping, wrapping, animation.
+// node tools/sims/settings/measure.mjs; env ENGINES MODES SHAPES PANE PAGE THEME RM DATAMOTION NOFONTS SHOT OUT.
 import { chromium, webkit } from '@playwright/test';
 import fs from 'node:fs';
 import { serve, REPO } from '../site.mjs';

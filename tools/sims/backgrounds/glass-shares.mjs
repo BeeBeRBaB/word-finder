@@ -1,15 +1,5 @@
-// Turns glass.mjs runs into src/glass-shares.ts (typed TypeScript): for each background in each flavour, the share of
-// the surface its board and its words need, at worst over every look, shape, style, frame and
-// subject in the runs, plus MARGIN, in steps of 5. A run at a moment no other had caught found
-// shares 5% short over some backgrounds (a radar's sweep crossing the letters), hence 10. The
-// list's count row is left at its 90%: there a passing shape needed 60% where the runs had seen 0. src/styles.css takes the lesser of
-// that and the look's own share, so a background is never short of what the look already proves.
-//   npx tsx tools/sims/backgrounds/glass-shares.mjs phone.jsonl landscape.jsonl desktop.jsonl ...
-// Each background has to appear in some run, in both flavours, or nothing is written. Subject motion
-// has no row: it runs another background, whose glass main.ts gives it once that has started.
-// The backgrounds that draw the subject's icons (perDeal) need very different glass from one subject
-// to the next (Bloom's count row needed 0% for one and 65% for another), and a run samples a few of
-// the 600, so they share one row: the worst over all of them and every subject, plus MARGIN.
+// Turns glass.mjs runs into src/glass-shares.ts: per background and flavour, the worst share seen plus MARGIN (10) in
+// steps of 5; perDeal backgrounds share one row. npx tsx tools/sims/backgrounds/glass-shares.mjs <runs.jsonl ...>
 import fs from 'node:fs';
 import { BACKGROUNDS } from '../../../src/backgrounds.js';
 

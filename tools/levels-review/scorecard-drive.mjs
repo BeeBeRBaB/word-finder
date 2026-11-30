@@ -1,6 +1,4 @@
-// Mounts the score card in the real win card and screenshots / measures it. Starts its own Vite dev
-// server (the page imports src/scorecard.ts and src/scoring.ts, which the build bundles away) and
-// writes PNGs to .shots/scorecard/ (gitignored), or to SHOTS_DIR.
+// Screenshots and measures the score card in the real win card on its own Vite dev server; PNGs to .shots/scorecard/ or SHOTS_DIR.
 //   node tools/levels-review/scorecard-drive.mjs [--mode=shots|behaviour|wipe|extra] [--themes=default,grove]
 import { chromium } from '@playwright/test';
 import { mkdirSync } from 'node:fs';

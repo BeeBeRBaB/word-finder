@@ -1,10 +1,5 @@
-// Settings pane behaviour, in Chromium and WebKit:
-//  1. Open animation under OS reduced motion and under data-motion, page and card modes;
-//     then the real Reduce motion toggle, closed and reopened.
-//  2. Sticky header after scrolling to the bottom: hit-tests under its edge, title centring,
-//     Back size, hint gap (PNG per shape to OUT, default .shots/sims).
-//  3. Resizing while open moves it card -> page -> card cleanly.
-//   node tools/sims/settings/behave.mjs              (ENGINES=chromium; the page is this tree's Vite build)
+// Settings pane behaviour in Chromium and WebKit: open animation under reduced motion, sticky header, card/page resizes.
+//   node tools/sims/settings/behave.mjs   (ENGINES=chromium; PNGs to OUT)
 import { chromium, webkit } from '@playwright/test';
 import fs from 'node:fs';
 import { serve, REPO } from '../site.mjs';

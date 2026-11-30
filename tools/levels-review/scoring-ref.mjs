@@ -1,6 +1,5 @@
-// Independent reference written straight from the spec, then diffed against scoreLevel over
-// 200k random levels. A change to the scoring rules must change ref() too.
-//   npx tsx tools/levels-review/scoring-ref.mjs
+// An independent reference from the spec, diffed against scoreLevel over 200k random levels; a rules change
+// must change ref() too.   npx tsx tools/levels-review/scoring-ref.mjs
 import { scoreLevel, SCORING as S } from '../../src/scoring.js';
 import { makeRng } from '../../src/rng.js';
 

@@ -1,11 +1,5 @@
-// Cascade check of the theme CSS, in a real browser. For every theme x flavour, and for an
-// absent or unknown theme or flavour, every token and color-scheme computes exactly what the
-// look's own block in src/styles.css declares. The look is what normalizeTheme and normalizePref
-// make of the attributes, so an unknown theme gets the default's blocks and no flavour gets dark.
-// The page is this tree's Vite build (or SITE=<built dir>); CSS= replaces its stylesheet with a candidate.
-//   npx tsx tools/sims/appearance/cascade.mjs
-//   CSS=/tmp/candidate.css npx tsx tools/sims/appearance/cascade.mjs
-// Exits 1 on any problem.
+// Every theme x flavour (plus unknown ones) computes exactly its styles.css block's tokens, in a real browser; exits 1 on a problem.
+//   npx tsx tools/sims/appearance/cascade.mjs   (SITE=<built dir>; CSS=<file> tries a candidate stylesheet)
 import { chromium } from '@playwright/test';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -33,9 +27,7 @@ const TOKENS = [...new Set(Object.values(LOOKS).flatMap(Object.keys))];
 const site = await serve();
 const b = await chromium.launch();
 const page = await (await b.newContext({ viewport: { width: 1440, height: 900 }, serviceWorkers: 'block' })).newPage();
-// The build bundles the stylesheet (with the Fontsource faces) into hashed CSS under assets/. The
-// candidate's own @imports of the faces are dropped: they resolve only through Vite, and the
-// tokens do not depend on them.
+// The candidate's Fontsource @imports are dropped: they resolve only through Vite, and no token depends on them.
 if (process.env.CSS) {
   const body = css.replace(/^@import [^;]+;/gm, '');
   await page.route(/\/assets\/[^/]+\.css(\?|$)/, (r) => r.fulfill({ status: 200, contentType: 'text/css', body }));

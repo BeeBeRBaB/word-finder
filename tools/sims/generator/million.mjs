@@ -1,10 +1,5 @@
-// Million-board check of the word generator: every subject x SEEDS seeds, per preset, on all
-// cores. Counts throws, misspelled placements, touching parallel words, direction balance,
-// cell coverage and nondeterminism. Exits 1 if any board throws, misspells, touches, skips or
-// overloads a direction, or replays differently.
-//   npx tsx tools/sims/generator/million.mjs                 1667 seeds x 600 subjects ~ 1M boards per preset
-//   SEEDS=20 LEVEL=hard PRESETS=compact npx tsx tools/sims/generator/million.mjs
-//   SRC=/path/to/other/src npx tsx tools/sims/generator/million.mjs     a baseline or planted copy
+// ~1M boards per preset: counts throws, misspellings, touching parallels, direction balance and nondeterminism; exits 1 on any.
+//   npx tsx tools/sims/generator/million.mjs   (env SEEDS, LEVEL, PRESETS; SRC=<other src> for a baseline)
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';

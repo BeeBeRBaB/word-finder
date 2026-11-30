@@ -1,20 +1,6 @@
 #!/usr/bin/env node
-// Renders the app at every shape in tests/viewport.ts, one PNG each, so "how does this
-// look in landscape?" is one command. Builds this tree with Vite into a temp dir and serves
-// that (tools/sims/site.mjs), so it shows what visitors get and leaves dist/ alone. Dev tool only:
-// nothing under src/ imports it and it adds no dependency.
-//
-// Usage:
-//   npm run shots                      Every shape.
-//   npm run shots -- landscape         Only shapes whose name matches (case-insensitive).
-//   npm run shots -- --subject=sports/golf
-//   npm run shots -- --dark            Render the dark flavour instead of light.
-//   npm run shots -- --measure         Also print grid/list geometry per shape.
-//   npm run shots -- --style=glass     Draw the board in that style (settings.ts STYLES).
-//
-// The default subject is pinned so runs are comparable: the same board every time,
-// and a deliberately LONG name, because a short one hides header-wrapping bugs (the
-// suite pins nature/birds and missed exactly that).
+// Renders every shape in tests/viewport.ts from a temp Vite build to one PNG each. The default subject is pinned
+// and long, since short names hide header wrapping. npm run shots -- [filter] [--subject=] [--dark] [--measure] [--style=]
 
 import { chromium } from '@playwright/test';
 import { mkdirSync, rmSync } from 'node:fs';
@@ -44,9 +30,7 @@ if (!shapes.length) {
 const server = await serve();
 const base = server.url;
 
-// Only wipe when rendering everything. A filtered run used to delete the other shots
-// too, so `npm run shots -- landscape` cost a full re-run to get them back — exactly
-// the iteration this tool exists to make cheap.
+// Wipe only on a full run, so a filtered run keeps the other shots.
 if (!filters.length) rmSync(OUT, { recursive: true, force: true });
 mkdirSync(OUT, { recursive: true });
 

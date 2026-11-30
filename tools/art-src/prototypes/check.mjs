@@ -1,20 +1,6 @@
 #!/usr/bin/env node
-// Behaviour and cost checks for the animated backgrounds in src/backgrounds/, each run
-// full-page in preview.html on a Vite dev server of its own. Exits 1 when any module breaks an expectation:
-// it paints, it pauses while the tab is hidden and resumes after, it re-sizes its canvas and
-// still covers the page after a resize, stop() empties the host, ends drawing and lets go of
-// every resize and visibility listener and ResizeObserver, and reduced motion draws no frames.
-//
-// Usage (from the repo root):
-//   npx tsx tools/art-src/prototypes/check.mjs                  every animated registry entry
-//   npx tsx tools/art-src/prototypes/check.mjs galaxy          one or more src/backgrounds/ files
-//   ... --hz=165       fake a 165Hz display (rAF on a timer); then each must draw 30fps (+-1)
-//   ... --big          also per-frame cost and main-thread busy % at 1920x1080 and 3840x2160
-//   ... --shots[=dir]  screenshots dark/light/rm/phone (default dir .shots/backgrounds/)
-//   ... --webkit       run in WebKit instead of Chromium (no busy %)
-//   ... --serve        just serve, and print the gallery and preview URLs
-//   ... --src=<url>    load the module from this URL instead (to plant a broken copy)
-//   ... --q=<query>    add to every preview URL, e.g. --q='subject=animals/dogs&seed=4'
+// Behaviour and cost checks of src/backgrounds/ (paint, pause when hidden, resize, clean stop(), still under reduced motion).
+// npx tsx tools/art-src/prototypes/check.mjs [file ...] [--hz=165] [--big] [--shots[=dir]] [--webkit] [--serve] [--src=] [--q=]
 
 import { chromium, webkit } from '@playwright/test';
 import { mkdir } from 'node:fs/promises';

@@ -1,18 +1,5 @@
-// WCAG contrast of what sits over a background, for every background x shape x look, a
-// theme in one flavour (the animations take their colours from the look, so each is run in it).
-// Each frame is captured at full opacity over a black and a white ground, which gives every
-// pixel's colour and coverage, so any host opacity is composited in the math. So is everything
-// the page paints between the background and the glyph (a halo, a plate, the see-through board
-// board, its pills), captured the same way. What counts is the ring within 2px of each
-// glyph, where legibility is decided. 95% of that ring must reach 4.5:1 for text (3:1 if large)
-// and 3:1 for icons. Prints the highest host opacity that would pass as well (#bg and the still
-// art are now always at 1). Exits 1 if anything fails. Since the title card and the dock sit on solid
-// plates, only the board's letters see the background; tools/palettes/check.mjs bounds those
-// exactly, in a second, over black and white.
-//   npx tsx tools/sims/backgrounds/contrast.mjs        (this tree's Vite build)
-//   ONLY=snow,galaxy MODES=dark SHAPES=phone LOOKS=sticker/dark npx tsx tools/sims/backgrounds/contrast.mjs
-//   NOHALO=1 strips text-shadow, to see what a halo is buying; CSS='...' adds a rule, to try one;
-//   RING=3 widens the ring; DEBUG=<dir> saves the masks and prints each box; SUBJECT=nature/fish deals it.
+// WCAG contrast of the ring within 2px of each glyph over every background x shape x look; 95% must reach 4.5:1 (3:1 large/icons).
+// npx tsx tools/sims/backgrounds/contrast.mjs; env ONLY MODES SHAPES LOOKS NOHALO CSS RING DEBUG SUBJECT narrow or vary it.
 import { chromium } from '@playwright/test';
 import { serve } from '../site.mjs';
 import { BACKGROUNDS } from '../../../src/backgrounds.js';
@@ -49,9 +36,7 @@ const site = await serve();
 const browser = await chromium.launch();   // the fonts are the build's own (Fontsource)
 let failed = 0;
 
-/** A selection held over four letters of one row with no find in it, drawn as view.ts pillDiv
- * draws a drag's (its run in cells; styles.css sizes it), its letters marked for the measure.
- * Runs in the page. */
+/** In the page: a four-letter drag in one row with no find, drawn as view.ts draws one, letters marked. */
 function select() {
   if (document.querySelector('.pill.sel[data-simsel]')) return;
   const cells = /** @type {HTMLElement[]} */ ([...document.querySelectorAll('#letters .cell')]);
@@ -100,9 +85,7 @@ async function run(job, math) {
   await page.waitForTimeout(1200);   // the find's glow and confetti
   await page.evaluate(() => document.querySelectorAll('.w').forEach((e, i) => { if (i % 2) e.className = 'w done'; }));
   const sel = ROLES.join(',');
-  // A Marker find sits in its own colour on an opaque swipe, which tools/palettes/check.mjs covers, and
-  // the passes below cannot hide (a pseudo-element): every word is measured as plain ink on the glass,
-  // the most a word asks of it, as an Index word is found or not.
+  // Every word measured as plain ink on the glass, the most a word asks of it; Marker's opaque swipe is check.mjs's.
   await page.addStyleTag({ content: '.t::before{content:none!important}.t{color:inherit!important}' });
   const tag = (css) => page.addStyleTag({ content: css });
   const ground = (c) => page.evaluate((c) => { document.documentElement.style.background = c; document.body.style.background = c; }, c);

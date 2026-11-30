@@ -1,11 +1,5 @@
-// Fuzzes the inline appearance resolver in index.html, in Chromium and WebKit:
-//  1. With main.ts blocked, odd and hostile stored themes and flavours resolve exactly as
-//     normalizeTheme and normalizePref do, each without disturbing the other.
-//  2. Throwing localStorage still yields the defaults.
-//  3. theme-color meta tracks --bg at boot and after a Dark mode and a theme change on the Theme page.
-// Runs on a Vite dev server: the page imports src/appearance.ts itself, which the build bundles away.
-//   npx tsx tools/sims/appearance/resolver.mjs           Exits 1 on any problem.
-//   ENGINES=chromium npx tsx tools/sims/appearance/resolver.mjs   where WebKit is not installed.
+// Fuzzes index.html's inline resolver against normalizeTheme/normalizePref, a throwing localStorage, and theme-color
+// tracking, in Chromium and WebKit on a Vite dev server. npx tsx tools/sims/appearance/resolver.mjs (ENGINES=chromium)
 import { chromium, webkit } from '@playwright/test';
 import { THEMES, RETIRED_THEMES } from '../../../src/appearance.js';
 import { dev } from '../site.mjs';
