@@ -7,13 +7,10 @@ const LEVELS = 6;
 
 export function start(host: HTMLElement, opts: import('./stage.js').StageOptions): () => void {
   return stage(host, opts, (s) => {
-    const { rng } = s;
-    const L = s.layout;
-    const nc = s.colors.length;
-    const front = s.colors[0], back = s.colors[nc > 1 ? 1 : 0];
+    const { rng, layout: L } = s;
+    const front = s.colors[0], back = s.colors[1] ?? front;
     let px = new Float32Array(0), py = new Float32Array(0), th = new Float32Array(0), om = new Float32Array(0);
-    let n = 0, sp = 30, hw = 10, hh = 10;
-    let axles: number[] = [];
+    let n = 0, sp = 30, hw = 10, hh = 10, axles: number[] = [];
     const ph = rng.random() * TAU;
     // Layout 2's gust: where it is across the screen, its height band, and when the next comes.
     const gust = { x: 1e9, y: 0, h: 0, v: 0, wait: 2 };
@@ -21,38 +18,32 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
     return {
       lay() {
         sp = clamp(Math.min(s.W, s.H) / 19, 24, 60);
-        const xs: number[] = [], ys = [];
         // Spacing across and down, then a panel's half width and height, in sp.
-        const [dx, dy, w, h] = [[1, 1, 0.34, 0.34], [0.62, 2.8, 0.22, 1.25], [1.9, 0.95, 0.82, 0.3]][L].map((k) => sp * k);
+        const [dx, dy, w, h] = [[1, 1, 0.34, 0.34], [0.62, 2.8, 0.22, 1.25], [1.9, 0.95, 0.82, 0.3]][L]
+          .map((k) => sp * k);
         hw = w; hh = h;
         const cols = Math.ceil(s.W / dx) + 1, rows = Math.ceil(s.H / dy) + 1;
         const ox = (s.W - (cols - 1) * dx) / 2, oy = (s.H - (rows - 1) * dy) / 2;
-        for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) { xs.push(ox + c * dx); ys.push(oy + r * dy); }
-        axles = [];
-        if (L === 2) for (let r = 0; r < rows; r++) axles.push(oy + r * dy);
-        else for (let c = 0; c < cols; c++) axles.push(ox + c * dx);
-        const keep = xs.length === n;
-        n = xs.length;
-        px = Float32Array.from(xs); py = Float32Array.from(ys);
-        if (!keep) {
-          th = new Float32Array(n); om = new Float32Array(n);
-          // Layout 2 starts from a gentle ripple, left over from an earlier gust.
-          for (let i = 0; i < n; i++) { th[i] = px[i] / s.W * 3 + Math.sin(py[i] / s.H * 5 + ph); om[i] = 0.25; }
-          if (L === 2) sweep(0);
-        }
+        axles = L === 2 ? Array.from({ length: rows }, (_, r) => oy + r * dy)
+          : Array.from({ length: cols }, (_, c) => ox + c * dx);
+        px = new Float32Array(rows * cols); py = new Float32Array(rows * cols);
+        for (let i = 0; i < px.length; i++) { px[i] = ox + i % cols * dx; py[i] = oy + Math.floor(i / cols) * dy; }
+        if (px.length === n) return;
+        n = px.length;
+        th = new Float32Array(n); om = new Float32Array(n);
+        // Layout 2 starts from a gentle ripple, left over from an earlier gust.
+        for (let i = 0; i < n; i++) { th[i] = px[i] / s.W * 3 + Math.sin(py[i] / s.H * 5 + ph); om[i] = 0.25; }
+        if (L === 2) sweep(0);
       },
       step(dt) { if (L === 2) sweep(dt); },
       draw() {
-        const { ctx } = s;
-        const t = s.t;
+        const { ctx, t } = s;
         // The light's direction drifts, so the glints wander over the sculpture.
         const lt = 0.5 * Math.sin(t * 0.07 + ph);
-        const buckets: Path2D[] = [];
-        for (let k = 0; k < LEVELS * 2; k++) buckets.push(new Path2D());
+        const buckets = Array.from({ length: LEVELS * 2 }, () => new Path2D());
         let cx = 0, cy = 0, kx = 0, ky = 0;
         if (L === 0) {
-          const a = TAU / 8 + 0.6 * Math.sin(t * 0.03 + ph);
-          const k = TAU / (sp * 9);
+          const a = TAU / 8 + 0.6 * Math.sin(t * 0.03 + ph), k = TAU / (sp * 9);
           kx = Math.cos(a) * k; ky = Math.sin(a) * k;
         } else if (L === 1) {
           cx = s.W * (0.5 + 0.35 * Math.sin(t * 0.05 + ph));
@@ -60,24 +51,14 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
           kx = TAU / (sp * 7);
         }
         for (let i = 0; i < n; i++) {
-          let a;
-          if (L === 0) a = (px[i] * kx + py[i] * ky) - t * 0.8;
-          else if (L === 1) a = Math.hypot(px[i] - cx, py[i] - cy) * kx - t * 0.9;
-          else a = th[i];
-          const c = Math.cos(a);
+          const a = L === 0 ? px[i] * kx + py[i] * ky - t * 0.8
+            : L === 1 ? Math.hypot(px[i] - cx, py[i] - cy) * kx - t * 0.9 : th[i];
+          const c = Math.cos(a), ac = Math.abs(c);
           // The face toward the viewer, and how squarely it meets the light.
-          const nrm = c >= 0 ? a : a + Math.PI;
-          const lit = Math.max(0, Math.cos(nrm - lt));
+          const lit = Math.max(0, Math.cos((c >= 0 ? a : a + Math.PI) - lt));
           const lv = Math.min(LEVELS - 1, Math.floor(lit * lit * lit * LEVELS));
-          const p = buckets[lv + (c >= 0 ? 0 : LEVELS)];
-          const ac = Math.abs(c);
-          if (L === 2) {
-            const h = Math.max(0.75, hh * ac);
-            p.rect(px[i] - hw, py[i] - h, hw * 2, h * 2);
-          } else {
-            const w = Math.max(0.75, hw * ac);
-            p.rect(px[i] - w, py[i] - hh, w * 2, hh * 2);
-          }
+          const w = L === 2 ? hw : Math.max(0.75, hw * ac), h = L === 2 ? Math.max(0.75, hh * ac) : hh;
+          buckets[lv + (c >= 0 ? 0 : LEVELS)].rect(px[i] - w, py[i] - h, w * 2, h * 2);
         }
         // Axles first, faint, then the panels from dim to bright.
         ctx.globalAlpha = s.dark ? 0.16 : 0.2;
@@ -89,9 +70,8 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         }
         ctx.stroke();
         for (let k = 0; k < LEVELS * 2; k++) {
-          const lv = k % LEVELS;
           ctx.fillStyle = k < LEVELS ? front : back;
-          ctx.globalAlpha = (s.dark ? 0.1 : 0.12) + (s.dark ? 0.34 : 0.36) * lv / (LEVELS - 1);
+          ctx.globalAlpha = (s.dark ? 0.1 : 0.12) + (s.dark ? 0.34 : 0.36) * (k % LEVELS) / (LEVELS - 1);
           ctx.fill(buckets[k]);
         }
       },
@@ -103,12 +83,11 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       if (gust.x > s.W + 4 * sp) {
         gust.wait -= dt;
         if (gust.wait <= 0) {
-          gust.x = -4 * sp; gust.y = s.H * (0.2 + rng.random() * 0.6); gust.h = s.H * (0.25 + rng.random() * 0.35);
-          gust.v = sp * (3.5 + rng.random() * 2); gust.wait = 3 + rng.random() * 5;
+          Object.assign(gust, { x: -4 * sp, y: s.H * (0.2 + rng.random() * 0.6), h: s.H * (0.25 + rng.random() * 0.35),
+            v: sp * (3.5 + rng.random() * 2), wait: 3 + rng.random() * 5 });
         }
       } else gust.x += gust.v * dt;
-      const gw = 3.5 * sp;
-      const e = Math.min(1, dt * 0.8);
+      const gw = 3.5 * sp, e = Math.min(1, dt * 0.8);
       for (let i = 0; i < n; i++) {
         const fx = (px[i] - gust.x) / gw, fy = (py[i] - gust.y) / gust.h;
         const g = fx > -3 && fx < 3 ? Math.exp(-fx * fx - fy * fy) : 0;
