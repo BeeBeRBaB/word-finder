@@ -1,8 +1,5 @@
-// Turing patterns: Gray-Scott reaction-diffusion on a coarse grid, scaled up smooth, so spots and
-// stripes grow, split and morph in the look's colours. The seed picks the variant: dividing spots
-// whose kill rate drifts in slow waves, so patches die back and regrow; a labyrinth of stripes whose
-// feed rate sweeps slowly between mazes and spots; or a parameter map, spots in one corner, stripes
-// and worms in another, the map itself drifting so the textures morph into each other.
+// Turing patterns: Gray-Scott reaction-diffusion on a coarse grid, scaled up smooth. Layouts: dividing
+// spots under drifting kill waves; a labyrinth sweeping to spots and back; Pearson's drifting map.
 
 import { stage, TAU, clamp } from './stage.js';
 import { rgbOf } from './paint.js';
@@ -25,8 +22,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
     let seedClock = 0, rateClock = 0, warmed = false;
     const ph = Array.from({ length: 6 }, () => rng.random() * TAU);
 
-    // Palette over V: clear below the threshold, the first colour at a pattern's rim, the second
-    // in its core.
+    // Palette over V: clear below the threshold, then rim colour to core colour.
     const rgb = s.colors.map(rgbOf);
     const c0 = rgb[0], c1 = rgb[1 % rgb.length], c2 = rgb[2 % rgb.length];
     const A = s.dark ? 0.46 : 0.42;
@@ -77,8 +73,8 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       }
     }
 
-    /** Advances the reaction n steps; wraps at the edges. Diffusion 0.8 and 0.4 on the five-point
-     * stencil: at 1 the checkerboard mode is only marginally stable and runs away. */
+    /** Advances the reaction n steps, wrapping at the edges. Diffusion 0.8 and 0.4: at 1 the
+     * checkerboard mode is marginally stable and runs away. */
     function react(n: number): void {
       for (let it = 0; it < n; it++) {
         for (let y = 0; y < gh; y++) {
