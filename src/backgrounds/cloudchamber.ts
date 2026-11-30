@@ -2,22 +2,18 @@
 // mixed tracks every way; a corner source's starburst of alpha tracks; showers from the top edge.
 
 import { stage, TAU, clamp, smoothstep } from './stage.js';
-
-export type Spawn = {at:number, make:(x:number, y:number, a:number) => Track};
-/** Points p as x, y pairs (n of them, STEP px apart), drawn up to head, which runs v points/s;
- * age and life s; w its width; c its colour; kids tracks it starts on reaching their point. */
-export type Track = {p:Float32Array, n:number, head:number, v:number, age:number, life:number, w:number,
-  c:number, kids:Spawn[]};
+import { disc } from './paint.js';
 
 const STEP = 6;        // px between track points
 const DRIFT = 3;       // px/s the condensed trails sink
 
 export function start(host: HTMLElement, opts: import('./stage.js').StageOptions): () => void {
   return stage(host, opts, (s) => {
-    const { rng, layout } = s;
+    const { rng, layout, ctx } = s;
     const nc = s.colors.length;
     let tracks: Track[] = [];
-    let m0 = 400, due = 0, laid = false;
+    let born: Track[] = [];                // started this step, by tracks reaching a kid's point
+    let m0 = 400, due = 0;
     let sx = 0, sy = 0;                    // the source (corner variant)
     let fall = (rng.random() - 0.5) * 0.5; // the showers' way, off straight down
     const corner = rng.int(4);
@@ -28,30 +24,30 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
 
     /** Builds a track len px from x, y heading a, turning by curl (rad/px, signed), which grows by
      * tighten per px as the particle slows, and wobbling by scatter. */
-    function track(x: number, y: number, a: number, len: number, o: { curl?: number; tighten?: number; scatter?: number; w: number; c: number; v: number; life: number; }): Track {
+    function track(x: number, y: number, a: number, len: number,
+      o: { curl?: number; tighten?: number; scatter: number; w: number; c: number; v: number; life: number; }) {
       const max = Math.max(2, Math.ceil(len / STEP) + 1), p = new Float32Array(max * 2);
       let k = o.curl ?? 0, n = 0;
-      for (; n < max; n++) {
+      while (n < max) {
         p[2 * n] = x; p[2 * n + 1] = y;
-        if (n > 4 && out(x, y)) { n++; break; }
-        a += k * STEP + gauss() * (o.scatter ?? 0.01);
+        n++;
+        if (n > 5 && out(x, y)) break;
+        a += k * STEP + gauss() * o.scatter;
         k *= 1 + (o.tighten ?? 0) * STEP;
         // A spiral ends once it is wound too tight to read.
-        if (Math.abs(k) > 0.11) { n++; break; }
+        if (Math.abs(k) > 0.11) break;
         x += Math.cos(a) * STEP; y += Math.sin(a) * STEP;
       }
-      return { p, n: Math.min(n, max), head: 0, v: o.v / STEP, age: 0, life: o.life, w: o.w, c: o.c % nc, kids: [] };
+      // Points p as x, y pairs, drawn up to head, which runs v points/s; age and life s; kids: tracks
+      // it starts on reaching their point, each pushed to born from that point and heading.
+      return { p, n, head: 0, v: o.v / STEP, age: 0, life: o.life, w: o.w, c: o.c % nc,
+        kids: [] as [number, (x: number, y: number, a: number) => void][] };
     }
-
-    /** Heading at point i of a track. */
-    const heading = (t: Track, i: number): number => {
-      const j = Math.max(0, Math.min(t.n - 2, i));
-      return Math.atan2(t.p[2 * j + 3] - t.p[2 * j + 1], t.p[2 * j + 2] - t.p[2 * j]);
-    };
+    type Track = ReturnType<typeof track>;
 
     /** A slow electron's spiral. @param r0 starting radius, px */
-    const curl = (x: number, y: number, a: number, sign: number, r0: number): Track => track(x, y, a, r0 * 14, { curl: sign / r0, tighten: 0.9 / (r0 * 6),
-      scatter: 0.03, w: 1.2, c: 1, v: 260, life: 5 + rng.random() * 2 });
+    const curl = (x: number, y: number, a: number, sign: number, r0: number): Track => track(x, y, a, r0 * 14,
+      { curl: sign / r0, tighten: 0.9 / (r0 * 6), scatter: 0.03, w: 1.2, c: 1, v: 260, life: 5 + rng.random() * 2 });
 
     /** A fast particle's long straight track, with knock-on curls. */
     function straight(x: number, y: number, a: number, len: number): Track {
@@ -60,8 +56,8 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       const knocks = rng.random() < 0.6 ? 1 + rng.int(2) : 0;
       for (let i = 0; i < knocks; i++) {
         const sign = rng.sign();
-        t.kids.push({ at: 4 + rng.int(Math.max(1, t.n - 8)),
-          make: (px, py, h) => curl(px, py, h + sign * (0.8 + rng.random() * 0.6), sign, m0 * (0.012 + rng.random() * 0.012)) });
+        t.kids.push([4 + rng.int(Math.max(1, t.n - 8)), (px, py, h) => born.push(
+          curl(px, py, h + sign * (0.8 + rng.random() * 0.6), sign, m0 * (0.012 + rng.random() * 0.012)))]);
       }
       return t;
     }
@@ -73,10 +69,10 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       const t = track(x, y, a, len, { scatter: 0, w: 0, c: 0, v: 600, life: 0.1 });
       const open = 0.25 + rng.random() * 0.35, pair = rng.random() < 0.5;
       for (const sign of [-1, 1]) {
-        t.kids.push({ at: t.n - 1, make: (px, py, h) => pair
+        t.kids.push([t.n - 1, (px, py, h) => born.push(pair
           ? curl(px, py, h + sign * open, sign, m0 * (0.05 + rng.random() * 0.05))
           : track(px, py, h + sign * open, m0 * (0.25 + rng.random() * 0.3),
-            { curl: sign * 0.0012, scatter: 0.01, w: 1.4, c: 3, v: 500, life: 6 + rng.random() * 2 }) });
+            { curl: sign * 0.0012, scatter: 0.01, w: 1.4, c: 3, v: 500, life: 6 + rng.random() * 2 }))]);
       }
       return t;
     }
@@ -90,11 +86,11 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         const k = depth === 0 ? 3 : 2;
         for (let i = 0; i < k; i++) {
           const da = (i - (k - 1) / 2) * (0.25 + rng.random() * 0.2) + gauss() * 0.08;
-          t.kids.push({ at: t.n - 1, make: (px, py, h) => shower(px, py, h + da, depth + 1) });
+          t.kids.push([t.n - 1, (px, py, h) => born.push(shower(px, py, h + da, depth + 1))]);
         }
       } else if (rng.random() < 0.5) {
         const sign = rng.sign();
-        t.kids.push({ at: t.n - 1, make: (px, py, h) => curl(px, py, h + sign * 0.5, sign, m0 * 0.02) });
+        t.kids.push([t.n - 1, (px, py, h) => born.push(curl(px, py, h + sign * 0.5, sign, m0 * 0.02))]);
       }
       return t;
     }
@@ -108,53 +104,47 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       return [x, y, Math.atan2(ty - y, tx - x)];
     }
 
-    /** Starts one new event. */
-    function emit(): void {
+    /** One new event. */
+    function emit(): Track {
       const diag = Math.hypot(s.W, s.H), u = rng.random();
-      if (layout === 1) {
-        if (u < 0.82) {
-          // Alpha particles: thick, straight, all about one length.
-          const a = rng.random() * TAU;
-          tracks.push(track(sx + Math.cos(a) * 6, sy + Math.sin(a) * 6, a, m0 * 0.3 * (0.94 + rng.random() * 0.1),
-            { scatter: 0.004, w: 3, c: 2, v: 320, life: 5 + rng.random() * 2 }));
-        } else if (u < 0.94) {
-          const sign = rng.sign();
-          tracks.push(curl(sx, sy, rng.random() * TAU, sign, m0 * (0.06 + rng.random() * 0.08)));
-        } else tracks.push(straight(...edge(), diag));
-        return;
-      }
       if (layout === 2) {
-        if (u < 0.75) {
-          const x = s.W * (-0.1 + rng.random() * 1.2), a = Math.PI / 2 + fall + gauss() * 0.12;
-          tracks.push(shower(x - Math.cos(a) * 30, -30, a, rng.random() < 0.3 ? 1 : 0));
-        } else {
-          const x = rng.random() * s.W, a = Math.PI / 2 + fall + gauss() * 0.2;
-          tracks.push(straight(x, -20, a, diag));
-        }
-        return;
+        if (u >= 0.75) return straight(rng.random() * s.W, -20, Math.PI / 2 + fall + gauss() * 0.2, diag);
+        const x = s.W * (-0.1 + rng.random() * 1.2), a = Math.PI / 2 + fall + gauss() * 0.12;
+        return shower(x - Math.cos(a) * 30, -30, a, rng.random() < 0.3 ? 1 : 0);
       }
-      if (u < 0.45) tracks.push(straight(...edge(), diag));
-      else if (u < 0.8) {
+      if (layout === 1 && u < 0.82) {
+        // Alpha particles: thick, straight, all about one length.
+        const a = rng.random() * TAU;
+        return track(sx + Math.cos(a) * 6, sy + Math.sin(a) * 6, a, m0 * 0.3 * (0.94 + rng.random() * 0.1),
+          { scatter: 0.004, w: 3, c: 2, v: 320, life: 5 + rng.random() * 2 });
+      }
+      if (layout === 1 ? u >= 0.94 : u < 0.45) return straight(...edge(), diag);
+      if (layout === 1) {
         const sign = rng.sign();
-        tracks.push(curl(rng.random() * s.W, rng.random() * s.H, rng.random() * TAU, sign, m0 * (0.05 + rng.random() * 0.1)));
-      } else tracks.push(vee(s.W * (0.1 + rng.random() * 0.8), s.H * (0.1 + rng.random() * 0.8), rng.random() * TAU));
+        return curl(sx, sy, rng.random() * TAU, sign, m0 * (0.06 + rng.random() * 0.08));
+      }
+      if (u < 0.8) {
+        const sign = rng.sign();
+        return curl(rng.random() * s.W, rng.random() * s.H, rng.random() * TAU, sign, m0 * (0.05 + rng.random() * 0.1));
+      }
+      return vee(s.W * (0.1 + rng.random() * 0.8), s.H * (0.1 + rng.random() * 0.8), rng.random() * TAU);
     }
 
     function advance(dt: number): void {
       // Events per second by area, so a big chamber is as busy as a small one.
       const rate = clamp(s.W * s.H / 800000, 0.4, 2.6) * (layout === 1 ? 1.6 : layout === 2 ? 0.75 : 1.1);
       due -= dt;
-      while (due <= 0) { emit(); due += -Math.log(1 - rng.random() * 0.95) / rate; }
+      while (due <= 0) { tracks.push(emit()); due += -Math.log(1 - rng.random() * 0.95) / rate; }
       if (layout === 2) fall = clamp(fall + gauss() * 0.02 * dt, -0.35, 0.35);
-      const born: Track[] = [];
+      born = [];
       for (const t of tracks) {
         t.head = Math.min(t.n, t.head + t.v * dt);
         t.age += dt;
         for (let i = 0; i < t.n * 2; i += 2) t.p[i + 1] += DRIFT * dt;
-        t.kids = t.kids.filter((k) => {
-          if (t.head < k.at) return true;
-          const i = Math.min(k.at, t.n - 1);
-          born.push(k.make(t.p[2 * i], t.p[2 * i + 1], heading(t, i)));
+        t.kids = t.kids.filter(([at, make]) => {
+          if (t.head < at) return true;
+          const i = Math.min(at, t.n - 1), j = Math.max(0, Math.min(t.n - 2, i));
+          make(t.p[2 * i], t.p[2 * i + 1], Math.atan2(t.p[2 * j + 3] - t.p[2 * j + 1], t.p[2 * j + 2] - t.p[2 * j]));
           return false;
         });
       }
@@ -162,21 +152,19 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       tracks = tracks.filter((t) => t.kids.length > 0 || t.head < t.n || t.age < t.n / t.v + t.life).concat(born);
     }
 
-    return {
-      lay() {
-        m0 = Math.min(s.W, s.H);
-        const spots = [[0.2, 0.25], [0.8, 0.25], [0.22, 0.75], [0.78, 0.75]];
-        sx = s.W * spots[corner][0]; sy = s.H * spots[corner][1];
-        if (!laid) {
-          laid = true;
-          // Run the chamber a while, so the first frame already holds tracks of every age.
-          for (let i = 0; i < 80; i++) advance(0.1);
-        }
-      },
-      step: advance,
+    function place(): void {
+      m0 = Math.min(s.W, s.H);
+      const [u, v] = [[0.2, 0.25], [0.8, 0.25], [0.22, 0.75], [0.78, 0.75]][corner];
+      sx = s.W * u; sy = s.H * v;
+    }
+    place();
+    // Run the chamber a while, so the first frame already holds tracks of every age.
+    for (let i = 0; i < 80; i++) advance(0.1);
 
+    return {
+      lay: place,
+      step: advance,
       draw() {
-        const { ctx } = s;
         ctx.lineCap = 'round';
         for (const t of tracks) {
           const end = Math.floor(t.head);
@@ -186,8 +174,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
           if (fade <= 0) continue;
           ctx.beginPath();
           ctx.moveTo(t.p[0], t.p[1]);
-          for (let i = 1; i < end; i++) ctx.lineTo(t.p[2 * i], t.p[2 * i + 1]);
-          if (end < t.n) ctx.lineTo(t.p[2 * end], t.p[2 * end + 1]);
+          for (let i = 1; i <= end && i < t.n; i++) ctx.lineTo(t.p[2 * i], t.p[2 * i + 1]);
           ctx.strokeStyle = s.colors[t.c];
           ctx.globalAlpha = (t.w > 2 ? 0.6 : s.dark ? 0.8 : 0.75) * fade;
           // Hairlines are far cheaper to draw; only the short alpha tracks are thick, and spread.
@@ -198,7 +185,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
           // The source: a small capsule on its stand.
           ctx.globalAlpha = s.dark ? 0.45 : 0.5;
           ctx.fillStyle = s.ink;
-          ctx.beginPath(); ctx.arc(sx, sy, clamp(m0 * 0.008, 3, 6), 0, TAU); ctx.fill();
+          disc(ctx, sx, sy, clamp(m0 * 0.008, 3, 6));
         }
       },
     };
