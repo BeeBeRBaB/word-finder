@@ -4,25 +4,19 @@
 import { stage, TAU, clamp } from './stage.js';
 import { rgbOf, softDot } from './paint.js';
 
-/** where smoke starts, as fractions of the host */
-export type Source = {x:number, y:number, c:number};
-/** One wisp: a ring buffer of its points, newest at head-1, n of them alive; emit counts down to
- * the next point. ph sets its own turn of the flow, so strands from one source braid apart. */
-export type Strand = {src:number, ph:number, xs:Float32Array, ys:Float32Array, ages:Float32Array,
-  head:number, n:number, emit:number};
-export type Ring = {x:number, y:number, r:number, c:number, age:number, life:number, ph:number};
-
 const EVERY = 0.05;   // seconds between a strand's points
 
 export function start(host: HTMLElement, opts: import('./stage.js').StageOptions): () => void {
   return stage(host, opts, (s) => {
     const { rng, layout } = s;
     const g = s.ctx;
-    let sources: Source[] = [];
+    /** Where smoke starts, as fractions of the host, and its colour i. */
+    const source = (x: number, y: number, i: number) => ({ x, y, c: i % s.colors.length });
+    let sources: ReturnType<typeof source>[] = [];
     let grads: CanvasGradient[] = [];
     const rgb = s.colors.map(rgbOf);
-    let strands: Strand[] = [];
-    const rings: Ring[] = [];
+    let strands: ReturnType<typeof strand>[] = [];
+    const rings: ReturnType<typeof ring>[] = [];
     let ringDue: number[] = [];
     let sc = 1, clock = 0, W0 = 0, H0 = 0;
     let rise = 40;   // px/s a wisp leaves its source at: the smoke gets most of the way up the host
@@ -33,7 +27,9 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
     const tip = softDot(s.colors[0], 48, [[0, 1], [0.2, 0.9], [0.55, 0.2], [1, 0]]);
     const puffs = layout === 1 ? s.colors.map((c) => softDot(c, 48, [[0, 1], [0.55, 0.45], [1, 0]])) : [];
 
-    const strand = (src: number, k: number): Strand => ({ src, ph: k * (layout === 1 ? 2.1 : 0.9) + rng.random() * 0.5, xs: new Float32Array(cap),
+    /** One wisp: a ring buffer of its points, newest at head-1, n of them alive; emit counts down to
+     * the next point. ph sets its own turn of the flow, so strands from one source braid apart. */
+    const strand = (src: number, k: number) => ({ src, ph: k * (layout === 1 ? 2.1 : 0.9) + rng.random() * 0.5, xs: new Float32Array(cap),
       ys: new Float32Array(cap), ages: new Float32Array(cap), head: 0, n: 0, emit: rng.random() * EVERY });
 
     /** Places the sources and their strands for this variant. */
@@ -45,21 +41,25 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         for (let i = 0; i < n; i++) {
           const u = (i + 0.3 + rng.random() * 0.4) / n;
           const onLeft = u < s.H / (s.W + s.H);
-          sources.push(onLeft ? { x: -0.02, y: 1 - u * (s.W + s.H) / s.H * 0.9, c: i % s.colors.length }
-            : { x: (u * (s.W + s.H) - s.H) / s.W * 0.75, y: 1.02, c: i % s.colors.length });
+          sources.push(onLeft ? source(-0.02, 1 - u * (s.W + s.H) / s.H * 0.9, i)
+            : source((u * (s.W + s.H) - s.H) / s.W * 0.75, 1.02, i));
           strands.push(strand(i, 0));
         }
         return;
       }
       const n = layout === 2 ? clamp(Math.round(s.W / 450), 2, 4) : clamp(Math.round(s.W / 330), 2, 5);
       for (let i = 0; i < n; i++) {
-        sources.push({ x: (i + 0.5 + (rng.random() - 0.5) * 0.4) / n, y: layout === 2 ? 1.01 : 0.86 + rng.random() * 0.08,
-          c: i % s.colors.length });
+        sources.push(source((i + 0.5 + (rng.random() - 0.5) * 0.4) / n, layout === 2 ? 1.01 : 0.86 + rng.random() * 0.08, i));
         strands.push(strand(i, 0));
         if (layout === 0) strands.push(strand(i, 1));
       }
       ringDue = sources.map(() => rng.random() * 3);
     }
+
+    /** Index of a strand's j-th newest point. */
+    const at = (st: {head:number}, j: number): number => (st.head - 1 - j + cap) % cap;
+    const ring = (src: ReturnType<typeof source>) => ({ x: src.x * s.W, y: src.y * s.H - 10 * sc,
+      r: (18 + rng.random() * 10) * sc, c: src.c, age: 0, life: 13 + rng.random() * 3, ph: rng.random() * TAU });
 
     let vx = 0, vy = 0;
     /** The air's push at a point, px/s, into vx, vy: a wind plus a turn growing with age. */
@@ -82,7 +82,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       for (const st of strands) {
         const { xs, ys, ages } = st;
         for (let j = 0; j < st.n; j++) {
-          const i = (st.head - 1 - j + cap) % cap;
+          const i = at(st, j);
           ages[i] += dt;
           flow(xs[i], ys[i], ages[i], st.ph);
           xs[i] += vx * dt; ys[i] += vy * dt;
@@ -109,9 +109,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         ringDue[k] -= dt;
         if (ringDue[k] > 0) continue;
         ringDue[k] = 2.6 + rng.random() * 2;
-        const src = sources[k];
-        rings.push({ x: src.x * s.W, y: src.y * s.H - 10 * sc, r: (18 + rng.random() * 10) * sc, c: src.c,
-          age: 0, life: 13 + rng.random() * 3, ph: rng.random() * TAU });
+        rings.push(ring(sources[k]));
       }
     }
 
@@ -132,10 +130,10 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
     }
 
     /** A band of wind-blown smoke: soft puffs along the strand, growing and thinning with age. */
-    function drawPuffs(st: Strand): void {
+    function drawPuffs(st: ReturnType<typeof strand>): void {
       const { xs, ys, ages } = st, spr = puffs[sources[st.src].c];
       for (let q = 2; q < st.n; q += 9) {
-        const i = (st.head - 1 - q + cap) % cap, age = ages[i], u = age / life;
+        const i = at(st, q), age = ages[i], u = age / life;
         g.globalAlpha = A * (s.dark ? 0.28 : 0.4) * Math.pow(1 - u, 1.4) * Math.min(1, age / 1.2);
         const d = (6 + age * 4.2) * sc;
         g.drawImage(spr, xs[i] - d, ys[i] - d, d * 2, d * 2);
@@ -143,7 +141,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
     }
 
     /** A strand in runs, each wider than the last: a wide faint halo, then the thread. */
-    function drawStrand(st: Strand): void {
+    function drawStrand(st: ReturnType<typeof strand>): void {
       const { xs, ys } = st, RUNS = 8, per = Math.ceil(st.n / RUNS);
       g.strokeStyle = grads[st.src];
       const thick = layout === 1 ? 2.4 : 1, core = layout === 1 ? 0.45 : 1;
@@ -157,7 +155,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
           // Every fourth point: these lie close together, and each vertex costs.
           g.beginPath();
           for (let q = j0; q <= j1; q = q === j1 ? j1 + 1 : Math.min(j1, q + 4)) {
-            const i = (st.head - 1 - q + cap) % cap;
+            const i = at(st, q);
             if (q === j0) g.moveTo(xs[i], ys[i]); else g.lineTo(xs[i], ys[i]);
           }
           g.stroke();
@@ -202,19 +200,18 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
           g.beginPath(); g.ellipse(r.x, r.y, rx, ry, tilt, 0.25, Math.PI - 0.25);
           g.globalAlpha = a * 0.5; g.lineWidth = w * 0.6; g.stroke();
         }
-        const { ctx } = s;
-        ctx.globalCompositeOperation = 'source-over';
+        g.globalCompositeOperation = 'source-over';
         if (layout !== 0) return;
         // The incense sticks, each with its tip glowing on a slow breath.
-        ctx.lineCap = 'round';
+        g.lineCap = 'round';
         for (let i = 0; i < sources.length; i++) {
           const src = sources[i], x = src.x * s.W, y = src.y * s.H;
-          ctx.strokeStyle = s.ink; ctx.globalAlpha = s.dark ? 0.3 : 0.38; ctx.lineWidth = 2.2 * sc;
-          ctx.beginPath(); ctx.moveTo(x, y + 3); ctx.lineTo(x + (s.H - y) * 0.08 * (i % 2 ? 1 : -1), s.H + 4); ctx.stroke();
+          g.strokeStyle = s.ink; g.globalAlpha = s.dark ? 0.3 : 0.38; g.lineWidth = 2.2 * sc;
+          g.beginPath(); g.moveTo(x, y + 3); g.lineTo(x + (s.H - y) * 0.08 * (i % 2 ? 1 : -1), s.H + 4); g.stroke();
           const beat = 0.5 + 0.5 * Math.sin(clock * 0.8 + i * 1.9);
-          ctx.globalAlpha = (s.dark ? 0.35 : 0.3) + 0.25 * beat;
+          g.globalAlpha = (s.dark ? 0.35 : 0.3) + 0.25 * beat;
           const d = (9 + 3 * beat) * sc;
-          ctx.drawImage(tip, x - d, y - d, d * 2, d * 2);
+          g.drawImage(tip, x - d, y - d, d * 2, d * 2);
         }
       },
     };

@@ -2,14 +2,7 @@
 // Layouts: one large central figure; a gallery of small figures; one figure cornered at the host's edges.
 
 import { stage, TAU, clamp, mix, smoothstep } from './stage.js';
-
-/** corners in -1..1, the fraction of the distance kept, and which corner may not follow the last
- * (0 any, 1 not the same, 2 not the next one round) */
-export type Rule = {v:number[][], r:number, ban:number};
-export type Fig = {x:number, y:number, w:number, h:number, rule:Rule, vx:number[], vy:number[],
-  px:number, py:number, last:number, n:number, N:number, age:number, cv:HTMLCanvasElement|null,
-  g:CanvasRenderingContext2D|null, ox:number, oy:number, pen:Pen, pace:number, ri:number};
-export type Pen = {x0:number, y0:number, x1:number, y1:number, v:number, u:number, wait:number, lit:number[]};
+import { disc, offscreen } from './paint.js';
 
 const poly = (n: number, a0: number): number[][] => {
   const v = Array.from({ length: n }, (_, k) => [Math.cos(a0 + k * TAU / n), Math.sin(a0 + k * TAU / n)]);
@@ -19,7 +12,9 @@ const poly = (n: number, a0: number): number[][] => {
 };
 const SQ = [[-1, -1], [1, -1], [1, 1], [-1, 1]];
 
-const RULES: Rule[] = [
+/** Each rule's corners in -1..1, the fraction of the distance kept, and which corner may not follow
+ * the last (0 any, 1 not the same, 2 not the next one round). */
+const RULES = [
   { v: poly(3, -TAU / 4), r: 0.5, ban: 0 },                                      // Sierpinski triangle
   { v: SQ, r: 0.5, ban: 1 },                                                       // square, no repeat
   { v: poly(5, -TAU / 4), r: 0.382, ban: 0 },                                      // pentaflake
@@ -36,6 +31,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
   return stage(host, opts, (s) => {
     const { rng } = s;
     const col = (k: number) => s.colors[k % s.colors.length];
+    type Fig = ReturnType<typeof fig>;
     let figs: Fig[] = [];
     let order = rng.shuffle(RULES.map((_, k) => k));
     let next = 0;
@@ -55,19 +51,16 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       f.pen.x0 = f.pen.x1 = f.x; f.pen.y0 = f.pen.y1 = f.y;
       // Burn in the first few jumps, which land off the fractal.
       for (let k = 0; k < 30; k++) jump(f);
-      f.g?.clearRect(0, 0, f.cv?.width ?? 0, f.cv?.height ?? 0);
+      f.g?.clearRect(0, 0, f.cv.width, f.cv.height);
     }
 
     /** One jump toward a permitted corner; returns that corner. */
     function jump(f: Fig): number {
       const n = f.vx.length;
-      let v = 0;
-      for (;;) {
-        v = Math.floor(rng.random() * n);
-        if (f.rule.ban === 1 && v === f.last) continue;
-        if (f.rule.ban === 2 && v === (f.last + 1) % n) continue;
-        break;
-      }
+      const { ban } = f.rule;
+      let v;
+      do v = Math.floor(rng.random() * n);
+      while ((ban === 1 && v === f.last) || (ban === 2 && v === (f.last + 1) % n));
       f.last = v;
       f.px = f.vx[v] + (f.px - f.vx[v]) * f.rule.r;
       f.py = f.vy[v] + (f.py - f.vy[v]) * f.rule.r;
@@ -103,9 +96,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       const x0 = Math.min(...f.vx), x1 = Math.max(...f.vx), y0 = Math.min(...f.vy), y1 = Math.max(...f.vy);
       f.ox = Math.floor(x0 * s.dpr) - pad; f.oy = Math.floor(y0 * s.dpr) - pad;
       const w = Math.ceil(x1 * s.dpr) - f.ox + pad, h = Math.ceil(y1 * s.dpr) - f.oy + pad;
-      if (!f.cv) f.cv = document.createElement('canvas');
       f.cv.width = Math.max(1, w); f.cv.height = Math.max(1, h);
-      f.g = f.cv.getContext('2d');
     }
 
     /** Starts rule ri over on a fresh canvas and plots it up to `age`. */
@@ -116,10 +107,11 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       plot(f, Math.round(f.N * built(age)));
     }
 
-    function fig(x: number, y: number, w: number, h: number, age: number): Fig {
-      const f: Fig = { x, y, w, h, rule: RULES[0], vx: [], vy: [], px: x, py: y, last: 0, n: 0, N: 0, age: 0,
-        cv: null, g: null, ox: 0, oy: 0, pace: 0.85 + rng.random() * 0.3, ri: 0,
-        pen: { x0: x, y0: y, x1: x, y1: y, v: 0, u: 1, wait: rng.random(), lit: [] } };
+    function fig(x: number, y: number, w: number, h: number, age: number) {
+      const [cv, g] = offscreen(1);
+      const f = { x, y, w, h, rule: RULES[0], vx: [] as number[], vy: [] as number[], px: x, py: y, last: 0, n: 0,
+        N: 0, age: 0, cv, g, ox: 0, oy: 0, pace: 0.85 + rng.random() * 0.3, ri: 0,
+        pen: { x0: x, y0: y, x1: x, y1: y, v: 0, u: 1, wait: rng.random(), lit: [] as number[] } };
       build(f, order[next++ % order.length], age);
       return f;
     }
@@ -127,10 +119,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
     /** Where the figures go for this size: [x, y, half width, half height] each. */
     function slots(): number[][] {
       const m = Math.min(s.W, s.H);
-      if (s.layout === 0) {
-        const h = m * 0.44;
-        return [[s.W / 2, s.H / 2, h, h]];
-      }
+      if (s.layout === 0) return [[s.W / 2, s.H / 2, m * 0.44, m * 0.44]];
       if (s.layout === 2) return [[s.W / 2, s.H / 2, s.W * 0.46, s.H * 0.45]];
       const cs = clamp(m * 0.5, 160, 440);
       let cols = Math.max(1, Math.round(s.W / cs)), rows = Math.max(1, Math.round(s.H / cs));
@@ -191,13 +180,11 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
           const over = f.age - BUILD - HOLD;
           const fade = over > 0 ? clamp(1 - over / FADE, 0, 1) : clamp(f.age / 1.5, 0, 1);
           if (fade <= 0) continue;
-          if (f.cv) {
-            // The dots are drawn 1:1 at device pixels.
-            ctx.setTransform(1, 0, 0, 1, 0, 0);
-            ctx.globalAlpha = (s.dark ? 0.6 : 0.62) * fade;
-            ctx.drawImage(f.cv, f.ox, f.oy);
-            ctx.setTransform(s.dpr, 0, 0, s.dpr, 0, 0);
-          }
+          // The dots are drawn 1:1 at device pixels.
+          ctx.setTransform(1, 0, 0, 1, 0, 0);
+          ctx.globalAlpha = (s.dark ? 0.6 : 0.62) * fade;
+          ctx.drawImage(f.cv, f.ox, f.oy);
+          ctx.setTransform(s.dpr, 0, 0, s.dpr, 0, 0);
           // Corners, and the pen's jump from its last landing toward the corner it picked.
           const p = f.pen;
           const e = smoothstep(p.u), x = mix(p.x0, p.x1, e), y = mix(p.y0, p.y1, e);
@@ -215,7 +202,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
           ctx.beginPath(); ctx.moveTo(p.x0, p.y0); ctx.lineTo(f.vx[p.v], f.vy[p.v]); ctx.stroke();
           ctx.setLineDash([]);
           ctx.globalAlpha = 0.62 * fade;
-          ctx.beginPath(); ctx.arc(x, y, rr * 0.8, 0, TAU); ctx.fill();
+          disc(ctx, x, y, rr * 0.8);
         }
       },
     };
