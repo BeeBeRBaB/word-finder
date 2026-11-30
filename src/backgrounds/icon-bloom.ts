@@ -21,9 +21,9 @@ const PAD = 8;               // clear CSS px kept between an opening icon and an
 const RINGS = 2;             // ripple rings crossing the host at once
 
 export function start(host: HTMLElement, opts: IconOptions): () => void {
-  const base = iconBase(host, opts);
-  if (!base) return () => {};
-  const { cv, ctx, reduced, layout, seed, ids, rng, sprites, load } = base;
+  const kit = iconBase(host, opts);
+  if (!kit) return () => {};
+  const { cv, ctx, reduced, layout, seed, ids, rng, sprites, load } = kit;
   // 0 anywhere, 1 a garden, 2 a ripple from a point beyond one side (by seed).
   const side = rng.int(4), along = 0.15 + rng.random() * 0.7;
   const ox = side === 0 ? -0.3 : side === 1 ? 1.3 : along, oy = side === 2 ? -0.3 : side === 3 ? 1.3 : along;
@@ -198,7 +198,7 @@ export function start(host: HTMLElement, opts: IconOptions): () => void {
   }
 
   resize();
-  return base.run(resize, (dt) => {
+  return kit.run(resize, (dt) => {
     step(dt);
     draw();
   });

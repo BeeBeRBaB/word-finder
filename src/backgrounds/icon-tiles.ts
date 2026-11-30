@@ -14,9 +14,9 @@ const WAVE = 6;                            // tiles per wavelength of the breath
 
 export function start(host: HTMLElement, opts: IconOptions): () => void {
   // Two of the four middle colours: a theme's first and sixth can sit near black or white.
-  const base = iconBase(host, opts, all => all.length > 4 ? all.slice(1, 5) : all);
-  if (!base) return () => {};
-  const { cv, ctx, reduced, layout, ids, rng, sprites, load, hue } = base;
+  const kit = iconBase(host, opts, all => all.length > 4 ? all.slice(1, 5) : all);
+  if (!kit) return () => {};
+  const { cv, ctx, reduced, layout, ids, rng, sprites, load, hue } = kit;
   const m = ids.length - 1;
   // 0 drifts on a diagonal, 1 sideways, 2 up or down; which way by seed.
   const deg = layout === 0 ? 90 * rng.int(4) + 30 + rng.random() * 15 : layout === 1 ? 180 * rng.int(2) : 90 + 180 * rng.int(2);
@@ -74,7 +74,7 @@ export function start(host: HTMLElement, opts: IconOptions): () => void {
 
   resize();
   t = rng.random() * PERIOD;
-  return base.run(resize, (dt) => {
+  return kit.run(resize, (dt) => {
     t += dt;
     ox -= vx * dt; oy -= vy * dt;
     draw();

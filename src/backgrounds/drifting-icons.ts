@@ -12,11 +12,11 @@ const SPRITE = 80;   // largest drawn edge in CSS px
 const MAX = 30;      // icons made; a small host draws an even spread of them over depth
 
 export function start(host: HTMLElement, opts: IconOptions): () => void {
-  const base = iconBase(host, opts);
-  if (!base) return () => {};
-  const { cv, ctx, reduced, ids, rng, sprites, load } = base;
+  const kit = iconBase(host, opts);
+  if (!kit) return () => {};
+  const { cv, ctx, reduced, ids, rng, sprites, load } = kit;
   // 0 rises, 1 falls, 2 blows sideways (left to right or back, by seed).
-  const dir = base.layout, back = dir === 2 && rng.random() < 0.5;
+  const dir = kit.layout, back = dir === 2 && rng.random() < 0.5;
   // -1 mirrors an icon drawn facing against the way it blows.
   const mirror = ids.map(id => dir === 2 && facingOf(id) === (back ? 1 : -1) ? -1 : 1);
   const parts: Drifter[] = [];
@@ -76,7 +76,7 @@ export function start(host: HTMLElement, opts: IconOptions): () => void {
 
   resize();
   if (!reduced) t = rng.random() * 20;
-  return base.run(resize, (dt) => {
+  return kit.run(resize, (dt) => {
     t += dt;
     const span = dir === 2 ? W : H;
     for (const p of parts) {
