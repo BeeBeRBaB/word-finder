@@ -4,21 +4,15 @@
 import { stage, clamp, mix } from './stage.js';
 import { offscreen } from './paint.js';
 
-/** k: 0 a line drawn along p, 1 a filled polygon, 2 text at p (turned a), 3 a wall, a rect
+/** k: 0 a line drawn along p, 1 a filled polygon, 2 text t at p (turned a), 3 a wall, a rect
  * p = [x, y, w, h] that grows along its length; r its role (OUT, THIN...); L lengths along p. */
-export type Op = {k:number, r:number, p:number[], L:number[], t?:string, a?:number};
-/** x, y, w, h its box; ops drawn up to oi, dd px into that one; c its colour; cv its own small
- * canvas (none for the sheet border and the plan, drawn as lines each frame); fade when it began
- * to fade (-1 not); cell its catalogue cell. */
-export type Part = {x:number, y:number, w:number, h:number, ops:Op[], oi:number, dd:number, c:number,
-  cv:HTMLCanvasElement|null, g:CanvasRenderingContext2D|null, fade:number, cell:number};
+const op = (k: number, r: number, p: number[], L = [0, 0], t = '', a = 0) => ({ k, r, p, L, t, a });
+type Op = ReturnType<typeof op>;
 
 const OUT = 0, THIN = 1, CTR = 2, HATCH = 3, TEXT = 4, HID = 5, WALL = 6;
 // Per role: line width (times the base), alpha, and how fast the pen goes.
-const ROLE = [
-  { w: 1.7, a: 1, v: 1 }, { w: 0.85, a: 0.75, v: 1.5 }, { w: 0.85, a: 0.8, v: 1.7 },
-  { w: 0.8, a: 0.55, v: 2.4 }, { w: 1, a: 0.85, v: 1 }, { w: 0.9, a: 0.75, v: 1.5 }, { w: 1, a: 0.5, v: 0.9 },
-];
+const ROLE_W = [1.7, 0.85, 0.85, 0.8, 1, 0.9, 1], ROLE_A = [1, 0.75, 0.8, 0.55, 0.85, 0.75, 0.5];
+const ROLE_V = [1, 1.5, 1.7, 2.4, 1, 1.5, 0.9];
 const ROOMS = ['LIVING', 'KITCHEN', 'BED', 'BED 2', 'BATH', 'HALL', 'STUDY', 'STORE', 'DINING', 'UTILITY', 'WC', 'PORCH'];
 const FONT = "500 {}px ui-monospace,SFMono-Regular,Menlo,Consolas,monospace";
 
@@ -26,39 +20,44 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
   return stage(host, opts, (s) => {
     const { rng, layout } = s;
     const LINE = s.dark ? 0.62 : 0.66, nc = s.colors.length;
+    /** x, y, w, h its box; ops drawn up to oi, dd px into that one; c its colour; cv its own small
+     * canvas (none for the sheet border and the plan, drawn as lines each frame); fade when it began
+     * to fade (-1 not); cell its catalogue cell. */
+    const piece = (x: number, y: number, w: number, h: number, ops: Op[], c: number,
+      cv: HTMLCanvasElement|null = null, g: CanvasRenderingContext2D|null = null) =>
+      ({ x, y, w, h, ops, oi: 0, dd: 0, c, cv, g, fade: -1, cell: -1 });
+    type Part = ReturnType<typeof piece>;
     let parts: Part[] = [];
-    /** The sheet border or the floor plan: drawn as lines every frame. */
-    let vec: Part|null = null;
-    let cur: Part|null = null;
+    /** vec: the sheet border or the floor plan, drawn as lines every frame. */
+    let vec: Part|null = null, cur: Part|null = null;
     let wait = 0, gap = 0, lw = 1, fs = 10, as = 6, pv = 200, m = 400, lastW = 0, lastH = 0, count = 0;
-    let minor: Path2D|null = null;
-    let major: Path2D|null = null;
+    let minor = new Path2D(), major = new Path2D();
     /** Catalogue cells. */
-    let cells: { x: number; y: number; w: number; h: number; }[] = [];
+    let cells: Pick<Part, 'x' | 'y' | 'w' | 'h'>[] = [];
     const pen = { x: -99, y: -99, on: false };
 
-    function lens(p: number[]): number[] {
+    function lens(p: number[]) {
       const L = [0];
       for (let i = 2; i < p.length; i += 2) L.push(L[L.length - 1] + Math.hypot(p[i] - p[i - 2], p[i + 1] - p[i - 1]));
       return L;
     }
-    const path = (r: number, p: number[]): Op => ({ k: 0, r, p, L: lens(p) });
-    const ln = (r: number, x0: number, y0: number, x1: number, y1: number): Op => path(r, [x0, y0, x1, y1]);
+    const path = (r: number, p: number[]) => op(0, r, p, lens(p));
+    const ln = (r: number, x0: number, y0: number, x1: number, y1: number) => path(r, [x0, y0, x1, y1]);
     /** A circle (or an arc from a0 to a1) as a line. */
-    function circ(r: number, cx: number, cy: number, rad: number, a0 = -Math.PI / 2, a1 = a0 + Math.PI * 2): Op {
+    function circ(r: number, cx: number, cy: number, rad: number, a0 = -Math.PI / 2, a1 = a0 + Math.PI * 2) {
       const n = Math.max(10, Math.ceil(Math.abs(a1 - a0) * rad / 5)), p = [];
       for (let i = 0; i <= n; i++) { const a = mix(a0, a1, i / n); p.push(cx + Math.cos(a) * rad, cy + Math.sin(a) * rad); }
       return path(r, p);
     }
-    const txt = (x: number, y: number, t: string, a: number = 0): Op => ({ k: 2, r: TEXT, p: [x, y], L: [0, 0], t, a });
+    const txt = (x: number, y: number, t: string, a = 0) => op(2, TEXT, [x, y], [0, 0], t, a);
     /** An arrowhead with its tip at x, y, pointing along a. */
-    function arrow(x: number, y: number, a: number): Op {
+    function arrow(x: number, y: number, a: number) {
       const c = Math.cos(a), s2 = Math.sin(a), w = as * 0.32;
-      return { k: 1, r: THIN, p: [x, y, x - c * as - s2 * w, y - s2 * as + c * w, x - c * as + s2 * w, y - s2 * as - c * w], L: [0, 0] };
+      return op(1, THIN, [x, y, x - c * as - s2 * w, y - s2 * as + c * w, x - c * as + s2 * w, y - s2 * as - c * w]);
     }
     /** A closed outline. */
-    const poly = (r: number, p: number[]): Op => path(r, [...p, p[0], p[1]]);
-    const num = (mm: number): string => String(Math.max(5, Math.round(mm / 5) * 5));
+    const poly = (r: number, p: number[]) => path(r, [...p, p[0], p[1]]);
+    const num = (mm: number) => String(Math.max(5, Math.round(mm / 5) * 5));
 
     /** A horizontal dimension: extension lines down (or up) from y to the line at yd. @param k px to mm */
     function dimH(o: Op[], x1: number, x2: number, y: number, yd: number, k: number) {
@@ -93,7 +92,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
 
     // The parts, each about d across, drawn in this order: centre lines, outlines, hatching,
     // dimensions, label. Built about 0,0 and moved into place after.
-    function flange(d: number, k: number): Op[] {
+    function flange(d: number, k: number) {
       const R = d / 2, r = R * (0.26 + rng.random() * 0.12), n = [4, 6, 8][rng.int(3)], br = R * 0.72, hr = R * 0.085;
       const x0 = R * 1.6, t = R * (0.32 + rng.random() * 0.12), o = ([] as Op[]);
       o.push(ln(CTR, -R * 1.18, 0, x0 + t + R * 0.18, 0), ln(CTR, 0, -R * 1.18, 0, R * 1.18), circ(CTR, 0, 0, br));
@@ -108,7 +107,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       o.push(txt(x0 + t / 2, -R - fs, 'A-A'));
       return o;
     }
-    function bracket(d: number, k: number): Op[] {
+    function bracket(d: number, k: number) {
       const w = d * (1.1 + rng.random() * 0.3), h = d * (0.8 + rng.random() * 0.25), t = d * 0.25, f = t * 0.5, hr = t * 0.22;
       const o = ([] as Op[]), p = [0, 0, t, 0, t, h - t - f];
       for (let i = 1; i <= 8; i++) { const a = Math.PI - i / 8 * Math.PI / 2; p.push(t + f + Math.cos(a) * f, h - t - f + Math.sin(a) * f); }
@@ -121,7 +120,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       dimH(o, 0, t, 0, -d * 0.2, k); dimV(o, h - t, h, w, w + d * 0.2, k);
       return o;
     }
-    function shaft(d: number, k: number): Op[] {
+    function shaft(d: number, k: number) {
       const n = 3 + rng.int(3), len = d * 1.9, o = ([] as Op[]);
       const ls = Array.from({ length: n }, () => 0.6 + rng.random()), sum = ls.reduce((a, b) => a + b, 0);
       const mid = rng.int(n), rs = ls.map((_, i) => d * (0.34 - Math.abs(i - mid) * 0.07 - rng.random() * 0.03));
@@ -148,7 +147,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         txt(dx - 3, 0, 'Ø' + num(rs[j] * 2 * k), -Math.PI / 2));
       return o;
     }
-    function nut(d: number, k: number): Op[] {
+    function nut(d: number, k: number) {
       const R = d * 0.48, af = R * Math.cos(Math.PI / 6), hr = R * 0.42, o = ([] as Op[]), hex = [];
       for (let i = 0; i < 6; i++) hex.push(Math.cos(i * Math.PI / 3) * R, Math.sin(i * Math.PI / 3) * R);
       const x0 = R * 1.5, th = R * 0.85;
@@ -163,7 +162,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
     const MAKERS = [flange, bracket, shaft, nut];
 
     /** The ops' box, [x0, y0, x1, y1], text padded. */
-    function box(o: Op[]): number[] {
+    function box(o: Op[]) {
       let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
       for (const op of o) {
         const pad = op.k === 2 ? fs * 2.2 : 0;
@@ -177,7 +176,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
     function shift(o: Op[], dx: number, dy: number) { for (const op of o) { op.p[0] += dx; op.p[1] += dy; if (op.k !== 3) for (let i = 2; i < op.p.length; i += 2) { op.p[i] += dx; op.p[i + 1] += dy; } } }
 
     /** A part that fits w by h, at x, y (its middle there when centred). */
-    function part(x: number, y: number, w: number, h: number, label = '', centred = true): Part {
+    function part(x: number, y: number, w: number, h: number, label = '', centred = true) {
       const make = MAKERS[rng.int(MAKERS.length)], k = 0.4 + rng.random() * 0.5;
       let d = Math.min(w, h) * 0.6, o = make(d, k), b = box(o);
       const sc = Math.min(1, w / (b[2] - b[0]), h / (b[3] - b[1]));
@@ -185,8 +184,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       if (label) { o.push(txt((b[0] + b[2]) / 2, b[3] + fs * 0.6, label)); b = box(o); }
       const bw = b[2] - b[0], bh = b[3] - b[1], px = centred ? x + (w - bw) / 2 : x, py = centred ? y + (h - bh) / 2 : y;
       shift(o, px - b[0], py - b[1]);
-      const [cv, g] = offscreen(1);
-      const p = { x: px, y: py, w: bw, h: bh, ops: o, oi: 0, dd: 0, c: rng.int(nc), cv, g, fade: -1, cell: -1 };
+      const p = piece(px, py, bw, bh, o, rng.int(nc), ...offscreen(1));
       size(p);
       return p;
     }
@@ -206,15 +204,15 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
     }
 
     /** Draws an op from d0 to d1 px along it. @param track moves the pen */
-    function put(g: CanvasRenderingContext2D, p: Part, op: Op, d0: number, d1: number, alpha: number, track: boolean = false) {
-      const st = ROLE[op.r], col = op.r === THIN || op.r === TEXT ? s.ink : s.colors[p.c];
-      g.globalAlpha = st.a * alpha;
+    function put(g: CanvasRenderingContext2D, p: Part, op: Op, d0: number, d1: number, alpha: number, track = false) {
+      const col = op.r === THIN || op.r === TEXT ? s.ink : s.colors[p.c];
+      g.globalAlpha = ROLE_A[op.r] * alpha;
       if (op.k === 2) {
         g.fillStyle = col;
         g.font = FONT.replace('{}', String(Math.round(fs)));
         g.textAlign = 'center';
-        if (op.a) { g.save(); g.translate(op.p[0], op.p[1]); g.rotate(op.a); g.fillText(op.t ?? '', 0, 0); g.restore(); }
-        else g.fillText(op.t ?? '', op.p[0], op.p[1]);
+        if (op.a) { g.save(); g.translate(op.p[0], op.p[1]); g.rotate(op.a); g.fillText(op.t, 0, 0); g.restore(); }
+        else g.fillText(op.t, op.p[0], op.p[1]);
         return;
       }
       if (op.k === 1) {
@@ -231,7 +229,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       }
       const { p: pt, L } = op;
       g.strokeStyle = col;
-      g.lineWidth = st.w * lw;
+      g.lineWidth = ROLE_W[op.r] * lw;
       g.setLineDash(op.r === CTR ? [lw * 9, lw * 2.5, lw * 1.5, lw * 2.5] : op.r === HID ? [lw * 4, lw * 2.5] : []);
       g.lineDashOffset = d0;
       g.beginPath();
@@ -248,7 +246,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       if (track) { pen.x = b[0]; pen.y = b[1]; }
     }
     /** An op's length for the pen. */
-    const span = (op: Op): number => (op.k === 3 ? Math.max(op.p[2], op.p[3]) : op.L[op.L.length - 1]);
+    const span = (op: Op) => (op.k === 3 ? Math.max(op.p[2], op.p[3]) : op.L[op.L.length - 1]);
 
     /** A clear spot for a box of w by h on the sheet, or null. */
     function room(w: number, h: number, area: number[]) {
@@ -261,7 +259,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
     }
 
     /** The sheet's border and title block (layout 0). */
-    function sheet(): Part {
+    function sheet() {
       const mg = clamp(m * 0.03, 10, 24), o = ([] as Op[]), x1 = s.W - mg, y1 = s.H - mg;
       o.push(poly(THIN, [mg * 0.6, mg * 0.6, s.W - mg * 0.6, mg * 0.6, s.W - mg * 0.6, s.H - mg * 0.6, mg * 0.6, s.H - mg * 0.6]));
       o.push(poly(OUT, [mg, mg, x1, mg, x1, y1, mg, y1]));
@@ -269,11 +267,11 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       o.push(path(OUT, [tx, y1, tx, ty, x1, ty]), ln(THIN, tx, ty + th / 2, x1, ty + th / 2), ln(THIN, tx + tw * 0.55, ty, tx + tw * 0.55, y1));
       o.push(txt(tx + tw * 0.275, ty + th * 0.36, 'DRAWN  WF'), txt(tx + tw * 0.775, ty + th * 0.36, 'SCALE 1:' + (1 + rng.int(4))),
         txt(tx + tw * 0.275, ty + th * 0.86, 'DWG ' + (100 + rng.int(900)) + '-' + 'ABCD'[rng.int(4)]), txt(tx + tw * 0.775, ty + th * 0.86, 'SHEET 1/1'));
-      return { x: 0, y: 0, w: s.W, h: s.H, ops: o, oi: 0, dd: 0, c: 0, cv: null, g: null, fade: -1, cell: -1 };
+      return piece(0, 0, s.W, s.H, o, 0);
     }
 
     /** A floor plan over the screen (layout 2): rooms split from one rectangle. */
-    function plan(): Part {
+    function plan() {
       const mg = clamp(m * 0.1, 34, 100), X0 = mg, Y0 = mg, X1 = s.W - mg * 0.5, Y1 = s.H - mg * 0.5;
       const te = clamp(m * 0.012, 4, 9), ti = te * 0.55, min = clamp(m * 0.2, 80, 260), k = 1000 / clamp(m * 0.11, 40, 120);
       const rooms: number[][] = [], splits = ([] as number[][]);
@@ -294,13 +292,13 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       const wall = (a: number, b: number, at: number, hz: boolean, t: number, gaps: number[][]) => {
         let from = a - t / 2;
         for (const [g0, g1] of [...gaps.sort((p, q) => p[0] - q[0]), [b + t / 2, b + t / 2]]) {
-          if (g0 > from) o.push({ k: 3, r: WALL, p: hz ? [from, at - t / 2, g0 - from, t] : [at - t / 2, from, t, g0 - from], L: [0, 0] });
+          if (g0 > from) o.push(op(3, WALL, hz ? [from, at - t / 2, g0 - from, t] : [at - t / 2, from, t, g0 - from]));
           from = g1;
         }
       };
       // Outer walls with a window in most rooms' outside walls.
       const glass: Op[] = [];
-      for (const [hz, at, a, b] of ([[true, Y0, X0, X1], [false, X1, Y0, Y1], [true, Y1, X0, X1], [false, X0, Y0, Y1]] as [boolean, number, number, number][])) {
+      for (const [hz, at, a, b] of [[1, Y0, X0, X1], [0, X1, Y0, Y1], [1, Y1, X0, X1], [0, X0, Y0, Y1]]) {
         const gaps = [];
         for (const r of rooms) {
           const on = hz ? Math.abs(r[at === Y0 ? 1 : 3] - at) < 1 : Math.abs(r[at === X0 ? 0 : 2] - at) < 1;
@@ -309,7 +307,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
           gaps.push([c - ww / 2, c + ww / 2]);
           for (const off of [-te * 0.5, 0, te * 0.5]) glass.push(hz ? ln(THIN, c - ww / 2, at + off, c + ww / 2, at + off) : ln(THIN, at + off, c - ww / 2, at + off, c + ww / 2));
         }
-        wall(a, b, at, hz, te, gaps);
+        wall(a, b, at, !!hz, te, gaps);
       }
       // Inner walls, each with a door, its leaf and swing.
       const doors: Op[] = [];
@@ -340,11 +338,12 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         const cx = (r[0] + r[2]) / 2, cy = (r[1] + r[3]) / 2, a = (r[2] - r[0]) * (r[3] - r[1]) * k * k / 1e6;
         o.push(txt(cx, cy, names[i % names.length]), txt(cx, cy + fs * 1.4, a.toFixed(1) + ' m²'));
       });
-      return { x: 0, y: 0, w: s.W, h: s.H, ops: o, oi: 0, dd: 0, c: rng.int(nc), cv: null, g: null, fade: -1, cell: -1 };
+      return piece(0, 0, s.W, s.H, o, rng.int(nc));
     }
 
     /** What to draft next, or null to wait a while. */
-    function next(): Part|null {
+    function next() {
+      const live = parts.filter((q) => q.fade < 0);
       if (layout === 2) {
         if (vec && vec.fade < 0) { vec.fade = s.t + 6; wait = s.t + 8.4; return null; }
         vec = plan();
@@ -354,7 +353,6 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         if (!vec) { vec = sheet(); return vec; }
         const mg = clamp(m * 0.03, 10, 24) + gap * 0.5, d = clamp(m * 0.34, 110, 260);
         const area = [mg, mg, s.W - mg, s.H - mg - fs * 5.2 - gap * 0.4];
-        const live = parts.filter((q) => q.fade < 0);
         if (live.length < 7) {
           for (let t = 0; t < 4; t++) {
             const w = d * (0.85 + rng.random() * 0.5), h = d * (0.7 + rng.random() * 0.3), at = room(w, h, area);
@@ -366,7 +364,6 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         return null;
       }
       // Catalogue: an empty cell first, else the oldest is redrawn.
-      const live = parts.filter((q) => q.fade < 0);
       if (live.length < cells.length) {
         const free = cells.map((_, i) => i).filter((i) => !live.some((q) => q.cell === i));
         const ci = free[rng.int(free.length)], c = cells[ci];
@@ -412,7 +409,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
 
     s.onDpr = () => { for (const p of parts) render(p); };
     /** A part's alpha: whole until its fade begins, then gone over 2 s. */
-    const shown = (p: Part): number => LINE * (p.fade < 0 || s.t < p.fade ? 1 : clamp(1 - (s.t - p.fade) / 2, 0, 1));
+    const shown = (p: Part) => LINE * (p.fade < 0 || s.t < p.fade ? 1 : clamp(1 - (s.t - p.fade) / 2, 0, 1));
 
     return {
       lay() {
@@ -427,7 +424,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
           let left = dt;
           // Arrows and figures take a moment; a line takes its length at the pen's speed.
           while (cur && left > 0) {
-            const p = cur, op = p.ops[p.oi], len = span(op), sp = pv * ROLE[op.r].v, d0 = p.dd;
+            const p = cur, op = p.ops[p.oi], len = span(op), sp = pv * ROLE_V[op.r], d0 = p.dd;
             if (op.k === 1 || op.k === 2 || len <= 0) { p.dd = len; left -= 0.03; }
             else { p.dd = Math.min(len, d0 + sp * left); left = p.dd < len ? 0 : left - (p.dd - d0) / sp; }
             if (p.g) put(p.g, p, op, d0, p.dd, 1, true);
@@ -444,10 +441,8 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         const { ctx } = s, k = 1 / s.dpr;
         ctx.strokeStyle = s.colors[0];
         ctx.lineWidth = 1;
-        if (minor && major) {
-          ctx.globalAlpha = s.dark ? 0.07 : 0.08; ctx.stroke(minor);
-          ctx.globalAlpha = s.dark ? 0.13 : 0.15; ctx.stroke(major);
-        }
+        ctx.globalAlpha = s.dark ? 0.07 : 0.08; ctx.stroke(minor);
+        ctx.globalAlpha = s.dark ? 0.13 : 0.15; ctx.stroke(major);
         for (const p of parts) {
           if (!p.cv) continue;
           ctx.globalAlpha = shown(p);

@@ -3,67 +3,62 @@
 
 import { stage, TAU, clamp } from './stage.js';
 
-/** One column of nodes: links right and down, the node's dot (1 dot, 2 pellet) and the dots
- * halfway along its right and down links. */
-export type Col = {r:Uint8Array, d:Uint8Array, n:Uint8Array, rd:Uint8Array, dd:Uint8Array};
-/** On node (x, y), heading d (-1 still) and ph 0..1 of the way to the next node; pale: seconds
- * left fleeing; tint 0..1 eased toward pale; dead: seconds since the chomper was caught (-1). */
-export type Actor = {x:number, y:number, d:number, ph:number, c:number, pale:number, tint:number, eyes:boolean, dead:number};
-
 const DX = [1, 0, -1, 0], DY = [0, 1, 0, -1];
 
 export function start(host: HTMLElement, opts: import('./stage.js').StageOptions): () => void {
   return stage(host, opts, (s) => {
-    const { rng, layout } = s;
-    const nc = s.colors.length;
-    const arcade = layout === 1, scroll = layout === 2;
-    const base = rng.int(nc);
+    const { rng, layout, ctx } = s;
+    const nc = s.colors.length, arcade = layout === 1, scroll = layout === 2, base = rng.int(nc);
     const SPEED = 2.6, GHOST = 1.9, SCROLL = 0.32; // nodes per second
     let p = 50, NC = 0, NR = 0, ox = 0, oy = 0, view = 0, NV = 0;
     /** Columns by index; a fixed maze holds 0..NC-1, a scrolling one what is in view. */
-    let cols: Map<number,Col> = new Map();
-    let hi = 0; // next column a scrolling maze makes
-    /** Eller's sets for the last column made. */
-    let sets: Int32Array = new Int32Array(0);
-    let nextSet = 1;
-    let chomp: Actor = actor(0, 0, base);
+    let cols = new Map<number, Col>();
+    // hi: the next column a scrolling maze makes; sets: Eller's sets for the last column made.
+    let hi = 0, sets = new Int32Array(0), nextSet = 1;
+    let chomp = actor(0, 0, base);
     let ghosts: Actor[] = [];
     let home = [0, 0], left = 0, phase = 'play', since = 0, mouth = 0, fadeA = 1;
-    // Wall cache: walls of columns [cacheAt, cacheAt + cacheN) at device pixels.
+    // Wall cache: walls of the columns from cacheAt on, at device pixels.
     const walls = document.createElement('canvas');
-    let cacheAt = 0, cacheN = 0;
+    let cacheAt = 0;
 
-    function actor(x: number, y: number, c: number): Actor { return { x, y, d: -1, ph: 0, c, pale: 0, tint: 0, eyes: false, dead: -1 }; }
+    /** On node (x, y), heading d (-1 still) and ph 0..1 of the way to the next node; pale: seconds
+     * left fleeing; tint 0..1 eased toward pale; dead: seconds since the chomper was caught (-1). */
+    function actor(x: number, y: number, c: number) { return { x, y, d: -1, ph: 0, c, pale: 0, tint: 0, eyes: false, dead: -1 }; }
+    type Actor = ReturnType<typeof actor>;
 
-    const col = (): Col => ({ r: new Uint8Array(NR), d: new Uint8Array(NR), n: new Uint8Array(NR), rd: new Uint8Array(NR), dd: new Uint8Array(NR) });
+    /** One column of nodes: links right and down, the node's dot (1 dot, 2 pellet) and the dots
+     * halfway along its right and down links. */
+    const col = () => ({ r: new Uint8Array(NR), d: new Uint8Array(NR), n: new Uint8Array(NR), rd: new Uint8Array(NR), dd: new Uint8Array(NR) });
+    type Col = ReturnType<typeof col>;
+    const C = (x: number) => cols.get(x) as Col;
 
     /** Node x across a tunnel. */
     const wrapX = (x: number) => (arcade ? ((x % NC) + NC) % NC : x);
 
     /** Column x, wrapped on a tunnel board. */
-    const at = (x: number): Col|undefined => cols.get(wrapX(x));
+    const at = (x: number) => cols.get(wrapX(x));
 
-    /** The link out of (x, y) heading d: [column, row, right?], or null when there is none. */
-    function link(x: number, y: number, d: number): [Col,number,boolean]|null {
+    /** The link out of (x, y) heading d, as its column's dots and the index of its own; or null. */
+    function link(x: number, y: number, d: number) {
       if (d === 1 || d === 3) {
-        const yy = d === 1 ? y : y - 1;
-        const c = at(x);
-        return c && yy >= 0 && yy < NR - 1 && c.d[yy] ? [c, yy, false] : null;
+        const yy = d === 1 ? y : y - 1, c = at(x);
+        return c && yy >= 0 && yy < NR - 1 && c.d[yy] ? { dots: c.dd, i: yy } : null;
       }
       const xx = d === 0 ? x : x - 1;
       if (!arcade && !scroll && (xx < 0 || xx >= NC)) return null;
       const c = at(xx);
-      return c && c.r[y] ? [c, y, true] : null;
+      return c && c.r[y] ? { dots: c.rd, i: y } : null;
     }
 
     /** @returns the node or a link beside it still has a dot */
-    function dotNear(x: number, y: number): boolean {
+    function dotNear(x: number, y: number) {
       const c = at(x);
       if (!c) return false;
       if (c.n[y]) return true;
       for (let d = 0; d < 4; d++) {
         const l = link(x, y, d);
-        if (l && (l[2] ? l[0].rd[l[1]] : l[0].dd[l[1]])) return true;
+        if (l && l.dots[l.i]) return true;
       }
       return false;
     }
@@ -78,10 +73,8 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       const half = arcade ? Math.ceil(NC / 2) : NC;
       const seen = new Uint8Array(NC * NR);
       const open = (x: number, y: number, d: number) => {
-        if (d === 0) (cols.get(x) as Col).r[y] = 1;
-        else if (d === 2) (cols.get(x - 1) as Col).r[y] = 1;
-        else if (d === 1) (cols.get(x) as Col).d[y] = 1;
-        else (cols.get(x) as Col).d[y - 1] = 1;
+        if (d === 1 || d === 3) C(x).d[d === 1 ? y : y - 1] = 1;
+        else C(d === 0 ? x : x - 1).r[y] = 1;
       };
       const inside = (x: number, y: number) => x >= 0 && y >= 0 && x < half && y < NR;
       // Depth-first backtracker over the (left) half.
@@ -106,20 +99,19 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       if (arcade) {
         // Mirror the left half (the middle column included; the board is odd) onto the right.
         for (let x = 0; x < half; x++) {
-          const a = (cols.get(x) as Col), b = (cols.get(NC - 1 - x) as Col);
-          b.d.set(a.d);
-          if (NC - 2 - x >= half - 1 && x < NC - 1) (cols.get(NC - 2 - x) as Col).r.set(a.r);
+          C(NC - 1 - x).d.set(C(x).d);
+          if (NC - 2 - x >= half - 1 && x < NC - 1) C(NC - 2 - x).r.set(C(x).r);
         }
         // Tunnels off both sides, a third and two thirds of the way down.
-        const last = (cols.get(NC - 1) as Col);
+        const last = C(NC - 1);
         last.r.fill(0);
         for (const y of [Math.floor(NR / 3), Math.floor(NR * 2 / 3)]) last.r[y] = 1;
       }
       for (const c of cols.values()) { c.n.fill(1); c.rd.set(c.r); c.dd.set(c.d); }
-      if (arcade) for (const [x, y] of [[1, 1], [NC - 2, 1], [1, NR - 2], [NC - 2, NR - 2]]) (cols.get(x) as Col).n[y] = 2;
+      if (arcade) for (const [x, y] of [[1, 1], [NC - 2, 1], [1, NR - 2], [NC - 2, NR - 2]]) C(x).n[y] = 2;
       home = [Math.floor(NC / 2), Math.floor(NR / 2)];
       // The ghosts' start is bare.
-      (cols.get(home[0]) as Col).n[home[1]] = 0;
+      C(home[0]).n[home[1]] = 0;
       left = 0;
       for (const c of cols.values()) for (let y = 0; y < NR; y++) left += (c.n[y] ? 1 : 0) + c.rd[y] + c.dd[y];
     }
@@ -138,7 +130,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         }
       }
       // Every set carries on into the next column at least once.
-      const groups: Map<number,number[]> = new Map();
+      const groups = new Map<number, number[]>();
       for (let y = 0; y < NR; y++) {
         const g = groups.get(sets[y]);
         if (g) g.push(y); else groups.set(sets[y], [y]);
@@ -155,7 +147,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
      * wall colour, then their middles cut out, leaving a double line round every corridor. */
     function paintWalls(x0: number) {
       const n = scroll ? NV + 10 : NC;
-      cacheAt = scroll ? x0 : 0; cacheN = n;
+      cacheAt = scroll ? x0 : 0;
       walls.width = Math.ceil((scroll ? n * p : s.W) * s.dpr);
       walls.height = s.cv.height;
       const g = walls.getContext('2d');
@@ -193,7 +185,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
 
     /** Breadth-first from (x, y) to the nearest node `want` accepts, with `bad` nodes avoided;
      * the first heading on the way, or -1. Only nodes within columns [lo, hi2] count. */
-    function route(a: Actor, want: (x: number,y: number) => boolean, bad: (x: number,y: number) => boolean, lo: number, hi2: number): number {
+    function route(a: Actor, want: (x: number, y: number) => boolean, bad: (x: number, y: number) => boolean, lo: number, hi2: number) {
       lo = Math.min(lo, a.x); hi2 = Math.max(hi2, a.x);
       const w = hi2 - lo + 1;
       const first = new Int8Array(w * NR).fill(-1);
@@ -216,10 +208,15 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
     }
 
     /** @returns the ways out of a's node */
-    const ways = (a: Actor): number[] => [0, 1, 2, 3].filter((d) => link(a.x, a.y, d));
+    const ways = (a: Actor) => [0, 1, 2, 3].filter((d) => link(a.x, a.y, d));
+    /** The ways out of a's node that pass `ok`, not back the way it came while there is another. */
+    function onward(a: Actor, ok = (e: number) => true) {
+      const ws = ways(a).filter(ok), on = ws.filter((e) => e !== (a.d + 2) % 4);
+      return on.length ? on : ws;
+    }
 
     /** Where the chomper goes next. */
-    function chompWay(): number {
+    function chompWay() {
       const lo = scroll ? Math.ceil(view) + 1 : 0, hi2 = scroll ? Math.floor(view) + NV - 2 : NC - 1;
       const near = ghosts.filter((g) => !g.eyes && g.pale <= 0);
       const bad = (x: number, y: number) => near.some((g) => {
@@ -239,19 +236,15 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       if (safe.length && near.length) return safe[rng.int(safe.length)];
       d = route(chomp, want, () => false, lo, hi2);
       if (d >= 0) return d;
-      const ws = ways(chomp).filter((e) => !scroll || chomp.x + DX[e] >= lo);
-      const on = ws.filter((e) => e !== (chomp.d + 2) % 4);
-      const pick = on.length ? on : ws;
+      const pick = onward(chomp, (e) => !scroll || chomp.x + DX[e] >= lo);
       return pick.length ? pick[rng.int(pick.length)] : -1;
     }
 
     /** Where a ghost goes next: mostly on at random, sometimes toward (or, pale, away from)
      * the chomper; eyes head straight home. */
-    function ghostWay(g: Actor): number {
+    function ghostWay(g: Actor) {
       if (g.eyes) return route(g, (x, y) => x === home[0] && y === home[1], () => false, 0, NC - 1);
-      const ws = ways(g);
-      const on = ws.filter((e) => e !== (g.d + 2) % 4);
-      const pick = on.length ? on : ws;
+      const pick = onward(g);
       if (!pick.length) return -1;
       if (rng.random() < (g.pale > 0 ? 0.7 : 0.3)) {
         const dist = (e: number) => Math.abs(g.x + DX[e] - chomp.x) + Math.abs(g.y + DY[e] - chomp.y);
@@ -261,20 +254,13 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       return pick[rng.int(pick.length)];
     }
 
-    /** Eats the dot on the link `a` is crossing, or on the node it reached. */
+    /** Eats the dot on the node `a` reached, or (node false) on the link it is crossing; a pellet
+     * (only ever on a node) turns the ghosts pale. */
     function eat(a: Actor, node: boolean) {
-      if (node) {
-        const c = at(a.x);
-        if (c && c.n[a.y]) {
-          if (c.n[a.y] === 2) for (const g of ghosts) if (!g.eyes) g.pale = 7;
-          c.n[a.y] = 0; left--;
-        }
-        return;
-      }
-      const l = link(a.x, a.y, a.d);
-      if (!l) return;
-      const arr = l[2] ? l[0].rd : l[0].dd;
-      if (arr[l[1]]) { arr[l[1]] = 0; left--; }
+      const c = at(a.x), l = node ? c && { dots: c.n, i: a.y } : link(a.x, a.y, a.d);
+      if (!l || !l.dots[l.i]) return;
+      if (l.dots[l.i] === 2) for (const g of ghosts) if (!g.eyes) g.pale = 7;
+      l.dots[l.i] = 0; left--;
     }
 
     /** Moves `a` on by `dist` nodes, choosing at each node. */
@@ -293,11 +279,11 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       }
     }
 
+    const scrollStart = () => actor(Math.floor(view) + Math.floor(NV * 0.3), Math.floor(NR / 2), base);
     /** Puts the chomper and ghosts at their starts. */
     function places() {
       if (scroll) {
-        const x = Math.floor(view) + Math.floor(NV * 0.3);
-        chomp = actor(x, Math.floor(NR / 2), base);
+        chomp = scrollStart();
         ghosts = [1, 2, 3].map((k) => actor(Math.floor(view) + NV - 2 - k, rng.int(NR), (base + k) % nc));
       } else {
         chomp = actor(home[0], Math.min(NR - 1, home[1] + Math.max(1, Math.floor(NR / 4))), base);
@@ -320,7 +306,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         for (const g of ghosts) {
           if (g.x < view - 1) Object.assign(g, actor(Math.floor(view) + NV, rng.int(NR), g.c));
         }
-        if (chomp.x < view - 0.5) Object.assign(chomp, actor(Math.floor(view) + Math.floor(NV * 0.3), Math.floor(NR / 2), base));
+        if (chomp.x < view - 0.5) Object.assign(chomp, scrollStart());
       } else if (phase === 'clear') {
         // Hold, fade out, then a new maze.
         if (since > 2.6) { makeFixed(); paintWalls(0); places(); phase = 'in'; since = 0; }
@@ -367,15 +353,15 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
     }
 
     /** Where `a` is, in nodes (unwrapped across a tunnel). */
-    function spot(a: Actor): [number,number] {
+    function spot(a: Actor) {
       const d = a.d < 0 ? 0 : a.d;
       let x = a.x + DX[d] * a.ph;
       if (arcade && x > NC - 0.5) x -= NC;
-      return [x, a.y + DY[d] * a.ph];
+      return [x, a.y + DY[d] * a.ph] as const;
     }
 
     /** @returns screen px of node coordinates */
-    const scr = (x: number, y: number): number[] => [ox + (x - view) * p, oy + y * p];
+    const scr = (x: number, y: number) => [ox + (x - view) * p, oy + y * p];
 
     function build() {
       const m = Math.min(s.W, s.H);
@@ -406,7 +392,6 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
 
     /** The chomper: a disc with a wedge mouth opening and closing toward its heading. */
     function drawChomp() {
-      const { ctx } = s;
       const a = chomp;
       const fade = a.dead >= 0 ? clamp(1 - a.dead, 0, 1) : 1;
       if (fade <= 0) return;
@@ -425,7 +410,6 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
 
     /** A ghost: a domed body with a flat, rounded base, eyes looking where it goes. */
     function drawGhost(g: Actor) {
-      const { ctx } = s;
       const [x, y] = scr(...spot(g)), r = p * 0.26;
       if (!g.eyes) {
         ctx.fillStyle = s.colors[g.c];
@@ -450,7 +434,6 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
     }
 
     function body(x: number, y: number, r: number) {
-      const { ctx } = s;
       ctx.beginPath();
       ctx.arc(x, y - r * 0.1, r, Math.PI, 0);
       ctx.lineTo(x + r, y + r * 0.62);
@@ -465,10 +448,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       lay: build,
       step: advance,
       draw() {
-        const { ctx } = s;
-        let a = 1;
-        if (phase === 'clear') a = clamp(1 - (since - 1.2) / 1.4, 0, 1);
-        else if (phase === 'in') a = clamp(since, 0, 1);
+        const a = phase === 'clear' ? clamp(1 - (since - 1.2) / 1.4, 0, 1) : phase === 'in' ? clamp(since, 0, 1) : 1;
         // Walls.
         ctx.globalAlpha = (s.dark ? 0.42 : 0.4) * a;
         if (scroll) {
@@ -480,7 +460,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         }
         // Dots, in one path; pellets breathe slowly.
         const lo = Math.floor(view) - 1, hi2 = Math.ceil(view) + (scroll ? NV + 1 : NC);
-        const k = Math.max(1.5, p * 0.06);
+        const k = Math.max(1.5, p * 0.06), dot = (x: number, y: number) => ctx.rect(x - k, y - k, k * 2, k * 2);
         ctx.fillStyle = s.ink;
         ctx.globalAlpha = (s.dark ? 0.5 : 0.48) * a;
         ctx.beginPath();
@@ -490,10 +470,10 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
           if (!c) continue;
           for (let y = 0; y < NR; y++) {
             const [sx, sy] = scr(x, y);
-            if (c.n[y] === 1) ctx.rect(sx - k, sy - k, k * 2, k * 2);
+            if (c.n[y] === 1) dot(sx, sy);
             else if (c.n[y] === 2) pellets.push(sx, sy);
-            if (c.rd[y] && !(arcade && x === NC - 1)) ctx.rect(sx + p / 2 - k, sy - k, k * 2, k * 2);
-            if (c.dd[y]) ctx.rect(sx - k, sy + p / 2 - k, k * 2, k * 2);
+            if (c.rd[y] && !(arcade && x === NC - 1)) dot(sx + p / 2, sy);
+            if (c.dd[y]) dot(sx, sy + p / 2);
           }
         }
         ctx.fill();
