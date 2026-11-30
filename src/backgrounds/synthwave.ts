@@ -1,9 +1,8 @@
-// Synthwave: a neon perspective grid rolling toward the viewer under a striped sun setting on
-// the horizon, its stripes sliding slowly down. The seed picks the variant: the classic flat grid
-// between two mountain ranges, wireframe hills rising either side of a flat valley as they roll
-// in, or a highway with lane marks winding off along a gently curving grid.
+// Synthwave: a neon grid rolls toward the viewer under a striped setting sun. Layouts: a flat grid
+// between mountain ranges; wireframe hills either side of a valley; a highway on a curving grid.
 
 import { stage, TAU, clamp } from './stage.js';
+import { offscreen, softDot } from './paint.js';
 
 const NEAR = 0.7;    // depth of the nearest grid row (1 is the bottom edge)
 const FAR = 13;      // depth where the grid has faded out
@@ -17,7 +16,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
     const col = (i: number) => s.colors[i % s.colors.length];
     let hz = 0, F = 1, vx = 0, sunX = 0, sunY = 0, sunR = 1, curve = 0;
     let sun = document.createElement('canvas');
-    const halo = glow(col(3));
+    const halo = softDot(col(3), 128, [[0.3, 0.8], [0.55, 0.25], [1, 0]]);
     let stars: { x: number; y: number; r: number; ph: number; }[] = [];
     let ranges: number[][] = [];
     // Phases for the hills, from the seed.
@@ -73,6 +72,10 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       draw() {
         const { ctx } = s;
         const t = s.t, dark = s.dark;
+        /** A line along ground X from depth z0 on row w0 to z1 on row w1. */
+        const seg = (X: number, z0: number, w0: number, z1: number, w1: number) => {
+          ctx.moveTo(...project(X, z0, w0)); ctx.lineTo(...project(X, z1, w1));
+        };
         if (layout === 2) {
           // The road winds: the vanishing point drifts and the far grid bends with it.
           curve = 0.012 * Math.sin(t * 0.09 + ph[2]);
@@ -140,16 +143,11 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
           const span = (s.W / F) * z2 * 0.5 + 6 + Math.abs(curve) * z2 * z2;
           const c0 = Math.floor((-span - curve * z * z) / DX), c1 = Math.ceil((span - curve * z * z) / DX);
           ctx.beginPath();
-          let [px, py] = project(c0 * DX, z, w);
-          ctx.moveTo(px, py);
-          for (let c = c0 + 1; c <= c1; c++) { [px, py] = project(c * DX, z, w); ctx.lineTo(px, py); }
+          ctx.moveTo(...project(c0 * DX, z, w));
+          for (let c = c0 + 1; c <= c1; c++) ctx.lineTo(...project(c * DX, z, w));
           for (let c = c0; c <= c1; c++) {
             const X = c * DX;
-            if (layout === 2 && Math.abs(X) < 0.5) continue;
-            [px, py] = project(X, z, w);
-            ctx.moveTo(px, py);
-            [px, py] = project(X, z2, w + 1);
-            ctx.lineTo(px, py);
+            if (layout !== 2 || Math.abs(X) >= 0.5) seg(X, z, w, z2, w + 1);
           }
           for (let pass = dark ? 0 : 1; pass < 2; pass++) {
             // In the dark, a wide faint stroke under the line for a neon glow.
@@ -160,14 +158,8 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
           if (layout === 2) {
             // The road: bright edges, and a dash on every other row down the middle.
             ctx.beginPath();
-            for (const X of [-0.7, 0.7]) {
-              [px, py] = project(X, z, w); ctx.moveTo(px, py);
-              [px, py] = project(X, z2, w + 1); ctx.lineTo(px, py);
-            }
-            if (w % 2 === 0) {
-              [px, py] = project(0, z, w); ctx.moveTo(px, py);
-              [px, py] = project(0, z + DZ * 0.55, w); ctx.lineTo(px, py);
-            }
+            for (const X of [-0.7, 0.7]) seg(X, z, w, z2, w + 1);
+            if (w % 2 === 0) seg(0, z, w, z + DZ * 0.55, w);
             ctx.strokeStyle = col(1);
             ctx.lineWidth = lw * 1.3;
             ctx.globalAlpha = a * (dark ? 0.7 : 0.62);
@@ -192,11 +184,9 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
 
 /** The sun: a disc shading from `top` to `bottom`, as a sprite. */
 function disc(top: string, bottom: string, n: number): HTMLCanvasElement {
-  const c = document.createElement('canvas');
-  c.width = c.height = Math.max(8, n);
-  const g = c.getContext('2d');
+  n = Math.max(8, n);
+  const [c, g] = offscreen(n);
   if (!g) return c;
-  n = c.width;
   const grad = g.createLinearGradient(0, 0, 0, n);
   grad.addColorStop(0.1, top);
   grad.addColorStop(0.9, bottom);
@@ -204,23 +194,5 @@ function disc(top: string, bottom: string, n: number): HTMLCanvasElement {
   g.beginPath();
   g.arc(n / 2, n / 2, n / 2, 0, TAU);
   g.fill();
-  return c;
-}
-
-/** A soft round glow as a sprite. */
-function glow(color: string): HTMLCanvasElement {
-  const c = document.createElement('canvas');
-  c.width = c.height = 128;
-  const g = c.getContext('2d');
-  if (!g) return c;
-  g.fillStyle = color;
-  g.fillRect(0, 0, 128, 128);
-  const grad = g.createRadialGradient(64, 64, 0, 64, 64, 64);
-  grad.addColorStop(0.3, 'rgba(0,0,0,.8)');
-  grad.addColorStop(0.55, 'rgba(0,0,0,.25)');
-  grad.addColorStop(1, 'rgba(0,0,0,0)');
-  g.globalCompositeOperation = 'destination-in';
-  g.fillStyle = grad;
-  g.fillRect(0, 0, 128, 128);
   return c;
 }
