@@ -3,33 +3,28 @@
 
 import { stage, clamp, TAU } from './stage.js';
 import { makeRng } from '../rng.js';
-import { roundRect } from './paint.js';
-
-export type Pt = {x:number, y:number};
-export type Route = {pts:Pt[], acc:number[], len:number, stops:number[], c:number, loop:boolean};
-export type Train = {r:Route, d:number, dir:number, v:number, wait:number, alt:Route[]};
+import { fillRoundRect } from './paint.js';
 
 /** The eight octilinear directions, clockwise from east. */
 const DIRS = [[1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0], [-1, -1], [0, -1], [1, -1]];
 
 export function start(host: HTMLElement, opts: import('./stage.js').StageOptions): () => void {
   return stage(host, opts, (s) => {
-    let routes: Route[] = [];
-    let trains: Train[] = [];
-    let rings: Pt[] = [];
+    let routes: Route[] = [], trains: Train[] = [], rings: Pt[] = [];
     let g = 80, lw = 6;
     const cache = document.createElement('canvas');
     let stale = true;
     s.onDpr = () => { stale = true; };
 
     /** Node (i, j) of the grid in CSS px. */
-    let node = (i: number, j: number): Pt => ({ x: i * g, y: j * g });
+    let node = (i: number, j: number) => ({ x: i * g, y: j * g });
+    type Pt = ReturnType<typeof node>;
     let cols = 0, rows = 0;
 
     /**
      * Grid nodes from `a` towards `b`, octilinear, holding each heading at least two steps.
      * @param d0 starting direction index */
-    function walk(a: number[], b: number[], d0: number): { path: number[][]; d: number; } {
+    function walk(a: number[], b: number[], d0: number) {
       const path = [a.slice()];
       let [i, j] = a, d = d0, run = 2;
       const off = (x: number, y: number) => x < 0 || y < 0 || x > cols || y > rows;
@@ -82,11 +77,8 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
     /**
      * A route from grid nodes: bends rounded, stations at some straight-through nodes.
      * @param c colour index @param seen node visit counts */
-    function route(nodes: number[][], c: number, loop: boolean, r: import('../rng.js').Rng, seen: Map<string,number>): Route {
-      const pts: Pt[] = [];
-      const stopAt: number[] = [];
-      const n = nodes.length;
-      const rad = g * 0.36;
+    function route(nodes: number[][], c: number, loop: boolean, r: import('../rng.js').Rng, seen: Map<string,number>) {
+      const pts: Pt[] = [], stopAt: number[] = [], n = nodes.length, rad = g * 0.36;
       for (let k = 0; k < n; k++) {
         const p = node(nodes[k][0], nodes[k][1]);
         const prev = loop ? nodes[(k - 1 + n) % n] : nodes[k - 1];
@@ -123,6 +115,12 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       if (!loop) { stops.unshift(0); stops.push(acc[acc.length - 1]); }
       return { pts, acc, len: acc[acc.length - 1], stops, c, loop };
     }
+    type Route = ReturnType<typeof route>;
+    /** A train d along route r, heading dir (-1 back), waiting `wait` s; alt: the routes it may turn onto. */
+    const train = (r: Route, d: number, dir: number, wait: number, alt: Route[]) => ({ r, d, dir, v: 0, wait, alt });
+    type Train = ReturnType<typeof train>;
+    /** A route's grid nodes, its colour (and group, sharing trains) and whether it loops. */
+    const plan = (nodes: number[][], c: number, loop = false) => ({ nodes, c, loop });
 
     /** Position and heading at distance d along a route. */
     function at(r: Route, d: number) {
@@ -144,7 +142,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       rows = Math.max(3, Math.round(s.H / g));
       const ox = (s.W - cols * g) / 2, oy = (s.H - rows * g) / 2;
       node = (i, j) => ({ x: ox + i * g, y: oy + j * g });
-      const plans: { nodes: number[][]; c: number; loop: boolean; group: number; }[] = [];
+      const plans: ReturnType<typeof plan>[] = [];
       const mid = (u: number, v: number) => [Math.round(cols * u), Math.round(rows * v)];
       if (s.layout === 0) {
         const n = clamp(Math.round(s.W * s.H / (g * g * 7)), 4, 7);
@@ -154,7 +152,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
           const b = edge(side === 1 || side === 3 ? 3 : 2, 0.1 + r.random() * 0.8);
           if (r.random() < 0.5) { a[0] = cols - a[0]; b[0] = cols - b[0]; }
           const w = mid(0.2 + r.random() * 0.6, 0.2 + r.random() * 0.6);
-          plans.push({ nodes: k % 2 ? through([a, w, b]) : through([b, w, a]), c: k, loop: false, group: k });
+          plans.push(plan(k % 2 ? through([a, w, b]) : through([b, w, a]), k));
         }
       } else if (s.layout === 1) {
         // The circle line: a chamfered rectangle of grid nodes round the centre.
@@ -169,7 +167,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
           const steps = Math.max(Math.abs(a1 - a0), Math.abs(b1 - b0));
           for (let q = 0; q < steps; q++) ring.push([a0 + Math.sign(a1 - a0) * q, b0 + Math.sign(b1 - b0) * q]);
         }
-        plans.push({ nodes: ring, c: 0, loop: true, group: 0 });
+        plans.push(plan(ring, 0, true));
         const n = clamp(Math.round(s.W * s.H / (g * g * 12)), 3, 5);
         for (let k = 0; k < n; k++) {
           const ang = (k / n) * Math.PI + r.random() * 0.4;
@@ -178,7 +176,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
           const a = [clamp(Math.round(ci + ux * ext), -1, cols + 1), clamp(Math.round(cj + uy * ext), -1, rows + 1)];
           const b = [clamp(Math.round(ci - ux * ext), -1, cols + 1), clamp(Math.round(cj - uy * ext), -1, rows + 1)];
           const w = [ci + r.int(3) - 1, cj + r.int(3) - 1];
-          plans.push({ nodes: through([a, w, b]), c: k + 1, loop: false, group: k + 1 });
+          plans.push(plan(through([a, w, b]), k + 1));
         }
       } else {
         // Two trunks, each forking into branches at both ends; a route per branch pair.
@@ -194,18 +192,15 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
             heads.push(through([edge(hz ? 0 : 1, u), ta]).slice(0, -1));
             tails.push(through([tb, edge(hz ? 2 : 3, u)]).slice(1));
           }
-          for (let b = 0; b < nb; b++) {
-            plans.push({ nodes: heads[b].concat(trunk, tails[(b + t) % nb]), c: t, loop: false, group: t });
-          }
+          for (let b = 0; b < nb; b++) plans.push(plan(heads[b].concat(trunk, tails[(b + t) % nb]), t));
         }
       }
-      const seen: Map<string,number> = new Map();
-      const groups: Map<string,Set<number>> = new Map();
+      const seen = new Map<string, number>(), groups = new Map<string, Set<number>>();
       for (const p of plans) {
         for (const q of p.nodes) {
           const key = q.join(',');
           const set = groups.get(key) ?? new Set();
-          set.add(p.group);
+          set.add(p.c);
           groups.set(key, set);
         }
       }
@@ -220,8 +215,8 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       }
       // Trains: a few per route, spread out, some waiting at a station.
       trains = [];
-      const byGroup: Map<number,Route[]> = new Map();
-      plans.forEach((p, k) => { const a = byGroup.get(p.group) ?? []; a.push(routes[k]); byGroup.set(p.group, a); });
+      const byGroup = new Map<number, Route[]>();
+      plans.forEach((p, k) => { const a = byGroup.get(p.c) ?? []; a.push(routes[k]); byGroup.set(p.c, a); });
       for (const rs of byGroup.values()) {
         const main = rs[0];
         const n = clamp(Math.round(main.len / (g * 3.5)), 2, 5) + (main.loop ? 1 : 0);
@@ -229,7 +224,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
           const rr = rs[k % rs.length];
           const si = Math.floor((k + 0.3 + r.random() * 0.4) / n * rr.stops.length);
           const d = rr.stops[clamp(si, 0, rr.stops.length - 1)] + (r.random() < 0.5 ? g * 0.6 : 0);
-          trains.push({ r: rr, d, dir: k % 2 || main.loop ? 1 : -1, v: 0, wait: r.random() * 2, alt: rs });
+          trains.push(train(rr, d, k % 2 || main.loop ? 1 : -1, r.random() * 2, rs));
         }
       }
       stale = true;
@@ -343,9 +338,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
           ctx.setTransform(s.dpr * Math.cos(p.a), s.dpr * Math.sin(p.a), -s.dpr * Math.sin(p.a), s.dpr * Math.cos(p.a), x * s.dpr, y * s.dpr);
           ctx.globalAlpha = 0.85;
           ctx.fillStyle = s.colors[t.r.c % s.colors.length];
-          ctx.beginPath();
-          roundRect(ctx, -tl / 2, -tw / 2, tl, tw, tw * 0.45);
-          ctx.fill();
+          fillRoundRect(ctx, -tl / 2, -tw / 2, tl, tw, tw * 0.45);
           ctx.globalAlpha = 0.55;
           ctx.strokeStyle = s.ink;
           ctx.lineWidth = 1.2;

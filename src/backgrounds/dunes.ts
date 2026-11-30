@@ -4,34 +4,28 @@
 import { stage, TAU, clamp, byArea, smoothstep } from './stage.js';
 import { rgbOf, hash01, radial } from './paint.js';
 
-export type Grain = {x:number, y:number, vx:number, vy:number, life:number, age:number, layer:number};
-export type Ridge = {base:number, h:number, L:number, pan:number, u:number, c:number, grad:CanvasGradient|string, depth:number, acc:number};
-export type Barchan = {x:number, y:number, R:number, c:number};
-/** A sand snake skimming the ground downwind: head X in the wind frame, lane d, length L. */
-export type Streamer = {X:number, d:number, L:number, v:number, ph:number, lane:number, age:number, life:number};
-
 const MAX_GRAINS = 800;
 
 export function start(host: HTMLElement, opts: import('./stage.js').StageOptions): () => void {
   return stage(host, opts, (s) => {
-    const { rng, layout } = s;
-    const C = s.colors.length;
-    const rgb = s.colors.map(rgbOf);
-    const dir = rng.random() < 0.5 ? 1 : -1;
-    const salt = rng.int(1000);
+    // Polylines that start off-screen start with lineTo: on an empty path it begins one, adding a
+    // zero-length first segment that a round cap would show on screen.
+    const { rng, layout, ctx } = s;
+    const C = s.colors.length, rgb = s.colors.map(rgbOf), dir = rng.random() < 0.5 ? 1 : -1, salt = rng.int(1000);
+    /** Cloud shadows sweeping over the sand. */
+    const clouds = Array.from({ length: 3 }, () => ({ x: rng.random() * s.W, y: rng.random() * s.H, r: 0 }));
     let m = 1, warmed = false, acc = 0;
-    let grains: Grain[] = [];
-    let ridges: Ridge[] = [];
-    let barchans: Barchan[] = [];
+    let ridges: ReturnType<typeof ridge>[] = [], barchans: ReturnType<typeof barchan>[] = [];
     const shade = s.dark ? 'rgba(0,0,0,.32)' : 'rgba(0,0,0,.1)';
     /** The wind's strength now, 0.35..1.4: gusts that build and die every few seconds. */
     const gust = () => 0.35 + 1.05 * Math.pow(0.5 + (Math.sin(s.t * 0.9 + salt) + 0.6 * Math.sin(s.t * 2.3 + salt * 2) + 0.4 * Math.sin(s.t * 0.31)) / 4, 1.5);
-    let streamers: Streamer[] = [];
-    let sacc = 0;
-    /** Cloud shadows sweeping over the sand. */
-    let clouds: { x: number; y: number; r: number; }[] = [];
-    /** Grainflows sliding down the great dune's slip face: where across it they run, and how far. */
-    let flows: { a: number; age: number; life: number; }[] = [];
+    /** A sand snake skimming the ground downwind: head X in the wind frame, lane d, length L. */
+    const streamer = (X: number, lane: number) => ({ X, d: rng.random(), L: m * (0.12 + 0.2 * rng.random()),
+      v: m * (0.25 + 0.2 * rng.random()), ph: rng.random() * TAU, lane, age: 0, life: 1.6 + rng.random() * 1.8 });
+    let streamers: ReturnType<typeof streamer>[] = [], sacc = 0;
+    /** A grainflow sliding down the great dune's slip face: where across it it runs, and how long. */
+    const flow = () => ({ a: 0.3 + 0.7 * rng.random(), age: 0, life: 1.4 + rng.random() });
+    let flows: ReturnType<typeof flow>[] = [];
     const sa = s.dark ? 0.3 : 0.14;
     const shadow = radial(128, [[0, `rgba(0,0,0,${sa})`], [0.6, `rgba(0,0,0,${sa * 0.6})`], [1, 'rgba(0,0,0,0)']]);
     /** Colour c's sand, lifted `u` toward white in the dark. */
@@ -41,12 +35,12 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
 
     /** Crest k of ridge r, in wind-frame x (wind toward +x): [x, y].
      * @param i the ridge's index */
-    function crest(r: Ridge, k: number, i: number): number[] {
+    function crest(r: Ridge, k: number, i: number) {
       return [k * r.L + (hash01(k * 31 + i * 7 + salt) - 0.5) * 0.4 * r.L, r.base - r.h * (0.55 + 0.55 * hash01(k * 17 + i * 3 + salt))];
     }
 
     /** The ridge's height at wind-frame x: a steep slip face from each brink, a long slope up to the next. */
-    function profile(r: Ridge, i: number, wx: number): number {
+    function profile(r: Ridge, i: number, wx: number) {
       let k = Math.floor(wx / r.L);
       let a = crest(r, k, i), b = crest(r, k + 1, i);
       if (wx < a[0]) { k--; b = a; a = crest(r, k, i); } else if (wx >= b[0]) { k++; a = b; b = crest(r, k + 1, i); }
@@ -61,35 +55,27 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
     /** Wind-frame x of a screen x on ridge r. */
     const wxOf = (r: Ridge, x: number) => dir * (x + r.pan * s.t);
 
-    function layRidges() {
-      const n = clamp(Math.round(s.H / 120), 4, 7);
-      const horizon = s.H * 0.2;
-      ridges = [];
-      for (let i = 0; i < n; i++) {
-        const u = n > 1 ? i / (n - 1) : 1;
-        ridges.push({ base: horizon + (s.H * 0.98 - horizon) * Math.pow((i + 0.7) / n, 1.15), h: m * (0.05 + 0.13 * u),
-          L: m * (0.38 + 0.7 * u), pan: dir * (6 + 46 * u), u, c: i % C, grad: '', depth: 0, acc: 0 });
-      }
-      for (let i = 0; i < n; i++) {
-        const r = ridges[i];
-        const next = i + 1 < n ? ridges[i + 1].base : s.H + 60;
-        r.depth = (next - r.base) * 1.4 + r.h * 1.2;
-        const g = s.ctx.createLinearGradient(0, r.base - r.h * 1.2, 0, r.base + r.depth);
-        const a = (s.dark ? 0.22 : 0.26) + 0.12 * r.u;
-        g.addColorStop(0, rgba(rgb[r.c], a));
-        g.addColorStop(0.4, rgba(rgb[r.c], a * 0.75));
-        g.addColorStop(1, rgba(rgb[r.c], 0));
-        r.grad = g;
-      }
+    /** Ridge i of n, nearer as i grows: its baseline, height, wavelength, pan speed and fill down to
+     * the next one's. */
+    function ridge(i: number, n: number) {
+      const horizon = s.H * 0.2, baseOf = (k: number) => horizon + (s.H * 0.98 - horizon) * Math.pow((k + 0.7) / n, 1.15);
+      const u = n > 1 ? i / (n - 1) : 1, base = baseOf(i), h = m * (0.05 + 0.13 * u), c = i % C;
+      const depth = ((i + 1 < n ? baseOf(i + 1) : s.H + 60) - base) * 1.4 + h * 1.2;
+      const grad = ctx.createLinearGradient(0, base - h * 1.2, 0, base + depth), a = (s.dark ? 0.22 : 0.26) + 0.12 * u;
+      grad.addColorStop(0, rgba(rgb[c], a));
+      grad.addColorStop(0.4, rgba(rgb[c], a * 0.75));
+      grad.addColorStop(1, rgba(rgb[c], 0));
+      return { base, h, L: m * (0.38 + 0.7 * u), pan: dir * (6 + 46 * u), u, c, grad, depth, acc: 0 };
     }
+    type Ridge = ReturnType<typeof ridge>;
 
     function drawRidge(r: Ridge, i: number) {
-      const { ctx } = s, step = 6;
+      const step = 6;
       const line = () => {
         ctx.beginPath();
         for (let x = -step; x <= s.W + step; x += step) {
           const y = profile(r, i, wxOf(r, x));
-          if (x === -step) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+          ctx.lineTo(x, y);
         }
       };
       line();
@@ -116,14 +102,14 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
     // ---- Barchans from above (layout 1) ----
 
     /** @param edge enter from the upwind edge */
-    function barchan(edge: boolean): Barchan {
+    function barchan(edge: boolean) {
       const R = m * (0.04 + 0.05 * rng.random());
       return { x: edge ? (dir > 0 ? -R * 1.3 : s.W + R * 1.3) : rng.random() * s.W, y: rng.random() * s.H, R, c: rng.int(C) };
     }
 
     /** One crescent: the windward back, the shaded slip face inside the horns, the brink. */
-    function drawBarchan(b: Barchan) {
-      const { ctx } = s, R = b.R;
+    function drawBarchan(b: ReturnType<typeof barchan>) {
+      const R = b.R;
       ctx.save();
       ctx.translate(b.x, b.y); ctx.scale(dir * R, R);
       ctx.beginPath();
@@ -158,7 +144,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
 
     /** Ripple crests `lam` apart migrating downwind; one in three runs only part way, as ripples fork. */
     function drawRipples(lam: number, alpha: number) {
-      const { ctx } = s, step = 10;
+      const step = 10;
       const n = Math.ceil(s.W / lam) + 3, run = s.t * 14 * dir, laps = Math.floor(run / lam), drift = run - laps * lam;
       ctx.lineWidth = 1;
       for (let j = -2; j < n; j++) {
@@ -199,7 +185,6 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
 
     /** A dune's outline, windward face then slip face, closed below the bottom edge. */
     function outline(f: (X: number) => number, a: number, c: number, y: number, sl: number) {
-      const { ctx } = s;
       ctx.beginPath();
       ctx.moveTo(mx(a), s.H + 10);
       for (let X = a; X < c; X += 8) ctx.lineTo(mx(X), f(X));
@@ -209,7 +194,6 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
     }
 
     function drawGreat() {
-      const { ctx } = s;
       // A paler dune behind, its brink up and to the upwind side.
       const fx0 = -0.3 * s.W, fcx = s.W * 0.24, fcy = cy + (s.H - cy) * 0.22, ffoot = s.H * 1.1;
       outline((X) => rise(X, fx0, fcx, fcy, ffoot), fx0, fcx, fcy, s.W * 0.4);
@@ -232,7 +216,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         for (let X = x0; X <= cx; X += 10) {
           // Parallel to the brink, lower by the ripple's depth down the face.
           const y = face(X) + depth * (foot - cy) * 1.15 + m * 0.006 * Math.sin(X / (m * 0.06) + j * 1.7);
-          if (X === x0) ctx.moveTo(mx(X), y); else ctx.lineTo(mx(X), y);
+          ctx.lineTo(mx(X), y);
         }
         ctx.globalAlpha = (s.dark ? 0.32 : 0.36) * Math.sin(Math.PI * d);
         ctx.stroke();
@@ -240,18 +224,19 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       ctx.restore();
       // The brink.
       ctx.beginPath();
-      for (let X = x0; X < cx; X += 8) { if (X === x0) ctx.moveTo(mx(X), face(X)); else ctx.lineTo(mx(X), face(X)); }
+      for (let X = x0; X < cx; X += 8) ctx.lineTo(mx(X), face(X));
       ctx.lineTo(mx(cx), cy); ctx.lineTo(mx(cx + slip), s.H + 10);
       ctx.globalAlpha = s.dark ? 0.6 : 0.62; ctx.strokeStyle = s.colors[0]; ctx.lineWidth = 2; ctx.stroke();
     }
 
     // ---- Blowing sand ----
 
+    // The side view keeps grains in its wind frame, where the wind is always +x.
+    const grain = (x: number, y: number, layer: number, speed: number) => ({ x, y, vx: (layout === 0 ? 1 : dir) * speed * (0.6 + rng.random() * 0.8),
+      vy: (rng.random() - 0.65) * speed * 0.18, life: 1.2 + rng.random() * 2, age: 0, layer });
+    let grains: ReturnType<typeof grain>[] = [];
     function spawn(x: number, y: number, layer: number, speed: number) {
-      if (grains.length >= MAX_GRAINS) return;
-      // The side view keeps grains in its wind frame, where the wind is always +x.
-      grains.push({ x, y, vx: (layout === 0 ? 1 : dir) * speed * (0.6 + rng.random() * 0.8), vy: (rng.random() - 0.65) * speed * 0.18,
-        life: 1.2 + rng.random() * 2, age: 0, layer });
+      if (grains.length < MAX_GRAINS) grains.push(grain(x, y, layer, speed));
     }
 
     function blow(dt: number) {
@@ -295,15 +280,14 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         if (layout === 0) { const r = ridges[lane], w0 = Math.min(wxOf(r, 0), wxOf(r, s.W)); X = w0 - m * 0.3 + X * (s.W + m * 0.3); }
         else if (layout === 1) X *= s.W;
         else X = x0 + X * (cx - x0) * 0.8;
-        streamers.push({ X, d: rng.random(), L: m * (0.12 + 0.2 * rng.random()), v: m * (0.25 + 0.2 * rng.random()), ph: rng.random() * TAU,
-          lane, age: 0, life: 1.6 + rng.random() * 1.8 });
+        streamers.push(streamer(X, lane));
       }
       for (const q of streamers) { q.age += dt; q.X += q.v * gust() * dt; }
       for (const c of clouds) {
         c.x += dir * m * 0.07 * dt;
         if (dir > 0 ? c.x - c.r > s.W : c.x + c.r < 0) { c.x = dir > 0 ? -c.r : s.W + c.r; c.y = rng.random() * s.H; }
       }
-      if (layout === 2 && rng.random() < dt * 1.6) flows.push({ a: 0.3 + 0.7 * rng.random(), age: 0, life: 1.4 + rng.random() });
+      if (layout === 2 && rng.random() < dt * 1.6) flows.push(flow());
       for (const f of flows) f.age += dt;
       flows = flows.filter((f) => f.age < f.life);
       streamers = streamers.filter((q) => q.age < q.life);
@@ -317,7 +301,6 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
 
     /** The grains of one layer as short streaks, fading in and out. */
     function drawGrains(layer: number, color: string) {
-      const { ctx } = s;
       ctx.strokeStyle = color; ctx.lineCap = 'round';
       const r = layout === 0 ? ridges[layer] : null;
       for (let band = 0; band < 3; band++) {
@@ -337,7 +320,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
 
     /** The sand snakes of one lane as wavy threads, faint at the tail. */
     function drawStreamers(lane: number, color: string) {
-      const { ctx } = s, N = 14;
+      const N = 14;
       ctx.strokeStyle = color; ctx.lineWidth = layout === 1 ? 1.6 : 2; ctx.lineCap = 'round';
       for (const q of streamers) {
         if (q.lane !== lane) continue;
@@ -359,12 +342,11 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
     }
 
     function drawClouds() {
-      for (const c of clouds) { s.ctx.globalAlpha = 1; s.ctx.drawImage(shadow, c.x - c.r, c.y - c.r * 0.6, c.r * 2, c.r * 1.2); }
+      for (const c of clouds) { ctx.globalAlpha = 1; ctx.drawImage(shadow, c.x - c.r, c.y - c.r * 0.6, c.r * 2, c.r * 1.2); }
     }
 
     /** Tongues of sand running down the slip face from the brink, speeding up as they go. */
     function drawFlows() {
-      const { ctx } = s;
       ctx.strokeStyle = sand(0, 0.5); ctx.lineWidth = 2; ctx.lineCap = 'round';
       for (const f of flows) {
         const v = f.age / f.life, head = v * v, tail = Math.max(0, head - 0.25);
@@ -380,9 +362,11 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
     return {
       lay() {
         m = Math.min(s.W, s.H);
-        if (!clouds.length) for (let k = 0; k < 3; k++) clouds.push({ x: rng.random() * s.W, y: rng.random() * s.H, r: 0 });
         for (const c of clouds) c.r = m * (0.35 + 0.25 * rng.random());
-        if (layout === 0) layRidges();
+        if (layout === 0) {
+          const n = clamp(Math.round(s.H / 120), 4, 7);
+          ridges = Array.from({ length: n }, (_, i) => ridge(i, n));
+        }
         if (layout === 2) layGreat();
         if (layout === 1) {
           const n = byArea(s, 70000, 6, 20);
@@ -407,7 +391,6 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         blow(dt);
       },
       draw() {
-        const { ctx } = s;
         if (layout === 0) {
           ridges.forEach((r, i) => {
             drawRidge(r, i);

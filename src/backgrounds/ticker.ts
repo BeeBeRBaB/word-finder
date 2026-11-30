@@ -2,7 +2,7 @@
 // a station departure board whose rows wipe on to the next train; a wall of small crawling or rolling signs.
 
 import { stage, clamp, byArea } from './stage.js';
-import { roundRect, offscreen } from './paint.js';
+import { roundRect, offscreen, disc } from './paint.js';
 
 // A 5x7 dot font: each glyph is seven rows, each row one base-32 digit of five bits, left high.
 // '^' and '_' are up and down triangles.
@@ -26,19 +26,12 @@ const PLACES = ['NORTHGATE', 'HARBOUR', 'MILLBROOK', 'EASTFIELD', 'KINGSWAY', 'R
   'FAIRHAVEN', 'GREENHILL', 'MAPLEWOOD', 'CLIFFTOP', 'DOCKLANDS', 'SUNNYSIDE', 'BROOKFIELD'];
 
 /** text runs, each with a colour slot (0 main, 1 up, 2 down, 3 quiet, 4 accent) */
-export type Spans = [string, number][];
-/** lit dots of some text, from column start */
-export type Item = {cv:HTMLCanvasElement, cols:number, start:number};
-/** A row of dots at device px (x, y), C columns at pitch pd. kind 0 crawls (items queued from
- * off), 1 holds still and wipes on to next, 2 rolls next up from below; hold: seconds to wait. */
-export type Line = {x:number, y:number, C:number, pd:number, kind:number, items:Item[], off:number, rate:number,
-  gen:() => Spans, next:Item|null, wipe:number, roll:number, hold:number};
+type Spans = [string, number][];
 
 export function start(host: HTMLElement, opts: import('./stage.js').StageOptions): () => void {
   return stage(host, opts, (s) => {
-    const { rng, layout } = s;
-    const nc = s.colors.length;
-    const base = rng.int(nc);
+    const { rng, layout, ctx } = s;
+    const nc = s.colors.length, base = rng.int(nc);
     // Colour slots: main, up, down, quiet, accent.
     const slot = [0, 2, 3, 5, 1].map((k) => s.colors[(base + k) % nc]);
     if (nc >= 6) slot[3] = s.colors[5];
@@ -51,7 +44,9 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
     /** Glow sprites per colour slot, for the current pitch. */
     const glows: Map<string,HTMLCanvasElement> = new Map();
     let clock = 0, minute = 0, tick = 0;
-    let trains: { t: number; dest: string; plat: number; late: number; }[] = [];
+    /** A train due at minute t, late by `late` minutes. */
+    const train = (t: number) => ({ t, dest: rand(PLACES), plat: 1 + rng.int(9), late: rng.random() < 0.18 ? 2 + rng.int(8) : 0 });
+    let trains: ReturnType<typeof train>[] = [];
     let destW = 10, wide = true, serving = rng.int(80);
     let deck: number[] = [];
 
@@ -59,16 +54,15 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
     const hhmm = (m: number) => `${String(Math.floor(m / 60) % 24).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
 
     /** Columns of `text`, one blank after each glyph. */
-    function columns(text: string): number[] {
+    function columns(text: string) {
       const out: number[] = [];
       for (const ch of text) out.push(...(GLYPHS.get(ch) ?? GLYPHS.get(' ') ?? [0, 0, 0, 0, 0]), 0);
       return out;
     }
 
     /** @returns a soft glow two dots across */
-    function glow(color: string, pd: number): HTMLCanvasElement {
-      const key = color + pd;
-      const had = glows.get(key);
+    function glow(color: string, pd: number) {
+      const key = color + pd, had = glows.get(key);
       if (had) return had;
       const [c, g] = offscreen(pd * 3);
       if (g) {
@@ -86,14 +80,8 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
 
     /** Renders `spans` as lit dots at pitch pd, a dot's row of padding above and below for glows.
      * @param width columns to pad or centre to */
-    function render(spans: Spans, pd: number, width: number = 0): Item {
-      let cols: number[] = [];
-      let tint: number[] = [];
-      for (const [text, k] of spans) {
-        const c = columns(text);
-        cols = cols.concat(c);
-        tint = tint.concat(c.map(() => k));
-      }
+    function render(spans: Spans, pd: number, width = 0) {
+      let cols = spans.flatMap(([text]) => columns(text)), tint = spans.flatMap(([text, k]) => columns(text).map(() => k));
       if (width > cols.length) {
         const pad = Math.floor((width - cols.length) / 2);
         cols = Array(pad).fill(0).concat(cols, Array(width - cols.length - pad).fill(0));
@@ -121,8 +109,10 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
           g.fill();
         }
       }
+      // Lit dots of the text, from column start.
       return { cv, cols: cols.length, start: 0 };
     }
+    type Item = ReturnType<typeof render>;
 
     // ---- what the signs say ----
 
@@ -203,14 +193,18 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
 
     // ---- lines ----
 
-    function line(x: number, y: number, C: number, pd: number, kind: number, gen: () => Spans, rate: number): Line {
-      const l: Line = { x, y, C, pd, kind, items: [], off: 0, rate, gen, next: null, wipe: -1, roll: -1, hold: 3 + rng.random() * 5 };
+    /** A row of dots at device px (x, y), C columns at pitch pd. kind 0 crawls (items queued from
+     * off), 1 holds still and wipes on to next, 2 rolls next up from below; hold: seconds to wait. */
+    function line(x: number, y: number, C: number, pd: number, kind: number, gen: () => Spans, rate: number) {
+      const l = { x, y, C, pd, kind, items: [] as Item[], off: 0, rate, gen, next: null as Item|null, wipe: -1, roll: -1,
+        hold: 3 + rng.random() * 5 };
       if (kind === 0) {
         l.off = rng.int(40);
         fill(l);
       } else l.items = [render(gen(), pd, C)];
       return l;
     }
+    type Line = ReturnType<typeof line>;
 
     /** Queues items until the crawl reaches past the window, and drops those gone by. */
     function fill(l: Line) {
@@ -258,8 +252,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       if (!trains.length) return;
       if (minute >= trains[0].t + (trains[0].late || 0)) {
         trains.shift();
-        const last = trains[trains.length - 1];
-        trains.push({ t: last.t + 3 + rng.int(7), dest: rand(PLACES), plat: 1 + rng.int(9), late: rng.random() < 0.18 ? 2 + rng.int(8) : 0 });
+        trains.push(train(trains[trains.length - 1].t + 3 + rng.int(7)));
         // Rows wipe on to their new trains top first, each a little after the one above.
         rows.slice(0, trains.length).forEach((l, i) => {
           l.next = render(departure(i), l.pd, l.C);
@@ -274,17 +267,14 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
 
     /** @returns the board's header: a title, and the time at the right */
     function boardHead(): Spans {
-      const C = lines[0]?.C ?? 0;
-      const chars = Math.floor(C / 6);
-      const title = wide ? 'DEPARTURES' : 'TRAINS';
+      const chars = Math.floor((lines[0]?.C ?? 0) / 6), title = wide ? 'DEPARTURES' : 'TRAINS';
       return [[title + ' '.repeat(Math.max(1, chars - title.length - 5)), 3], [hhmm(minute), 0]];
     }
 
     /** Paints the panels and every line's unlit dots, each line's dot cell as a pattern laid
      * from its corner (cheaper than a cached full-screen layer on very big hosts). */
     function paintBack() {
-      const g = s.ctx;
-      const r = Math.max(4, (lines[0]?.pd ?? 6) * 1.2);
+      const g = ctx, r = Math.max(4, (lines[0]?.pd ?? 6) * 1.2);
       g.fillStyle = s.dark ? '#000' : s.ink;
       g.globalAlpha = s.dark ? 0.22 : 0.06;
       g.beginPath();
@@ -298,7 +288,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       for (const l of lines) {
         if (!unlit.has(l.pd)) {
           const [cell, cg] = offscreen(l.pd);
-          if (cg) { cg.fillStyle = s.ink; cg.beginPath(); cg.arc(l.pd / 2, l.pd / 2, l.pd * 0.34, 0, Math.PI * 2); cg.fill(); }
+          if (cg) { cg.fillStyle = s.ink; disc(cg, l.pd / 2, l.pd / 2, l.pd * 0.34); }
           unlit.set(l.pd, g.createPattern(cell, 'repeat'));
         }
         const pat = unlit.get(l.pd);
@@ -342,15 +332,12 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         trains = [];
         let t = minute + 2 + rng.int(4);
         for (let i = 0; i < rows; i++) {
-          trains.push({ t, dest: rand(PLACES), plat: 1 + rng.int(9), late: rng.random() < 0.18 ? 2 + rng.int(8) : 0 });
+          trains.push(train(t));
           t += 3 + rng.int(7);
         }
         lines.push(line(x, top, C, pd, 1, boardHead, 10));
         lines[0].items = [render(boardHead(), pd, C)];
-        for (let i = 0; i < rows; i++) {
-          const k = i;
-          lines.push(line(x, top + (i + 1) * 9 * pd + pd, C, pd, 1, () => departure(k), 10));
-        }
+        for (let i = 0; i < rows; i++) lines.push(line(x, top + (i + 1) * 9 * pd + pd, C, pd, 1, () => departure(i), 10));
         lines.push(line(x, top + (rows + 1) * 9 * pd + pd * 2, C, pd, 0, notice, 8));
         panels.push([x - pd * 2, top - pd * 2, C * pd + pd * 4, (rows + 2) * 9 * pd + pd * 4]);
       } else {
@@ -376,9 +363,8 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
     }
 
     /** Copies columns [from, from + w) of `it` to the line's column `at`. */
-    function blit(l: Line, it: Item, from: number, at: number, w: number, dy: number = 0) {
-      if (w <= 0) return;
-      s.ctx.drawImage(it.cv, from * l.pd, 0, w * l.pd, it.cv.height, l.x + at * l.pd, l.y - l.pd + dy, w * l.pd, it.cv.height);
+    function blit(l: Line, it: Item, from: number, at: number, w: number, dy = 0) {
+      if (w > 0) ctx.drawImage(it.cv, from * l.pd, 0, w * l.pd, it.cv.height, l.x + at * l.pd, l.y - l.pd + dy, w * l.pd, it.cv.height);
     }
 
     /** A crawl at whole column `o`. */
@@ -393,7 +379,6 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       lay: build,
       step: advance,
       draw() {
-        const { ctx } = s;
         ctx.setTransform(1, 0, 0, 1, 0, 0);
         paintBack();
         const lit = s.dark ? 0.48 : 0.5;

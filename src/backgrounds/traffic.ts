@@ -3,14 +3,20 @@
 
 import { stage, clamp, TAU } from './stage.js';
 import { makeRng, type Rng } from '../rng.js';
-import { offscreen, roundRect } from './paint.js';
+import { offscreen, disc, fillRoundRect } from './paint.js';
 
-export type Junction = {x:number, y:number, off:number, occ:Car|null};
-export type Lane = {h:boolean, sgn:number, c:number, L:number, js:{p:number, j:Junction}[], cars:Car[]};
-export type Arc = {cx:number, cy:number, r:number, a0:number, len:number, end:number};
-export type Car = {lane:Lane, p:number, v:number, col:number, arc:Arc|null, plan:{j:Junction, p:number, turn:boolean}|null,
-  wait:number, held:Junction|null, brake:number};
-export type Walker = {x:number, y:number, tx:number, ty:number, fx:number, fy:number, u:number, walking:boolean, col:number};
+/** occ: the car that has the junction (stop signs). */
+type Junction = {x:number, y:number, off:number, occ:Car|null};
+/** h: runs along x; sgn: which way; c: its line across; L: its length; js: its junctions by position. */
+type Lane = {h:boolean, sgn:number, c:number, L:number, js:{p:number, j:Junction}[], cars:Car[]};
+/** p along its lane; arc: the quarter circle of a turn under way; plan: the junction it heads for;
+ * held: the junction it has (stop signs); brake 0..1 the brake lights. */
+const car = (l: Lane, p: number, col: number) => ({ lane: l, p, v: 0, col, arc: null as Arc|null,
+  plan: null as {j:Junction, p:number, turn:boolean}|null, wait: 0, held: null as Junction|null, brake: 0 });
+type Car = ReturnType<typeof car>;
+type Arc = {cx:number, cy:number, r:number, a0:number, len:number, end:number};
+/** A walker at x, y going from fx, fy to tx, ty, u of the way. */
+const walker = (x: number, y: number, tx: number, ty: number, col: number) => ({ x, y, fx: x, fy: y, tx, ty, u: 0, walking: false, col });
 
 export function start(host: HTMLElement, opts: import('./stage.js').StageOptions): () => void {
   return stage(host, opts, (s) => {
@@ -19,7 +25,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
     let lanes: Lane[] = [];
     let junctions: Junction[] = [];
     let cars: Car[] = [];
-    let walkers: Walker[] = [];
+    let walkers: ReturnType<typeof walker>[] = [];
     let R = 36, off = 9, cl = 15, cw = 8, m = 60, stopOff = 20, cross = 0;
     let sprites: HTMLCanvasElement[] = [];
     const cache = document.createElement('canvas');
@@ -30,17 +36,15 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
     const CYCLE = 2 * (GREEN + AMBER + CLEAR) + (WALK ? WALK + CLEAR : 0);
 
     /** Light for an axis at a junction: 0 green, 1 amber, 2 red; 3 is walk (all red). */
-    function light(j: Junction, h: boolean): number {
-      const t = ((s.t + j.off) % CYCLE + CYCLE) % CYCLE;
-      const leg = GREEN + AMBER + CLEAR;
-      const k = h ? t : t - leg;
+    function light(j: Junction, h: boolean) {
+      const t = ((s.t + j.off) % CYCLE + CYCLE) % CYCLE, leg = GREEN + AMBER + CLEAR, k = h ? t : t - leg;
       if (k >= 0 && k < GREEN) return 0;
       if (k >= GREEN && k < GREEN + AMBER) return 1;
       return t >= 2 * leg && t < 2 * leg + WALK ? 3 : 2;
     }
 
     /** World point at a lane position. */
-    function world(l: Lane, p: number): number[] {
+    function world(l: Lane, p: number) {
       p = ((p % l.L) + l.L) % l.L;
       const along = l.sgn > 0 ? p - m : (l.h ? s.W : s.H) + m - p;
       return l.h ? [along, l.c] : [l.c, along];
@@ -53,10 +57,8 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
     const laneAt = (j: Junction, h: boolean, sgn: number) => lanes.find((l) => l.h === h && l.sgn === sgn && Math.abs(l.c - (h ? j.y + off * sgn : j.x - off * sgn)) < 0.5);
 
     function build() {
-      const r = makeRng(s.seed * 4099 + 7);
-      const mn = Math.min(s.W, s.H);
-      let xs: number[] = [];
-      let ys: number[] = [];
+      const r = makeRng(s.seed * 4099 + 7), mn = Math.min(s.W, s.H);
+      let xs: number[] = [], ys: number[] = [];
       if (mode === 2) {
         R = clamp(mn * 0.2, 70, 150);
         // Off centre, so the crossing shows beside the board rather than under it.
@@ -66,8 +68,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       } else {
         const B = mode === 0 ? clamp(mn * 0.26, 110, 250) : clamp(mn * 0.36, 150, 320);
         R = mode === 0 ? clamp(B * 0.24, 28, 48) : clamp(B * 0.18, 26, 40);
-        const step = B + R;
-        const ox = r.random() * step, oy = r.random() * step;
+        const step = B + R, ox = r.random() * step, oy = r.random() * step;
         for (let x = ox - step; x < s.W + R; x += step) if (x > -R * 0.5) xs.push(Math.round(x));
         for (let y = oy - step; y < s.H + R; y += step) if (y > -R * 0.5) ys.push(Math.round(y));
       }
@@ -88,32 +89,26 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         l.js.sort((a, b) => a.p - b.p);
       }
       // Cars spread over the lanes, never overlapping; kept across a resize where they fit.
-      const area = s.W * s.H;
+      const area = s.W * s.H, old = cars;
       const n = mode === 2 ? clamp(Math.round(area / 30000), 10, 26) : clamp(Math.round(area / (mode === 0 ? 9000 : 16000)), 14, 90);
-      const old = cars;
       cars = [];
       for (let k = 0; k < n * 3 && cars.length < n; k++) {
-        const l = lanes[r.int(lanes.length)];
-        const p = r.random() * l.L;
+        const l = lanes[r.int(lanes.length)], p = r.random() * l.L;
         if (l.js.some((q) => Math.abs(q.p - p) < R * 0.8)) continue;
         if (cars.some((c) => c.lane === l && Math.abs(c.p - p) < cl * 1.6)) continue;
-        cars.push({ lane: l, p, v: 0, col: (old[cars.length]?.col ?? r.int(s.colors.length)), arc: null, plan: null, wait: 0, held: null, brake: 0 });
+        cars.push(car(l, p, old[cars.length]?.col ?? r.int(s.colors.length)));
       }
       walkers = [];
       if (mode === 2) {
-        const [X] = xs, [Y] = ys, h = R / 2;
-        const e = h + cross / 2;
+        const [X] = xs, [Y] = ys, h = R / 2, e = h + cross / 2;
         // Each crossing joins two corners; a walker waits at one end of one.
         const ends = [[[X - h - 5, Y - e], [X + h + 5, Y - e]], [[X - h - 5, Y + e], [X + h + 5, Y + e]],
           [[X - e, Y - h - 5], [X - e, Y + h + 5]], [[X + e, Y - h - 5], [X + e, Y + h + 5]]];
         const nw = clamp(Math.round(area / 90000), 6, 14);
         for (let k = 0; k < nw; k++) {
-          const c = ends[k % 4], a = r.int(2);
-          const sx = (r.random() - 0.5) * cross * 0.6;
-          const [x, y] = c[a], [tx, ty] = c[1 - a];
+          const c = ends[k % 4], a = r.int(2), sx = (r.random() - 0.5) * cross * 0.6, [x, y] = c[a], [tx, ty] = c[1 - a];
           const jx = k % 4 < 2 ? -Math.sign(x - X) * r.random() * 8 : sx, jy = k % 4 < 2 ? sx : -Math.sign(y - Y) * r.random() * 8;
-          walkers.push({ x: x - jx, y: y - jy, fx: x - jx, fy: y - jy, tx: tx + jx, ty: ty + jy, u: 0, walking: false,
-            col: r.int(s.colors.length) });
+          walkers.push(walker(x - jx, y - jy, tx + jx, ty + jy, r.int(s.colors.length)));
         }
       }
       stale = true;
@@ -126,11 +121,11 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         if (!g) return c;
         g.setTransform(d, 0, 0, d, 1, 1);
         g.fillStyle = col;
-        g.beginPath(); roundRect(g, 0, 0, cl, cw, cw * 0.3); g.fill();
+        fillRoundRect(g, 0, 0, cl, cw, cw * 0.3);
         // Windscreen and rear window, as darker bands.
         g.fillStyle = 'rgba(0,0,0,.35)';
-        g.beginPath(); roundRect(g, cl * 0.56, cw * 0.14, cl * 0.17, cw * 0.72, cw * 0.12); g.fill();
-        g.beginPath(); roundRect(g, cl * 0.12, cw * 0.18, cl * 0.1, cw * 0.64, cw * 0.1); g.fill();
+        fillRoundRect(g, cl * 0.56, cw * 0.14, cl * 0.17, cw * 0.72, cw * 0.12);
+        fillRoundRect(g, cl * 0.12, cw * 0.18, cl * 0.1, cw * 0.64, cw * 0.1);
         return c;
       });
     }
@@ -145,18 +140,17 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       const r = makeRng(s.seed * 31 + 5);
       c.setTransform(s.dpr, 0, 0, s.dpr, 0, 0);
       const xs = [...new Set(junctions.map((j) => j.x))].sort((a, b) => a - b);
-      const ys = [...new Set(junctions.map((j) => j.y))].sort((a, b) => a - b);
-      const h = R / 2;
+      const ys = [...new Set(junctions.map((j) => j.y))].sort((a, b) => a - b), h = R / 2;
       // Blocks between the streets: pavement, then buildings or houses and trees.
       const bx = [-1e4, ...xs, s.W + 1e4], by = [-1e4, ...ys, s.H + 1e4];
       for (let i = 0; i + 1 < bx.length; i++) {
         for (let k = 0; k + 1 < by.length; k++) {
-          const x0 = Math.max(-20, bx[i] + h), x1 = Math.min(s.W + 20, bx[i + 1] - h);
-          const y0 = Math.max(-20, by[k] + h), y1 = Math.min(s.H + 20, by[k + 1] - h);
+          const x0 = Math.max(-20, bx[i] + h), x1 = Math.min(s.W + 20, bx[i + 1] - h), y0 = Math.max(-20, by[k] + h);
+          const y1 = Math.min(s.H + 20, by[k + 1] - h);
           if (x1 - x0 < 8 || y1 - y0 < 8) continue;
           c.globalAlpha = s.dark ? 0.09 : 0.12;
           c.fillStyle = s.ink;
-          c.beginPath(); roundRect(c, x0, y0, x1 - x0, y1 - y0, R * 0.3); c.fill();
+          fillRoundRect(c, x0, y0, x1 - x0, y1 - y0, R * 0.3);
           const pad = Math.max(5, R * 0.18);
           [blockBuildings, blockHouses, blockPlaza][mode](c, r, x0 + pad, y0 + pad, x1 - pad, y1 - pad);
         }
@@ -181,12 +175,11 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       c.lineWidth = Math.max(1.5, R * 0.05);
       c.globalAlpha = s.dark ? 0.4 : 0.45;
       c.beginPath();
-      for (const j of junctions) {
-        const so = stopOff - 2;
-        c.moveTo(j.x - so, j.y); c.lineTo(j.x - so, j.y + h);
-        c.moveTo(j.x + so, j.y); c.lineTo(j.x + so, j.y - h);
-        c.moveTo(j.x, j.y - so); c.lineTo(j.x - h, j.y - so);
-        c.moveTo(j.x, j.y + so); c.lineTo(j.x + h, j.y + so);
+      const so = stopOff - 2;
+      // Each line: out so from the middle along (ax, ay), then h across along (bx, by).
+      for (const j of junctions) for (const [ax, ay, bx, by] of [[-1, 0, 0, 1], [1, 0, 0, -1], [0, -1, -1, 0], [0, 1, 1, 0]]) {
+        c.moveTo(j.x + ax * so, j.y + ay * so);
+        c.lineTo(j.x + ax * so + bx * h, j.y + ay * so + by * h);
       }
       c.stroke();
       if (cross) {
@@ -222,15 +215,12 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
 
     /** City buildings: a few footprints filling a block. */
     function blockBuildings(c: CanvasRenderingContext2D, r: Rng, x0: number, y0: number, x1: number, y1: number) {
-      const w = x1 - x0, hh = y1 - y0;
-      const split = w > hh;
-      const n = 2 + r.int(2);
+      const w = x1 - x0, hh = y1 - y0, split = w > hh, n = 2 + r.int(2);
       let a = 0;
       for (let k = 0; k < n; k++) {
-        const b = k === n - 1 ? 1 : a + (1 - a) * (0.35 + r.random() * 0.4);
-        const gap = 3;
-        const rx = split ? x0 + w * a + (k ? gap : 0) : x0, ry = split ? y0 : y0 + hh * a + (k ? gap : 0);
-        const rw = split ? w * (b - a) - (k ? gap : 0) : w, rh = split ? hh : hh * (b - a) - (k ? gap : 0);
+        const b = k === n - 1 ? 1 : a + (1 - a) * (0.35 + r.random() * 0.4), gap = k ? 3 : 0;
+        const rx = split ? x0 + w * a + gap : x0, ry = split ? y0 : y0 + hh * a + gap;
+        const rw = split ? w * (b - a) - gap : w, rh = split ? hh : hh * (b - a) - gap;
         c.globalAlpha = s.dark ? 0.04 : 0.06;
         c.fillStyle = s.colors[r.int(s.colors.length)];
         c.fillRect(rx, ry, rw, rh);
@@ -244,9 +234,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
 
     /** Town houses with ridged roofs, and trees. */
     function blockHouses(c: CanvasRenderingContext2D, r: Rng, x0: number, y0: number, x1: number, y1: number) {
-      const hs = R * 0.75;
-      const cols = Math.max(1, Math.floor((x1 - x0) / (hs * 1.7)));
-      const rows = Math.max(1, Math.floor((y1 - y0) / (hs * 1.7)));
+      const hs = R * 0.75, cols = Math.max(1, Math.floor((x1 - x0) / (hs * 1.7))), rows = Math.max(1, Math.floor((y1 - y0) / (hs * 1.7)));
       for (let i = 0; i < cols; i++) {
         for (let k = 0; k < rows; k++) {
           if (i > 0 && i < cols - 1 && k > 0 && k < rows - 1) continue;
@@ -254,7 +242,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
           if (r.random() < 0.3) {
             c.globalAlpha = s.dark ? 0.18 : 0.2;
             c.fillStyle = s.colors[2 % s.colors.length];
-            c.beginPath(); c.arc(cx, cy, hs * (0.35 + r.random() * 0.2), 0, TAU); c.fill();
+            disc(c, cx, cy, hs * (0.35 + r.random() * 0.2));
             continue;
           }
           const w = hs * (0.8 + r.random() * 0.3), hh = hs * (0.6 + r.random() * 0.2);
@@ -310,18 +298,20 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
     /** Distance along a lane from a to b, ahead of a. */
     const ahead = (l: Lane, a: number, b: number) => ((b - a) % l.L + l.L) % l.L;
 
+    /** Lets go of the junction a car has. */
+    function release(c: Car) {
+      if (c.held) c.held.occ = null;
+      c.held = null;
+    }
+
     function advance(dt: number) {
-      const vmax = clamp(R * 2.1, 60, 150), acc = vmax * 0.7, dec = vmax * 1.1;
-      const gap = cl * 0.35;
+      const vmax = clamp(R * 2.1, 60, 150), acc = vmax * 0.7, dec = vmax * 1.1, gap = cl * 0.35;
       for (const l of lanes) l.cars.length = 0;
       for (const c of cars) c.lane.cars.push(c);
       for (const l of lanes) l.cars.sort((a, b) => a.p - b.p);
       for (const c of cars) {
-        const l = c.lane;
-        const i = l.cars.indexOf(c);
-        const lead = l.cars.length > 1 ? l.cars[(i + 1) % l.cars.length] : null;
-        let room = Infinity;
-        if (lead) room = ahead(l, c.p, lead.p) - cl - gap;
+        const l = c.lane, lead = l.cars.length > 1 ? l.cars[(l.cars.indexOf(c) + 1) % l.cars.length] : null;
+        let room = lead ? ahead(l, c.p, lead.p) - cl - gap : Infinity;
         // The next junction whose stop line is still ahead.
         if (!c.plan && !c.arc) {
           let best = null, bd = Infinity;
@@ -367,25 +357,22 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
             // Right turn: a quarter circle round the near corner onto the crossing street.
             const nl = laneAt(pl.j, !l.h, l.h ? l.sgn : -l.sgn);
             if (nl) {
-              const [ex, ey] = world(l, pl.p - R / 2);
-              const ndx = l.h ? 0 : -l.sgn, ndy = l.h ? l.sgn : 0;
-              const rr = R / 2 - off;
-              const cx = ex + ndx * rr, cy = ey + ndy * rr;
-              const end = posOf(nl, nl.h ? pl.j.x : pl.j.y) + R / 2;
-              const len = rr * Math.PI / 2;
+              const [ex, ey] = world(l, pl.p - R / 2), rr = R / 2 - off;
+              const cx = ex + (l.h ? 0 : -l.sgn) * rr, cy = ey + (l.h ? l.sgn : 0) * rr;
+              const end = posOf(nl, nl.h ? pl.j.x : pl.j.y) + R / 2, len = rr * Math.PI / 2;
               c.arc = { cx, cy, r: rr, a0: Math.atan2(ey - cy, ex - cx), len, end };
               c.lane = nl;
               c.p = end - len;
               c.plan = null;
             }
           } else if (!pl.turn && ahead(l, pl.p + R / 2, c.p) < l.L / 2 && ahead(l, pl.p + R / 2, c.p) > cl / 2) {
-            if (c.held) { c.held.occ = null; c.held = null; }
+            release(c);
             c.plan = null;
           }
         }
         if (c.arc && ahead(c.lane, c.p, c.arc.end) > c.lane.L / 2) {
           c.arc = null;
-          if (c.held) { c.held.occ = null; c.held = null; }
+          release(c);
         }
         const want = Math.min(vmax * (c.arc ? 0.6 : 1), Math.sqrt(2 * dec * Math.max(0, room)));
         const nv = want > c.v ? Math.min(want, c.v + acc * dt) : want;
@@ -418,12 +405,11 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         build();
         if (!laid) { laid = true; for (let k = 0; k < 120; k++) { s.t += 0.1; advance(0.1); } }
       },
-      step(dt) { advance(dt); },
+      step: advance,
       draw() {
-        const { ctx } = s;
+        const { ctx } = s, d = s.dpr;
         if (stale) paintCache();
         ctx.drawImage(cache, 0, 0, s.W, s.H);
-        const d = s.dpr;
         ctx.globalAlpha = s.dark ? 0.62 : 0.6;
         for (const c of cars) {
           let x, y, a;
@@ -459,7 +445,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
             ctx.globalAlpha = s.dark ? 0.7 : 0.75;
             for (const [dx, dy, hz] of [[-1, 1, 1], [1, -1, 1], [-1, -1, 0], [1, 1, 0]]) {
               ctx.fillStyle = cols[hz ? lh : lv];
-              ctx.beginPath(); ctx.arc(j.x + dx * h, j.y + dy * h, lr, 0, TAU); ctx.fill();
+              disc(ctx, j.x + dx * h, j.y + dy * h, lr);
             }
           }
         }
@@ -468,7 +454,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
           ctx.globalAlpha = s.dark ? 0.7 : 0.72;
           for (const w of walkers) {
             ctx.fillStyle = s.colors[w.col % s.colors.length];
-            ctx.beginPath(); ctx.arc(w.x, w.y, wr, 0, TAU); ctx.fill();
+            disc(ctx, w.x, w.y, wr);
           }
         }
       },

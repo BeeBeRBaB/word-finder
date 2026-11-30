@@ -5,19 +5,12 @@ import { stage, clamp, TAU, byArea } from './stage.js';
 import { makeRng } from '../rng.js';
 import { offscreen } from './paint.js';
 
-export type Channel = {x:Float32Array, y:Float32Array, tx:Float32Array, ty:Float32Array, k:Float32Array, n:number,
-  len:number, w:number, next:number, side:number};
-export type Streak = {ch:number, s:number, v:number, age:number, life:number, l:number};
-export type Leaf = {ch:number, s:number, v:number, dv:number, rot:number, spin:number, c:number, sz:number};
-
 const DS = 4; // px between samples along a channel
 
 export function start(host: HTMLElement, opts: import('./stage.js').StageOptions): () => void {
   return stage(host, opts, (s) => {
-    const { rng } = s;
-    let chans: Channel[] = [];
-    let streaks: Streak[] = [];
-    let leaves: Leaf[] = [];
+    const { rng, ctx } = s;
+    let chans: Channel[] = [], streaks: ReturnType<typeof newStreak>[] = [], leaves: ReturnType<typeof newLeaf>[] = [];
     let W0 = 80, speed = 60;
     let bow: number[]|null = null;
     const cache = document.createElement('canvas');
@@ -31,7 +24,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
      * A sine-generated meander from A to B: heading swings as omega sin(2 pi s / lambda).
      * @param w channel width
      * @param centre shift sideways so the bends swing evenly about the chord */
-    function meander(A: number[], B: number[], lambda: number, omega: number, phase: number, w: number, centre: boolean = false): Channel {
+    function meander(A: number[], B: number[], lambda: number, omega: number, phase: number, w: number, centre = false) {
       const span = Math.hypot(B[0] - A[0], B[1] - A[1]);
       // Long enough waves that the tightest bend's radius stays over the channel's width.
       const lam = Math.max(lambda, 6.4 * omega * w);
@@ -89,15 +82,16 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       }
       return ch;
     }
+    /** Samples DS apart: points, unit tangents and curvature; next: the channel it flows into, on
+     * its `side`. */
+    type Channel = ReturnType<typeof meander>;
 
-    /** Point at distance sv along a channel, v across (-1 left bank .. 1 right bank).
-     * @returns sample index */
-    function at(c: Channel, sv: number, v: number, out: number[]): number {
+    /** Point at distance sv along a channel, v across (-1 left bank .. 1 right bank), into out. */
+    function at(c: Channel, sv: number, v: number, out: number[]) {
       const f = clamp(sv / DS, 0, c.n - 1.001), i = Math.floor(f), u = f - i;
       const x = c.x[i] + (c.x[i + 1] - c.x[i]) * u, y = c.y[i] + (c.y[i + 1] - c.y[i]) * u;
       const o = v * c.w / 2;
       out[0] = x - c.ty[i] * o; out[1] = y + c.tx[i] * o;
-      return i;
     }
 
     /** Flow speed at a point: fastest mid-channel and on the outside of a bend. */
@@ -108,9 +102,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
     }
 
     function build() {
-      const r = makeRng(s.seed * 2731 + 3);
-      const mn = Math.min(s.W, s.H);
-      const wide = s.W >= s.H;
+      const r = makeRng(s.seed * 2731 + 3), mn = Math.min(s.W, s.H), wide = s.W >= s.H;
       W0 = clamp(mn * 0.13, 46, 140);
       speed = clamp(W0 * 0.75, 34, 80);
       const mg = W0 * 2;
@@ -141,17 +133,11 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         }
       }
       const total = chans.reduce((a, c) => a + c.len * c.w, 0);
-      const ns = clamp(Math.round(total / 520), 60, 320);
-      streaks = [];
-      for (let k = 0; k < ns; k++) streaks.push(newStreak(r, true));
+      streaks = Array.from({ length: clamp(Math.round(total / 520), 60, 320) }, () => newStreak(r, true));
       const nl = clamp(Math.round(total / 9000), 6, 22);
       if (leaves.length > nl) leaves.length = nl;
       for (const lf of leaves) { lf.ch = Math.min(lf.ch, chans.length - 1); lf.s = Math.min(lf.s, chans[lf.ch].len); }
-      while (leaves.length < nl) {
-        const ch = pick(r);
-        leaves.push({ ch, s: r.random() * chans[ch].len, v: (r.random() - 0.5) * 1.4, dv: 0, rot: r.random() * TAU,
-          spin: (r.random() - 0.5) * 0.8, c: r.int(leafCols.length), sz: 0 });
-      }
+      while (leaves.length < nl) leaves.push(newLeaf(r));
       for (const lf of leaves) lf.sz = clamp(W0 * 0.17, 8, 18) * (0.8 + (lf.rot % 1) * 0.4);
       stale = true;
     }
@@ -164,11 +150,15 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       return 0;
     }
 
-    function newStreak(r: import('../rng.js').Rng, anyAge: boolean): Streak {
-      const ch = pick(r);
-      const life = 2 + r.random() * 2.5;
+    function newStreak(r: import('../rng.js').Rng, anyAge: boolean) {
+      const ch = pick(r), life = 2 + r.random() * 2.5;
       return { ch, s: r.random() * chans[ch].len, v: (r.random() * 2 - 1) * 0.88, age: anyAge ? r.random() * life : 0, life,
         l: clamp(W0 * (0.25 + r.random() * 0.35), 10, 60) };
+    }
+    function newLeaf(r: import('../rng.js').Rng) {
+      const ch = pick(r);
+      return { ch, s: r.random() * chans[ch].len, v: (r.random() - 0.5) * 1.4, dv: 0, rot: r.random() * TAU,
+        spin: (r.random() - 0.5) * 0.8, c: r.int(leafCols.length), sz: 0 };
     }
 
     /** Leaf sprites, one per colour: an almond blade with a midrib, at device pixels. */
@@ -230,11 +220,8 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       for (const ch of chans) {
         for (const side of [-1, 1]) {
           c.beginPath();
-          for (let k = 0; k < ch.n; k += 2) {
-            const o = side * ch.w / 2;
-            const x = ch.x[k] - ch.ty[k] * o, y = ch.y[k] + ch.tx[k] * o;
-            if (k) c.lineTo(x, y); else c.moveTo(x, y);
-          }
+          // lineTo starts the path (its zero-length first segment unseen under butt caps).
+          for (let k = 0, o = side * ch.w / 2; k < ch.n; k += 2) c.lineTo(ch.x[k] - ch.ty[k] * o, ch.y[k] + ch.tx[k] * o);
           c.stroke();
         }
       }
@@ -324,15 +311,19 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       }
     }
 
+    /** Carries a streak or leaf past the end of channel c into the one c joins; false when none. */
+    function carry(o: Pick<ReturnType<typeof newLeaf>, 'ch' | 's' | 'v'>, c: Channel) {
+      if (c.next < 0) return false;
+      o.ch = c.next; o.s -= c.len; o.v = c.side * 0.48 + o.v * 0.45;
+      return true;
+    }
+
     function advance(dt: number) {
       for (const st of streaks) {
         const c = chans[st.ch];
         st.age += dt;
         st.s += flow(c, st.s, st.v) * dt;
-        if (st.s > c.len) {
-          if (c.next >= 0) { st.ch = c.next; st.s -= c.len; st.v = c.side * 0.48 + st.v * 0.45; }
-          else st.age = st.life;
-        }
+        if (st.s > c.len && !carry(st, c)) st.age = st.life;
         if (st.age >= st.life) Object.assign(st, newStreak(rng, false));
       }
       for (const lf of leaves) {
@@ -344,14 +335,11 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         const f = flow(c, lf.s, lf.v) * 0.85;
         lf.s += f * dt;
         lf.rot += (lf.spin + (1 - f / speed) * 0.4 * Math.sign(lf.spin)) * dt;
-        if (lf.s > c.len) {
-          if (c.next >= 0) { lf.ch = c.next; lf.s -= c.len; lf.v = c.side * 0.48 + lf.v * 0.45; }
-          else {
-            // Back in at a source: a stream's head where streams join.
-            lf.ch = chans.length > 1 ? 1 + rng.int(chans.length - 1) : 0;
-            lf.s = 0;
-            lf.v = (rng.random() - 0.5) * 1.4;
-          }
+        if (lf.s > c.len && !carry(lf, c)) {
+          // Back in at a source: a stream's head where streams join.
+          lf.ch = chans.length > 1 ? 1 + rng.int(chans.length - 1) : 0;
+          lf.s = 0;
+          lf.v = (rng.random() - 0.5) * 1.4;
         }
       }
     }
@@ -363,9 +351,8 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         build();
         if (!laid) { laid = true; for (let k = 0; k < 10; k++) advance(0.1); }
       },
-      step(dt) { advance(dt); },
+      step: advance,
       draw() {
-        const { ctx } = s;
         if (stale) paintCache();
         ctx.drawImage(cache, 0, 0, s.W, s.H);
         // Flow lines in three fade buckets, each one path.

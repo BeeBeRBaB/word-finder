@@ -80,3 +80,17 @@ export function roundRect(ctx: CanvasRenderingContext2D, x: number, y: number, w
   ctx.arcTo(x, y, x + w, y, k);
   ctx.closePath();
 }
+
+/** Fills a circle, a path of its own. */
+export function disc(g: CanvasRenderingContext2D, x: number, y: number, r: number) {
+  g.beginPath();
+  g.arc(x, y, r, 0, Math.PI * 2);
+  g.fill();
+}
+
+/** Fills a rounded rectangle (as roundRect), a path of its own. */
+export function fillRoundRect(g: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) {
+  g.beginPath();
+  roundRect(g, x, y, w, h, r);
+  g.fill();
+}

@@ -7,7 +7,7 @@ const Q4 = Math.PI / 2;
 
 // The pieces in units where the whole square is 4 by 4: two large triangles, the medium one, two
 // small ones, the square and the parallelogram. per: the turn that maps a piece onto itself.
-const RAW: { v: number[][]; per: number; }[] = [
+const RAW = [
   { v: [[0, 0], [4, 0], [2, 2]], per: TAU }, { v: [[0, 0], [4, 0], [2, 2]], per: TAU },
   { v: [[0, 0], [2, 0], [0, 2]], per: TAU },
   { v: [[0, 0], [2, 0], [1, 1]], per: TAU }, { v: [[0, 0], [2, 0], [1, 1]], per: TAU },
@@ -16,8 +16,7 @@ const RAW: { v: number[][]; per: number; }[] = [
 ];
 
 /** v: corners about the centroid c; eq: the quarter turns a mirrored piece equals (-1: none). */
-export type Shape = {v:number[][], c:number[], per:number, eq:number};
-const SHAPES: Shape[] = RAW.map(({ v, per }) => {
+const SHAPES = RAW.map(({ v, per }) => {
   const c = [v.reduce((t, p) => t + p[0], 0) / v.length, v.reduce((t, p) => t + p[1], 0) / v.length];
   const w = v.map((p) => [p[0] - c[0], p[1] - c[1]]);
   let eq = -1;
@@ -52,24 +51,13 @@ const TURNS = { square: 4, hexagon: 2, arrow: 4 };
 // The order a puzzle card is solved in: big pieces first.
 const BIG_FIRST = [0, 1, 2, 5, 6, 3, 4];
 
-/** Piece centres in units about the figure's middle, turn in radians, f 1 when mirrored. */
-export type Fig = {x:number, y:number, a:number, f:number}[];
-/** x, y in CSS px, a its turn, sc the x scale (-1 mirrored; between while it turns over); f* where
- * a move began, t* where it ends, from t0 for d s (d 0: still), bend how far it arcs; v*, w drift. */
-export type Piece = {x:number, y:number, a:number, sc:number, fx:number, fy:number, fa:number, fs:number,
-  tx:number, ty:number, ta:number, ts:number, t0:number, d:number, bend:number, vx:number,
-  vy:number, w:number};
-/** cx, cy its middle; ox, oy the offset to each side of a card; fig the figure it is making, at
- * gx, gy; prev the one before (on a card's other side); phase 0 holding, 1 moving, 2 drifting
- * (layout 2); at when the phase ends; k pieces placed so far on a card; sil the silhouette's
- * strength. */
-export type Set = {cx:number, cy:number, ox:number, oy:number, side:number, pcs:Piece[], fig:Fig, prev:Fig,
-  gx:number, gy:number, phase:number, at:number, k:number, sil:number, c0:number};
+/** A slot for a set: its middle, and the offset to each side of a card. */
+type Slot = Record<'cx' | 'cy' | 'ox' | 'oy', number>;
 
-/** @param kk quarter turns of the whole @param gm mirrored */
-function figure(id: string, kk: number, gm: number): Fig {
-  const raw = FIGS[id];
-  const out: Fig = [];
+/** Figure `id`'s piece centres in units about its middle, turn a in radians, f 1 when mirrored.
+ * @param kk quarter turns of the whole @param gm mirrored */
+function figure(id: string, kk: number, gm: number) {
+  const raw = FIGS[id], out: Record<'x' | 'y' | 'a' | 'f', number>[] = [];
   let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
   for (let i = 0; i < 7; i++) {
     const [k, f, dx, dy] = raw.slice(i * 4, i * 4 + 4), sh = SHAPES[i];
@@ -89,31 +77,33 @@ function figure(id: string, kk: number, gm: number): Fig {
   }
   const mx = (x0 + x1) / 2, my = (y0 + y1) / 2;
   for (const p of out) { p.x -= mx; p.y -= my; }
-  return out;
+  return Object.assign(out, { id });
 }
+type Fig = ReturnType<typeof figure>;
 
 /** @param t 0..1 */
 const ease = (t: number): number => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);
 
 export function start(host: HTMLElement, opts: import('./stage.js').StageOptions): () => void {
   return stage(host, opts, (s) => {
-    const { rng, layout } = s;
+    const { rng, layout, ctx } = s;
     const FILL = s.dark ? 0.3 : 0.34, EDGE = s.dark ? 0.62 : 0.66, SIL = s.dark ? 0.1 : 0.12;
     let sets: Set[] = [];
     let u = 20, lw = 1.5, last = '';
 
     /** A figure unlike `not`, turned and mirrored at random. */
-    function pick(not?: string): Fig {
+    function pick(not?: string) {
       let id = NAMES[rng.int(NAMES.length)];
       if (id === not) id = NAMES[(NAMES.indexOf(id) + 1 + rng.int(NAMES.length - 1)) % NAMES.length];
       last = id;
-      const fig = figure(id, rng.int((TURNS as Record<string, number>)[id] ?? 1), rng.int(2));
-      (fig as any).id = id;
-      return fig;
+      return figure(id, rng.int((TURNS as Record<string, number>)[id] ?? 1), rng.int(2));
     }
 
-    const piece = (): Piece => ({ x: 0, y: 0, a: 0, sc: 1, fx: 0, fy: 0, fa: 0, fs: 1, tx: 0, ty: 0, ta: 0,
+    /** x, y in CSS px, a its turn, sc the x scale (-1 mirrored; between while it turns over); f* where
+     * a move began, t* where it ends, from t0 for d s (d 0: still), bend how far it arcs; v*, w drift. */
+    const piece = () => ({ x: 0, y: 0, a: 0, sc: 1, fx: 0, fy: 0, fa: 0, fs: 1, tx: 0, ty: 0, ta: 0,
       ts: 1, t0: 0, d: 0, bend: 0, vx: 0, vy: 0, w: 0 });
+    type Piece = ReturnType<typeof piece>;
 
     /** Puts every piece of `set` where `fig` has it, centred on gx, gy. */
     function settle(set: Set) {
@@ -138,8 +128,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
     function pair(set: Set) {
       for (const [i, j] of [[0, 1], [3, 4]]) {
         const a = set.pcs[i], b = set.pcs[j], fi = set.fig[i], fj = set.fig[j];
-        const d = (p: Piece, q: { x: number; y: number; }) =>
-          Math.hypot(p.x - set.gx - q.x * u, p.y - set.gy - q.y * u);
+        const d = (p: Piece, q: Fig[number]) => Math.hypot(p.x - set.gx - q.x * u, p.y - set.gy - q.y * u);
         if (d(a, fj) + d(b, fi) < d(a, fi) + d(b, fj)) { set.fig[i] = fj; set.fig[j] = fi; }
       }
     }
@@ -167,7 +156,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
     }
 
     /** The grid of sets (or cards) for this size. */
-    function slots(): { cx: number; cy: number; ox: number; oy: number; }[] {
+    function slots(): Slot[] {
       const m = Math.min(s.W, s.H);
       if (layout === 2) {
         const n = byArea(s, 300000, 1, 5);
@@ -179,7 +168,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       const cols = Math.max(1, Math.round(s.W / (slot * pw))), rows = Math.max(1, Math.round(s.H / (slot * ph)));
       const cw = s.W / cols, ch = s.H / rows;
       u = Math.min(cw / pw / 9.5, ch / ph / 8.5);
-      const out: { cx: number; cy: number; ox: number; oy: number; }[] = [];
+      const out: Slot[] = [];
       for (let r = 0; r < rows; r++) {
         for (let c = 0; c < cols; c++) {
           out.push({ cx: (c + 0.5) * cw, cy: (r + 0.5) * ch, ox: pw > 1 ? cw / 4 : 0, oy: ph > 1 ? ch / 4 : 0 });
@@ -189,9 +178,13 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
     }
 
     /** A new set at `sl`, mid-way through its cycle so a still frame shows its idea. */
-    function make(sl: { cx: number; cy: number; ox: number; oy: number; }): Set {
+    /** cx, cy its middle; ox, oy the offset to each side of a card; fig the figure it is making, at
+     * gx, gy; prev the one before (on a card's other side); phase 0 holding, 1 moving, 2 drifting
+     * (layout 2); at when the phase ends; k pieces placed so far on a card; sil the silhouette's
+     * strength. */
+    function make(sl: Slot) {
       const fig = pick(last);
-      const set: Set = { ...sl, side: -1, pcs: Array.from({ length: 7 }, piece), fig, prev: fig, gx: 0, gy: 0,
+      const set = { ...sl, side: -1, pcs: Array.from({ length: 7 }, piece), fig, prev: fig, gx: 0, gy: 0,
         phase: 0, at: s.t + 0.5 + rng.random() * 5, k: 0, sil: 0, c0: rng.int(7) };
       if (layout === 2) {
         spot(set); settle(set); set.at = s.t + 2 + rng.random() * 4;
@@ -200,7 +193,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         settle(set);
         if (layout === 1) {
           // Part-way through carrying the pieces over to the next figure's silhouette.
-          set.fig = pick((fig as any).id); set.side = 1;
+          set.fig = pick(fig.id); set.side = 1;
           set.gx = set.cx + set.ox; set.gy = set.cy + set.oy;
           pair(set);
           set.k = rng.int(4); set.sil = 1; set.phase = 1; set.at = s.t + 0.6;
@@ -209,6 +202,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       }
       return set;
     }
+    type Set = ReturnType<typeof make>;
 
     function finish(p: Piece) { p.x = p.tx; p.y = p.ty; p.a = p.ta; p.sc = p.ts; p.d = 0; }
 
@@ -216,7 +210,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       if (layout === 0) {
         if (s.t < set.at) return;
         if (set.phase === 0) {
-          set.fig = pick((set.fig as any).id); pair(set);
+          set.fig = pick(set.fig.id); pair(set);
           rng.shuffle([0, 1, 2, 3, 4, 5, 6]).forEach((i, o) => send(set, i, s.t + o * 0.16, 1.8));
           set.phase = 1; set.at = s.t + 6 * 0.16 + 1.9;
         } else { set.phase = 0; set.at = s.t + 4.5 + rng.random() * 3; }
@@ -226,7 +220,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         if (set.phase === 0) {
           // Next figure on the other side: its silhouette first, then the pieces one by one.
           set.side = -set.side; set.gx = set.cx + set.side * set.ox; set.gy = set.cy + set.side * set.oy;
-          set.prev = set.fig; set.fig = pick((set.fig as any).id); pair(set);
+          set.prev = set.fig; set.fig = pick(set.fig.id); pair(set);
           set.phase = 1; set.k = 0; set.at = s.t + 1.4;
         } else if (set.k < 7) {
           send(set, BIG_FIRST[set.k], s.t, 1.35); set.k++; set.at = s.t + 1.6;
@@ -234,7 +228,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       } else if (s.t >= set.at) {
         if (set.phase === 0) { scatter(set); set.phase = 2; set.at = s.t + 7 + rng.random() * 4; }
         else if (set.phase === 2) {
-          spot(set); set.fig = pick((set.fig as any).id); pair(set);
+          spot(set); set.fig = pick(set.fig.id); pair(set);
           set.pcs.forEach((_, i) => send(set, i, s.t + rng.random() * 0.8, 3.2));
           set.phase = 1; set.at = s.t + 4.2;
         } else { set.phase = 0; set.at = s.t + 5 + rng.random() * 3; }
@@ -261,7 +255,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
 
     /** Adds a piece's outline to the path. */
     function outline(i: number, x: number, y: number, a: number, sc: number) {
-      const { ctx } = s, cs = Math.cos(a) * u, sn = Math.sin(a) * u, v = SHAPES[i].v;
+      const cs = Math.cos(a) * u, sn = Math.sin(a) * u, v = SHAPES[i].v;
       for (let j = 0; j < v.length; j++) {
         const qx = v[j][0] * sc, qy = v[j][1];
         if (j) ctx.lineTo(x + qx * cs - qy * sn, y + qx * sn + qy * cs);
@@ -307,7 +301,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         for (const set of sets) { tick(set, dt); for (const p of set.pcs) move(p, dt); }
       },
       draw() {
-        const { ctx } = s, nc = s.colors.length;
+        const nc = s.colors.length;
         ctx.lineJoin = 'round';
         ctx.lineWidth = lw;
         if (layout === 1) {
