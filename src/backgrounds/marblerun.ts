@@ -13,9 +13,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
     // Colours of every run's marbles, kept through a resize.
     const tint = Array.from({ length: 200 }, () => rng.int(sprites.length));
 
-    /** One run: its loop as parts with cumulative end times, the loop's length T in seconds, M slots
-     * round it; the lift; the drawn track (back is the far side of a corkscrew, drawn fainter); which
-     * slots carry a marble, and in what colour. @param side the lift's side, 1 right or -1 left @param k which run */
+    /** Run k, its lift on `side` (1 right, -1 left). */
     function build(x0: number, x1: number, side: number, k: number) {
       // Each part of the loop: seconds it takes, and where a marble is at u 0..1 of the way through it.
       const segs: [number, (u: number) => number[]][] = [];
@@ -124,6 +122,8 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       const count = Math.min(M, clamp(Math.round(M * 0.6), 4, 16));
       const marbles = Array.from({ length: count },
         (_, i) => ({ slot: Math.floor(i * M / count), c: tint[(k * 17 + i) % tint.length] }));
+      // Its parts with cumulative end times, the loop's length T (s) and M slots; the lift; the track (back:
+      // a corkscrew's far side, drawn fainter); which slots carry a marble, and in what colour.
       return { segs, ends, T, M, lx, top, bot, track, back, marbles };
     }
     type Run = ReturnType<typeof build>;
