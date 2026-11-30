@@ -3,39 +3,34 @@
 
 import { stage, TAU, clamp, mix, byArea } from './stage.js';
 
-export type Pt = {x:number, y:number, px:number, py:number};
-/** hx, hy its home in units of the host; x, y, a (roll), sx (foreshortening) now; z its size in
- * CSS px; ax, ay its flyer; u its place along a train's string (layout 1). */
-export type Kite = {shape:number, hx:number, hy:number, x:number, y:number, a:number, sx:number, z:number,
-  c:number, ph:number, f:number, ax:number, ay:number, tail:Pt[], u:number};
-
 const SHAPES = 4;
 const SUB = 1 / 60;
 
 export function start(host: HTMLElement, opts: import('./stage.js').StageOptions): () => void {
   return stage(host, opts, (s) => {
-    const { rng } = s;
-    const L = s.layout;
-    const nc = s.colors.length;
+    const { rng, ctx } = s;
+    const L = s.layout, nc = s.colors.length;
     // The wind blows toward wd: tails stream that way and kites stand downwind of their flyers.
     const wd = rng.sign();
-    let kites: Kite[] = [];
+    let kites: Kite[] = [], flyers: Pick<Kite, 'x' | 'y'>[] = [];
     let acc = 0, S = 60, ground = 0, warm = false;
-    let flyers: { x: number; y: number; }[] = [];
 
     /** The ground's height at x. */
     const hill = (x: number) => ground - s.H * 0.025 * (Math.sin((x / s.W) * 5.3 + 0.7) + 0.5 * Math.sin((x / s.W) * 11.7));
     /** The wind's strength now, swelling and easing. */
     const gust = () => 1 + 0.25 * Math.sin(s.t * 0.21) + 0.15 * Math.sin(s.t * 0.53 + 1);
 
-    function kite(shape: number, z: number, c: number): Kite {
+    /** hx, hy its home in units of the host; x, y, a (roll), sx (foreshortening) now; z its size in
+     * CSS px; ax, ay its flyer; u its place along a train's string (layout 1). */
+    function kite(shape: number, z: number, c: number) {
       const n = shape === 3 ? 0 : L === 2 ? 22 : 14;
       return { shape, hx: 0, hy: 0, x: 0, y: 0, a: 0, sx: 1, z, c, ph: rng.random() * TAU, f: 0.7 + rng.random() * 0.6,
         ax: 0, ay: 0, u: 0, tail: Array.from({ length: n }, () => ({ x: 0, y: 0, px: 0, py: 0 })) };
     }
+    type Kite = ReturnType<typeof kite>;
 
     /** Where layout 1's string from flyer k runs, at u from the hand (0) to the top kite (1). */
-    function trainAt(k: number, u: number): [number,number] {
+    function trainAt(k: number, u: number) {
       const f = flyers[k];
       const tx = f.x + wd * s.W * (s.W > s.H ? 0.5 : 0.62), ty = s.H * (0.1 + 0.08 * k);
       const sag = 0.18 / gust();
@@ -188,8 +183,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         while (acc >= SUB) { simTails(SUB); acc -= SUB; }
       },
       draw() {
-        const { ctx } = s;
-        // The hill, and each flyer standing on it.
+          // The hill, and each flyer standing on it.
         ctx.globalAlpha = s.dark ? 0.14 : 0.16;
         ctx.fillStyle = s.colors[nc > 2 ? 2 : 0];
         ctx.beginPath();
@@ -239,7 +233,6 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
 
     /** Little standing figures holding the strings. */
     function flyerFigures() {
-      const { ctx } = s;
       const h = S * 0.42;
       ctx.globalAlpha = s.dark ? 0.4 : 0.45;
       ctx.fillStyle = s.ink;
@@ -258,7 +251,6 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
 
     /** A kite's tail: a rippling line with small bows along it. */
     function tail(k: Kite) {
-      const { ctx } = s;
       const n = k.tail.length;
       if (!n) return;
       ctx.strokeStyle = s.colors[k.c];
@@ -281,15 +273,18 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         const p = k.tail[i], q = k.tail[i - 1];
         const dx = p.x - q.x, dy = p.y - q.y, d = Math.hypot(dx, dy) || 1;
         const nx = -dy / d * b, ny = dx / d * b;
-        ctx.moveTo(p.x, p.y); ctx.lineTo(p.x + nx + dx / d * b * 0.5, p.y + ny + dy / d * b * 0.5); ctx.lineTo(p.x + nx - dx / d * b * 0.5, p.y + ny - dy / d * b * 0.5); ctx.closePath();
-        ctx.moveTo(p.x, p.y); ctx.lineTo(p.x - nx + dx / d * b * 0.5, p.y - ny + dy / d * b * 0.5); ctx.lineTo(p.x - nx - dx / d * b * 0.5, p.y - ny - dy / d * b * 0.5); ctx.closePath();
+        for (const sd of [1, -1]) {
+          ctx.moveTo(p.x, p.y);
+          ctx.lineTo(p.x + sd * nx + dx / d * b * 0.5, p.y + sd * ny + dy / d * b * 0.5);
+          ctx.lineTo(p.x + sd * nx - dx / d * b * 0.5, p.y + sd * ny - dy / d * b * 0.5);
+          ctx.closePath();
+        }
       }
       ctx.fill();
     }
 
     /** A kite's sail in two colours, with its spars. */
     function body(k: Kite) {
-      const { ctx } = s;
       const c1 = s.colors[k.c], c2 = s.colors[(k.c + 1) % nc];
       const fa = s.dark ? 0.5 : 0.55;
       ctx.save();
@@ -305,6 +300,10 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         ctx.closePath();
         ctx.fill();
       };
+      /** Spars, from x0, y0 to x1, y1 for each four numbers. */
+      const spars = (...p: number[]) => {
+        for (let i = 0; i < p.length; i += 4) { ctx.moveTo(p[i], p[i + 1]); ctx.lineTo(p[i + 2], p[i + 3]); }
+      };
       ctx.globalAlpha = fa;
       ctx.lineWidth = 1.2 / k.z;
       ctx.strokeStyle = s.ink;
@@ -312,17 +311,17 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         // Diamond: halves either side of the spine, a cross spar a third of the way down.
         poly([0, -0.45, -0.36, -0.1, 0, 0.55], c1);
         poly([0, -0.45, 0.36, -0.1, 0, 0.55], c2);
-        ctx.moveTo(0, -0.45); ctx.lineTo(0, 0.55); ctx.moveTo(-0.36, -0.1); ctx.lineTo(0.36, -0.1);
+        spars(0, -0.45, 0, 0.55, -0.36, -0.1, 0.36, -0.1);
       } else if (k.shape === 1) {
         // Delta: swept wings and a keel.
         poly([0, -0.5, -0.66, 0.3, 0, 0.16], c1);
         poly([0, -0.5, 0.66, 0.3, 0, 0.16], c2);
-        ctx.moveTo(0, -0.5); ctx.lineTo(0, 0.16); ctx.moveTo(-0.4, 0.06); ctx.lineTo(0.4, 0.06);
+        spars(0, -0.5, 0, 0.16, -0.4, 0.06, 0.4, 0.06);
       } else if (k.shape === 2) {
         // Hexagon (rokkaku), striped.
         poly([0, -0.5, 0.4, -0.3, 0.4, 0.3, 0, 0.5, -0.4, 0.3, -0.4, -0.3], c1);
         poly([-0.13, -0.43, 0.13, -0.43, 0.13, 0.43, -0.13, 0.43], c2);
-        ctx.moveTo(0, -0.5); ctx.lineTo(0, 0.5); ctx.moveTo(-0.4, -0.3); ctx.lineTo(0.4, -0.3); ctx.moveTo(-0.4, 0.3); ctx.lineTo(0.4, 0.3);
+        spars(0, -0.5, 0, 0.5, -0.4, -0.3, 0.4, -0.3, -0.4, 0.3, 0.4, 0.3);
       } else {
         // Box kite: two cells on four long sticks.
         poly([-0.3, -0.55, 0.3, -0.55, 0.3, -0.2, -0.3, -0.2], c1);
@@ -331,8 +330,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         poly([0.3, -0.55, 0.42, -0.48, 0.42, -0.13, 0.3, -0.2], c2);
         poly([0.3, 0.2, 0.42, 0.27, 0.42, 0.62, 0.3, 0.55], c2);
         ctx.globalAlpha = fa;
-        ctx.moveTo(-0.3, -0.55); ctx.lineTo(-0.3, 0.55); ctx.moveTo(0.3, -0.55); ctx.lineTo(0.3, 0.55);
-        ctx.moveTo(0.42, -0.48); ctx.lineTo(0.42, 0.62);
+        spars(-0.3, -0.55, -0.3, 0.55, 0.3, -0.55, 0.3, 0.55, 0.42, -0.48, 0.42, 0.62);
       }
       ctx.globalAlpha = s.dark ? 0.35 : 0.4;
       ctx.stroke();
