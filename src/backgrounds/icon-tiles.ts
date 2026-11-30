@@ -1,12 +1,8 @@
-// Icon wallpaper: the subject's icons as a tidy staggered wallpaper, the hero on one tile in four,
-// scrolling slowly while each tile breathes on a wave that crosses the grid. The seed picks the
-// variant: drifting diagonally, sideways, or up and down. Each icon is rasterised once.
+// Icon wallpaper: a staggered wallpaper of the subject's icons, the hero on one tile in four, breathing
+// on a crossing wave. Layouts: scrolling diagonally, sideways, or up and down.
 
-import { makeRng } from '../rng.js';
-import { frameLoop, hostCanvas, hostSize } from './frame-loop.js';
-import { iconSprites, iconsFor, sceneColors, variantOf, withHero } from './icon-scene.js';
-
-export type BackgroundOptions = {colors:string[], dark:boolean, reducedMotion:boolean, subject:string, seed?:number};
+import { hostSize } from './frame-loop.js';
+import { iconBase, type IconOptions } from './icon-scene.js';
 
 const SPRITE = 86;                         // largest drawn edge in CSS px, breath included
 const PITCH = Math.sqrt(2 / Math.sqrt(3)); // hex column pitch in cells, so each tile has one cell's area
@@ -16,46 +12,21 @@ const BREATH = 0.04;                       // scale swing either side of 1
 const PERIOD = 7;                          // seconds per breath
 const WAVE = 6;                            // tiles per wavelength of the breathing wave
 
-/**
- * @param host positioned element the canvas fills
- * @returns stop: undoes everything start did
- */
-export function start(host: HTMLElement, opts: BackgroundOptions): () => void {
-  const subject = opts.subject;
-  const all = sceneColors(opts.colors, opts.dark === false ? '#555' : '#bbb');
+export function start(host: HTMLElement, opts: IconOptions): () => void {
   // Two of the four middle colours: a theme's first and sixth can sit near black or white.
-  const colors = all.length > 4 ? all.slice(1, 5) : all;
-  const reduced = !!opts.reducedMotion;
-  const { layout, hero, seed } = variantOf(subject, opts.seed ?? 0);
-  const ids = withHero(iconsFor(subject), hero);
-  const rng = makeRng(seed);
-  const hue0 = rng.int(colors.length), m = ids.length - 1;
+  const base = iconBase(host, opts, all => all.length > 4 ? all.slice(1, 5) : all);
+  if (!base) return () => {};
+  const { cv, ctx, reduced, layout, ids, rng, sprites, load, hue } = base;
+  const m = ids.length - 1;
   // 0 drifts on a diagonal, 1 sideways, 2 up or down; which way by seed.
   const deg = layout === 0 ? 90 * rng.int(4) + 30 + rng.random() * 15 : layout === 1 ? 180 * rng.int(2) : 90 + 180 * rng.int(2);
   const vx = Math.cos(deg * Math.PI / 180) * SPEED / PITCH, vy = Math.sin(deg * Math.PI / 180) * SPEED / PITCH;
   // The wave runs roughly across the direction of travel, so it reads as a motion of its own.
   const wa = (deg + 70 + rng.random() * 40) * Math.PI / 180;
   const kx = Math.cos(wa) * 2 * Math.PI / WAVE, ky = Math.sin(wa) * 2 * Math.PI / WAVE;
-
-  const layer = hostCanvas(host);
-  if (!layer) return () => {};
-  const { cv, ctx } = layer;
-  const sprites: (HTMLCanvasElement|null)[] = ids.map(() => null);
   // Scroll offset in column pitches from the host's centre: a resize scales the picture, never reshuffles it.
   let ox = rng.random() * 2, oy = rng.random() * 2 * ROW;
   let W = 0, H = 0, dpr = 1, cell = 64, t = 0;
-  let cancel = () => {};
-
-  /** Sprites are drawn at the device pixel ratio of the last resize that changed it; the hero
-   * takes one colour and every other icon the one opposite. */
-  function makeSprites(): void {
-    // One still loading from before a density change would land over the new one.
-    cancel();
-    cancel = iconSprites(ids, i => colors[(hue0 + (i ? 2 : 0)) % colors.length], Math.round(SPRITE * dpr), (i, s) => {
-      sprites[i] = s;
-      draw();
-    }, opts);
-  }
 
   function resize(): void {
     const [w, h] = hostSize(host);
@@ -66,7 +37,8 @@ export function start(host: HTMLElement, opts: BackgroundOptions): () => void {
     // Cell edge: about 120px on a laptop, never so small a narrow rail gets confetti.
     cell = Math.max(64, Math.min(150, Math.sqrt(W * H / 34), Math.min(W, H) / 1.6));
     cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
-    if (remake) makeSprites(); else draw();
+    // The hero takes one colour and every other icon the one opposite.
+    if (remake) load(SPRITE * dpr, draw, i => hue(i ? 2 : 0)); else draw();
   }
 
   function draw(): void {
@@ -102,10 +74,10 @@ export function start(host: HTMLElement, opts: BackgroundOptions): () => void {
 
   resize();
   t = rng.random() * PERIOD;
-  const stop = frameLoop(host, resize, (dt) => {
+  return base.run(resize, (dt) => {
     t += dt;
     ox -= vx * dt; oy -= vy * dt;
     draw();
-  }, reduced);
-  return () => { cancel(); stop(); cv.remove(); };
+  });
+
 }
