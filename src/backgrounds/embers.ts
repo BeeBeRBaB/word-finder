@@ -1,9 +1,8 @@
-// Embers: glowing sparks rise from the bottom on warm air, flickering slowly and cooling as they
-// climb, each shrinking and dimming until it winks out. The seed picks the variant: a campfire,
-// one to three fires whose sparks fan out above a soft glow; a wide bed of coals whose sparks a
-// gusting wind streams sideways; or an updraft whose rising eddies curl the sparks into loops.
+// Embers: sparks rise on warm air, cooling and dimming as they climb. Layouts: one to three
+// campfires; a bed of coals in a gusting crosswind; an updraft whose eddies curl them into loops.
 
 import { stage, TAU, clamp } from './stage.js';
+import { offscreen, softDot } from './paint.js';
 
 export type Ember = {x:number, y:number, vx:number, vy:number, mx:number, my:number, up:number, age:number, dur:number, r:number,
   c:number, ph:number, f:number};
@@ -13,7 +12,7 @@ export type Eddy = {x:number, y:number, s:number, k:number};
 export function start(host: HTMLElement, opts: import('./stage.js').StageOptions): () => void {
   return stage(host, opts, (s) => {
     const { rng, layout } = s;
-    const glows = s.colors.map((c) => glow(c));
+    const glows = s.colors.map((c) => softDot(c, 64, [[0, 1], [0.2, 0.7], [0.55, 0.18], [1, 0]]));
     const sparks = s.colors.map((c) => spark(c));
     const embers: Ember[] = [];
     let fires: number[] = [];
@@ -154,9 +153,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
 /** A spark heading up its sprite: a hot head at (16, 16) with a halo and a tail tapering down
  * behind it, drawn at a head radius of 3. */
 function spark(color: string): HTMLCanvasElement {
-  const c = document.createElement('canvas');
-  c.width = 32; c.height = 64;
-  const g = c.getContext('2d');
+  const [c, g] = offscreen(32, 64);
   if (!g) return c;
   const halo = g.createRadialGradient(16, 16, 0, 16, 16, 16);
   halo.addColorStop(0, 'rgba(0,0,0,.55)');
@@ -179,25 +176,5 @@ function spark(color: string): HTMLCanvasElement {
   g.globalCompositeOperation = 'source-in';
   g.fillStyle = color;
   g.fillRect(0, 0, 32, 64);
-  return c;
-}
-
-/** A round glow with a bright core, as a sprite. */
-function glow(color: string): HTMLCanvasElement {
-  const c = document.createElement('canvas');
-  c.width = c.height = 64;
-  const g = c.getContext('2d');
-  if (!g) return c;
-  g.fillStyle = color;
-  g.fillRect(0, 0, 64, 64);
-  // Alpha alone falls off, so any colour string works and the rim never darkens.
-  const grad = g.createRadialGradient(32, 32, 0, 32, 32, 32);
-  grad.addColorStop(0, 'rgba(0,0,0,1)');
-  grad.addColorStop(0.2, 'rgba(0,0,0,.7)');
-  grad.addColorStop(0.55, 'rgba(0,0,0,.18)');
-  grad.addColorStop(1, 'rgba(0,0,0,0)');
-  g.globalCompositeOperation = 'destination-in';
-  g.fillStyle = grad;
-  g.fillRect(0, 0, 64, 64);
   return c;
 }
