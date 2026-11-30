@@ -2,7 +2,7 @@
 // Layouts: one tall plume, a row of jets in a travelling wave, or two side jets crossing in the middle.
 
 import { iconStage } from './icon-stage.js';
-import { TAU, clamp } from './stage.js';
+import { TAU, clamp, byArea } from './stage.js';
 
 /** An icon or a droplet in flight, in CSS px and px/s; age in seconds since it left the nozzle. */
 type Bit = {k:number, x:number, y:number, vx:number, vy:number, rot:number, spin:number, age:number, drop:boolean, c:number};
@@ -28,7 +28,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       g = 2 * top / (RISE * RISE);
       v0 = g * RISE;
       size = clamp(m * 0.085, 30, 62);
-      const live = clamp(Math.round(s.W * s.H / 26000), 14, 40);   // icons in the air at once
+      const live = byArea(s, 26000, 14, 40);   // icons in the air at once
       rate = live / (2 * RISE);
       if (layout === 0) jets = [{ x: s.W / 2, aim: 0, spread: clamp(0.25 * s.W / pool, 0.16, 0.42), power: 1, ph: 0 }];
       else if (layout === 1) {

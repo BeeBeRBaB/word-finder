@@ -2,7 +2,7 @@
 // Layouts: equal balls that never stop, a break that rolls to rest and re-racks, or mixed sizes.
 
 import { iconStage } from './icon-stage.js';
-import { TAU, clamp } from './stage.js';
+import { TAU, clamp, smoothstep } from './stage.js';
 import { roundRect } from './paint.js';
 
 /** A ball: centre x, y and velocity in CSS px; radius r and mass m; turn rot and spin w. sx, sy is
@@ -10,7 +10,7 @@ import { roundRect } from './paint.js';
 type Ball = {k:number, x:number, y:number, vx:number, vy:number, r:number, m:number, rot:number, w:number,
   sx:number, sy:number, tx:number, ty:number};
 
-const ease = (u: number): number => u * u * (3 - 2 * u);
+const ease = (u: number): number => smoothstep(u);
 
 export function start(host: HTMLElement, opts: import('./stage.js').StageOptions): () => void {
   return iconStage(host, opts, (s) => {

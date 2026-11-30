@@ -2,7 +2,7 @@
 // Layouts: one big wheel, two or three wheels at a fair, or a huge wheel's top moving a car at a time.
 
 import { iconStage } from './icon-stage.js';
-import { TAU, clamp } from './stage.js';
+import { TAU, clamp, smoothstep } from './stage.js';
 
 /** A gondola: the icon in it and its swing, th radians from hanging straight down and om rad/s. */
 type Car = {k:number, th:number, om:number};
@@ -43,7 +43,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       if (layout !== 2) { w.ang = w.ang0 + spin * w.w * t; w.om = spin * w.w; w.al = 0; return; }
       const d = spin * TAU / w.cars.length, c = Math.floor(t / (MOVE + STOP));
       const u = Math.min(1, (t - c * (MOVE + STOP)) / MOVE);
-      w.ang = w.ang0 + d * (c + u * u * (3 - 2 * u));
+      w.ang = w.ang0 + d * (c + smoothstep(u));
       w.om = u < 1 ? d * 6 * u * (1 - u) / MOVE : 0;
       w.al = u < 1 ? d * (6 - 12 * u) / (MOVE * MOVE) : 0;
     }

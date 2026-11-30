@@ -4,6 +4,7 @@
 import { makeRng } from '../rng.js';
 import { hostSize } from './frame-loop.js';
 import { iconBase, type IconOptions } from './icon-scene.js';
+import { smoothstep } from './stage.js';
 
 /** x, y is the centre in CSS px, rot and twist radians, spin radians a second (or the garden's sway),
  * ph the sway's phase, age and hold seconds. */
@@ -181,7 +182,7 @@ export function start(host: HTMLElement, opts: IconOptions): () => void {
         s = 1 + (PEAK + 1) * u * u * u + PEAK * u * u;
         f = Math.min(1, a / GROW * 2.5);
       } else if (a > GROW + b.hold) {
-        const u = Math.min(1, (a - GROW - b.hold) / OUT), e = u * u * (3 - 2 * u);
+        const u = Math.min(1, (a - GROW - b.hold) / OUT), e = smoothstep(u);
         s = 1 - 0.5 * e; f = 1 - e;
       }
       if (s <= 0 || f <= 0) continue;

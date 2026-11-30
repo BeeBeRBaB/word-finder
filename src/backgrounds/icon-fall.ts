@@ -3,7 +3,7 @@
 
 import { hostSize } from './frame-loop.js';
 import { iconBase, type IconOptions } from './icon-scene.js';
-import { TAU } from './stage.js';
+import { TAU, smoothstep } from './stage.js';
 
 /** x, y is the centre before sway; rot is radians, spin rad/s. flip's whole part counts the times
  * it has turned over, so its parity is the face showing; flipF is flip cycles a second. */
@@ -143,7 +143,7 @@ export function start(host: HTMLElement, opts: IconOptions): () => void {
       // The 3D flip: a width of cos(angle), the angle rocking with the swing and now and then
       // turning a half-turn over, eased through edge-on so it never thins to nothing.
       const n = Math.floor(p.flip), f = st.turn && !reduced ? (p.flip - n - 1 + st.turn) / st.turn : 0;
-      const s = f > 0 ? f * f * (3 - 2 * f) : 0;
+      const s = f > 0 ? smoothstep(f) : 0;
       const c = Math.cos(Math.PI * (n + s) + st.rock * Math.sin(ph + 1));
       const e = Math.sqrt(c * c + EDGE * EDGE) / Math.sqrt(1 + EDGE * EDGE), wd = c < 0 ? -e : e;
       const cos = Math.cos(a) * dpr, sin = Math.sin(a) * dpr;
