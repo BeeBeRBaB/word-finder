@@ -1,4 +1,4 @@
-// Every theme x flavour (plus unknown ones) computes exactly its styles.css block's tokens, in a real browser; exits 1 on a problem.
+// Every theme x flavour (plus unknown ones) computes exactly the tokens its styles.css blocks layer, in a real browser; exits 1 on a problem.
 //   npx tsx tools/sims/appearance/cascade.mjs   (SITE=<built dir>; CSS=<file> tries a candidate stylesheet)
 import { chromium } from '@playwright/test';
 import fs from 'node:fs';
@@ -11,13 +11,21 @@ const rules = [...css.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/([^{}]+)\{([^{}
   .map(([, sel, body]) => ({ sels: sel.split(',').map((s) => s.trim()), body }));
 const problems = [];
 
-/** A look's declarations, var() resolved within the block: the one rule listing
- * :root[data-theme="t"][data-appearance="p"], or :root[data-appearance="p"] for the default theme. */
-function declared(theme, pref) {
-  const sel = `:root${theme === THEMES[0] ? '' : `[data-theme="${theme}"]`}[data-appearance="${pref}"]`;
-  const hits = rules.filter((r) => r.sels.includes(sel));
+/** The one rule a selector opens, as its declarations. */
+function block(sel) {
+  const want = sel.split(', ');
+  const hits = rules.filter((r) => r.sels.length === want.length && want.every((w) => r.sels.includes(w)));
   if (hits.length !== 1) { problems.push(`${hits.length} blocks list ${sel}`); return {}; }
-  const own = Object.fromEntries([...hits[0].body.matchAll(/([\w-]+)\s*:\s*([^;]+)/g)].map((m) => [m[1], m[2].trim()]));
+  return Object.fromEntries([...hits[0].body.matchAll(/([\w-]+)\s*:\s*([^;]+)/g)].map((m) => [m[1], m[2].trim()]));
+}
+/** A look's tokens as its blocks layer them, var() resolved: the base dark block, the base light block
+ * for light, then the theme's dark block (shape tokens for both flavours) and its light block. */
+function declared(theme, pref) {
+  const own = { ...block(':root, :root[data-appearance="dark"]'), ...(pref === 'light' ? block(':root[data-appearance="light"]') : {}) };
+  if (theme !== THEMES[0]) {
+    Object.assign(own, block(`:root[data-theme="${theme}"], :root[data-theme="${theme}"][data-appearance="dark"]`));
+    if (pref === 'light') Object.assign(own, block(`:root[data-theme="${theme}"][data-appearance="light"]`));
+  }
   const sub = (v) => v.replace(/var\((--[\w-]+)\)/g, (m, n) => (own[n] === undefined ? m : sub(own[n])));
   return Object.fromEntries(Object.entries(own).map(([k, v]) => [k, sub(v)]));
 }

@@ -20,10 +20,15 @@ function tokensIn(selector: string): Set<string> {
   return new Set([...css.slice(open, close).matchAll(/(--[\w-]+)\s*:/g)].map(m => m[1]));
 }
 
-test('the light and dark palettes declare exactly the same tokens', () => {
+// Declared only in the base blocks: the same in every look (GLOBAL) or in every look of a flavour (FLAVOUR).
+const GLOBAL = ['--win-bar', '--hairline', '--key'];
+const FLAVOUR = ['--pill-miss', '--miss-bar', '--pill-edge'];
+
+test('the light palette declares the dark one\'s colours; shape and shared tokens sit in the dark block only', () => {
   const dark = tokensIn(DEFAULT_DARK), light = tokensIn(LIGHT_ONLY);
-  assert.deepEqual([...dark].filter(t => !light.has(t)), [], 'declared only in the dark palette');
   assert.deepEqual([...light].filter(t => !dark.has(t)), [], 'declared only in the light palette');
+  for (const t of [...GLOBAL, ...FLAVOUR]) assert.ok(dark.has(t), `${t} missing from the dark palette`);
+  for (const t of FLAVOUR) assert.ok(light.has(t), `${t} missing from the light palette`);
   assert.ok(light.size >= 25, `only ${light.size} tokens — did the palette blocks move?`);
 });
 
@@ -31,13 +36,14 @@ test('the light and dark palettes declare exactly the same tokens', () => {
 // stylesheet is covered without touching this file.
 const THEME_BLOCKS = [...css.matchAll(/^(:root\[data-theme="[\w-]+"\][^{]*)\{/gm)].map(m => m[1].trim());
 
-test('every theme block declares exactly the default palette\'s tokens', () => {
-  const dark = tokensIn(DEFAULT_DARK);
+test('every theme\'s light block declares the colours, and its dark block the colours and shape tokens', () => {
+  const dark = tokensIn(DEFAULT_DARK), light = tokensIn(LIGHT_ONLY);
+  const colours = [...light].filter(t => !FLAVOUR.includes(t));
+  const shape = [...dark].filter(t => !light.has(t) && !GLOBAL.includes(t));
   assert.ok(THEME_BLOCKS.length >= 2, 'no theme blocks found — did the selector shape change?');
   for (const sel of THEME_BLOCKS) {
-    const t = tokensIn(sel);
-    assert.deepEqual([...dark].filter(x => !t.has(x)), [], `${sel} is missing tokens`);
-    assert.deepEqual([...t].filter(x => !dark.has(x)), [], `${sel} declares tokens the default palette does not`);
+    const want = sel.endsWith('[data-appearance="light"]') ? colours : [...colours, ...shape];
+    assert.deepEqual([...tokensIn(sel)].sort(), want.sort(), `${sel} declares the wrong tokens`);
   }
 });
 

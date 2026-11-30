@@ -55,8 +55,8 @@ All answered. A new question goes here, asked in one message with the default ma
   a dropdown (an iPhone opens it at once).
 - **Theme page** (`lookpicker.ts`): the Dark mode switch and 14 swatches, each split into light and dark
   halves drawn with the look's own tokens. Keys `wordfinder-theme` and `wordfinder-appearance`.
-- **Theme shapes:** each theme block declares shape tokens beside its colours (corners, edge, shadow,
-  board outline and texture, band texture, thread, FAB). Each theme has its own background
+- **Theme shapes:** each theme's dark block declares its shape tokens beside its colours (corners, edge,
+  board outline and texture, band texture, thread, FAB), for both flavours. Each theme has its own background
   (`THEME_BACKGROUNDS`).
 - **Background page** (`bgpicker.ts`): Theme, Random (by seed, never the last, saved with the board) or
   Manual (a sectioned tile dropdown; a scene missing from `MOVING_SECTIONS` fails a unit test). A

@@ -107,8 +107,8 @@ one class of visitor, or serves a stale build, with no error anywhere:
   `@import`s, which CSS requires first). The bare `:root` block
   holds type tokens and must stay first in the file; `:root, :root[data-appearance="dark"]`
   is the default-and-dark palette; `:root[data-appearance="light"]` is light. Both
-  palettes must declare identical token names, and new colours must be tokens
-  rather than literals. **A palette edit also repaints the app icon** — `icon-*.png`
+  palettes declare the same colour tokens (shape tokens and the few shared ones sit in the dark block
+  only, whose bare `:root` covers light too), and new colours must be tokens rather than literals. **A palette edit also repaints the app icon** — `icon-*.png`
   are rendered from the dark palette by `npm run icons`, and `npm run icons -- --check`
   exits non-zero when the committed pair no longer matches. The icons went a full
   re-palette wearing the old teal because nothing checked. They live in `public/` and are
