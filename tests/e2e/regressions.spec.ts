@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { findAndDrag, leaveHidden, dragCells, openBoard, skipAhead, blockServiceWorker, lazyChunk, DEV, controlled, painted, goOnline, setHidden } from './helpers.js';
+import { findAndDrag, leaveHidden, dragCells, openBoard, skipAhead, blockServiceWorker, lazyChunk, controlled, painted, goOnline, setHidden, controlledBoard } from './helpers.js';
 import { buildPuzzle, runKey, spanOf } from '../../src/puzzle.js';
 import { makeRng } from '../../src/rng.js';
 import { PRESETS } from '../../src/layout.js';
@@ -143,8 +143,7 @@ test('another subject of a category played online shows its icons offline', asyn
   await page.addInitScript(() => {
     if (!localStorage.getItem('wordfinder-settings-v1')) localStorage.setItem('wordfinder-settings-v1', JSON.stringify({ bgmode: 'manual', art: 'drift' }));
   });
-  await openBoard(page, '/?subject=animals/dogs');
-  expect(await page.evaluate(controlled)).toBe(true);
+  await controlledBoard(page, '/?subject=animals/dogs');
   await expect.poll(() => painted(page)).toBe(true);
   await context.route('**/*', (route) => route.abort());
   await page.goto('/?subject=animals/bats');
@@ -156,8 +155,7 @@ test('another subject of a category played online shows its icons offline', asyn
 // they lack an export for draws nothing. So the page reloads when next hidden, but not before an
 // update, and not over Settings or an Undo offer.
 test('a page an update took over reloads when next hidden, keeping its board', async ({ page }) => {
-  await openBoard(page, '/?subject=nature/birds');
-  expect(await page.evaluate(controlled)).toBe(true);
+  await controlledBoard(page);
   const letters = await page.locator('#letters').textContent();
   /** Hidden and shown again; whether the page is still the one marked. */
   const stays = async () => {

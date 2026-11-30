@@ -359,6 +359,12 @@ export async function controlled(): Promise<boolean> {
   return !!navigator.serviceWorker.controller;
 }
 
+/** Open a board at `url` and wait for this build's service worker to control it. */
+export async function controlledBoard(page: Page, url = '/?subject=nature/birds'): Promise<void> {
+  await openBoard(page, url);
+  expect(await page.evaluate(controlled)).toBe(true);
+}
+
 /** The paths a built sw.js's precache manifest lists, relative to the app (`index.html`,
  * `assets/…`), lazy chunks included. Throws when the text holds no manifest. */
 export function precacheManifest(sw: string): string[] {
