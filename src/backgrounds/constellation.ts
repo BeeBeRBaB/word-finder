@@ -5,19 +5,17 @@ import { frameLoop, hostCanvas, hostSize } from './frame-loop.js';
 const DARK = ['#ff6b8b', '#ffc857', '#5ee6a8', '#4cc9f0', '#f4f1e8', '#ff9f5a'];
 const LIGHT = ['#d63a64', '#c98a00', '#0f9960', '#1b82c4', '#1f3f8f', '#d9661f'];
 const MAX = 80;
+const EDGE = 24;   // px off an edge before a star wraps round
 
 export function start(host: HTMLElement, opts: {dark:boolean, reducedMotion:boolean}): () => void {
   const pal = opts.dark === false ? LIGHT : DARK;
-  const still = !!opts.reducedMotion;
 
   const layer = hostCanvas(host);
   if (!layer) return () => {};
   const { cv, ctx } = layer;
 
   // Flat typed arrays, allocated once: position, velocity, radius, colour, twinkle.
-  const X = new Float32Array(MAX), Y = new Float32Array(MAX);
-  const VX = new Float32Array(MAX), VY = new Float32Array(MAX);
-  const R = new Float32Array(MAX), PH = new Float32Array(MAX), SP = new Float32Array(MAX);
+  const [X, Y, VX, VY, R, PH, SP] = Array.from({ length: 7 }, () => new Float32Array(MAX));
   const C = new Uint8Array(MAX);
   const adj = new Float32Array(MAX * MAX); // link strength 0..1, upper triangle only
 
@@ -35,6 +33,10 @@ export function start(host: HTMLElement, opts: {dark:boolean, reducedMotion:bool
     C[i] = (Math.random() * pal.length) | 0;
   }
 
+  /** v wrapped round a span once it is EDGE off either end. */
+  const wrap = (v: number, span: number) =>
+    v < -EDGE ? v + (span + 2 * EDGE) : v > span + EDGE ? v - (span + 2 * EDGE) : v;
+
   function resize(): void {
     const [nw, nh] = hostSize(host);
     if (nw === w && nh === h) return;
@@ -49,7 +51,6 @@ export function start(host: HTMLElement, opts: {dark:boolean, reducedMotion:bool
     draw();
   }
 
-
   function draw(): void {
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, w, h);
@@ -57,20 +58,19 @@ export function start(host: HTMLElement, opts: {dark:boolean, reducedMotion:bool
 
     // Links: strength fades to zero at the link distance, so nothing pops in or out.
     for (let i = 0; i < n; i++) {
-      const row = i * MAX;
       for (let j = i + 1; j < n; j++) {
         const dx = X[i] - X[j], dy = Y[i] - Y[j], d2 = dx * dx + dy * dy;
-        adj[row + j] = d2 < L2 ? 1 - Math.sqrt(d2) / link : 0;
+        adj[i * MAX + j] = d2 < L2 ? 1 - Math.sqrt(d2) / link : 0;
       }
     }
 
     // Low-poly fill: any mutually linked triple, capped so a dense cluster stays cheap.
     let tris = 0;
     for (let i = 0; i < n && tris < 80; i++) {
-      for (let j = i + 1; j < n; j++) {
+      for (let j = i + 1; j < n && tris < 80; j++) {
         const a = adj[i * MAX + j];
         if (!a) continue;
-        for (let q = j + 1; q < n; q++) {
+        for (let q = j + 1; q < n && tris < 80; q++) {
           const b = adj[i * MAX + q], c = adj[j * MAX + q];
           if (!b || !c) continue;
           ctx.globalAlpha = Math.min(a, b, c) * 0.16;
@@ -78,17 +78,14 @@ export function start(host: HTMLElement, opts: {dark:boolean, reducedMotion:bool
           ctx.beginPath();
           ctx.moveTo(X[i], Y[i]); ctx.lineTo(X[j], Y[j]); ctx.lineTo(X[q], Y[q]);
           ctx.fill();
-          if (++tris >= 80) break;
+          tris++;
         }
-        if (tris >= 80) break;
       }
     }
 
-    ctx.lineWidth = 1;
     for (let i = 0; i < n; i++) {
-      const row = i * MAX;
       for (let j = i + 1; j < n; j++) {
-        const s = adj[row + j];
+        const s = adj[i * MAX + j];
         if (!s) continue;
         ctx.globalAlpha = s * 0.42;
         ctx.strokeStyle = pal[C[i]];
@@ -110,21 +107,17 @@ export function start(host: HTMLElement, opts: {dark:boolean, reducedMotion:bool
         ctx.fill();
       }
     }
-    ctx.globalAlpha = 1;
   }
 
   resize();
   const stop = frameLoop(host, resize, (dt) => {
     t += dt;
-    const m = 24;   // px off an edge before a star wraps round
     for (let i = 0; i < n; i++) {
-      let x = X[i] + VX[i] * dt, y = Y[i] + VY[i] * dt;
-      if (x < -m) x += w + 2 * m; else if (x > w + m) x -= w + 2 * m;
-      if (y < -m) y += h + 2 * m; else if (y > h + m) y -= h + 2 * m;
-      X[i] = x; Y[i] = y;
+      X[i] = wrap(X[i] + VX[i] * dt, w);
+      Y[i] = wrap(Y[i] + VY[i] * dt, h);
     }
     draw();
-  }, still);
+  }, !!opts.reducedMotion);
 
   return () => { stop(); cv.remove(); };
 }

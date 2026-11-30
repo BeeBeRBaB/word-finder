@@ -5,20 +5,20 @@ import { iconStage } from './icon-stage.js';
 import { TAU, clamp } from './stage.js';
 import { softDot } from './paint.js';
 
-/** A planet, or a rock of the belt: orbit radius r (CSS px, along the long axis), angle a, rate w
- * rad/s, size px, and how many moons it has. x, y, z (depth, -1 behind .. 1 in front) are where
- * draw() last put it. */
-type Body = {k:number, r:number, a:number, w:number, size:number, moons:number, x:number, y:number, z:number};
-
 const MOON_W = 0.7;   // rad/s a moon circles its planet
 
 export function start(host: HTMLElement, opts: import('./stage.js').StageOptions): () => void {
   return iconStage(host, opts, (s) => {
     const { rng, layout } = s;
-    let bodies: Body[] = [];
+    /** A planet, or a rock of the belt: orbit radius r (CSS px, along the long axis), angle a, rate w
+     * rad/s, size px, and how many moons it has. x, y, z (depth, -1 behind .. 1 in front) are where
+     * draw() last put it. */
+    const body = (k: number, r: number, a: number, w: number, size: number, moons: number) =>
+      ({ k, r, a, w, size, moons, x: 0, y: 0, z: 0 });
+    let bodies: ReturnType<typeof body>[] = [];
     let rings: number[] = [];
     let cx = 0, cy = 0, sun = 60, squash = 1, wide = true;
-    let glow: HTMLCanvasElement|null = null;
+    let glow!: HTMLCanvasElement;
     // Fixed per seed, so a resize rebuilds the same system at the new scale.
     const plan = Array.from({ length: 8 }, () => [rng.random(), rng.random(), rng.random(), rng.random()]);
     const belt = 3 + rng.int(3);
@@ -28,25 +28,18 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
     return {
       lay() {
         const { W, H } = s;
-        const m = Math.min(W, H);
+        const m = Math.min(W, H), corner = layout === 2;
         wide = W >= H;
-        sun = clamp(m * 0.16, 64, 150);
-        let R0 = sun * 1.05, R1 = Math.hypot(W, H) * 0.5;
-        if (layout === 1) {
-          // Tilted: ellipses along the host's long side, a little past its ends.
-          R1 = Math.max(W, H) * 0.56;
-          squash = clamp(Math.min(W, H) * 0.46 / R1, 0.3, 0.55);
-          R0 = sun * 0.95;
-        } else squash = 1;
-        if (layout === 2) {
-          sun = clamp(m * 0.3, 110, 260);
-          cx = W * 0.06; cy = H * 0.94;
-          R0 = sun * 0.95; R1 = Math.hypot(W, H) * 0.98;
-        } else { cx = W / 2; cy = H / 2; }
+        sun = corner ? clamp(m * 0.3, 110, 260) : clamp(m * 0.16, 64, 150);
+        cx = corner ? W * 0.06 : W / 2;
+        cy = corner ? H * 0.94 : H / 2;
+        const R0 = sun * (layout ? 0.95 : 1.05);
+        const R1 = corner ? Math.hypot(W, H) * 0.98 : layout ? Math.max(W, H) * 0.56 : Math.hypot(W, H) * 0.5;
+        // Tilted: ellipses along the host's long side, a little past its ends.
+        squash = layout === 1 ? clamp(Math.min(W, H) * 0.46 / R1, 0.3, 0.55) : 1;
         const old = bodies;
         // The sun's glow, drawn once per size: its colour, faded out from the middle.
         glow = softDot(s.hue(0), Math.ceil(sun * 1.05 * s.dpr) * 2, [[0, 1], [0.35, 0.6], [1, 0]]);
-
         const size = clamp(m * 0.07, 28, 56);
         const O = clamp(Math.round((R1 - R0) / (size * 2.1)), 5, 8);
         const w0 = size * 1.5 / R0;
@@ -63,18 +56,16 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
             const n = clamp(Math.round(r * arc / (size * 1.6)), 6, layout === 2 ? 10 : 16);
             const step = layout === 2 ? TAU / Math.round(n * TAU / arc) : TAU / n;
             for (let q = 0; q < Math.round(TAU / step); q++) {
-              bodies.push({ k: kind(j++), r: r + (rng.random() - 0.5) * size * 0.9, a: q * step + p0, w, size: size * (0.45 + 0.2 * rng.random()), moons: 0, x: 0, y: 0, z: 0 });
+              bodies.push(body(kind(j++), r + (rng.random() - 0.5) * size * 0.9, q * step + p0, w,
+                size * (0.45 + 0.2 * rng.random()), 0));
             }
             continue;
           }
           const count = clamp(Math.round(r * arc / (size * 5)), 1, 4);
           const per = layout === 2 ? Math.round(count * TAU / arc) : count;
           for (let q = 0; q < per; q++) {
-            bodies.push({
-              k: kind(j++), r, a: p0 * TAU + q * TAU / per + p3 * 0.6, w,
-              size: size * (0.75 + 0.5 * p1) * (layout === 2 ? 1.1 : 1),
-              moons: i > 0 && p2 < 0.5 ? 1 + (p2 < 0.2 ? 1 : 0) : 0, x: 0, y: 0, z: 0,
-            });
+            bodies.push(body(kind(j++), r, p0 * TAU + q * TAU / per + p3 * 0.6, w,
+              size * (0.75 + 0.5 * p1) * (layout === 2 ? 1.1 : 1), i > 0 && p2 < 0.5 ? 1 + (p2 < 0.2 ? 1 : 0) : 0));
           }
         }
         // Keep each body where it was on its orbit when the host only changed size.
@@ -88,7 +79,8 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         /** Screen point for radius r at angle a about x0, y0, and its depth. */
         const at = (x0: number, y0: number, r: number, a: number): number[] => {
           const u = r * Math.cos(a), v = r * squash * Math.sin(a);
-          return wide || layout !== 1 ? [x0 + u, y0 + v, layout === 1 ? Math.sin(a) : 0] : [x0 + v, y0 + u, Math.sin(a)];
+          return wide || layout !== 1 ? [x0 + u, y0 + v, layout === 1 ? Math.sin(a) : 0]
+            : [x0 + v, y0 + u, Math.sin(a)];
         };
         ctx.strokeStyle = s.ink;
         ctx.lineWidth = 1.2;
@@ -100,10 +92,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
           ctx.ellipse(cx, cy, rx, ry, 0, 0, TAU);
         }
         ctx.stroke();
-        for (const b of bodies) {
-          const [x, y, z] = at(cx, cy, b.r, b.a);
-          b.x = x; b.y = y; b.z = z;
-        }
+        for (const b of bodies) [b.x, b.y, b.z] = at(cx, cy, b.r, b.a);
         /** @param sign -1 for the bodies behind the sun, 1 for the rest */
         const bodiesOn = (sign: number): void => {
           for (const b of bodies) {
@@ -113,18 +102,15 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
             s.icon(b.k, b.x, b.y, b.size * g, 0, 0.48 + 0.12 * b.z);
             for (let q = 0; q < b.moons; q++) {
               const ma = s.t * MOON_W * (q ? -1.3 : 1) + b.a * 3 + q * 2;
-              const mr = b.size * (0.85 + 0.35 * q) * g;
-              const [mx, my] = at(b.x, b.y, mr, ma);
+              const [mx, my] = at(b.x, b.y, b.size * (0.85 + 0.35 * q) * g, ma);
               s.icon(b.k + 1 + q, mx, my, b.size * 0.36 * g, 0, 0.42 + 0.1 * b.z);
             }
           }
         };
         bodiesOn(-1);
         // The sun: a soft glow under the hero icon, turning slowly.
-        if (glow) {
-          ctx.globalAlpha = s.dark ? 0.3 : 0.26;
-          ctx.drawImage(glow, cx - sun * 1.05, cy - sun * 1.05, sun * 2.1, sun * 2.1);
-        }
+        ctx.globalAlpha = s.dark ? 0.3 : 0.26;
+        ctx.drawImage(glow, cx - sun * 1.05, cy - sun * 1.05, sun * 2.1, sun * 2.1);
         s.icon(0, cx, cy, sun * 0.62, s.t * 0.04, 0.62);
         bodiesOn(1);
       },
