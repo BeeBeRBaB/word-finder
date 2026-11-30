@@ -38,7 +38,10 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         if (!v) continue;
         let ball = j.land.get(b);
         if (ball) j.land.delete(b);
-        else { ball = { k: pickK(), from: 0, to: 0, t0: 0, t1: 0, spin: rng.sign() * (0.5 + rng.random() * 0.5) }; j.balls.push(ball); }
+        else {
+          ball = { k: pickK(), from: 0, to: 0, t0: 0, t1: 0, spin: rng.sign() * (0.5 + rng.random() * 0.5) };
+          j.balls.push(ball);
+        }
         Object.assign(ball, { from: b % 2, to: (b + v) % 2, t0: b, t1: b + v });
         j.land.set(b + v, ball);
       }
@@ -62,43 +65,39 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       ss: [...pattern].map(Number), clock: 0, next: 0, land: new Map(), balls: [] });
 
     function layJugglers(): void {
-      const m = Math.min(s.W, s.H);
       const old = jugglers;
       jugglers = [];
+      /** Juggler i, kept or new with a pattern from `list`, placed; `top` sets how high it throws. */
+      const place = (list: string[], x: number, y: number, w: number, size: number, top: number) => {
+        const j = old[jugglers.length] ?? juggler(list[rng.int(list.length)]);
+        jugglers.push(Object.assign(j, { x, y, w, size }));
+        j.g = top / (Math.max(...j.ss) - DWELL) ** 2;
+      };
       if (layout === 0) {
         const cols = clamp(Math.round(s.W / 560), 1, 3), rows = clamp(Math.round(s.H / 400), 1, 2);
-        const cw = s.W / cols, ch = s.H / rows;
+        const cw = s.W / cols, ch = s.H / rows, w = clamp(Math.min(cw, ch) * 0.22, 40, 100);
         for (let r = 0; r < rows; r++) {
           for (let c = 0; c < cols; c++) {
-            const i = r * cols + c;
-            const w = clamp(Math.min(cw, ch) * 0.22, 40, 100);
             const x = cw * (c + 0.5 + (r % 2 ? 0.18 : -0.18) * (cols > 1 ? 1 : 0.6));
-            jugglers.push(old[i] ?? juggler(CASCADES[rng.int(CASCADES.length)]));
-            Object.assign(jugglers[i], { x, y: ch * (r + 0.86), w, size: clamp(w * 0.55, 30, 60) });
-            jugglers[i].g = 8 * ch * 0.6 / (Math.max(...jugglers[i].ss) - DWELL) ** 2;
+            place(CASCADES, x, ch * (r + 0.86), w, clamp(w * 0.55, 30, 60), 8 * ch * 0.6);
           }
         }
       } else {
-        const n = s.W > s.H * 1.5 ? 3 : 2, tall = s.H > s.W;
+        const n = s.W > s.H * 1.5 ? 3 : 2, tall = s.H > s.W, w = clamp(Math.min(s.W, s.H) * 0.16, 50, 140);
         for (let i = 0; i < n; i++) {
           const x = tall ? s.W * (i ? 0.66 : 0.34) : s.W * (i + 0.5) / n;
           const y = tall ? s.H * (i ? 0.93 : 0.27) : s.H * (0.9 - (i % 2) * 0.06);
-          const w = clamp(m * 0.16, 50, 140);
-          jugglers.push(old[i] ?? juggler(SHOWERS[rng.int(SHOWERS.length)]));
-          Object.assign(jugglers[i], { x, y, w, size: clamp(w * 0.5, 34, 64) });
-          const hs = tall ? s.H * 0.27 : s.H * 0.62;
-          jugglers[i].g = 8 * hs / (Math.max(...jugglers[i].ss) - DWELL) ** 2;
+          place(SHOWERS, x, y, w, clamp(w * 0.5, 34, 64), 8 * (tall ? s.H * 0.27 : s.H * 0.62));
         }
       }
       for (const j of jugglers) if (!old.includes(j)) { j.clock = 24 + rng.random() * 12; throws(j); }
     }
 
     function layRing(): void {
-      const m = Math.min(s.W, s.H);
       rcx = s.W / 2; rcy = s.H * 0.57; rx = s.W * 0.4; ry = s.H * 0.31;
       ringN = clamp(Math.round(TAU * Math.sqrt((rx * rx + ry * ry) / 2) / 190), 6, 12);
       ringBalls = Math.round(ringN * 1.6);
-      rsize = clamp(m * 0.075, 28, 56);
+      rsize = clamp(Math.min(s.W, s.H) * 0.075, 28, 56);
       while (ringK.length < ringBalls) ringK.push(pickK());
       ringK.length = ringBalls;
     }
@@ -110,7 +109,6 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
     }
 
     /** Where ball b of j is at clock c in the air: level between the hands, under gravity up and down. */
-
     function flight(j: Juggler, b: Ball, c: number): [number,number,number] {
       const catchAt = b.t1 - DWELL, u = (c - b.t0) / (catchAt - b.t0);
       const [x0, y0] = hand(j, b.from, b.t0), [x1, y1] = hand(j, b.to, catchAt);
@@ -128,7 +126,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
     }
 
     /** A faint tail back along a flight: `span` of a beat long in steps of `d`. */
-    function trail(ctx: CanvasRenderingContext2D, color: string, span: number, d: number, at: (d: number) => [number,number,number]): void {
+    function trail(ctx: CanvasRenderingContext2D, color: string, span: number, d: number, at: (d: number) => number[]) {
       if (span <= 0) return;
       ctx.strokeStyle = color;
       ctx.lineWidth = 2;
@@ -140,7 +138,9 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       ctx.stroke();
     }
 
-    function cup(ctx: CanvasRenderingContext2D, x: number, y: number, w: number): void {
+    /** Adds a cupped hand of half-width w, `drop` below the point p. */
+    function cup(ctx: CanvasRenderingContext2D, p: [number, number], drop: number, w: number): void {
+      const x = p[0], y = p[1] + drop;
       ctx.moveTo(x - w, y - w * 0.35);
       ctx.quadraticCurveTo(x, y + w * 0.9, x + w, y - w * 0.35);
     }
@@ -162,10 +162,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         if (layout === 2) {
           ctx.strokeStyle = s.colors[0];
           ctx.beginPath();
-          for (let i = 0; i < ringN; i++) {
-            const [x, y] = ringHand(i);
-            cup(ctx, x, y + rsize * 0.55, rsize * 0.32);
-          }
+          for (let i = 0; i < ringN; i++) cup(ctx, ringHand(i), rsize * 0.55, rsize * 0.32);
           ctx.stroke();
           for (let b = 0; b < ringBalls; b++) {
             const p = ringT / RING_BEAT + b * ringN / ringBalls;
@@ -181,13 +178,11 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
           ctx.lineWidth = 2.5;
           ctx.globalAlpha = s.dark ? 0.32 : 0.42;
           ctx.beginPath();
-          for (const h of [0, 1]) {
-            const [x, y] = hand(j, h, j.clock);
-            cup(ctx, x, y + j.size * 0.52, j.size * 0.4);
-          }
+          for (const h of [0, 1]) cup(ctx, hand(j, h, j.clock), j.size * 0.52, j.size * 0.4);
           ctx.stroke();
+          const c = j.clock;
           for (const b of j.balls) {
-            const c = j.clock, catchAt = b.t1 - DWELL;
+            const catchAt = b.t1 - DWELL;
             if (b.t0 > c) continue;
             let x, y, rot = 0, dir = b.to ? -1 : 1;
             if (c < catchAt) {

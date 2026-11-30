@@ -10,8 +10,6 @@ import { smoothstep } from './stage.js';
  * ph the sway's phase, age and hold seconds. */
 type Bloom = {k:number, x:number, y:number, size:number, alpha:number, rot:number, spin:number,
   twist:number, ph:number, age:number, hold:number};
-/** u, v is a ripple cell's centre as a fraction of the host, ph its place in the sweep, 0 to 1. */
-type Cell = {u:number, v:number, ph:number};
 
 const SPRITE = 90;           // largest drawn edge in CSS px: an 80px icon at its spring's peak
 const GROW = 0.6, OUT = 0.9; // seconds to spring open, and to shrink and fade away
@@ -29,7 +27,8 @@ export function start(host: HTMLElement, opts: IconOptions): () => void {
   const side = rng.int(4), along = 0.15 + rng.random() * 0.7;
   const ox = side === 0 ? -0.3 : side === 1 ? 1.3 : along, oy = side === 2 ? -0.3 : side === 3 ? 1.3 : along;
   const blooms: Bloom[] = [];
-  let cells: Cell[] = [];
+  // Ripple cells: u, v the centre as a fraction of the host, ph the place in the sweep, 0 to 1.
+  let cells: {u:number, v:number, ph:number}[] = [];
   let W = 0, H = 0, dpr = 1, n = 0, big = 0, wait = 0, next = 0, front = 0, cols = 0, rows = 0;
 
   /** The clear CSS px between a spot and the nearest icon showing, less both their reaches. */
@@ -42,8 +41,7 @@ export function start(host: HTMLElement, opts: IconOptions): () => void {
   /** The best of a few random spots in a band: farthest from every icon showing, never touching
    * one. `lift` is how far it has already risen. */
   function freeSpot(size: number, top: number, lift: number): [number,number]|null {
-    const r = size * 0.5;
-    const y0 = Math.max(r, top) - lift, y1 = H - r - lift;
+    const r = size * 0.5, y0 = Math.max(r, top) - lift, y1 = H - r - lift;
     let best: [number,number]|null = null, most = PAD;
     for (let i = 0; i < 16; i++) {
       const x = r + rng.random() * Math.max(0, W - 2 * r), y = y0 + rng.random() * Math.max(0, y1 - y0);
@@ -53,7 +51,8 @@ export function start(host: HTMLElement, opts: IconOptions): () => void {
     return best;
   }
 
-  /** Ripple cells on a jittered grid, sorted by distance from the source; rebuilt only when its shape changes. */
+  /** Ripple cells on a jittered grid, sorted by distance from the source; rebuilt only when its
+   * shape changes. */
   function makeGrid(): void {
     const edge = Math.sqrt(W * H / (n * 2.6));
     const c0 = Math.max(2, Math.round(W / edge)), r0 = Math.max(2, Math.round(H / edge));
@@ -132,8 +131,7 @@ export function start(host: HTMLElement, opts: IconOptions): () => void {
   }
 
   function resize(): void {
-    const [w, h] = hostSize(host);
-    const d = Math.min(3, devicePixelRatio || 1);
+    const [w, h] = hostSize(host), d = Math.min(3, devicePixelRatio || 1);
     if (w === W && h === H && d === dpr && n) return;
     const first = !n, remake = d !== dpr || first;
     // Icons showing keep their place, scaled; the count follows the area as icons come and go.
@@ -150,7 +148,9 @@ export function start(host: HTMLElement, opts: IconOptions): () => void {
     if (first) fill();
     // Reduced motion opens no more after the first picture, so a host that grew is topped up to
     // the count a start at its size has, rather than keeping the launch size's sparser spread.
-    else if (reduced) for (let i = blooms.length, tries = 0; i < n + 2 && tries < 2 * n; tries++) if (open(1, true)) i++;
+    else if (reduced) {
+      for (let i = blooms.length, tries = 0; i < n + 2 && tries < 2 * n; tries++) if (open(1, true)) i++;
+    }
     if (remake) load(SPRITE * dpr, draw); else draw();
   }
 
@@ -188,8 +188,7 @@ export function start(host: HTMLElement, opts: IconOptions): () => void {
       if (s <= 0 || f <= 0) continue;
       // The garden sways on its stem; the others turn steadily, with a twist as they spring open.
       const ang = b.rot + b.twist * (1 - s) + (layout === 1 ? b.spin * 2.5 * Math.sin(a * 0.8 + b.ph) : b.spin * a);
-      const cos = Math.cos(ang) * dpr, sin = Math.sin(ang) * dpr, sz = b.size * s;
-      const base = layout === 1 ? b.size / 2 : 0;
+      const cos = Math.cos(ang) * dpr, sin = Math.sin(ang) * dpr, sz = b.size * s, base = layout === 1 ? b.size / 2 : 0;
       ctx.setTransform(cos, sin, -sin, cos, b.x * dpr, (b.y + base) * dpr);
       ctx.globalAlpha = b.alpha * f;
       ctx.drawImage(spr, -sz / 2, base ? -sz : -sz / 2, sz, sz);
@@ -203,5 +202,4 @@ export function start(host: HTMLElement, opts: IconOptions): () => void {
     step(dt);
     draw();
   });
-
 }
