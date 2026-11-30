@@ -3,32 +3,26 @@
 
 import { stage, TAU, clamp, smoothstep } from './stage.js';
 
-/** Axis from x, y at angle a, L long (CSS px); scroll, sv its material's slide and speed. mode: 0 resting,
- * 1 copying (fork at material position fork, fs px/s), 2 parted and fading, 3 fading back in. */
-export type Helix = {x:number, y:number, a:number, L:number, r:number, ph:number, w:number,
-  scroll:number, sv:number, seq:Uint8Array, mode:number, fork:number, fs:number, wait:number,
-  fade:number, dim:number, apart:number};
-
 const TWIST = 2.4;     // angle between the two strands, which makes the major and minor grooves
 const STEP = 5;        // px between strand samples
 const SEQ = 64;        // bases per helix before its sequence repeats
-
-const smooth = (u: number): number => smoothstep(u);
 
 export function start(host: HTMLElement, opts: import('./stage.js').StageOptions): () => void {
   return stage(host, opts, (s) => {
     const { rng, layout } = s;
     const nc = s.colors.length;
     let hx: Helix[] = [];
+    /** Axis from x, y at angle a, L long (CSS px); scroll, sv its material's slide and speed. mode: 0 resting,
+     * 1 copying (fork at material position fork, fs px/s), 2 parted and fading, 3 fading back in. */
+    type Helix = ReturnType<typeof helix>;
     let laid = false;
     let turn = 0;    // rows: which helix copies next
     // Per sample scratch: axis point, then the four strands' offsets and depths.
     let ax = new Float32Array(0), ay = new Float32Array(0);
-    let off: Float32Array[] = [];
-    let dep: Float32Array[] = [];
-    let has: Uint8Array = new Uint8Array(0);
+    let off: Float32Array[] = [], dep: Float32Array[] = [];
+    let has = new Uint8Array(0);
 
-    const helix = (): Helix => {
+    const helix = () => {
       const seq = new Uint8Array(SEQ);
       for (let i = 0; i < SEQ; i++) seq[i] = rng.int(4);
       return { x: 0, y: 0, a: 0, L: 0, r: 0, ph: rng.random() * TAU,
@@ -116,8 +110,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
     /** How far apart the two copies sit at material position m. */
     function sep(h: Helix, m: number) {
       if (h.mode !== 1 && h.mode !== 2) return 0;
-      const D = h.r * (1.5 + h.apart * 0.25);
-      return D * smooth(clamp((h.fork - m) / (h.r * 3.2), 0, 1));
+      return h.r * (1.5 + h.apart * 0.25) * smoothstep(clamp((h.fork - m) / (h.r * 3.2), 0, 1));
     }
 
     /** How far the new base at material position m has grown, 0..1. */
