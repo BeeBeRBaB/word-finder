@@ -2,11 +2,9 @@
 // Layouts: straight rows, as in a temple garden; rippling wave rows; sweeping arcs off one corner.
 
 import { stage, TAU, clamp, byArea } from './stage.js';
+import { offscreen } from './paint.js';
 
 const TINES = 5;
-
-export type Stone = {x:number, y:number, r:number, pts:number[], c:number};
-export type Pass = {xy:Float32Array[], on:Uint8Array[], cum:Float32Array, n:number, straight:boolean, path:Path2D, at:number};
 
 export function start(host: HTMLElement, opts: import('./stage.js').StageOptions): () => void {
   return stage(host, opts, (s) => {
@@ -17,42 +15,42 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
     const seeds = Array.from({ length: 6 }, () => ({ u: rng.random(), v: rng.random(), r: 0.75 + rng.random() * 0.5,
       pts: Array.from({ length: 9 }, () => 0.8 + rng.random() * 0.3), c: rng.int(C) }));
     const phase = rng.random() * TAU;
-    let stones: Stone[] = [];
+    /** A stone's ring of radii, pts, is seeded, so a resize keeps its shape. */
+    const stone = (x: number, y: number, r: number, q: typeof seeds[number]) => ({ x, y, r, pts: q.pts, c: q.c });
+    type Pass = ReturnType<typeof pass>;
+    let stones: ReturnType<typeof stone>[] = [];
     let passes: Pass[] = [];
-    let m = 1, sp = 6, zone = 1, cur = 0, dist = 0, speed = 100, cycle = 1, T = 0, laid = false;
+    let m = 1, sp = 6, zone = 1, cur = 0, dist = 0, speed = 100, cycle = 1, T = 0;
     // The settled grooves at device pixels, repainted only when a pass is done (too slow per frame).
-    const cache = document.createElement('canvas');
-    let dirty = true;
+    let cache = offscreen(1)[0];
 
     /** Places the stones, apart from each other, for the current size. */
     function place(): void {
       const n = byArea(s, 260000, 2, 6);
       stones = [];
       for (const q of seeds) {
-        if (stones.length >= n) break;
-        const r = m * 0.045 * q.r;
-        const x = (0.08 + q.u * 0.84) * s.W, y = (0.1 + q.v * 0.8) * s.H;
-        if (stones.some((t) => Math.hypot(t.x - x, t.y - y) < zone * 2 + t.r + r)) continue;
-        stones.push({ x, y, r, pts: q.pts, c: q.c });
+        const r = m * 0.045 * q.r, x = (0.08 + q.u * 0.84) * s.W, y = (0.1 + q.v * 0.8) * s.H;
+        if (stones.length < n && !stones.some((t) => Math.hypot(t.x - x, t.y - y) < zone * 2 + t.r + r)) {
+          stones.push(stone(x, y, r, q));
+        }
       }
       // Too crowded for the seeded spots (a small host): fall back to a diagonal.
-      if (!stones.length) stones.push({ x: s.W * 0.3, y: s.H * 0.3, r: m * 0.045, pts: seeds[0].pts, c: seeds[0].c });
+      if (!stones.length) stones.push(stone(s.W * 0.3, s.H * 0.3, m * 0.045, seeds[0]));
     }
 
-    /** Builds one pass from its tines' sample points. @param clip whether rows stop short of the stones' rings */
-    function pass(xy: Float32Array[], straight: boolean, clip: boolean): Pass {
+    /** Whether a groove shows at x, y: near the host and, with clip, outside the stones' rings. */
+    const shows = (x: number, y: number, clip: boolean) => x > -20 && x < s.W + 20 && y > -20 && y < s.H + 20
+      && (!clip || stones.every((t) => Math.hypot(x - t.x, y - t.y) > t.r + zone));
+
+    /** Builds one pass from its tines' sample points: on marks the ones shown, cum the length along its
+     * middle to each, and at when it was last raked. @param clip whether rows stop short of the stones' rings */
+    function pass(xy: Float32Array[], straight: boolean, clip: boolean) {
       const n = xy[0].length / 2, mid = xy[(TINES - 1) / 2];
-      const on = xy.map((a) => {
-        const o = new Uint8Array(n);
-        for (let i = 0; i < n; i++) {
-          const x = a[i * 2], y = a[i * 2 + 1];
-          o[i] = x > -20 && x < s.W + 20 && y > -20 && y < s.H + 20 && (!clip || stones.every((t) => Math.hypot(x - t.x, y - t.y) > t.r + zone)) ? 1 : 0;
-        }
-        return o;
-      });
+      const on = xy.map((a) => Uint8Array.from({ length: n }, (_, i) => shows(a[i * 2], a[i * 2 + 1], clip) ? 1 : 0));
       const cum = new Float32Array(n);
-      for (let i = 1; i < n; i++) cum[i] = cum[i - 1] + Math.hypot(mid[i * 2] - mid[i * 2 - 2], mid[i * 2 + 1] - mid[i * 2 - 1]);
-      const p = { xy, on, cum, n, straight, path: new Path2D(), at: 0 };
+      for (let i = 1; i < n; i++) cum[i] = cum[i - 1]
+        + Math.hypot(mid[i * 2] - mid[i * 2 - 2], mid[i * 2 + 1] - mid[i * 2 - 1]);
+      const p = { xy, on, cum, n, len: cum[n - 1], straight, path: new Path2D(), at: 0 };
       trace(p.path, p, n);
       return p;
     }
@@ -61,18 +59,20 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
     function trace(ctx: Path2D|CanvasRenderingContext2D, p: Pass, upto: number): void {
       for (let k = 0; k < TINES; k++) {
         const a = p.xy[k], o = p.on[k];
-        let run = -1;
+        let open = false;
         for (let i = 0; i <= upto; i++) {
-          const inside = i < upto && o[i];
-          if (inside && run < 0) { run = i; ctx.moveTo(a[i * 2], a[i * 2 + 1]); }
+          // A straight run is one line from its first point to its last.
+          const inside = i < upto && o[i] > 0;
+          if (inside && !open) ctx.moveTo(a[i * 2], a[i * 2 + 1]);
           else if (inside && !p.straight) ctx.lineTo(a[i * 2], a[i * 2 + 1]);
-          else if (!inside && run >= 0) {
-            if (p.straight) ctx.lineTo(a[i * 2 - 2], a[i * 2 - 1]);
-            run = -1;
-          }
+          else if (!inside && open && p.straight) ctx.lineTo(a[i * 2 - 2], a[i * 2 - 1]);
+          open = inside;
         }
       }
     }
+
+    /** The point at angle th, r from cx, cy. */
+    const around = (cx: number, cy: number, r: number, th: number) => [cx + Math.cos(th) * r, cy + Math.sin(th) * r];
 
     /** TINES sample arrays of n points, point i of tine k at f(k, i). */
     const tines = (n: number, f: (k: number, i: number) => number[]) => Array.from({ length: TINES }, (_, k) => {
@@ -92,10 +92,8 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       stones.forEach((t, si) => {
         for (let q = 0; q < 2; q++) {
           const R = t.r + sp * (1 + q * TINES), n = Math.ceil(TAU * (R + sp * TINES) / step) + 1, dir = si % 2 ? -1 : 1;
-          passes.push(pass(tines(n, (k, i) => {
-            const r = R + (k + 0.5) * sp, th = dir * i / (n - 1) * TAU;
-            return [t.x + Math.cos(th) * r, t.y + Math.sin(th) * r];
-          }), false, false));
+          passes.push(pass(tines(n, (k, i) => around(t.x, t.y, R + (k + 0.5) * sp, dir * i / (n - 1) * TAU)),
+            false, false));
         }
       });
       const P = sp * TINES;
@@ -106,10 +104,8 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         let row = 0;
         for (let r = r0; r < r1; r += P, row++) {
           const n = Math.max(8, Math.ceil(r * Math.PI / 2 / step) + 1), back = row % 2 === 1;
-          passes.push(pass(tines(n, (k, i) => {
-            const rr = r + (k + 0.5) * sp, th = -Math.PI / 2 * (back ? 1 - i / (n - 1) : i / (n - 1));
-            return [qx + Math.cos(th) * rr, qy + Math.sin(th) * rr];
-          }), false, true));
+          passes.push(pass(tines(n, (k, i) =>
+            around(qx, qy, r + (k + 0.5) * sp, -Math.PI / 2 * (back ? 1 - i / (n - 1) : i / (n - 1)))), false, true));
         }
       } else {
         const lam = clamp(m * 0.45, 160, 420), amp = P * 0.55, x0 = -20, x1 = s.W + 20;
@@ -123,7 +119,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         }
       }
       speed = clamp(m * 0.2, 80, 170);
-      cycle = passes.reduce((t, p) => t + p.cum[p.n - 1], 0) / speed;
+      cycle = passes.reduce((t, p) => t + p.len, 0) / speed;
     }
 
     /** Ages the passes as if the rake had been at work for a whole cycle up to pass `cur`. */
@@ -132,7 +128,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       for (let k = 1; k < passes.length; k++) {
         const p = passes[(cur - k + passes.length) % passes.length];
         p.at = T - age;
-        age += p.cum[p.n - 1] / speed;
+        age += p.len / speed;
       }
       passes[cur].at = T - age;
     }
@@ -142,11 +138,9 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
 
     /** Paints the stones' shadows and every pass's grooves into the cache. */
     function settle(): void {
-      const g = cache.getContext('2d');
-      dirty = false;
+      const [cv, g] = offscreen(s.cv.width, s.cv.height);
+      cache = cv;
       if (!g) return;
-      g.setTransform(1, 0, 0, 1, 0, 0);
-      g.clearRect(0, 0, cache.width, cache.height);
       g.setTransform(s.dpr, 0, 0, s.dpr, 0, 0);
       g.fillStyle = s.dark ? '#000' : '#5a4a3a';
       g.globalAlpha = s.dark ? 0.3 : 0.14;
@@ -159,50 +153,43 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
     }
 
     /** Sets g up to stroke grooves. */
-    const pen = (g: CanvasRenderingContext2D) => { g.strokeStyle = s.colors[first]; g.lineWidth = 1.5; g.lineJoin = 'bevel'; };
+    const pen = (g: CanvasRenderingContext2D) =>
+      Object.assign(g, { strokeStyle: s.colors[first], lineWidth: 1.5, lineJoin: 'bevel' });
 
     /** The grooves' full strength. */
     const groove = (): number => (s.dark ? 0.4 : 0.48);
 
-    /** The sample index the rake has reached on pass p. */
-    function reach(p: Pass): number {
-      let i = 0;
-      while (i < p.n - 1 && p.cum[i + 1] <= dist) i++;
-      return i;
-    }
-
     return {
       lay() {
-        const frac = laid ? cur / passes.length : rng.random();
+        const laid = passes.length > 0, frac = laid ? cur / passes.length : rng.random();
         build();
         cur = Math.min(passes.length - 1, Math.floor(frac * passes.length));
-        dist = laid ? 0 : passes[cur].cum[passes[cur].n - 1] * (0.3 + rng.random() * 0.4);
-        laid = true;
+        dist = laid ? 0 : passes[cur].len * (0.3 + rng.random() * 0.4);
         warm();
-        cache.width = s.cv.width; cache.height = s.cv.height;
-        dirty = true;
+        settle();
       },
       step(dt) {
         T += dt;
         dist += speed * dt;
         const p = passes[cur];
-        if (dist >= p.cum[p.n - 1]) {
+        if (dist >= p.len) {
           p.at = T;
           dist = 0;
           cur = (cur + 1) % passes.length;
-          dirty = true;
+          settle();
         }
       },
       draw() {
         const { ctx } = s;
         // Stones' shadows and the settled grooves, then the fresh ones, then the stones.
-        if (dirty) settle();
         ctx.setTransform(1, 0, 0, 1, 0, 0);
         ctx.drawImage(cache, 0, 0);
         ctx.setTransform(s.dpr, 0, 0, s.dpr, 0, 0);
         pen(ctx);
         // The pass being raked: fresh grooves behind the rake.
-        const p = passes[cur], upto = reach(p);
+        const p = passes[cur];
+        let upto = 0;   // the sample the rake has reached
+        while (upto < p.n - 1 && p.cum[upto + 1] <= dist) upto++;
         ctx.globalAlpha = groove();
         ctx.beginPath();
         trace(ctx, p, upto + 1);
@@ -238,7 +225,10 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
 /** Fills a smooth stone shape through its radii. */
 function blob(ctx: CanvasRenderingContext2D, x: number, y: number, r: number, pts: number[]): void {
   const n = pts.length;
-  const at = (i: number): [number,number] => { const a = (i % n) / n * TAU, q = pts[i % n] * r; return [x + Math.cos(a) * q * 1.15, y + Math.sin(a) * q * 0.9]; };
+  const at = (i: number) => {
+    const a = (i % n) / n * TAU, q = pts[i % n] * r;
+    return [x + Math.cos(a) * q * 1.15, y + Math.sin(a) * q * 0.9];
+  };
   ctx.beginPath();
   const [x0, y0] = at(0), [x1, y1] = at(1);
   ctx.moveTo((x0 + x1) / 2, (y0 + y1) / 2);
