@@ -173,8 +173,10 @@ export const GLASS_SHARES: Readonly<Record<string,{ dark: readonly number[]; lig
   'lighthouse': { dark: [65, 10], light: [30, 10] },
 });
 
-/** The custom properties styles.css reads for a background in a flavour (`pref` 'dark' or 'light'),
- * as [name, value] pairs; empty values (removing them) for a background with no shares. */
+/**
+ * The custom properties styles.css reads for a background in a flavour, as [name, value] pairs.
+ * The values are empty, which removes them, for a background with no shares of its own.
+ * @param pref 'dark' or 'light' */
 export function glassVars(id: string, pref: string): [string,string][] {
   const s = GLASS_SHARES[id]?.[pref === 'light' ? 'light' : 'dark'];
   return ['--clear-board', '--clear-list'].map((k, i) => [k, s ? `${s[i]}%` : '']);
