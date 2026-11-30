@@ -3,7 +3,7 @@
 import { makePane } from './pane.js';
 
 import type { Category } from './catalog.js';
-export type Side = 'category'|'levels';
+type Side = 'category'|'levels';
 /** The Levels side, offered while `enabled()`: `render` fills its pane and reports Start's label and
  * readiness; `onLevel` deals the level. */
 export type LevelSide = {enabled:() => boolean, render:(host:HTMLElement) => {ready:boolean, start:string},
@@ -21,18 +21,9 @@ opener?: HTMLElement; levels?: LevelSide; behind?: HTMLElement[]; onClose?: () =
 }) {
   // A disabled placeholder, then the real categories. Random is the header's one-click New
   // game, so the list holds only things you can choose — no action hiding among the values.
-  select.innerHTML = '';
-  const placeholder = document.createElement('option');
-  placeholder.value = '';
-  placeholder.textContent = 'Choose a category…';
+  const placeholder = new Option('Choose a category…', '');
   placeholder.disabled = true;
-  select.appendChild(placeholder);
-  for (const c of categories) {
-    const o = document.createElement('option');
-    o.value = c.id;
-    o.textContent = c.name;
-    select.appendChild(o);
-  }
+  select.replaceChildren(placeholder, ...categories.map(c => new Option(c.name, c.id)));
 
   // The Levels pane, in the category's place. Built here so the markup holds only what every game
   // shows.
@@ -167,8 +158,5 @@ opener?: HTMLElement; levels?: LevelSide; behind?: HTMLElement[]; onClose?: () =
     (next as HTMLElement).focus({ preventScroll: true });
   }
 
-  /** @returns the side showing, while open */
-  const showing = (): Side|null => (modal.isOpen() ? (onLevels() ? 'levels' : 'category') : null);
-
-  return { open, close, refresh, isOpen: modal.isOpen, showing };
+  return { open, close, refresh, isOpen: modal.isOpen };
 }

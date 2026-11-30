@@ -31,11 +31,7 @@ export function pop(win: boolean): void {
   try {
     // `webkitAudioContext` is the pre-standard Safari global and is not in TS's DOM lib,
     // so the fallback is typed by hand rather than widened to `any`.
-    const AudioCtor = window.AudioContext ||
-      (window as {webkitAudioContext?: typeof AudioContext}).webkitAudioContext;
-    ac = ac || new AudioCtor();
-    // Aliased to a const so the narrowing to non-null survives inside the forEach below.
-    const ctx = ac;
+    const ctx = ac ??= new (window.AudioContext || (window as {webkitAudioContext?: typeof AudioContext}).webkitAudioContext)();
     if (ctx.state === 'suspended') ctx.resume();
     const notes = win ? [523, 659, 784, 1047] : [523, 784];
     notes.forEach((f, i) => {

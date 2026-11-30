@@ -31,7 +31,7 @@ import type { Puzzle, Selection } from './puzzle.js';
 import type { Preset } from './layout.js';
 import type { Els, FoundEntry } from './view.js';
 import type { Deal, Finish } from './levelplay.js';
-export type State = {
+type State = {
   puzzle: Puzzle|null,
   size: number,
   found: Record<string, FoundEntry>,
@@ -59,6 +59,11 @@ const AUTO_NEXT_MS = 5000;
 const prefersReducedMotion = (): boolean => cfg.get().motion === 'reduce'
   || !!(globalThis.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
 
+/** Check the radio in `host` whose value is `value`, if there is one. */
+function checkValue(host: Element, value: string): void {
+  const on = host.querySelector(`input[value="${value}"]`);
+  if (on instanceof HTMLInputElement) on.checked = true;
+}
 /** Makes a missing element fail at startup rather than as a null deref later. */
 function must(id: string): HTMLElement {
   const el = document.getElementById(id);
@@ -275,10 +280,10 @@ function startLevel(deal: Deal): void {
   const events = play.start(deal, puzzle.words, state.size, document.hidden);
   // A sign-out since it was dealt (before an Undo, say) is news; a level the account moved past is not.
   if (!play.playing()) { letLevelGo(play.account() ? '' : SIGNED_OUT); return; }
-  const won = state.foundOrder.length === puzzle.words.length;
+  const won = solved();
   addFinds(events);
   play.carry(state.foundOrder.map(w => ({ word: w, revealed: !!state.found[w].revealed })));
-  if (state.foundOrder.length === puzzle.words.length) completeLevel(deal, won);
+  if (solved()) completeLevel(deal, won);
 }
 /** Bank a level completed other than by a find here (account finds, or `won` as an ordinary
  * board). Only a find-driven completion counts a solve and shows a score card. */
@@ -291,6 +296,8 @@ function completeLevel(deal: Deal, won: boolean): void {
   if (finished) showLevelCard(finished, deal.level, paneOpen());
 }
 
+/** Whether every word of the board is found. */
+const solved = (): boolean => !!state.puzzle && state.foundOrder.length === state.puzzle.words.length;
 /** Put recorded finds back on the board, skipping words already there, then redraw and save.
  * Never raises the win card. @returns whether any were added */
 function addFinds(events: { word: string; revealed?: boolean; }[]): boolean {
@@ -312,16 +319,13 @@ function addFinds(events: { word: string; revealed?: boolean; }[]): boolean {
  * from --n and --min-cell, so this runs for a new board only, never on a resize. */
 function render(): void {
   if (!state.puzzle) return;
-  els.app.style.setProperty('--n', String(state.size));
-  els.app.style.setProperty('--min-cell', String(state.minCell));
   // The word band's rows in one to four columns (styles.css picks the count per shape), and its longest
   // word, which sizes its type to fit.
   const words = state.puzzle.words;
-  els.app.style.setProperty('--words', String(words.length));
-  els.app.style.setProperty('--rows', String(Math.ceil(words.length / 2)));
-  els.app.style.setProperty('--rows3', String(Math.ceil(words.length / 3)));
-  els.app.style.setProperty('--rows4', String(Math.ceil(words.length / 4)));
-  els.app.style.setProperty('--longest', String(Math.max(...words.map(w => w.length))));
+  const vars = { '--n': state.size, '--min-cell': state.minCell, '--words': words.length,
+    '--rows': Math.ceil(words.length / 2), '--rows3': Math.ceil(words.length / 3),
+    '--rows4': Math.ceil(words.length / 4), '--longest': Math.max(...words.map(w => w.length)) };
+  for (const [name, value] of Object.entries(vars)) els.app.style.setProperty(name, String(value));
   renderGrid(els, state.puzzle, state.size);
   // renderGrid rebuilds every cell, so found-ness has to be reapplied after it.
   renderFoundCells(els, state, state.size);
@@ -353,7 +357,7 @@ const boardPad = (): number => cellsBox().left - els.gridbox.getBoundingClientRe
 function list(): void {
   if (!state.puzzle) return;
   renderList(els, state.puzzle, state, justFound);
-  revealBtn.disabled = state.foundOrder.length === state.puzzle.words.length;
+  revealBtn.disabled = solved();
   fitWords();
 }
 
@@ -416,7 +420,7 @@ function claim(hit: string, s: Selection, revealed: boolean = false): void {
   const level = levelBoard;
   if (level) play.note(hit, revealed);
   renderFoundCells(els, state, state.size);
-  const won = state.foundOrder.length === puzzle.words.length;
+  const won = solved();
   if (won) progress.addSolve();
   // Banked at the find, not when the card shows: a reload in between must not lose the level.
   const finished = won && level ? play.finish() : null;
@@ -589,7 +593,7 @@ const picker = makePicker({
     render: (host) => renderLevels(host, play, {
       difficulty: cfg.get().difficulty,
       onSignIn: openSignIn,
-      onRetry: () => { void play.sync().then(afterSync); },
+      onRetry: syncAccount,
       onSignOut: signedOut,
     }),
     onLevel: async () => { if (await dealLevel() === null) throw new Error('signed out'); },
@@ -606,7 +610,7 @@ function anchorPane(pane: HTMLElement): void {
   if (card) card.style.maxHeight = '';
   // Queried fresh: WebKit reports a stored MediaQueryList's previous state inside resize.
   if (innerWidth < 600 || (card && matchMedia(SETTINGS_PAGE).matches)) return;
-  const r = must(card ? 'hdr' : 'bar').getBoundingClientRect();
+  const r = (card ? els.hdr : must('bar')).getBoundingClientRect();
   pane.style.paddingRight = Math.max(8, innerWidth - r.right) + 'px';
   if (innerHeight > 420) {
     if (r.top < innerHeight / 2) {
@@ -636,7 +640,7 @@ function openLevels(): void {
   // A save that failed is tried again when the player looks. One merely waiting is not: it goes when
   // the level is left or the page hidden, and a deal from here is what hears its answer.
   const st = play.status();
-  if (st.signedIn && st.error) void play.sync().then(afterSync);
+  if (st.signedIn && st.error) syncAccount();
   openPicker('levels');
 }
 /** Whether a new deal would throw finds away: those on the board showing or, with none showing,
@@ -653,7 +657,7 @@ levelKey.addEventListener('click', openLevels);
 // ---- The win card's countdown ----
 const winnext = must('winnext'), wincount = must('wincount'), winbtn = must('winbtn');
 const wincard = must('wincard'), wintitle = must('wintitle');
-let autoTimer: ReturnType<typeof setInterval>|null = null;
+let autoTimer = 0;
 // The score card while the win card is a level's. It runs its own countdown, until cancel().
 let levelCard: import('./scorecard.js').Playback|null = null;
 // Bumped whenever the player moves on from the win card (closes it, opens a pane, or starts
@@ -670,7 +674,7 @@ function winShown(): boolean { return els.win.style.display === 'flex'; }
 function paneOpen(): boolean { return picker.isOpen() || settingsPane.isOpen(); }
 
 function cancelAutoNext(): void {
-  if (autoTimer) { clearInterval(autoTimer); autoTimer = null; }
+  clearInterval(autoTimer);
   levelCard?.hold();
   winnext.hidden = true;
   winnext.classList.remove('run');
@@ -751,11 +755,11 @@ const toast = must('toast'), toastMsg = must('toast-msg'), toastLive = must('toa
 const toastUndo = must('toast-undo'), newbtn = must('newbtn');
 const UNDO_MS = 6000;
 /** bg and style: the board's Random picks. */
-export type Snapshot = {puzzle:Puzzle, found:State['found'], foundOrder:string[], seed:number,
+type Snapshot = {puzzle:Puzzle, found:State['found'], foundOrder:string[], seed:number,
   subjectId:string, size:number, minCell:number, category:string, level:Deal|null, bg:string, style:string};
 /** A board exactly as it stood, held in memory. */
 let undoSnap: Snapshot|null = null;
-let toastTimer: ReturnType<typeof setTimeout>|null = null;
+let toastTimer = 0;
 // Its own generation, apart from the win card's: closing a pane must not cancel this deal.
 // Bumping quickGen drops quickDealingGen's deal and frees the button.
 let quickGen = 0;
@@ -773,9 +777,9 @@ function reinstate(snap: Snapshot): void {
   if (levelBoard) startLevel(levelBoard);
 }
 function armToastTimer(): void {
-  if (toastTimer) clearTimeout(toastTimer);
+  clearTimeout(toastTimer);
   // Under an open pane a toast is neither seen nor reachable, so it waits there for paneClosed().
-  toastTimer = setTimeout(() => { toastTimer = null; if (!paneOpen()) hideToast(); }, UNDO_MS);
+  toastTimer = setTimeout(() => { if (!paneOpen()) hideToast(); }, UNDO_MS);
 }
 /** A toast the pane covered gets its full time now that it can be seen. */
 function paneClosed(): void {
@@ -791,7 +795,7 @@ function showToast(msg: string, undoable: boolean): void {
   armToastTimer();
 }
 function hideToast(): void {
-  if (toastTimer) { clearTimeout(toastTimer); toastTimer = null; }
+  clearTimeout(toastTimer);
   undoSnap = null;
   // Never hide the element that has focus; hand it to the control that raised the toast.
   if (toast.contains(document.activeElement)) newbtn.focus();
@@ -838,8 +842,7 @@ toastUndo.addEventListener('click', () => {
   if (snap) { quickGen++; reinstate(snap); }
 });
 // Hold the offer while someone is reaching for it.
-toast.addEventListener('pointerenter', () => { if (toastTimer) clearTimeout(toastTimer); });
-toast.addEventListener('focusin', () => { if (toastTimer) clearTimeout(toastTimer); });
+for (const type of ['pointerenter', 'focusin']) toast.addEventListener(type, () => clearTimeout(toastTimer));
 toast.addEventListener('pointerleave', () => { if (!toast.hidden && !toast.contains(document.activeElement)) armToastTimer(); });
 toast.addEventListener('focusout', (e) => { if (!toast.hidden && !toast.contains((e.relatedTarget as Node|null))) armToastTimer(); });
 // The first move on the new board means the player has accepted it.
@@ -868,7 +871,7 @@ document.addEventListener('visibilitychange', () => {
 /** Another device may have played on meanwhile: read the cloud before this one saves over it.
  * A session that lapsed while the page was away (a save was refused) says so on the board. */
 function catchUp(): void {
-  if (play.account()) void play.sync().then(afterSync);
+  if (play.account()) syncAccount();
   else if (levelBoard) afterSync();
 }
 
@@ -950,8 +953,7 @@ function fillPreviews(): void {
 function syncLook(theme: string, pref: string): void {
   swatchOf(theme);
   lookNow.innerHTML = lookSummaryMarkup(theme, swatchVars.get(`${theme}/light`) ?? '', swatchVars.get(`${theme}/dark`) ?? '');
-  const on = (lookTiles.querySelector(`input[value="${theme}/${pref}"]`) as HTMLInputElement|null);
-  if (on) on.checked = true;
+  checkValue(lookTiles, `${theme}/${pref}`);
   for (const box of darkBoxes) box.checked = pref === 'dark';
 }
 // The Background page: the mode, and under Manual a dropdown of every background.
@@ -967,12 +969,12 @@ function syncBg(): void {
   bgManual.hidden = s.bgmode !== 'manual';
   if (bgManual.hidden) closeBgMenu(false);
   bgPickNow.innerHTML = dropMarkup(s.art);
-  const on = bgMenu.querySelector(`input[value="${s.art}"]`);
-  if (on instanceof HTMLInputElement) on.checked = true;
+  checkValue(bgMenu, s.art);
 }
+const bgMenuOpen = (): boolean => bgDrop.getAttribute('aria-expanded') === 'true';
 /** Close the menu, if open, and focus its dropdown when `refocus`. */
 function closeBgMenu(refocus: boolean = true): void {
-  if (bgDrop.getAttribute('aria-expanded') !== 'true') return;
+  if (!bgMenuOpen()) return;
   bgDrop.setAttribute('aria-expanded', 'false');
   bgMenu.hidden = true;
   if (refocus) bgDrop.focus({ preventScroll: true });
@@ -989,7 +991,7 @@ function openBgMenu(): void {
 }
 bgManual.addEventListener('click', (e) => {
   if (e.target instanceof Element && e.target.closest('#bgdrop')) {
-    if (bgDrop.getAttribute('aria-expanded') === 'true') closeBgMenu(); else openBgMenu();
+    if (bgMenuOpen()) closeBgMenu(); else openBgMenu();
     return;
   }
   if (!(e.target instanceof HTMLInputElement && e.target.name === 'bg')) return;
@@ -1000,7 +1002,7 @@ bgManual.addEventListener('click', (e) => {
 // Escape closes an open menu rather than the pane; Enter on an option closes it too.
 bgManual.addEventListener('keydown', (e) => {
   const inMenu = e.target instanceof HTMLInputElement && e.target.name === 'bg';
-  if (!(e.key === 'Escape' || (e.key === 'Enter' && inMenu)) || bgDrop.getAttribute('aria-expanded') !== 'true') return;
+  if (!(e.key === 'Escape' || (e.key === 'Enter' && inMenu)) || !bgMenuOpen()) return;
   e.preventDefault();
   e.stopPropagation();
   closeBgMenu();
@@ -1020,8 +1022,9 @@ const appearance = makeAppearance({
   },
 });
 appearance.start();
+const settingsCard = must('settingscard');
 const bgPage = makeSubpage({
-  card: must('settingscard'), page: must('settings-bgpage'), row: must('settings-bg'), back: must('bg-back'), name: 'background',
+  card: settingsCard, page: must('settings-bgpage'), row: must('settings-bg'), back: must('bg-back'), name: 'background',
   // The title, not the mode: focusing a select from a tap opens it at once on an iPhone.
   onOpen: () => closeBgMenu(false), focus: () => must('bg-title'),
 });
@@ -1032,14 +1035,13 @@ styleTiles.innerHTML = styleTilesMarkup();
 function syncStyle(): void {
   const s = cfg.get().style;
   styleNow.innerHTML = styleSummaryMarkup(s, document.documentElement.dataset.style ?? STYLES[0]);
-  const on = styleTiles.querySelector(`input[value="${s}"]`);
-  if (on instanceof HTMLInputElement) on.checked = true;
+  checkValue(styleTiles, s);
 }
 const stylePage = makeSubpage({
-  card: must('settingscard'), page: must('settings-stylepage'), row: must('settings-style'), back: must('style-back'), name: 'style',
+  card: settingsCard, page: must('settings-stylepage'), row: must('settings-style'), back: must('style-back'), name: 'style',
 });
 const lookPage = makeSubpage({
-  card: must('settingscard'), page: must('settings-themepage'), row: must('settings-theme'), back: must('theme-back'), name: 'theme',
+  card: settingsCard, page: must('settings-themepage'), row: must('settings-theme'), back: must('theme-back'), name: 'theme',
   // The checked swatch, never the Dark mode switch above it.
   onOpen: fillPreviews, focus: () => lookTiles.querySelector('input:checked'),
 });
@@ -1051,7 +1053,7 @@ let signInFromLevels = false;
 // The Levels side's Sign in key is in a dialog that is closed while the page shows, so the page has
 // no row of its own; Back goes back to Levels.
 const signInPage = makeSubpage({
-  card: must('settingscard'), page: must('settings-signinpage'), row: () => null,
+  card: settingsCard, page: must('settings-signinpage'), row: () => null,
   back: must('signin-back'), name: 'signin',
   onOpen: () => { renderSignIn(signInHost, play, { onDone: signedIn }); },
   focus: () => signInHost.querySelector('input'),
@@ -1091,12 +1093,10 @@ function signedOut(): void {
 /** Reconcile the board with the account's progress: link it to its level, pick up other devices'
  * finds, or let it go. Not while the win card shows or waits to. */
 function reconcileLevel(): void {
-  const puzzle = state.puzzle;
-  if (!puzzle || winShown() || state.winTimer) return;
+  if (!state.puzzle || winShown() || state.winTimer) return;
   if (levelBoard && (!play.account() || !play.playing())) {
     // A level won here was banked at its last find, so letting it go then is no news.
-    const solved = state.foundOrder.length === puzzle.words.length;
-    letLevelGo(solved ? '' : !play.account() ? SIGNED_OUT : LET_GO[play.lost(levelBoard)]);
+    letLevelGo(solved() ? '' : !play.account() ? SIGNED_OUT : LET_GO[play.lost(levelBoard)]);
     return;
   }
   if (!levelBoard) {
@@ -1106,7 +1106,7 @@ function reconcileLevel(): void {
     return;
   }
   // Finds another device made on this level, which the sync folded into it.
-  if (addFinds(play.events()) && state.foundOrder.length === puzzle.words.length) completeLevel(levelBoard, false);
+  if (addFinds(play.events()) && solved()) completeLevel(levelBoard, false);
 }
 const SIGNED_OUT = "You've been signed out, so this game no longer counts as a level.";
 // Why a sync let go of the level on the board, by play.lost().
@@ -1122,6 +1122,10 @@ function letLevelGo(why: string): void {
   showCategory();
   if (why) showToast(why, false);
 }
+/** Read the account's progress from the cloud, then bring the board and the Levels key up to date. */
+function syncAccount(): void {
+  void play.sync().then(afterSync);
+}
 function afterSync(): void {
   reconcileLevel();   // first: it can bank a level, which the Levels key and dialog then show
   accountChanged();
@@ -1131,24 +1135,20 @@ function openSettings(from: HTMLElement = els.appearance): void {
   cancelAutoNext();
   dealGen++;
   picker.close();
-  bgPage.close(false);
-  lookPage.close(false);
-  stylePage.close(false);
-  signInPage.close(false);
-  signInFromLevels = false;
+  closeSubpages();
   syncSettings();
   settingsPane.open(from);
   anchorPane(settings);   // once open, so it can measure the card
 }
 function closeSettings(): void {
   if (!settingsPane.isOpen()) return;
-  bgPage.close(false);
-  lookPage.close(false);
-  stylePage.close(false);
-  signInPage.close(false);
-  // A sign-in still in flight lands quietly, not by reopening Levels.
-  signInFromLevels = false;
+  closeSubpages();
   settingsPane.close();
+}
+/** Back to Settings' first page. A sign-in still in flight then lands quietly, not by reopening Levels. */
+function closeSubpages(): void {
+  for (const page of [bgPage, lookPage, stylePage, signInPage]) page.close(false);
+  signInFromLevels = false;
 }
 els.appearance.addEventListener('click', () => {
   if (settingsPane.isOpen()) closeSettings(); else openSettings();
@@ -1210,28 +1210,21 @@ settings.addEventListener('change', (e) => {
   changeSetting(el.dataset.setting, value);
 });
 // Settings that shape the page before any game is dealt.
-applySetting('reveal');
-applySetting('letters');
-applySetting('style');
-applySetting('motion');
-must('settings-close').addEventListener('click', closeSettings);
-must('bg-close').addEventListener('click', closeSettings);
-must('theme-close').addEventListener('click', closeSettings);
-must('style-close').addEventListener('click', closeSettings);
-must('signin-close').addEventListener('click', closeSettings);
-must('settings-back').addEventListener('click', closeSettings);
+for (const key of ['reveal', 'letters', 'style', 'motion']) applySetting(key);
+for (const id of ['settings-close', 'bg-close', 'theme-close', 'style-close', 'signin-close', 'settings-back']) {
+  must(id).addEventListener('click', closeSettings);
+}
 settings.addEventListener('click', (e) => { if (e.target === settings) closeSettings(); });
 document.addEventListener('keydown', (e) => {
-  if (e.key === 'Escape') {
-    // A themed (base-select) dropdown's list is in the page, so its Escape arrives here;
-    // it closes the list only, not the pane around it. The try: engines without :open throw.
-    const sel = e.target instanceof Element ? e.target.closest('select') : null;
-    try { if (sel && sel.matches(':open')) return; } catch { /* no :open, so no in-page list */ }
-    // One layer a press: a pane first, then a win card the pane opened over. Only when it
-    // is showing: hideWin() also cancels a win-card deal in flight.
-    if (paneOpen()) { picker.close(); closeSettings(); }
-    else if (winShown()) hideWin();
-  }
+  if (e.key !== 'Escape') return;
+  // A themed (base-select) dropdown's list is in the page, so its Escape arrives here;
+  // it closes the list only, not the pane around it. The try: engines without :open throw.
+  const sel = e.target instanceof Element ? e.target.closest('select') : null;
+  try { if (sel && sel.matches(':open')) return; } catch { /* no :open, so no in-page list */ }
+  // One layer a press: a pane first, then a win card the pane opened over. Only when it
+  // is showing: hideWin() also cancels a win-card deal in flight.
+  if (paneOpen()) { picker.close(); closeSettings(); }
+  else if (winShown()) hideWin();
 });
 // Styles or fonts that land after boot move the header's buttons an open pane hangs from.
 // The backdrop again too: a size or a font that landed late.

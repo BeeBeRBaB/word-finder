@@ -2,7 +2,7 @@
   "tests": ["tests/unit/scorecard.test.ts","tests/unit/tokens.test.ts"],
   "mutants": [
     ["reveal all rows at once","src/scorecard.ts","i < rows.length && t >= i * STEP_MS","i < rows.length"],
-    ["rows start at their final value","src/scorecard.ts","const num = make(doc, 'span', 'sc-num', formatPoints(0));","const num = make(doc, 'span', 'sc-num', formatPoints(points));"],
+    ["rows start at their final value","src/scorecard.ts","const num = make(doc, 'span', 'sc-num', formatPoints(0),","const num = make(doc, 'span', 'sc-num', formatPoints(points),"],
     ["no count-up (jump to final)","src/scorecard.ts","show(r, r.points * (1 - (1 - p) ** 3));","show(r, r.points);"],
     ["ASCII hyphen for minus","src/scorecard.ts","const MINUS = '\\u2212';","const MINUS = '-';"],
     ["onNext can fire twice","src/scorecard.ts","  function advance() {\n    if (!alive) return;","  function advance() {"],

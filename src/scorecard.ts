@@ -1,6 +1,8 @@
 // The end-of-level score card: scoring.ts's breakdown revealed a line at a time, then a
 // countdown to the next level. Every timer and frame is owned here and stops on cancel().
 
+import { make } from './view.js';
+
 import type { Breakdown } from './scoring.js';
 /** countdownMs: 0, negative or Infinity means Next only. footnote: a quiet line under the total.
  * scope: the card's dialog (default the host); Next takes focus at the end only from inside it, or from nowhere. */
@@ -34,29 +36,18 @@ export function formatPoints(n: number): string {
   return v > 0 ? `+${digits}` : v < 0 ? MINUS + digits : digits;
 }
 
-export function make(doc: Document, tag: string, cls?: string, text?: string): HTMLElement {
-  const el = doc.createElement(tag);
-  if (cls) el.className = cls;
-  if (text) el.textContent = text;
-  return el;
-}
-
-function button(doc: Document, cls: string, text: string): HTMLElement {
-  const b = make(doc, 'button', cls, text);
-  b.setAttribute('type', 'button');
-  return b;
-}
+const HIDDEN = { 'aria-hidden': 'true' };
+const BUTTON = { type: 'button' };
 
 /** Label, detail, points. The counting digits are hidden from screen readers, which read
  * the final value instead. */
-function row(doc: Document, tag: string, label: string, detail: string, points: number): Row {
+function row(doc: Document, tag: 'li'|'div', label: string, detail: string, points: number): Row {
   const el = make(doc, tag, 'sc-row');
   const desc = make(doc, 'span', 'sc-desc');
   desc.append(make(doc, 'span', 'sc-label', label));
   if (detail) desc.append(' ', make(doc, 'span', 'sc-detail', detail));
   const pts = make(doc, 'span', 'sc-pts');
-  const num = make(doc, 'span', 'sc-num', formatPoints(0));
-  num.setAttribute('aria-hidden', 'true');
+  const num = make(doc, 'span', 'sc-num', formatPoints(0), HIDDEN);
   pts.append(num, make(doc, 'span', 'sr', ` ${formatPoints(points)}`));
   el.append(desc, pts);
   return { el, num, points, shown: false };
@@ -88,45 +79,38 @@ export function playBreakdown(host: HTMLElement, breakdown: Breakdown, opts: Pla
 
   const root = make(doc, 'div', total < 0 ? 'sc sc-neg' : 'sc');
   if (still) root.classList.add('sc-still');
-  const list = make(doc, 'ul', 'sc-list');
-  list.setAttribute('role', 'list');   // Safari drops list semantics under list-style:none
+  const list = make(doc, 'ul', 'sc-list', '', { role: 'list' });   // Safari drops list semantics under list-style:none
   const rows = lines.map(l => row(doc, 'li', l.label, l.detail, l.points));
   list.append(...rows.map(r => r.el));
   const sum = row(doc, 'div', 'Total', '', total);
   sum.el.classList.add('sc-total');
   rows.push(sum);
-  const live = make(doc, 'span', 'sr');
-  live.setAttribute('role', 'status');
-  live.setAttribute('aria-atomic', 'true');
+  const live = make(doc, 'span', 'sr', '', { role: 'status', 'aria-atomic': 'true' });
   // A div: #wincard p would outrank the card's own class on margins and size.
   const note = footnote ? make(doc, 'div', 'sc-all', footnote) : null;
 
-  const skipBtn = button(doc, 'sc-skip', 'Skip');
+  const skipBtn = make(doc, 'button', 'sc-skip', 'Skip', BUTTON);
   const next = make(doc, 'div', 'sc-next');
   next.hidden = true;
   const line = make(doc, 'div', 'sc-line');
-  const count = make(doc, 'span', 'sc-count', `${NEXT} in `);
+  const count = make(doc, 'span', 'sc-count', `${NEXT} in `, HIDDEN);   // the live region says it once
   const secs = make(doc, 'b', 'sc-secs');
   count.append(secs);
-  count.setAttribute('aria-hidden', 'true');   // the live region says it once
-  const stayBtn = button(doc, 'sc-stay', 'Stay');
+  const stayBtn = make(doc, 'button', 'sc-stay', 'Stay', BUTTON);
   line.append(count, stayBtn);
-  const bar = make(doc, 'div', 'sc-bar');
-  bar.setAttribute('aria-hidden', 'true');
-  const fill = make(doc, 'i', '');
+  const bar = make(doc, 'div', 'sc-bar', '', HIDDEN);
+  const fill = make(doc, 'i');
   bar.append(fill);
   line.hidden = bar.hidden = !auto;
-  const go = button(doc, 'sc-go', `${NEXT} `);
-  const arrow = make(doc, 'span', '', '\u2192');
-  arrow.setAttribute('aria-hidden', 'true');
-  go.append(arrow);
+  const go = make(doc, 'button', 'sc-go', `${NEXT} `, BUTTON);
+  go.append(make(doc, 'span', '', '\u2192', HIDDEN));
   next.append(line, bar, go);
   const foot = make(doc, 'div', 'sc-foot');
   foot.append(skipBtn, next);
   root.append(list, sum.el, ...(note ? [note] : []), live, foot);
   host.replaceChildren(root);
   // The countdown's part of the announcement, emptied if it is held: a removal is not read out.
-  const tail = make(doc, 'span', '');
+  const tail = make(doc, 'span');
 
   let alive = true, done = false, ticking = false, announced = false, held = false, nexted = false;
   let raf = 0, timer = 0, speak = 0;
@@ -266,9 +250,7 @@ export function playBreakdown(host: HTMLElement, breakdown: Breakdown, opts: Pla
   }
 
   doc.addEventListener('visibilitychange', onVisibility);
-  skipBtn.addEventListener('click', skip);
-  list.addEventListener('click', skip);
-  sum.el.addEventListener('click', skip);
+  for (const el of [skipBtn, list, sum.el]) el.addEventListener('click', skip);
   stayBtn.addEventListener('click', stay);
   go.addEventListener('click', advance);
 

@@ -14,6 +14,7 @@ export const OWNER_KEY = 'wordfinder-levels-owner-v1';
 
 import type { LevelProgress, LevelEvent, LevelCurrent, Difficulty, LevelStore } from './levels.js';
 import type { Account, CloudCode } from './cloud.js';
+import type { Placement, Selection } from './puzzle.js';
 export type CloudLike = {enabled:boolean, session():Account|null, signIn(u:string, p:string):Promise<Account>,
   signUp(u:string, p:string):Promise<Account>, signOut():void, load():Promise<unknown>,
   save(data:unknown):Promise<void>};
@@ -35,8 +36,8 @@ export function levelPuzzle(deal: Deal, subject: { name: string; words: string[]
 
 /** Where each recorded word lies on the board, in the order found, to put a resumed level's
  * finds back. A word the board does not hold is skipped. */
-export function replaySelections(puzzle: { placements: { word: string; x0: number; y0: number; dx: number; dy: number; }[]; }, events: { word: string; }[]): { word: string; sel: { x0: number; y0: number; x1: number; y1: number; }; }[] {
-  const out: { word: string; sel: { x0: number; y0: number; x1: number; y1: number; }; }[] = [];
+export function replaySelections(puzzle: { placements: Placement[] }, events: { word: string }[]) {
+  const out: { word: string; sel: Selection }[] = [];
   for (const e of events) {
     const p = puzzle.placements.find(q => q.word === e.word);
     if (!p || out.some(o => o.word === e.word)) continue;
@@ -90,16 +91,24 @@ random?: () => number;
   let saving: Promise<void>|null = null;
   let again = false;
 
-  function adopt(uid: string): void {
+  /** A change of account: drop the level being played and what was being saved. */
+  function reset(): void {
     gen++;
     live = null;
     // A save still in flight is the last account's: the next one must not wait on it.
     saving = null;
     dirty = again = false;
     error = null;
-    if (kv.get(OWNER_KEY) !== uid) local.clear();
-    kv.set(OWNER_KEY, uid);
+  }
+
+  /** Take on a signed-in account, with this device's copy only if it is that account's, then sync. */
+  async function adopt(a: Account): Promise<Account> {
+    reset();
+    if (kv.get(OWNER_KEY) !== a.uid) local.clear();
+    kv.set(OWNER_KEY, a.uid);
     prog = local.load();
+    await sync();
+    return a;
   }
 
   function keep(p: LevelProgress): void {
@@ -218,35 +227,20 @@ random?: () => number;
     /** Pick up a session this device already has. */
     async boot(): Promise<void> {
       const a = cloud.session();
-      if (!a) return;
-      adopt(a.uid);
-      await sync();
+      if (a) await adopt(a);
     },
 
-    async signIn(username: string, password: string): Promise<Account> {
-      const a = await cloud.signIn(username, password);
-      adopt(a.uid);
-      await sync();
-      return a;
-    },
+    signIn: async (username: string, password: string) => adopt(await cloud.signIn(username, password)),
 
-    async signUp(username: string, password: string): Promise<Account> {
-      const a = await cloud.signUp(username, password);
-      adopt(a.uid);
-      await sync();
-      return a;
-    },
+    signUp: async (username: string, password: string) => adopt(await cloud.signUp(username, password)),
 
     /** Forget the account and its local copy. */
     signOut(): void {
-      gen++;
+      reset();
       cloud.signOut();
       local.clear();
       kv.remove(OWNER_KEY);
-      prog = live = null;
-      dirty = again = false;
-      saving = null;
-      error = null;
+      prog = null;
     },
 
     sync,

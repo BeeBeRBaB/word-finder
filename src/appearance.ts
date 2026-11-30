@@ -21,9 +21,9 @@ export const RETIRED_THEMES: Readonly<Record<string,string>> = Object.freeze({
   berry: 'sticker', meadow: 'grove', lagoon: 'arcade', plum: 'papercraft',
 });
 
-export type Pref = 'light'|'dark';
-export type PrefStore = Pick<Storage,'getItem'|'setItem'>;
-export type Root = {dataset:{appearance?:string, theme?:string}};
+type Pref = 'light'|'dark';
+type PrefStore = Pick<Storage,'getItem'|'setItem'>;
+type Root = {dataset:{appearance?:string, theme?:string}};
 
 const title = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);
 
@@ -36,7 +36,7 @@ export function normalizePref(pref: string|null|undefined): Pref {
 /** Same contract as normalizePref: a retired theme is its successor, and anything else unknown
  * is the default, matching index.html's inline resolver. */
 export function normalizeTheme(theme: string|null|undefined): string {
-  const now = typeof theme === 'string' && Object.prototype.hasOwnProperty.call(RETIRED_THEMES, theme) ? RETIRED_THEMES[theme] : theme;
+  const now = typeof theme === 'string' && Object.hasOwn(RETIRED_THEMES, theme) ? RETIRED_THEMES[theme] : theme;
   return THEMES.find(t => t === now) ?? THEMES[0];
 }
 

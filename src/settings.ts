@@ -15,8 +15,10 @@ export type Settings = {bgmode:'theme'|'random'|'manual', art:string,
   sound:boolean, vibrate:boolean, reveal:boolean, autoNext:boolean,
   style:Style|'random'};
 /** The styles a board can be drawn in, Beads first (the default). */
-export type Style = 'beads'|'blocks'|'hexes'|'diamonds'|'stars'|'glass'|'arrow'|'ribbon'|'wave'|'cloud'|'brush'|'neon';
-export type SettingsStore = Pick<Storage,'getItem'|'setItem'>;
+const STYLE_IDS = ['beads', 'blocks', 'hexes', 'diamonds', 'stars', 'glass', 'arrow', 'ribbon', 'wave', 'cloud', 'brush',
+  'neon'] as const;
+type Style = typeof STYLE_IDS[number];
+type SettingsStore = Pick<Storage,'getItem'|'setItem'>;
 
 export const DEFAULTS: Readonly<Settings> = Object.freeze({
   bgmode: 'theme', art: 'drift', difficulty: 'normal', letters: 'normal', motion: 'system',
@@ -27,12 +29,12 @@ export const DEFAULTS: Readonly<Settings> = Object.freeze({
 export const CHOICES = Object.freeze({
   bgmode: ['theme', 'random', 'manual'], art: BACKGROUNDS.map(b => b.id),
   difficulty: ['normal', 'easy', 'hard'], letters: ['normal', 'large'], motion: ['system', 'reduce'],
-  style: ['beads', 'blocks', 'hexes', 'diamonds', 'stars', 'glass', 'arrow', 'ribbon', 'wave', 'cloud', 'brush', 'neon', 'random'],
+  style: [...STYLE_IDS, 'random'],
 });
 const FLAGS = ['sound', 'vibrate', 'reveal', 'autoNext'];
 
 /** The styles a board can be drawn in: the root's data-style in styles.css, and a Style card's. */
-export const STYLES: readonly string[] = Object.freeze(CHOICES.style.filter(s => s !== 'random'));
+export const STYLES: readonly string[] = Object.freeze([...STYLE_IDS]);
 
 /** Styles there were once, each drawn as Beads now: Tiles, the line styles the owner found alike or
  * no use, and the bars that read as one another (Highlighter, Tape, Gradient, Glow; 2026-11-29). */

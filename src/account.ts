@@ -1,6 +1,7 @@
 // The levels screens outside the board: the Levels dialog side, the sign-in form and the score card.
 // Each renders into a host main.ts gives it and reaches the account only through levelplay.ts.
-import { playBreakdown, make, grouped } from './scorecard.js';
+import { playBreakdown, grouped } from './scorecard.js';
+import { make } from './view.js';
 import { codeOf } from './levelplay.js';
 import { DIFFICULTY_NAMES } from './scoring.js';
 
@@ -8,11 +9,11 @@ import type { Status, Finish } from './levelplay.js';
 import type { LevelProgress, Difficulty } from './levels.js';
 import type { Account } from './cloud.js';
 import type { Playback } from './scorecard.js';
-export type AccountPlay = {status():Status, signIn(u:string, p:string):Promise<Account>,
+type AccountPlay = {status():Status, signIn(u:string, p:string):Promise<Account>,
   signUp(u:string, p:string):Promise<Account>, signOut():void};
-export type LevelsPlay = {status():Status, progress():LevelProgress|null, signOut():void};
+type LevelsPlay = {status():Status, progress():LevelProgress|null, signOut():void};
 /** focus: move focus into the card, as when no pane is open over it. */
-export type LevelWinOptions = Omit<import('./scorecard.js').PlayOptions, 'footnote'> & {focus?:boolean};
+type LevelWinOptions = Omit<import('./scorecard.js').PlayOptions, 'footnote'> & {focus?:boolean};
 
 /** @returns "1 point", "4,210 points" */
 const points = (n: number): string => `${grouped(Math.max(0, Math.round(n)))} ${n === 1 ? 'point' : 'points'}`;
@@ -27,10 +28,7 @@ function accountLine(s: Status): string {
 /** A button the dialog's Levels side draws. `act` names what it does, so focus on it can follow it
  * across a redraw; `go` makes it the accent key, as where it stands in for Start. */
 function key(doc: Document, label: string, act: string, go: boolean): HTMLButtonElement {
-  const btn = (make(doc, 'button', go ? 'acct-go' : '', label) as HTMLButtonElement);
-  btn.type = 'button';
-  btn.dataset.act = act;
-  return btn;
+  return make(doc, 'button', go ? 'acct-go' : '', label, { type: 'button', 'data-act': act });
 }
 
 const PITCH = 'Numbered puzzles that get harder as you go. Your level and points follow you to any device.';
@@ -55,8 +53,7 @@ export function renderLevels(host: HTMLElement, play: LevelsPlay, on: { difficul
 
   const row = make(doc, 'div', 'acct-row acct-profile');
   const name = s.username ?? '';
-  row.append(make(doc, 'span', 'acct-avatar', name.charAt(0).toUpperCase()));
-  row.lastElementChild?.setAttribute('aria-hidden', 'true');
+  row.append(make(doc, 'span', 'acct-avatar', name.charAt(0).toUpperCase(), { 'aria-hidden': 'true' }));
   const who = make(doc, 'span', 'acct-who');
   // Signed in with no level: no copy here, and the cloud has not answered.
   who.append(make(doc, 'b', 'acct-name', name), make(doc, 'small', 'acct-line', p ? accountLine(s) : "Your levels haven't loaded yet."));
@@ -86,8 +83,7 @@ export function renderLevels(host: HTMLElement, play: LevelsPlay, on: { difficul
   }
   // Signed in with nothing to deal from: this device has no copy and the cloud has not answered.
   // Drawn again after each Try again that fails, and read out each time, so the tap is answered.
-  const note = make(doc, 'p', 'panenote acct-retry', 'Check your connection, then try again.');
-  note.setAttribute('role', 'alert');
+  const note = make(doc, 'p', 'panenote acct-retry', 'Check your connection, then try again.', { role: 'alert' });
   const retry = key(doc, 'Try again', 'retry', true);
   retry.addEventListener('click', on.onRetry);
   host.replaceChildren(row, warn, note, wrap(doc, retry));
@@ -106,15 +102,14 @@ function wrap(doc: Document, btn: HTMLElement): HTMLElement {
 export function renderSignIn(host: HTMLElement, play: AccountPlay, on: { onDone: (a: Account) => void; }): void {
   const doc = host.ownerDocument;
   let creating = false, busy = false;
-  const form = (make(doc, 'form', 'acct-form') as HTMLFormElement);
+  const form = make(doc, 'form', 'acct-form');
   form.noValidate = true;   // the account's own checks give the messages
   const intro = make(doc, 'p', 'panenote', 'Sign in to play levels. Random play never needs an account.');
 
   const field = (id: string, label: string, type: string): HTMLInputElement => {
     const wrap = make(doc, 'div', 'acct-field');
-    const l = (make(doc, 'label', 'panelabel', label) as HTMLLabelElement);
-    l.htmlFor = id;
-    const input = (make(doc, 'input') as HTMLInputElement);
+    const l = make(doc, 'label', 'panelabel', label, { for: id });
+    const input = make(doc, 'input');
     Object.assign(input, { id, type, name: id, required: true, spellcheck: false });
     input.setAttribute('autocapitalize', 'none');
     input.setAttribute('autocorrect', 'off');
@@ -127,15 +122,12 @@ export function renderSignIn(host: HTMLElement, play: AccountPlay, on: { onDone:
   user.autocomplete = 'username';
   user.maxLength = 20;
   const pass = field('acct-password', 'Password', 'password');
-  const err = make(doc, 'p', 'acct-err');
-  err.setAttribute('role', 'alert');
+  const err = make(doc, 'p', 'acct-err', '', { role: 'alert' });
   err.hidden = true;
-  const submit = (make(doc, 'button', 'acct-submit') as HTMLButtonElement);
-  submit.type = 'submit';
+  const submit = make(doc, 'button', 'acct-submit', '', { type: 'submit' });
   const swap = make(doc, 'p', 'panenote acct-swap');
   const prompt = make(doc, 'span');
-  const toggle = (make(doc, 'button', 'acct-toggle') as HTMLButtonElement);
-  toggle.type = 'button';
+  const toggle = make(doc, 'button', 'acct-toggle', '', { type: 'button' });
   swap.append(prompt, ' ', toggle);
   const rules = make(doc, 'p', 'panenote', 'Usernames are 3–20 letters, numbers or underscores. There is no email, so a forgotten password cannot be reset.');
   form.append(err, submit, swap, rules);
@@ -200,9 +192,8 @@ export function showLevelWin(card: HTMLElement, title: HTMLElement, level: numbe
   const { focus, ...rest } = opts;
   const pb = playBreakdown(host, f.breakdown, { ...rest, footnote: `${points(f.progress.points)} in all`, scope: card });
   if (focus) {
-    const skip = (host.querySelector('.sc-skip') as HTMLElement|null);
-    const go = (host.querySelector('.sc-go') as HTMLElement|null);
-    (skip && !skip.hidden ? skip : go)?.focus({ preventScroll: true });
+    const skip = host.querySelector<HTMLElement>('.sc-skip');
+    (skip && !skip.hidden ? skip : host.querySelector<HTMLElement>('.sc-go'))?.focus({ preventScroll: true });
   }
   return pb;
 }

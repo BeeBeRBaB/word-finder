@@ -19,11 +19,11 @@ const EARLY = 60_000;
 const MAX_DATA = 200_000;
 
 export type CloudCode = 'taken'|'credentials'|'weak'|'throttled'|'offline'|'invalid'|'unconfigured'|'expired'|'server';
-export type CloudConfig = {apiKey:string, projectId:string};
-export type FetchResponse = {ok:boolean, status:number, json():Promise<unknown>};
-export type FetchLike = (url:string, init:{method:string, headers:Record<string,string>, body?:string, cache?:RequestCache}) => Promise<FetchResponse>;
-export type SessionStore = Pick<Storage,'getItem'|'setItem'|'removeItem'>;
-export type Session = {uid:string, username:string, idToken:string, refreshToken:string, expiresAt:number};
+type CloudConfig = {apiKey:string, projectId:string};
+type FetchResponse = {ok:boolean, status:number, json():Promise<unknown>};
+type FetchLike = (url:string, init:{method:string, headers:Record<string,string>, body?:string, cache?:RequestCache}) => Promise<FetchResponse>;
+type SessionStore = Pick<Storage,'getItem'|'setItem'|'removeItem'>;
+type Session = {uid:string, username:string, idToken:string, refreshToken:string, expiresAt:number};
 export type Account = {uid:string, username:string};
 
 const MESSAGES: Record<CloudCode,string> = {
@@ -125,16 +125,23 @@ export function makeCloud(deps: { config?: CloudConfig; fetch?: FetchLike; store
     if (raw) { session = parseSession(raw); if (!session) forget(); }
   }
 
-  async function send(url: string, init: { method: string; headers: Record<string,string>; body?: string; cache?: RequestCache; }): Promise<FetchResponse> {
+  async function send(url: string, init: Parameters<FetchLike>[1]): Promise<FetchResponse> {
     try { return await fetcher(url, init); } catch { throw new CloudError('offline'); }
+  }
+  const post = (url: string, type: string, body: string) =>
+    send(url, { method: 'POST', headers: { 'Content-Type': type }, body });
+
+  /** The username as Auth knows it, once accounts are on and it is a valid one. */
+  function accountName(username: string): string {
+    if (!enabled) throw new CloudError('unconfigured');
+    const u = normalizeUsername(username);
+    if (!u) throw new CloudError('invalid');
+    return u;
   }
 
   async function authenticate(endpoint: 'signUp'|'signInWithPassword', username: string, password: string): Promise<Account> {
-    const res = await send(`${AUTH}${endpoint}?key=${key}`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email: `${username}@${EMAIL_DOMAIN}`, password, returnSecureToken: true }),
-    });
+    const res = await post(`${AUTH}${endpoint}?key=${key}`, 'application/json',
+      JSON.stringify({ email: `${username}@${EMAIL_DOMAIN}`, password, returnSecureToken: true }));
     const body = await readJson(res);
     if (!res.ok) throw authError(body, SIGN_IN_ERRORS);
     const b = asRecord(body);
@@ -155,11 +162,8 @@ export function makeCloud(deps: { config?: CloudConfig; fetch?: FetchLike; store
   }
 
   async function exchange(s: Session): Promise<Session> {
-    const res = await send(`${TOKEN}?key=${key}`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-      body: new URLSearchParams({ grant_type: 'refresh_token', refresh_token: s.refreshToken }).toString(),
-    });
+    const res = await post(`${TOKEN}?key=${key}`, 'application/x-www-form-urlencoded',
+      new URLSearchParams({ grant_type: 'refresh_token', refresh_token: s.refreshToken }).toString());
     const body = await readJson(res);
     // Only the session this refresh was for is touched: a sign-out meanwhile stays signed out.
     const current = () => session !== null && session.uid === s.uid;
@@ -186,9 +190,8 @@ export function makeCloud(deps: { config?: CloudConfig; fetch?: FetchLike; store
     const go = (t: Session) => send(url, {
       method,
       cache: 'no-store',
-      headers: body === undefined
-        ? { Authorization: `Bearer ${t.idToken}` }
-        : { Authorization: `Bearer ${t.idToken}`, 'Content-Type': 'application/json' },
+      headers: { Authorization: `Bearer ${t.idToken}`,
+        ...(body === undefined ? {} : { 'Content-Type': 'application/json' }) },
       ...(body === undefined ? {} : { body }),
     });
     if (now() >= s.expiresAt - EARLY) s = await refresh(s);
@@ -208,17 +211,13 @@ export function makeCloud(deps: { config?: CloudConfig; fetch?: FetchLike; store
     session: (): Account|null => (session ? { uid: session.uid, username: session.username } : null),
 
     async signUp(username: string, password: string): Promise<Account> {
-      if (!enabled) throw new CloudError('unconfigured');
-      const u = normalizeUsername(username);
-      if (!u) throw new CloudError('invalid');
+      const u = accountName(username);
       if (typeof password !== 'string' || password.length < 6) throw new CloudError('weak');
       return authenticate('signUp', u, password);
     },
 
     async signIn(username: string, password: string): Promise<Account> {
-      if (!enabled) throw new CloudError('unconfigured');
-      const u = normalizeUsername(username);
-      if (!u) throw new CloudError('invalid');
+      const u = accountName(username);
       if (!isText(password)) throw new CloudError('credentials');
       return authenticate('signInWithPassword', u, password);
     },
