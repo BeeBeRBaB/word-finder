@@ -17,9 +17,8 @@ const G = 850;       // px/s²: a 60px pendulum swings about 0.6 times a second
 const DAMP = 0.55;   // per second
 const SWEEP = 260;   // px/s a gust front crosses the host
 
-/** Per variant: lines of rope for a short and a tall host, spacing in icon edges, icon edge px
- * (far to near), string px, how far each line sags (share of the host height), the scallop
- * width (0: one sag end to end), breeze and gust px/s², seconds between gusts, and alpha. */
+/** Per variant: rope lines for a short and a tall host, spacing in icon edges, icon edge px far to near,
+ * string px, sag (share of height), scallop width (0: one sag), breeze and gust px/s², gust gap s, alpha. */
 const STYLES = [
   // 0 washing lines: two or three ropes end to end, icons pegged on short strings.
   { lines: [2, 3], gap: 1.55, size: [48, 70], str: [6, 14], drape: 0.07, scallop: 0,

@@ -49,10 +49,8 @@ export function start(host: HTMLElement, opts: IconOptions): () => void {
     return icon;
   }
 
-  /**
-   * Sets a ring's ellipse, its height kept between flat and TALL times its width: a centred ring
-   * shrinks to fit, a corner ring grows past the host instead. Then its depths in view and count.
-   * @param gap icons apart, in mean icon edges */
+  /** Fits a ring's ellipse, height between flat and TALL times width (a centred ring shrinks, a corner one
+   * grows past the host), then its depths in view and count; gap: icons apart, in mean icon edges. */
   function fit(r: typeof rings[number], cx: number, cy: number, rx: number, ry: number, flat: number, gap: number,
     grow: boolean): void {
     rx = Math.max(24, rx); ry = Math.max(12, ry);

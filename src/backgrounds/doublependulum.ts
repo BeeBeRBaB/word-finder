@@ -133,9 +133,8 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
   });
 }
 
-/** Angles a1, a2 from straight down and their rates w1, w2; arm lengths l1 + l2 = 1 (times R px);
- * energy e0 it keeps; colour c; pivot px, py and R in CSS px; the end's trace, relative to the
- * pivot in units of R, a ring of len points ending at head. */
+/** Angles a1, a2 from straight down, rates w1, w2; arms l1 + l2 = 1 (times R px); energy e0 it keeps;
+ * pivot px, py and R in CSS px; its end's trace (units of R from the pivot), a ring of len ending at head. */
 function pend(a1: number, a2: number, l1: number, c: number, trail: number) {
   const p = { a1, a2, w1: 0, w2: 0, l1, l2: 1 - l1, e0: 0, c, px: 0, py: 0, R: 0,
     tx: new Float32Array(trail), ty: new Float32Array(trail), head: 0, len: 0 };

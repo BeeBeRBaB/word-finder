@@ -16,10 +16,8 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
     let key = '';
     type Cradle = ReturnType<typeof cradle>;
 
-    /** Middle x and rail y, string length L and ball radius r, n balls with k lifted, the frame ex beyond
-     * each end string, most swing A0 (radians) and rate w; phase ph; colour c. A cycling one is at rest
-     * (mode 0) for wait seconds, lifting (1, u 0..1) or swinging (2) at amplitude amp; a steady one
-     * always swings at A0. @param room px free beside the row, either side */
+    /** Middle x, rail y, string L, ball r, n balls (k lifted), frame ex past the end strings, swing A0, rate w;
+     * a cycling one rests (mode 0) wait s, lifts (1, u 0..1), swings (2) at amp. room: px free either side. */
     function cradle(x: number, y: number, len: number, r: number, n: number, room: number, cyc: boolean) {
       // The widest swing that still clears the edge of the room.
       const A0 = Math.min(0.62, Math.asin(clamp((room - r * 1.2) / len, 0.15, 0.95)));
