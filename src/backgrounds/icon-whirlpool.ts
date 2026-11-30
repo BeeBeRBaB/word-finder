@@ -6,32 +6,29 @@ import { TAU, clamp } from './stage.js';
 
 /** An icon on its way in: the angle it came in at, where along its life it started (0 rim .. 1
  * centre) and which vortex it is in; last is its life a frame ago, to see it wrap. */
-type Drop = {k:number, a0:number, u0:number, v:number, last:number};
-/** Its centre, its rim's half-width and half-height (an ellipse, to fill the host), which way it turns. */
-type Vortex = {x:number, y:number, rx:number, ry:number, way:number};
+type Drop = Record<'k' | 'a0' | 'u0' | 'v' | 'last', number>;
 
 const CURL = 3;      // turn per e-fold of radius: the spiral's tightness
 const SPIN = 0.03;   // rad/s the whole pattern turns
 const END = 0.95;    // life at which an icon is gone
+const ARMS = 3;
 
 export function start(host: HTMLElement, opts: import('./stage.js').StageOptions): () => void {
   return iconStage(host, opts, (s) => {
     const { rng, layout } = s;
     const pick = () => rng.random() < 0.15 ? 0 : 1 + rng.int(Math.max(1, s.n - 1));
     const way = rng.sign();
-    const vortices: Vortex[] = layout === 1 ? [{ x: 0, y: 0, rx: 1, ry: 1, way }, { x: 0, y: 0, rx: 1, ry: 1, way: -way }]
-      : [{ x: 0, y: 0, rx: 1, ry: 1, way }];
-    const ARMS = 3;
+    // A vortex's centre, its rim's half-width and half-height (an ellipse, to fill the host), which way it turns.
+    const vortices = (layout === 1 ? [way, -way] : [way]).map((w) => ({ x: 0, y: 0, rx: 1, ry: 1, way: w }));
     const drops: Drop[] = [];
     let T = 30, base = 40;
 
     /** @returns life now, 0..1 */
-    const life = (d: Drop): number => (d.u0 + s.t / T) % 1;
+    const life = (d: Drop) => (d.u0 + s.t / T) % 1;
 
     return {
       lay() {
-        const { W, H } = s;
-        const unit = Math.min(W, H);
+        const { W, H } = s, unit = Math.min(W, H);
         if (layout === 1) {
           const wide = W >= H;
           vortices.forEach((v, j) => {
@@ -47,10 +44,10 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         if (drops.length !== n) {
           drops.length = 0;
           for (let i = 0; i < n; i++) {
-            const arm = i % ARMS, m = n / ARMS;
             drops.push(layout === 2
-              ? { k: pick(), a0: arm * TAU / ARMS, u0: Math.floor(i / ARMS) / m, v: 0, last: 0 }
-              : { k: pick(), a0: rng.random() * TAU, u0: (i + rng.random()) / n, v: layout === 1 ? i % 2 : 0, last: 0 });
+              ? { k: pick(), a0: i % ARMS * TAU / ARMS, u0: Math.floor(i / ARMS) / (n / ARMS), v: 0, last: 0 }
+              : { k: pick(), a0: rng.random() * TAU, u0: (i + rng.random()) / n, v: layout === 1 ? i % 2 : 0,
+                last: 0 });
           }
           for (const d of drops) d.last = life(d);
         }
@@ -85,10 +82,8 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         for (const d of drops) {
           const u = life(d);
           if (u > END) continue;
-          const v = vortices[d.v], g = 1 - u;
-          const th = d.a0 + v.way * (CURL * Math.log(1 / g) + SPIN * t);
-          const c = Math.cos(th), sn = Math.sin(th);
-          const alpha = 0.56 * clamp(u / 0.05, 0, 1) * clamp((END - u) / 0.2, 0, 1);
+          const v = vortices[d.v], g = 1 - u, alpha = 0.56 * clamp(u / 0.05, 0, 1) * clamp((END - u) / 0.2, 0, 1);
+          const th = d.a0 + v.way * (CURL * Math.log(1 / g) + SPIN * t), c = Math.cos(th), sn = Math.sin(th);
           // Heading along the spiral: inward, and round the way the vortex turns.
           const rot = Math.atan2(v.ry * (-sn + v.way * CURL * c), v.rx * (-c - v.way * CURL * sn));
           s.icon(d.k, v.x + c * g * v.rx, v.y + sn * g * v.ry, base * (0.3 + 0.7 * g), rot, alpha, 1);

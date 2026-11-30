@@ -1,21 +1,18 @@
 // String art: a thread from each nail i to nail i x m, m creeping through the times tables.
 // Layouts: one large circle; a gallery of small circles; nails round the screen's own edge.
 
-
 import { stage, TAU, clamp, smoothstep } from './stage.js';
 
 /** A circle of n nails at x, y, radius r; its multiplier steps m0 .. m0 + span and back, f seconds
  * a step, from ph steps in; c is its first colour. */
-export type Frame = {x:number, y:number, r:number, n:number, m0:number, span:number, f:number, ph:number, c:number};
+type Frame = Record<'x' | 'y' | 'r' | 'n' | 'm0' | 'span' | 'f' | 'ph' | 'c', number>;
 
 export function start(host: HTMLElement, opts: import('./stage.js').StageOptions): () => void {
   return stage(host, opts, (s) => {
     const { rng, layout } = s;
-    const nc = s.colors.length;
-    let frames: Frame[] = [];
-    const c0 = rng.int(nc), ph0 = rng.random() * 9;
+    const nc = s.colors.length, c0 = rng.int(nc), ph0 = rng.random() * 9, circle = layout !== 2;
     // The rectangle variant's nails, as [x, y] round the border.
-    let rect: number[] = [];
+    let frames: Frame[] = [], rect: number[] = [];
 
     /** The multiplier of frame f now: it rests a while on each whole number, where the figure is
      * cleanest, then eases to the next. */
@@ -42,19 +39,20 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
           const cw = W / cols, ch = H / rows, r = Math.min(cw, ch) * 0.4;
           for (let k = 0; k < n; k++) {
             const row = Math.floor(k / cols), inRow = row === rows - 1 ? n - row * cols : cols;
-            const x = (W - inRow * cw) / 2 + (k - row * cols + 0.5) * cw;
-            frames.push({ x, y: (row + 0.5) * ch, r, n: clamp(Math.round(r / 1.1), 80, 200),
-              m0: 2 + k % 2, span: 2 + rng.int(3), f: 11 + rng.random() * 5, ph: rng.random() * 8, c: (c0 + k) % nc });
+            frames.push({ x: (W - inRow * cw) / 2 + (k - row * cols + 0.5) * cw, y: (row + 0.5) * ch, r,
+              n: clamp(Math.round(r / 1.1), 80, 200), m0: 2 + k % 2, span: 2 + rng.int(3), f: 11 + rng.random() * 5,
+              ph: rng.random() * 8, c: (c0 + k) % nc });
           }
         } else if (layout === 0) {
           const r = m * 0.46;
-          frames.push({ x: W / 2, y: H / 2, r, n: clamp(Math.round(r / 1.5), 90, 220), m0: 2, span: 9, f: 12, ph: ph0, c: c0 });
+          frames.push({ x: W / 2, y: H / 2, r, n: clamp(Math.round(r / 1.5), 90, 220), m0: 2, span: 9, f: 12, ph: ph0,
+            c: c0 });
         } else {
           // Nails every few px round the border, an inset in from the edge.
           const e = clamp(m * 0.04, 10, 40), step = clamp(m / 60, 7, 16);
           rect = [];
-          const sides: [number,number,number,number][] = [[e, e, W - e, e], [W - e, e, W - e, H - e], [W - e, H - e, e, H - e], [e, H - e, e, e]];
-          for (const [x0, y0, x1, y1] of sides) {
+          for (const [x0, y0, x1, y1] of [[e, e, W - e, e], [W - e, e, W - e, H - e], [W - e, H - e, e, H - e],
+            [e, H - e, e, e]]) {
             const k = Math.max(1, Math.round(Math.hypot(x1 - x0, y1 - y0) / step));
             for (let i = 0; i < k; i++) rect.push(x0 + (x1 - x0) * i / k, y0 + (y1 - y0) * i / k);
           }
@@ -66,9 +64,8 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         const { ctx } = s;
         ctx.lineWidth = 1;
         for (const f of frames) {
-          const m = mult(f), circle = layout !== 2;
           // Slow turn of the whole circle, so even a still multiplier drifts.
-          const rot = circle ? s.t * 0.012 + f.ph : 0;
+          const m = mult(f), rot = circle ? s.t * 0.012 + f.ph : 0;
           const nail = (i: number): [number,number] => {
             if (!circle) return onRect(i / f.n);
             const a = TAU * i / f.n + rot;

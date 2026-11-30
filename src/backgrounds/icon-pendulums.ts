@@ -4,12 +4,6 @@
 import { iconStage } from './icon-stage.js';
 import { TAU, clamp } from './stage.js';
 
-/** One pendulum: pivot px, py; length L px (layout 1: its reach on screen); period T s; swing amp
- * radians; ph its start in seconds; spread the half-width of its V string. x, y, sz, z are where
- * draw() last put it. */
-type Bob = {k:number, px:number, py:number, L:number, T:number, amp:number, ph:number, spread:number,
-  x:number, y:number, sz:number, z:number};
-
 const TILT = 0.45;   // layout 0: how far the camera looks down, radians
 const M = 60;        // the longest pendulum swings M times a cycle, the next M + 1 and so on
 
@@ -17,16 +11,13 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
   return iconStage(host, opts, (s) => {
     const { rng, layout } = s;
     const C = layout === 2 ? 190 : 220;   // seconds until every bob is back in line
-    const t0 = rng.random() * C;
-    const k0 = rng.int(s.n);
-    let bobs: Bob[] = [];
-    let order: Bob[] = [];
-    let beams: number[][] = [];   // x1, y1, x2, y2
+    const t0 = rng.random() * C, k0 = rng.int(s.n);
     let size = 30, depth = 1;
-
-    const bob = (px: number, py: number, L: number, i: number, amp: number, ph: number, spread: number): Bob => ({
-      k: k0 + bobs.length, px, py, L, T: C / (M + i), amp, ph, spread, x: px, y: py, sz: size, z: 0,
-    });
+    /** Pivot px, py; length L px (layout 1: its reach on screen); swing amp radians; ph its start in seconds;
+     * spread the half-width of its V string. x, y, sz, z are where draw() last put it. */
+    const bob = (k: number, px: number, py: number, L: number, i: number, amp: number, ph: number, spread: number) =>
+      ({ k: k0 + k, px, py, L, T: C / (M + i), amp, ph, spread, x: px, y: py, sz: size, z: 0 });
+    let bobs: ReturnType<typeof bob>[] = [], order = bobs, beams: number[][] = [];   // beams: x1, y1, x2, y2
 
     return {
       lay() {
@@ -34,20 +25,18 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         const { W, H } = s;
         size = clamp(Math.min(W, H) * 0.075, 26, 56);
         if (layout === 2) {
-          const fans = W > H * 1.2 ? 2 : 1;
-          const Lmax = H * 0.86, Lmin = Math.max(size * 2.2, H * 0.14);
+          const fans = W > H * 1.2 ? 2 : 1, Lmax = H * 0.86, Lmin = Math.max(size * 2.2, H * 0.14);
           const N = clamp(Math.floor((Lmax - Lmin) / (size * 1.12)) + 1, 5, 18);
           const reach = W / fans * 0.42;   // px the longest swings out each way
           for (let f = 0; f < fans; f++) {
             const px = W * (f + 0.5) / fans, py = size * 0.4;
             for (let i = 0; i < N; i++) {
               const L = Lmin + (Lmax - Lmin) * i / (N - 1);
-              bobs.push(bob(px, py, L, N - 1 - i, Math.min(0.6, reach / L), f * C * 0.37, 0));
+              bobs.push(bob(f * N + i, px, py, L, N - 1 - i, Math.min(0.6, reach / L), f * C * 0.37, 0));
             }
           }
         } else {
-          const rows = layout === 0 ? (H > W * 1.25 ? 2 : 1) : clamp(Math.round(H / (size * 6)), 1, 4);
-          const rowH = H / rows;
+          const rows = layout === 0 ? (H > W * 1.25 ? 2 : 1) : clamp(Math.round(H / (size * 6)), 1, 4), rowH = H / rows;
           const N = clamp(Math.floor(W * 0.9 / (size * 1.3)), 6, Math.min(24, Math.floor(46 / rows)));
           const gap = W * 0.9 / N;
           depth = rowH * 3.5;
@@ -58,7 +47,8 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
             for (let j = 0; j < N; j++) {
               const i = r % 2 ? N - 1 - j : j;   // rows alternate which end is longest
               const L = layout === 0 ? Lmax * (M / (M + i)) ** 2 : Lmax;
-              bobs.push(bob(W * 0.05 + gap * (j + 0.5), py, L, i, layout === 0 ? 0.42 : 0.5, r * C * 0.29, layout === 0 ? gap * 0.3 : 0));
+              bobs.push(bob(r * N + j, W * 0.05 + gap * (j + 0.5), py, L, i, layout === 0 ? 0.42 : 0.5, r * C * 0.29,
+                layout === 0 ? gap * 0.3 : 0));
             }
           }
         }
@@ -67,8 +57,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       step() {},
       draw() {
         const { ctx } = s;
-        const t = t0 + s.t;
-        const cx = s.W / 2;
+        const t = t0 + s.t, cx = s.W / 2;
         for (const b of bobs) {
           const th = b.amp * Math.cos(TAU * (t + b.ph) / b.T);
           if (layout === 0) {
@@ -108,7 +97,6 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
           if (b.spread) {
             // Only layout 0 hangs on a V.
             ctx.moveTo(b.px - b.spread, b.py); ctx.lineTo(b.x, b.y - b.sz * 0.35); ctx.lineTo(b.px + b.spread, b.py);
-
           } else {
             ctx.moveTo(b.px, b.py); ctx.lineTo(b.x, b.y);
           }

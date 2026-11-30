@@ -4,10 +4,6 @@
 import { iconStage } from './icon-stage.js';
 import { TAU, clamp } from './stage.js';
 
-/** A place in the stands: where it sits, its icon's size, where it is along the wave's path (x
- * across the tiers, an angle round the bowl) and which icon sits in it. */
-type Seat = {x:number, y:number, size:number, key:number, i:number};
-
 export function start(host: HTMLElement, opts: import('./stage.js').StageOptions): () => void {
   return iconStage(host, opts, (s) => {
     const { rng, layout } = s;
@@ -16,8 +12,10 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       while (ks.length <= i) ks.push(rng.random() < 0.12 ? 0 : 1 + rng.int(Math.max(1, s.n - 1)));
       return ks[i];
     };
-    let seats: Seat[] = [];
-    let lines: { y: number; rx: number; ry: number; }[] = [];
+    /** A place in the stands: where it sits, its icon's size, where it is along the wave's path (x
+     * across the tiers, an angle round the bowl) and which icon sits in it. */
+    const seat = (x: number, y: number, size: number, key: number, i: number) => ({ x, y, size, key, i });
+    let seats: ReturnType<typeof seat>[] = [], lines: number[][] = [];   // lines: y, rx, ry
     const way = rng.sign();
     let width = 100, rise = 40, span = 1, lap = 10, cx = 0, cy = 0;
 
@@ -28,28 +26,25 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       const u = t / lap % (layout === 2 ? 2 : 1);
       if (layout === 0) return [way > 0 ? u * span - width * 2 : s.W + width * 2 - u * span, way];
       // Back and forth: out along the tiers and back, the turn just past each edge.
-      const fwd = u < 1;
-      const v = fwd ? u : 2 - u;
+      const fwd = u < 1, v = fwd ? u : 2 - u;
       return [-width + v * (s.W + width * 2), fwd ? 1 : -1];
     }
 
     return {
       lay() {
-        const { W, H } = s;
-        const unit = Math.min(W, H);
+        const { W, H } = s, unit = Math.min(W, H);
         seats = []; lines = [];
         cx = W / 2; cy = H / 2;
         if (layout === 1) {
           const base = clamp(unit * 0.08, 28, 64);
-          let i = 0;
           for (let j = 0; j < 3; j++) {
-            const rx = W * (0.22 + 0.13 * j), ry = H * (0.19 + 0.125 * j);
-            const n = clamp(Math.round(Math.PI * (rx + ry) / (base * 2.2)), 8, 30);
-            lines.push({ y: cy, rx, ry });
+            const rx = W * (0.22 + 0.13 * j), ry = H * (0.19 + 0.125 * j),
+              n = clamp(Math.round(Math.PI * (rx + ry) / (base * 2.2)), 8, 30);
+            lines.push([cy, rx, ry]);
             for (let m = 0; m < n; m++) {
               const a = (m + (j % 2) * 0.5) / n * TAU;
-              seats.push({ x: cx + Math.cos(a) * rx, y: cy + Math.sin(a) * ry, key: a,
-                size: base * (0.85 + 0.12 * j) * (0.9 + 0.15 * Math.sin(a)), i: i++ });
+              const size = base * (0.85 + 0.12 * j) * (0.9 + 0.15 * Math.sin(a));
+              seats.push(seat(cx + Math.cos(a) * rx, cy + Math.sin(a) * ry, size, a, seats.length));
             }
           }
           width = 0.42; rise = base * 0.7; lap = 15;
@@ -57,20 +52,16 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
           seats.sort((a, b) => a.y - b.y);
           return;
         }
-        const step = unit * 0.17;
-        const cols = clamp(Math.round(W / step), 4, 11), rows = clamp(Math.round(H / step), 3, 7);
-        const gx = W / cols, gy = H / rows;
-        const size = clamp(Math.min(gx, gy) * 0.5, 24, 92);
-        let i = 0;
+        const cols = clamp(Math.round(W / (unit * 0.17)), 4, 11), rows = clamp(Math.round(H / (unit * 0.17)), 3, 7);
+        const gx = W / cols, gy = H / rows, size = clamp(Math.min(gx, gy) * 0.5, 24, 92);
         for (let r = 0; r < rows; r++) {
-          const y = gy * (r + 0.58);
-          lines.push({ y: y + size * 0.55, rx: 0, ry: 0 });
-          const off = r % 2 ? 0 : gx / 2;
+          const y = gy * (r + 0.58), off = r % 2 ? 0 : gx / 2;
+          lines.push([y + size * 0.55, 0, 0]);
           for (let c = 0; c <= cols; c++) {
             const x = off + c * gx;
             if (x > W + 1) continue;
             // Each row lags the one in front a little, so the crest runs on a slant.
-            seats.push({ x, y, size, key: x - r * gx * 0.22 * way, i: i++ });
+            seats.push(seat(x, y, size, x - r * gx * 0.22 * way, seats.length));
           }
         }
         width = gx * 1.1; rise = gy * 0.45;
@@ -85,14 +76,14 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         ctx.globalAlpha = 0.16;
         ctx.lineWidth = 1.5;
         ctx.beginPath();
-        for (const l of lines) {
-          if (l.rx) {
-            ctx.moveTo(cx + l.rx * 1.06, l.y + l.ry * 0.06);
-            ctx.ellipse(cx, l.y + l.ry * 0.06, l.rx * 1.06, l.ry * 1.06, 0, 0, TAU);
-          } else { ctx.moveTo(0, l.y); ctx.lineTo(s.W, l.y); }
+        for (const [y, rx, ry] of lines) {
+          if (rx) {
+            ctx.moveTo(cx + rx * 1.06, y + ry * 0.06);
+            ctx.ellipse(cx, y + ry * 0.06, rx * 1.06, ry * 1.06, 0, 0, TAU);
+          } else { ctx.moveTo(0, y); ctx.lineTo(s.W, y); }
         }
-        if (layout === 1 && lines.length) {
-          const pw = lines[0].rx * 0.62, ph = lines[0].ry * 0.6;
+        if (layout === 1) {
+          const pw = lines[0][1] * 0.62, ph = lines[0][2] * 0.6;
           ctx.rect(cx - pw, cy - ph, pw * 2, ph * 2);
           ctx.moveTo(cx, cy - ph); ctx.lineTo(cx, cy + ph);
           ctx.moveTo(cx + ph * 0.3, cy); ctx.arc(cx, cy, ph * 0.3, 0, TAU);
@@ -101,8 +92,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         for (const p of seats) {
           let d = p.key - at;
           if (layout === 1) d = (((d % TAU) + TAU + Math.PI) % TAU) - Math.PI;
-          const lift = Math.exp(-(d / width) * (d / width));
-          const bob = Math.sin(t * 0.9 + p.i * 1.7) * p.size * 0.02;
+          const lift = Math.exp(-(d / width) * (d / width)), bob = Math.sin(t * 0.9 + p.i * 1.7) * p.size * 0.02;
           s.icon(kOf(p.i), p.x, p.y - lift * rise + bob, p.size * (1 + 0.22 * lift), 0, 0.36 + 0.24 * lift,
             layout === 1 ? 0 : dir);
         }

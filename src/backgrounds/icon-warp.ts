@@ -5,7 +5,7 @@ import { iconStage } from './icon-stage.js';
 import { TAU, clamp } from './stage.js';
 
 /** An icon in flight: its angle and lateral offset from the axis, depth z (1 far .. 0 here), speed. */
-type Star = {k:number, a:number, r:number, z:number, v:number};
+type Star = Record<'k' | 'a' | 'r' | 'z' | 'v', number>;
 
 const COUNT = 26;
 const NEAR = 0.08;   // depth an icon leaves at
@@ -13,16 +13,15 @@ const NEAR = 0.08;   // depth an icon leaves at
 export function start(host: HTMLElement, opts: import('./stage.js').StageOptions): () => void {
   return iconStage(host, opts, (s) => {
     const { rng, layout } = s;
-    const stars: Star[] = [];
     let cx = 0, cy = 0, unit = 1;
-    const launch = (p: Star, z: number): Star => Object.assign(p, {
-      k: rng.random() < 0.3 ? 0 : 1 + rng.int(Math.max(1, s.n - 1)),
-      a: rng.random() * TAU, r: 0.35 + rng.random() * 0.75, z, v: 0.07 + rng.random() * 0.05,
-    });
-    for (let i = 0; i < COUNT; i++) stars.push(launch({ k: 0, a: 0, r: 0, z: 0, v: 0 }, NEAR + (i + rng.random()) / COUNT));
+    const pick = () => rng.random() < 0.3 ? 0 : 1 + rng.int(Math.max(1, s.n - 1));
+    const launch = (p: Star, z: number) => Object.assign(p, { k: pick(), a: rng.random() * TAU,
+      r: 0.35 + rng.random() * 0.75, z, v: 0.07 + rng.random() * 0.05 });
+    const stars = Array.from({ length: COUNT }, (_, i) =>
+      launch({ k: 0, a: 0, r: 0, z: 0, v: 0 }, NEAR + (i + rng.random()) / COUNT));
 
     /** Where the vanishing point is now. */
-    function centre(): void {
+    function centre() {
       const wob = layout === 2 ? 0.18 : 0.04;
       cx = s.W * (0.5 + wob * Math.sin(s.t * 0.11));
       cy = s.H * (0.5 + wob * Math.sin(s.t * 0.083 + 1));
@@ -47,8 +46,8 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
           const size = clamp(28 / p.z, 0, 150) * Math.max(0.7, unit / 400);
           const alpha = clamp((1 - p.z) * 1.4, 0, 0.6) * clamp((p.z - NEAR) * 12, 0, 1);
           // The streak: where it was a moment ago, back toward the vanishing point.
-          const z2 = Math.min(1, p.z + 0.06);
-          const x2 = cx + Math.cos(p.a) * p.r * unit / z2, y2 = cy + Math.sin(p.a) * p.r * unit / z2;
+          const z2 = Math.min(1, p.z + 0.06), x2 = cx + Math.cos(p.a) * p.r * unit / z2,
+            y2 = cy + Math.sin(p.a) * p.r * unit / z2;
           ctx.strokeStyle = s.hue(p.k);
           ctx.globalAlpha = alpha * 0.35;
           ctx.lineWidth = Math.max(1, size * 0.06);
