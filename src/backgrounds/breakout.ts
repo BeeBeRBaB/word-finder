@@ -2,13 +2,7 @@
 // one ball; a diamond worked by two paddles from above and below; a wall on its side, three balls.
 
 import { stage, clamp } from './stage.js';
-import { hash01 } from './paint.js';
-
-/** p is the paddle it rests on while waiting to be served, off where on it. */
-export type Ball = {x:number, y:number, vx:number, vy:number, wait:number, trail:number[], p:Paddle|null, off:number};
-/** A paddle on the line y, met by balls moving in `dir` (+1 down, -1 up); aim is the point on it,
- * from its middle, it means to meet the ball with. */
-export type Paddle = {y:number, dir:number, pos:number, aim:number};
+import { hash01, disc } from './paint.js';
 
 const TRAIL = 5;
 const STEER = 1.05; // the steepest bounce off a paddle's end, radians from straight
@@ -26,6 +20,13 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
     let a: Float32Array = new Float32Array(0);
     /** Where each brick belongs in the pattern. */
     let shape: Uint8Array = new Uint8Array(0);
+    /** A paddle on the line y, met by balls moving in `dir` (+1 down, -1 up); aim is the point on it,
+     * from its middle, it means to meet the ball with. */
+    const paddle = (y: number, dir: number) => ({ y, dir, pos: w / 2, aim: 0 });
+    type Paddle = ReturnType<typeof paddle>;
+    /** p is the paddle a ball rests on while waiting to be served, off where on it. */
+    const ball = () => ({ x: 0, y: 0, vx: 0, vy: 0, wait: 0, trail: [] as number[], p: null as Paddle | null, off: 0 });
+    type Ball = ReturnType<typeof ball>;
     let balls: Ball[] = [];
     let pads: Paddle[] = [];
 
@@ -39,7 +40,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
     }
 
     /** Where the ball meets y, folded off the side walls, and how long until then. */
-    function meet(b: Ball, y: number): [number,number] {
+    function meet(b: Ball, y: number) {
       const t = (y - b.y) / b.vy;
       const span = w - 2 * r;
       let u = (b.x - r + b.vx * t) % (2 * span);
@@ -64,10 +65,10 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
     }
 
     /** Brick i's centre. */
-    const centre = (i: number): [number,number] => [gx + (i % cols + 0.5) * bw, gy + (Math.floor(i / cols) + 0.5) * bh];
+    const centre = (i: number) => [gx + (i % cols + 0.5) * bw, gy + (Math.floor(i / cols) + 0.5) * bh];
 
     /** A standing brick for paddle p to aim at, stable for a while. */
-    function target(at: number, p: Paddle): [number,number] {
+    function target(at: number, p: Paddle) {
       const seed = Math.floor(s.t / 4) * 7 + (p.dir > 0 ? 0 : 3);
       let best = -1, score = -Infinity;
       for (let i = 0; i < on.length; i++) {
@@ -99,22 +100,20 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         if (b.p) b.x = b.p.pos + b.off;
         return;
       }
-      // One axis at a time, so a brick knows which face was struck.
-      b.x += b.vx * dt;
-      let i = hit(b);
-      if (i >= 0) { on[i] = 0; lastHit = clock; b.x -= b.vx * dt; b.vx = -b.vx; }
-      if (b.x < r && b.vx < 0) { b.x = r; b.vx = -b.vx; }
-      if (b.x > w - r && b.vx > 0) { b.x = w - r; b.vx = -b.vx; }
-      b.y += b.vy * dt;
-      i = hit(b);
-      if (i >= 0) { on[i] = 0; lastHit = clock; b.y -= b.vy * dt; b.vy = -b.vy; }
-      if (pads.length === 1 && b.y < r && b.vy < 0) { b.y = r; b.vy = -b.vy; }
+      // One axis at a time, so a brick knows which face was struck; then the walls on that axis.
+      for (const [k, v] of [['x', 'vx'], ['y', 'vy']] as const) {
+        b[k] += b[v] * dt;
+        const i = hit(b);
+        if (i >= 0) { on[i] = 0; lastHit = clock; b[k] -= b[v] * dt; b[v] = -b[v]; }
+        if (k === 'x' ? (b.x < r && b.vx < 0) || (b.x > w - r && b.vx > 0) : pads.length === 1 && b.y < r && b.vy < 0) {
+          b[k] = clamp(b[k], r, w - r);
+          b[v] = -b[v];
+        }
+      }
       for (const p of pads) {
-        const face = p.y - p.dir * thick / 2;
-        const edge = b.y + p.dir * r;
-        if (Math.sign(b.vy) !== p.dir || (edge - face) * p.dir < 0 || (edge - face) * p.dir > thick + Math.abs(b.vy * dt)) continue;
-        const off = b.x - p.pos;
-        if (Math.abs(off) > len / 2 + r) continue;
+        const face = p.y - p.dir * thick / 2, depth = (b.y + p.dir * r - face) * p.dir, off = b.x - p.pos;
+        if (Math.sign(b.vy) !== p.dir || depth < 0 || depth > thick + Math.abs(b.vy * dt)
+          || Math.abs(off) > len / 2 + r) continue;
         const t = clamp(off / (len / 2), -1, 1) * STEER;
         b.vx = Math.sin(t) * speed; b.vy = -p.dir * Math.cos(t) * speed;
         b.y = face - p.dir * r;
@@ -138,17 +137,11 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         b.trail.push(b.x, b.y);
         if (b.trail.length > TRAIL * 2) b.trail.splice(0, 2);
       }
-      for (let i = 0; i < a.length; i++) {
-        const goal = on[i];
-        if (a[i] !== goal) a[i] = goal ? Math.min(1, a[i] + dt * 1.5) : Math.max(0, a[i] - dt * 2.5);
-      }
+      a.forEach((v, i) => { if (v !== on[i]) a[i] = on[i] ? Math.min(1, v + dt * 1.5) : Math.max(0, v - dt * 2.5); });
       // Cleared, or down to a few hard-to-reach bricks: the wall comes back a row at a time.
       clock += dt;
-      if (rebuild < 0) {
-        let left = 0, all = 0;
-        for (let i = 0; i < on.length; i++) { left += on[i]; all += shape[i]; }
-        if (!left || (clock - lastHit > 12 && left < all * 0.3)) rebuild = left ? 1.2 : 0;
-      }
+      const left = on.reduce((n, v) => n + v, 0), all = shape.reduce((n, v) => n + v, 0);
+      if (rebuild < 0 && (!left || (clock - lastHit > 12 && left < all * 0.3))) rebuild = left ? 1.2 : 0;
       if (rebuild >= 0) {
         rebuild += dt;
         const upTo = (rebuild - 1.2) / 0.35;
@@ -175,13 +168,9 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       cols = Math.max(4, Math.floor((w - 2 * margin) / bw));
       bw = (w - 2 * margin) / cols;
       gx = margin;
-      if (s.layout === 1) {
-        rows = clamp(Math.floor(h * 0.42 / bh) | 1, 5, 13);
-        gy = (h - rows * bh) / 2;
-      } else {
-        rows = clamp(Math.floor(h * 0.3 / bh), 4, side ? 6 : 7);
-        gy = margin * 1.5;
-      }
+      rows = s.layout === 1 ? clamp(Math.floor(h * 0.42 / bh) | 1, 5, 13)
+        : clamp(Math.floor(h * 0.3 / bh), 4, side ? 6 : 7);
+      gy = s.layout === 1 ? (h - rows * bh) / 2 : margin * 1.5;
       shape = new Uint8Array(cols * rows);
       for (let i = 0; i < shape.length; i++) {
         const x = (i % cols + 0.5) / cols * 2 - 1, y = (Math.floor(i / cols) + 0.5) / rows * 2 - 1;
@@ -189,19 +178,18 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       }
       on = shape.slice();
       // A game already under way: a few bricks knocked out of the lower rows.
-      for (let i = 0; i < on.length; i++) if (on[i] && rng.random() < 0.18 * (Math.floor(i / cols) / rows + 0.3)) on[i] = 0;
+      for (let i = 0; i < on.length; i++) {
+        if (on[i] && rng.random() < 0.18 * (Math.floor(i / cols) / rows + 0.3)) on[i] = 0;
+      }
       a = Float32Array.from(on);
       const py = h - margin * 1.5;
-      pads = [{ y: py, dir: 1, pos: w / 2, aim: 0 }];
-      if (s.layout === 1) pads.push({ y: h - py, dir: -1, pos: w / 2, aim: 0 });
-      balls = [];
-      const nb = s.layout === 2 ? 3 : s.layout === 1 ? 2 : 1;
-      for (let k = 0; k < nb; k++) {
-        const b: Ball = { x: 0, y: 0, vx: 0, vy: 0, wait: 0, trail: [], p: null, off: 0 };
+      pads = s.layout === 1 ? [paddle(py, 1), paddle(h - py, -1)] : [paddle(py, 1)];
+      balls = Array.from({ length: s.layout === 2 ? 3 : s.layout === 1 ? 2 : 1 }, (_, k) => {
+        const b = ball();
         launch(b, pads[k % pads.length]);
         b.wait = k * 1.1;
-        balls.push(b);
-      }
+        return b;
+      });
       rebuild = -1; lastHit = clock;
       for (let k = 0; k < 60; k++) advance(1 / 30);
     }
@@ -212,7 +200,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         if (Math.abs(nw - w) < 1 && Math.abs(nh - h) < 1) return;
         build();
       },
-      step(dt) { advance(dt); },
+      step: advance,
       draw() {
         const { ctx } = s;
         ctx.save();
@@ -240,10 +228,10 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
           for (let i = 0; i < t.length - 2; i += 2) {
             const u = (i / 2 + 1) / (t.length / 2);
             ctx.globalAlpha = 0.22 * u;
-            ctx.beginPath(); ctx.arc(t[i], t[i + 1], r * (0.5 + 0.5 * u), 0, Math.PI * 2); ctx.fill();
+            disc(ctx, t[i], t[i + 1], r * (0.5 + 0.5 * u));
           }
           ctx.globalAlpha = b.wait > 0 ? 0.62 * clamp(1 - b.wait / 0.8, 0.2, 1) : 0.62;
-          ctx.beginPath(); ctx.arc(b.x, b.y, r, 0, Math.PI * 2); ctx.fill();
+          disc(ctx, b.x, b.y, r);
         }
         ctx.restore();
       },
