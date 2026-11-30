@@ -2,6 +2,7 @@
 // one large board; a simultaneous display of small boards; one board in perspective.
 
 import { stage, clamp } from './stage.js';
+import { disc } from './paint.js';
 
 const GLIDE = 0.85;    // s for a piece to reach its square
 const REST = 0.9;      // s between moves, about
@@ -24,13 +25,7 @@ const SHAPES = ['',
 ];
 
 /** code: side * 8 + kind; gone: -1 on the board, else seconds since it was taken. */
-export type Piece = {code:number, sq:number, gone:number};
-/** from, to: the move under way (-1 none), u its progress; prey: the piece it takes, or -1; end:
- * -1 in play, else seconds since the game ended; show: the whole set's fade; lit: the last
- * move's squares fading in; ox, oy, sq: the board's corner and square size on a flat board. */
-export type Game = {b:Int8Array, id:Int16Array, pieces:Piece[], turn:number, ply:number, from:number,
-  to:number, u:number, wait:number, prey:number, end:number, show:number, pace:number,
-  last:number[], lit:number, ox:number, oy:number, sq:number};
+type Piece = {code:number, sq:number, gone:number};
 
 const on = (r: number, c: number): boolean => r >= 0 && r < 8 && c >= 0 && c < 8;
 
@@ -39,8 +34,7 @@ function attacked(b: Int8Array, sq: number, by: number): boolean {
   const r = sq >> 3, c = sq & 7, o = by * 8;
   // Side 0 plays up the board, so its pawns attack from the row below.
   const pr = by === 0 ? r + 1 : r - 1;
-  if (on(pr, c - 1) && b[pr * 8 + c - 1] === o + 1) return true;
-  if (on(pr, c + 1) && b[pr * 8 + c + 1] === o + 1) return true;
+  for (const dc of [-1, 1]) if (on(pr, c + dc) && b[pr * 8 + c + dc] === o + 1) return true;
   for (const [dr, dc] of KN) if (on(r + dr, c + dc) && b[(r + dr) * 8 + c + dc] === o + 2) return true;
   for (let k = 0; k < 8; k++) {
     const [dr, dc] = KG[k];
@@ -131,8 +125,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
     function setup(g: Game) {
       g.b.fill(0); g.id.fill(-1); g.pieces = [];
       for (let c = 0; c < 8; c++) {
-        const put: [number,number][] = [[0, 8 + BACK[c]], [1, 9], [6, 1], [7, BACK[c]]];
-        for (const [r, code] of put) {
+        for (const [r, code] of [[0, 8 + BACK[c]], [1, 9], [6, 1], [7, BACK[c]]]) {
           g.b[r * 8 + c] = code;
           g.id[r * 8 + c] = g.pieces.length;
           g.pieces.push({ code, sq: r * 8 + c, gone: -1 });
@@ -141,16 +134,20 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       g.turn = 0; g.ply = 0; g.from = -1; g.prey = -1; g.end = -1; g.last = []; g.lit = 0;
     }
 
-    function game(): Game {
-      const g: Game = { b: new Int8Array(64), id: new Int16Array(64), pieces: [], turn: 0, ply: 0, from: -1,
+    /** from, to: the move under way (-1 none), u its progress; prey: the piece it takes, or -1; end:
+     * -1 in play, else seconds since the game ended; show: the whole set's fade; lit: the last
+     * move's squares fading in; ox, oy, sq: the board's corner and square size on a flat board. */
+    function game() {
+      const g = { b: new Int8Array(64), id: new Int16Array(64), pieces: [] as Piece[], turn: 0, ply: 0, from: -1,
         to: -1, u: 0, wait: REST, prey: -1, end: -1, show: 1, pace: 0.85 + rng.random() * 0.35,
-        last: [], lit: 0, ox: 0, oy: 0, sq: 0 };
+        last: [] as number[], lit: 0, ox: 0, oy: 0, sq: 0 };
       setup(g);
       // A game already under way.
       for (let k = 8 + rng.int(36); k > 0 && g.end < 0; k--) instant(g);
       if (g.end >= 0) setup(g);
       return g;
     }
+    type Game = ReturnType<typeof game>;
 
     /** The move to play: takes and checks first, a piece left hanging avoided, with a shuffle.
      * @returns -1 when there is none */
@@ -172,11 +169,8 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
     }
 
     /** Whether the game is over before side to move plays: no move, too long, or bare kings. */
-    function over(g: Game): boolean {
-      if (g.ply >= MAXPLY || !legal(g.b, g.turn).length) return true;
-      let men = 0;
-      for (let i = 0; i < 64; i++) if (g.b[i]) men++;
-      return men <= 3;
+    function over(g: Game) {
+      return g.ply >= MAXPLY || !legal(g.b, g.turn).length || g.b.filter((p) => p !== 0).length <= 3;
     }
 
     /** Ends the game; a mated king fades first. */
@@ -236,7 +230,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
 
     /** A point on the board (column, row in squares, 0..8) to the page, and the square's width
      * there. */
-    function proj(g: Game, c: number, r: number): [number,number,number] {
+    function proj(g: Game, c: number, r: number) {
       if (!tilt) return [g.ox + c * g.sq, g.oy + r * g.sq, g.sq];
       const d = D0 + 8 - r;
       return [s.W / 2 + F * (c - 4) / d, hy + F * HGT / d, F / d];
@@ -306,7 +300,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
     }
 
     /** Adds square (c, r), n squares wide, to the path. */
-    function quad(g2: CanvasRenderingContext2D|Path2D, g: Game, c: number, r: number, n: number = 1) {
+    function quad(g2: CanvasRenderingContext2D|Path2D, g: Game, c: number, r: number, n = 1) {
       const a = proj(g, c, r), b = proj(g, c + n, r), d = proj(g, c + n, r + n), e = proj(g, c, r + n);
       g2.moveTo(a[0], a[1]); g2.lineTo(b[0], b[1]); g2.lineTo(d[0], d[1]); g2.lineTo(e[0], e[1]); g2.closePath();
     }
@@ -332,8 +326,8 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       g2.globalCompositeOperation = 'destination-out';
       g2.lineWidth = 5; g2.lineCap = 'round';
       if (kind === 3) { g2.beginPath(); g2.moveTo(56, 26); g2.lineTo(47, 40); g2.stroke(); }
-      if (kind === 2) { g2.beginPath(); g2.arc(48, 34, 3.5, 0, Math.PI * 2); g2.fill(); }
-      if (side === 0) { g2.fillRect(18, 74, 64, 3); }
+      if (kind === 2) disc(g2, 48, 34, 3.5);
+      if (side === 0) g2.fillRect(18, 74, 64, 3);
       g2.restore();
     }
 
@@ -360,10 +354,9 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
             for (const q of g.last) quad(ctx, g, q & 7, q >> 3);
             ctx.fill();
           }
-          const list: [number,number,number,number,number][] = [];
+          const list: number[][] = [];
           for (let i = 0; i < g.pieces.length; i++) {
-            const p = g.pieces[i];
-            const a = p.gone < 0 ? 1 : 1 - p.gone / VANISH;
+            const p = g.pieces[i], a = p.gone < 0 ? 1 : 1 - p.gone / VANISH;
             if (a <= 0) continue;
             let c = (p.sq & 7) + 0.5, r = (p.sq >> 3) + 0.5;
             if (g.from >= 0 && g.id[g.from] === i) {
