@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { findAndDrag, skipAhead, openBoard, ENTRY, lazyChunk } from './helpers.js';
+import { skipAhead, openBoard, winNext, ENTRY, lazyChunk } from './helpers.js';
 
 import type { Page } from '@playwright/test';
 
@@ -16,12 +16,6 @@ async function pickLook(page: Page, theme: string, mode: 'light'|'dark' = 'dark'
   await page.locator(`.half[data-look="${theme}/${mode}"]`).click();
   await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
   await expect(page.locator('html')).toHaveAttribute('data-appearance', mode);
-}
-
-async function solve(page: Page): Promise<void> {
-  await page.locator('.cell').first().waitFor();   // the deal lands after load
-  for (const w of await page.locator('.w').allTextContents()) await findAndDrag(page, w.toUpperCase());
-  await expect(page.locator('#win')).toBeVisible();
 }
 
 // Both panes say aria-modal; Tab used to walk out of them onto the board's controls behind.
@@ -91,7 +85,7 @@ test('an unknown stored theme falls back to the default at first paint', async (
 test('a win counts down and deals the next puzzle on its own', async ({ page }) => {
   await openBoard(page, '/?seed=1&subject=nature/birds');
   const before = await page.locator('#letters').textContent();
-  await solve(page);
+  await winNext(page);
   await expect(page.locator('#winnext')).toBeVisible();
   await expect(page.locator('#winstats')).toContainText('Next puzzle in 5 seconds');
   await expect(page.locator('#win')).toBeHidden({ timeout: 8000 });
@@ -100,23 +94,26 @@ test('a win counts down and deals the next puzzle on its own', async ({ page }) 
   expect(await page.locator('#letters').textContent()).not.toBe(before);
 });
 
-for (const [how, act] of ([
-  ['Stay here', (p) => p.locator('#winstay').click()],
-  ['the close button', (p) => p.locator('#winclose').click()],
-  ['Escape', (p) => p.keyboard.press('Escape')],
-] as [string, (p: Page) => Promise<void>][])) {
-  test(`${how} cancels the countdown and keeps the solved board`, async ({ page }) => {
-    await page.clock.install();
+// One win each, in one test: each way out dismisses the card it is tested on.
+test('Stay here, the close button and Escape each cancel the countdown and keep the solved board', async ({ page }) => {
+  await page.clock.install();
+  // Stay here keeps the card up; the other two put it away.
+  for (const [how, act, card] of ([
+    ['Stay here', (p) => p.locator('#winstay').click(), true],
+    ['the close button', (p) => p.locator('#winclose').click(), false],
+    ['Escape', (p) => p.keyboard.press('Escape'), false],
+  ] as [string, (p: Page) => Promise<void>, boolean][])) {
     await page.goto('/?seed=1&subject=nature/birds');
-    await solve(page);
+    await winNext(page);
     const letters = await page.locator('#letters').textContent();
     await act(page);
-    await expect(page.locator('#winnext')).toBeHidden();
+    await expect(page.locator('#win'), how).toBeVisible({ visible: card });
+    await expect(page.locator('#winnext'), how).toBeHidden();
     await skipAhead(page, 6000);
-    expect(await page.locator('#letters').textContent()).toBe(letters);
-    await expect(page.locator('.w.done')).toHaveCount(await page.locator('.w').count());
-  });
-}
+    expect(await page.locator('#letters').textContent(), how).toBe(letters);
+    await expect(page.locator('.w.done'), how).toHaveCount(await page.locator('.w').count());
+  }
+});
 
 test('with auto-start turned off, a win waits for the player', async ({ page }) => {
   await page.clock.install();
@@ -125,7 +122,7 @@ test('with auto-start turned off, a win waits for the player', async ({ page }) 
   await page.locator('#settings-auto-box').uncheck();
   await page.keyboard.press('Escape');
   await page.reload();   // and the choice is remembered
-  await solve(page);
+  await winNext(page);
   await expect(page.locator('#winnext')).toBeHidden();
   await expect(page.locator('#winstats')).not.toContainText('Next puzzle');
   await skipAhead(page, 6000);
@@ -135,7 +132,7 @@ test('with auto-start turned off, a win waits for the player', async ({ page }) 
 test('opening Settings mid-countdown stops it, and closing Settings does not restart it', async ({ page }) => {
   await page.clock.install();
   await page.goto('/?seed=1&subject=nature/birds');
-  await solve(page);
+  await winNext(page);
   const letters = await page.locator('#letters').textContent();
   // Keyboard reaches the header behind the card; this is that path, driven directly.
   await page.evaluate(() => (document.getElementById('appearance') as HTMLElement).click());
@@ -158,7 +155,7 @@ test('a slow win-card deal the player walked away from never replaces their next
     return done;
   });
   await page.goto('/?seed=1&subject=nature/birds');
-  await solve(page);
+  await winNext(page);
   // The draw must not land on Nature, whose pool is loaded already: that deal would not be slow.
   await page.evaluate(() => { Math.random = () => 0.99; });
   await page.locator('#winbtn').click();          // starts the slow random deal
@@ -185,7 +182,7 @@ test('New game pressed behind the win card while its deal loads deals once', asy
     await page.route(lazyChunk('subjects', id), async (route) => { await held; await route.continue(); });
   }
   await page.goto('/?seed=1&subject=nature/birds');
-  await solve(page);
+  await winNext(page);
   await page.evaluate(() => { Math.random = () => 0.99; });   // the last category: Garden
   await page.locator('#winbtn').click();
   await page.evaluate(() => { Math.random = () => 0.04; });   // the second: Food & Drink
@@ -202,7 +199,7 @@ test('a New game that fails behind the win card leaves Play working', async ({ p
   await page.route(lazyChunk('subjects', 'garden'), () => {});           // the card's deal: never answered
   await page.route(lazyChunk('subjects', 'food'), (route) => route.abort());
   await page.goto('/?seed=1&subject=nature/birds');
-  await solve(page);
+  await winNext(page);
   await page.evaluate(() => { Math.random = () => 0.99; });   // Garden
   await page.locator('#winbtn').click();
   await page.evaluate(() => { Math.random = () => 0.04; });   // Food & Drink, which fails

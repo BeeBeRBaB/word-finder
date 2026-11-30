@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { findAndDrag, dragCells, openBoard, skipAhead, blockServiceWorker, lazyChunk, DEV, controlled } from './helpers.js';
+import { findAndDrag, leaveHidden, dragCells, openBoard, skipAhead, blockServiceWorker, lazyChunk, DEV, controlled } from './helpers.js';
 import { buildPuzzle, runKey, spanOf } from '../../src/puzzle.js';
 import { makeRng } from '../../src/rng.js';
 import { PRESETS } from '../../src/layout.js';
@@ -13,8 +13,11 @@ import { WORDS } from '../../src/subjects/home.js';
 test('starting a new game during the win delay leaves the board playable', async ({ page }) => {
   await page.clock.install();
   await openBoard(page, '/?seed=1&subject=nature/birds');
-  const words = await page.locator('.w').allTextContents();
-  for (const w of words) await findAndDrag(page, w.toUpperCase());
+  const [last] = await leaveHidden(page);
+  // Time stands still from here, so the new game really does start inside the window: at the
+  // speed a test drives the page, the 700ms used to run out before the picker was through.
+  await page.clock.pauseAt(Date.now() + 1000);
+  await findAndDrag(page, last);   // the winning find
 
   await page.locator('#catbtn').click();   // inside the 700ms window
   await page.locator('#picker-select').selectOption('nature');

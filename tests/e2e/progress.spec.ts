@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { findAndDrag, blockServiceWorker, lazyChunk } from './helpers.js';
+import { findAndDrag, leaveHidden, blockServiceWorker, lazyChunk } from './helpers.js';
 import { WORDS as NATURE } from '../../src/subjects/nature.js';
 
 // Word coverage. The two tests that matter most here are the reproduction opt-outs: both
@@ -81,32 +81,23 @@ test('playing one subject twice deals a different word set', async ({ page }) =>
   expect(second).not.toEqual(first);
 });
 
-test('solving a puzzle counts it, and an unsolved one does not', async ({ page }) => {
+test('solving a puzzle counts it on the win card, whose counter is empty until then, and an unsolved one does not', async ({ page }) => {
   await page.goto('/?seed=1&subject=nature/birds');
   await page.waitForSelector('#list .w');
   expect((await record(page)).puzzles ?? 0).toBe(0);
-
-  const words = await page.locator('#list .w').allTextContents();
-  for (const w of words.slice(0, -1)) await findAndDrag(page, w.toUpperCase());
-  expect((await record(page)).puzzles ?? 0, 'one word short is not a solve').toBe(0);
-
-  await findAndDrag(page, words[words.length - 1].toUpperCase());
-  await expect(page.locator('#win')).toBeVisible();
-  expect((await record(page)).puzzles).toBe(1);
-});
-
-test('the win card counter is empty at first paint and fills on a win', async ({ page }) => {
-  await page.goto('/?seed=1&subject=nature/birds');
-  await page.waitForSelector('#list .w');
   // ARIA22: the live region must exist before the message, or the update is unreliable.
   await expect(page.locator('#winstats')).toHaveCount(1);
   await expect(page.locator('#winstats')).toHaveText('');
   await expect(page.locator('#winstats')).toHaveAttribute('aria-atomic', 'true');
 
-  for (const w of await page.locator('#list .w').allTextContents()) {
-    await findAndDrag(page, w.toUpperCase());
-  }
+  // Ten put back, then a real find: one word short is still no solve.
+  const [next, last] = await leaveHidden(page, 2);
+  await findAndDrag(page, next);
+  expect((await record(page)).puzzles ?? 0, 'one word short is not a solve').toBe(0);
+
+  await findAndDrag(page, last);
   await expect(page.locator('#win')).toBeVisible();
+  expect((await record(page)).puzzles).toBe(1);
   await expect(page.locator('#winstats')).toHaveText(/^1 puzzle solved(\. Next puzzle in 5 seconds\.)?$/);
 });
 

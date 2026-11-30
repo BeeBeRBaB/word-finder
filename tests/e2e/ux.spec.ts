@@ -1,22 +1,10 @@
 import { test, expect } from '@playwright/test';
-import { findWordInGrid, findAndDrag, dragCells, blockServiceWorker, openBoard, lazyChunk, ENTRY } from './helpers.js';
+import { findWordInGrid, findAndDrag, dragCells, blockServiceWorker, openBoard, winNext, lazyChunk, ENTRY } from './helpers.js';
 import { CATEGORIES } from '../../src/catalog.js';
 import { buildPuzzle } from '../../src/puzzle.js';
 import { makeRng } from '../../src/rng.js';
 import { PRESETS } from '../../src/layout.js';
 import { WORDS as NATURE } from '../../src/subjects/nature.js';
-
-test('the win overlay can be dismissed, leaving the solved board', async ({ page }) => {
-  await openBoard(page, '/?seed=1&subject=nature/birds');
-  for (const el of await page.locator('.w').all()) {
-    const w = (await el.textContent() as string).toUpperCase();
-    await dragCells(page, await findWordInGrid(page, w));
-  }
-  await expect(page.locator('#win')).toBeVisible();
-  await page.locator('#winclose').click();
-  await expect(page.locator('#win')).toBeHidden();
-  await expect(page.locator('.w.done')).toHaveCount(12);         // board still there
-});
 
 // Regression: the win card's button used to call newGame() with no error handling,
 // so a rejected loadCategory()/loadSubject() became a silent unhandled rejection --
@@ -40,11 +28,7 @@ test('a failed deal from the win card tells the player, rather than leaving a st
   await page.route(lazyChunk('subjects', target), route => route.abort());
 
   await openBoard(page, '/?seed=1&subject=nature/birds');
-  for (const el of await page.locator('.w').all()) {
-    const w = (await el.textContent() as string).toUpperCase();
-    await dragCells(page, await findWordInGrid(page, w));
-  }
-  await expect(page.locator('#win')).toBeVisible();
+  await winNext(page);
 
   await page.locator('#winbtn').click();
 
