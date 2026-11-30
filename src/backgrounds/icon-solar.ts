@@ -3,6 +3,7 @@
 
 import { iconStage } from './icon-stage.js';
 import { TAU, clamp } from './stage.js';
+import { softDot } from './paint.js';
 
 /** A planet, or a rock of the belt: orbit radius r (CSS px, along the long axis), angle a, rate w
  * rad/s, size px, and how many moons it has. x, y, z (depth, -1 behind .. 1 in front) are where
@@ -44,21 +45,8 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         } else { cx = W / 2; cy = H / 2; }
         const old = bodies;
         // The sun's glow, drawn once per size: its colour, faded out from the middle.
-        const gr = Math.ceil(sun * 1.05 * s.dpr);
-        glow = document.createElement('canvas');
-        glow.width = glow.height = gr * 2;
-        const g = glow.getContext('2d');
-        if (g) {
-          g.fillStyle = s.hue(0);
-          g.fillRect(0, 0, gr * 2, gr * 2);
-          const fade = g.createRadialGradient(gr, gr, 0, gr, gr, gr);
-          fade.addColorStop(0, 'rgba(0,0,0,1)');
-          fade.addColorStop(0.35, 'rgba(0,0,0,0.6)');
-          fade.addColorStop(1, 'rgba(0,0,0,0)');
-          g.globalCompositeOperation = 'destination-in';
-          g.fillStyle = fade;
-          g.fillRect(0, 0, gr * 2, gr * 2);
-        }
+        glow = softDot(s.hue(0), Math.ceil(sun * 1.05 * s.dpr) * 2, [[0, 1], [0.35, 0.6], [1, 0]]);
+
         const size = clamp(m * 0.07, 28, 56);
         const O = clamp(Math.round((R1 - R0) / (size * 2.1)), 5, 8);
         const w0 = size * 1.5 / R0;

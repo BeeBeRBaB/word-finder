@@ -106,8 +106,9 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
           ctx.globalAlpha = 0.3;
           ctx.beginPath();
           if (b.spread) {
-            ctx.moveTo(b.px - b.spread, b.py); ctx.lineTo(b.x, b.y - b.sz * 0.35);
-            if (layout === 0) ctx.lineTo(b.px + b.spread, b.py);
+            // Only layout 0 hangs on a V.
+            ctx.moveTo(b.px - b.spread, b.py); ctx.lineTo(b.x, b.y - b.sz * 0.35); ctx.lineTo(b.px + b.spread, b.py);
+
           } else {
             ctx.moveTo(b.px, b.py); ctx.lineTo(b.x, b.y);
           }
