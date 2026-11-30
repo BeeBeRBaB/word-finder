@@ -2,13 +2,11 @@
 // maze walked by a greedy solver; a crystal grown from the middle and flooded; a round maze.
 
 import { stage, TAU, clamp } from './stage.js';
-import { offscreen } from './paint.js';
-
-type Layer = [HTMLCanvasElement, CanvasRenderingContext2D];
+import { offscreen, disc } from './paint.js';
 
 export function start(host: HTMLElement, opts: import('./stage.js').StageOptions): () => void {
   return stage(host, opts, (s) => {
-    const { rng, layout } = s;
+    const { rng, layout, ctx } = s;
     const nc = s.colors.length;
     const C = (k: number) => s.colors[k % nc];
     let sz = 30, cx = 0, cy = 0;
@@ -19,63 +17,52 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
     let n = 0, entry = 0, goal = 0;
     let phase: 'carve'|'solve'|'trace'|'hold'|'fade' = 'carve';
     let clock = 0, budget = 0;
+    const to = (next: typeof phase) => { phase = next; clock = 0; };
     let seen = new Uint8Array(0);
-    let stack: number[] = [];
-    let frontier: number[] = [];
-    let route: number[] = [];
+    let stack: number[] = [], frontier: number[] = [], route: number[] = [];
     let head = -1, traced = 0;
     // The dug corridors, and the solver's dead ends or flood, are inked once each into these
     // layers, opaque so joints don't double up, and drawn translucent.
-    const [dug, gd] = offscreen(300, 150) as Layer, [trail, gt] = offscreen(300, 150) as Layer;
+    const gd = offscreen(300, 150)[1]!, gt = offscreen(300, 150)[1]!;
     let parent = new Int32Array(0), dist = new Int32Array(0), queue = new Int32Array(0), qh = 0, qt = 0, layer = 0;
 
     /** Adds the corridor between cells a and b to `p`: round the rings in the round maze. */
     function link(p: Path2D|CanvasRenderingContext2D, a: number, b: number): void {
-      if (layout === 2 && ring[a] > 0 && ring[b] > 0) {
+      const round = layout === 2 && ring[a] > 0 && ring[b] > 0;
+      if (round && ring[b] < ring[a]) [a, b] = [b, a];
+      p.moveTo(X[a], Y[a]);
+      if (round) {
         // Round the inner cell's ring to the outer cell's angle, then out along the spoke.
-        if (ring[b] < ring[a]) [a, b] = [b, a];
         let d = ang[b] - ang[a];
         if (d > Math.PI) d -= TAU; else if (d < -Math.PI) d += TAU;
-        p.moveTo(X[a], Y[a]);
         p.arc(cx, cy, ring[a] * sz, ang[a], ang[a] + d, d < 0);
-        p.lineTo(X[b], Y[b]);
-      } else {
-        p.moveTo(X[a], Y[a]);
-        p.lineTo(X[b], Y[b]);
       }
+      p.lineTo(X[b], Y[b]);
     }
 
     /** Builds the cells and their neighbours for this size. */
     function build(): void {
       sz = clamp(Math.round(Math.min(s.W, s.H) / 19), 20, 40);
       cx = s.W / 2; cy = s.H / 2;
-      const xs: number[] = [];
-      const ys: number[] = [];
-      const rs: number[] = [];
-      const as: number[] = [];
+      // Each cell as [x, y, ring, angle].
+      const cells: number[][] = [];
       nb = [];
       if (layout === 2) {
         // Ring i sits at radius i*sz; a ring doubles its cells when they would grow too long.
         const rings = Math.ceil(Math.hypot(cx, cy) / sz) + 1, turn = rng.random() * TAU;
-        const first: number[] = [];
-        const count: number[] = [];
-        xs.push(cx); ys.push(cy); rs.push(0); as.push(0); nb.push([]); first.push(0); count.push(1);
+        const first = [0], count = [1];
+        cells.push([cx, cy, 0, 0]); nb.push([]);
         for (let i = 1; i < rings; i++) {
           const prev = count[i - 1], m = i === 1 ? 6 : TAU * i / prev > 1.6 ? prev * 2 : prev;
-          first.push(xs.length); count.push(m);
+          first.push(cells.length); count.push(m);
+          // Each cell joins its two on the ring and the one inward of it.
           for (let j = 0; j < m; j++) {
-            const a = turn + (j + 0.5) / m * TAU;
-            xs.push(cx + Math.cos(a) * i * sz); ys.push(cy + Math.sin(a) * i * sz); rs.push(i); as.push(a); nb.push([]);
-          }
-          for (let j = 0; j < m; j++) {
-            const p = first[i] + j;
-            nb[p].push(first[i] + (j + 1) % m, first[i] + (j + m - 1) % m);
-            const q = i === 1 ? 0 : first[i - 1] + (m === prev ? j : j >> 1);
-            nb[p].push(q); nb[q].push(p);
+            const a = turn + (j + 0.5) / m * TAU, q = i === 1 ? 0 : first[i - 1] + (m === prev ? j : j >> 1);
+            cells.push([cx + Math.cos(a) * i * sz, cy + Math.sin(a) * i * sz, i, a]);
+            nb.push([first[i] + (j + 1) % m, first[i] + (j + m - 1) % m, q]);
+            nb[q].push(first[i] + j);
           }
         }
-        n = xs.length;
-        goal = 0;
         // The entrance on the outermost ring that is wholly on screen.
         const r = Math.max(2, Math.floor(Math.min(cx, cy) / sz) - 1);
         entry = first[r] + rng.int(count[r]);
@@ -84,21 +71,19 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         const x0 = (s.W - cols * sz) / 2 + sz / 2, y0 = (s.H - rows * sz) / 2 + sz / 2;
         for (let r = 0; r < rows; r++) {
           for (let c = 0; c < cols; c++) {
-            xs.push(x0 + c * sz); ys.push(y0 + r * sz); rs.push(0); as.push(0);
-            const v: number[] = [];
-            if (c > 0) v.push(r * cols + c - 1);
-            if (c < cols - 1) v.push(r * cols + c + 1);
-            if (r > 0) v.push((r - 1) * cols + c);
-            if (r < rows - 1) v.push((r + 1) * cols + c);
-            nb.push(v);
+            const p = r * cols + c;
+            cells.push([x0 + c * sz, y0 + r * sz, 0, 0]);
+            nb.push([c > 0 ? p - 1 : -1, c < cols - 1 ? p + 1 : -1, r > 0 ? p - cols : -1, r < rows - 1 ? p + cols : -1]
+              .filter((q) => q >= 0));
           }
         }
-        n = xs.length;
         // Entrance and goal on opposite sides of the longer axis.
-        if (cols >= rows) { entry = rng.int(rows) * cols; goal = rng.int(rows) * cols + cols - 1; }
-        else { entry = rng.int(cols); goal = (rows - 1) * cols + rng.int(cols); }
+        [entry, goal] = cols >= rows ? [rng.int(rows) * cols, rng.int(rows) * cols + cols - 1]
+          : [rng.int(cols), (rows - 1) * cols + rng.int(cols)];
       }
-      X = Float32Array.from(xs); Y = Float32Array.from(ys); ring = Int32Array.from(rs); ang = Float32Array.from(as);
+      n = cells.length;
+      [X, Y, ang] = [0, 1, 3].map((k) => Float32Array.from(cells, (c) => c[k]));
+      ring = Int32Array.from(cells, (c) => c[2]);
     }
 
     /** Starts a fresh maze. */
@@ -106,22 +91,19 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       build();
       open = Array.from({ length: n }, () => []);
       seen = new Uint8Array(n);
-      for (const [cv, g] of [[dug, gd], [trail, gt]] as Layer[]) {
-
-        cv.width = Math.ceil(s.W); cv.height = Math.ceil(s.H);
+      for (const g of [gd, gt]) {
+        g.canvas.width = Math.ceil(s.W); g.canvas.height = Math.ceil(s.H);
         g.lineCap = 'round'; g.lineJoin = 'round';
       }
       gd.strokeStyle = C(0); gd.lineWidth = sz * 0.58;
       gt.strokeStyle = C(2); gt.lineWidth = sz * (layout === 1 ? 0.3 : 0.14);
       route = []; traced = 0; frontier = []; stack = [];
-      phase = 'carve'; clock = 0; budget = 0;
+      to('carve'); budget = 0;
       let s0 = layout === 2 ? 0 : entry;
-      if (layout === 1) {
-        // The crystal grows from the cell nearest the middle.
-        for (let p = 0, bd = Infinity; p < n; p++) {
-          const d = Math.hypot(X[p] - cx, Y[p] - cy);
-          if (d < bd) { bd = d; s0 = p; }
-        }
+      // The crystal grows from the cell nearest the middle.
+      if (layout === 1) for (let p = 0, bd = Infinity; p < n; p++) {
+        const d = Math.hypot(X[p] - cx, Y[p] - cy);
+        if (d < bd) { bd = d; s0 = p; }
       }
       seen[s0] = 1; head = s0;
       if (layout === 1) frontier.push(...nb[s0]); else stack.push(s0);
@@ -168,7 +150,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
 
     /** Sets up the solver once the maze is dug. */
     function startSolve(): void {
-      phase = 'solve';
+      to('solve');
       seen = new Uint8Array(n);
       seen[entry] = 1; head = entry;
       if (layout === 1) {
@@ -225,19 +207,19 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         budget += dt * clamp((layout === 1 ? 1 : 2) * n / 25, 12, 90);
         while (budget >= 1) {
           budget--;
-          if (!carve()) { startSolve(); budget = 0; clock = 0; break; }
+          if (!carve()) { startSolve(); budget = 0; break; }
         }
       } else if (phase === 'solve') {
         budget += dt * (layout === 1 ? 7 : 9);
         while (budget >= 1) {
           budget--;
-          if (!solve()) { phase = 'trace'; clock = 0; break; }
+          if (!solve()) { to('trace'); break; }
         }
       } else if (phase === 'trace') {
         traced = Math.min(route.length, traced + dt * 30);
-        if (traced >= route.length) { phase = 'hold'; clock = 0; }
+        if (traced >= route.length) to('hold');
       } else if (phase === 'hold') {
-        if (clock > 5) { phase = 'fade'; clock = 0; }
+        if (clock > 5) to('fade');
       } else if (clock > 2.5) reset();
     }
 
@@ -263,16 +245,14 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       },
       step,
       draw() {
-        const { ctx } = s;
-        const m = phase === 'fade' ? Math.max(0, 1 - clock / 2.5) : 1;
-        const A = s.dark ? 1 : 0.85;
+        const m = phase === 'fade' ? Math.max(0, 1 - clock / 2.5) : 1, A = s.dark ? 1 : 0.85;
         ctx.lineCap = 'round';
         ctx.lineJoin = 'round';
         ctx.globalAlpha = 0.17 * m;
-        ctx.drawImage(dug, 0, 0, dug.width, dug.height);
+        ctx.drawImage(gd.canvas, 0, 0, gd.canvas.width, gd.canvas.height);
         if (phase !== 'carve') {
           ctx.globalAlpha = (layout === 1 ? 0.26 : 0.24) * A * m;
-          ctx.drawImage(trail, 0, 0, trail.width, trail.height);
+          ctx.drawImage(gt.canvas, 0, 0, gt.canvas.width, gt.canvas.height);
           // The route so far: the solver's trail while it searches, then the answer.
           const cells = phase === 'solve' ? (layout === 1 ? [] : stack) : route;
           const upto = phase === 'solve' ? cells.length : Math.ceil(traced);
@@ -284,18 +264,12 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
           }
           ctx.globalAlpha = 0.6 * A * m;
           ctx.fillStyle = C(1);
-          for (const p of [entry, goal]) {
-            ctx.beginPath();
-            ctx.arc(X[p], Y[p], sz * 0.2, 0, TAU);
-            ctx.fill();
-          }
+          for (const p of [entry, goal]) disc(ctx, X[p], Y[p], sz * 0.2);
         }
         if ((phase === 'carve' || phase === 'solve') && head >= 0) {
           ctx.globalAlpha = 0.62 * A;
           ctx.fillStyle = C(phase === 'carve' ? 1 : 3);
-          ctx.beginPath();
-          ctx.arc(X[head], Y[head], sz * 0.2, 0, TAU);
-          ctx.fill();
+          disc(ctx, X[head], Y[head], sz * 0.2);
         }
       },
     };
