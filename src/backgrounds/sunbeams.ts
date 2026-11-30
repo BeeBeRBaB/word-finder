@@ -88,8 +88,8 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
           beams = Array.from({ length: n }, (_, i) => {
             const a = mix(-1, 1, (i + 0.5) / n) + (rng.random() - 0.5) * 0.12;
             return { x: s.W * 0.5, y: -s.H * 0.06, a, w: m * (0.14 + rng.random() * 0.1),
-              len: Math.hypot(s.W, s.H) * 0.8, ph: rng.random() * TAU, f: 0.03 + rng.random() * 0.05, c: (first + i) % C,
-              k: i % 2 };
+              len: Math.hypot(s.W, s.H) * 0.8, ph: rng.random() * TAU, f: 0.03 + rng.random() * 0.05,
+              c: (first + i) % C, k: i % 2 };
           });
           // The fan at low resolution, a little wider than the host so it can drift.
           const [c, g] = offscreen(Math.ceil(s.W * 1.2 * FQ), Math.ceil(s.H * FQ));
