@@ -1,17 +1,14 @@
-// Blocks: falling block puzzle pieces, bevelled pixel squares in the look's colours, that a
-// simple player steers into place; full rows fade and clear and the rest settle. The seed picks
-// the variant: a wide field with many pieces raining down at once, a row of classic narrow wells
-// with one piece each sliding and turning as it falls, or two wells lying on their sides so the
-// pieces fly out from the middle and stack against the left and right edges.
+// Blocks: falling tetrominoes a simple player steers into place, full rows clearing. Layouts: a
+// wide field raining many pieces; a row of classic narrow wells; two wells on their sides.
 
 import { stage, clamp } from './stage.js';
+import { offscreen } from './paint.js';
 
 /** A falling piece: shape, turn, column, top row (fractional while falling), the column and turn
  * it is steering for, time to its next move and time resting before it locks. */
 export type Piece = {sh:number, rot:number, c:number, y:number, tc:number, tr:number, wait:number, lock:number};
-/** A well: its grid (0 empty, else colour + 1), each row's clearing fade and settling offset, the
- * pieces in flight, how many at once, whether they slide in from the middle, which way gravity
- * points on screen (0 down, -1 left, 1 right), where its top-left cell sits, and a drain timer. */
+/** A well: grid (0 empty, else colour + 1), per-row clearing fade and settling offset, pieces in
+ * flight, whether they slide in from the middle, gravity on screen (0 down, -1 left, 1 right). */
 export type Well = {cols:number, rows:number, g:Uint8Array, fade:Float32Array, off:Float32Array,
   live:Piece[], max:number, slide:boolean, side:number, x0:number, y0:number, drain:number};
 
@@ -60,9 +57,8 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       return false;
     }
 
-    /** The lowest top row piece p can fall to from row `from`. */
-    function rest(w: Well, sh: number, rot: number, c: number, from: number): number {
-      let r = from;
+    /** The lowest top row the piece can fall to from row r. */
+    function rest(w: Well, sh: number, rot: number, c: number, r: number): number {
       while (!hits(w, sh, rot, c, r + 1)) r++;
       return r;
     }
@@ -261,7 +257,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
             ctx.lineTo(w.x0 + w.cols * cell + 3, w.y0);
             ctx.stroke();
           }
-          const fall = w.drain ? w.drain : 1;
+          const fall = w.drain || 1;
           for (let r = 0; r < w.rows; r++) {
             const f = w.fade[r] ? w.fade[r] * w.fade[r] : 1;
             for (let c = 0; c < w.cols; c++) {
@@ -288,11 +284,10 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
 
 /** A bevelled pixel block, lit from the top left, as a sprite. @param n size in device px */
 function block(color: string, n: number): HTMLCanvasElement {
-  const c = document.createElement('canvas');
-  c.width = c.height = Math.max(4, n);
-  const g = c.getContext('2d');
+  n = Math.max(4, n);
+  const [c, g] = offscreen(n);
   if (!g) return c;
-  n = c.width;
+
   const gap = Math.max(1, Math.round(n * 0.06)), b = Math.max(2, Math.round(n * 0.16));
   g.fillStyle = color;
   g.fillRect(gap, gap, n - 2 * gap, n - 2 * gap);
