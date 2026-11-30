@@ -225,21 +225,6 @@ test('every control is a 44px touch target, and the fields are 16px so iOS does 
   }
 });
 
-test('the score card footnote is the account\'s new total', DEV, async ({ page }) => {
-  await openBoard(page, '/?seed=1&subject=nature/birds');
-  const lines = await page.evaluate(async () => {
-    const url = '/src/account.ts';
-    const m = await import(url);
-    const card = (document.getElementById('wincard') as HTMLElement);
-    return [5644, 1].map((points) => {
-      m.showLevelWin(card, card.querySelector('h2'), 12, { breakdown: { lines: [], total: 0 }, progress: { points } },
-        { reduceMotion: true, countdownMs: 0, onNext() {} }).cancel();
-      return card.querySelector('.sc-all')?.textContent;
-    });
-  });
-  expect(lines).toEqual(['5,644 points in all', '1 point in all']);
-});
-
 /** The real win card, showing, with a level's score card in it. */
 async function levelWin(page: Page, opts: object = {}) {
   // The board first: its deal clears the win card, so one landing late would take this one.
@@ -261,7 +246,7 @@ async function levelWin(page: Page, opts: object = {}) {
   }, opts);
 }
 
-test('a level\'s win card names the level and plays its score, with the new total under it', DEV, async ({ page }) => {
+test('a level\'s win card names the level and plays its score, with the account\'s new total under it', DEV, async ({ page }) => {
   await levelWin(page, { reduceMotion: true, focus: true });
   const card = page.locator('#wincard');
   await expect(card.locator('h2')).toHaveText('Level 12 complete');
@@ -290,7 +275,7 @@ test('clearing it puts the plain card back, and twice is harmless', DEV, async (
   await expect(card.locator('h2')).toHaveText('Puzzle solved!');
 });
 
-test('showing a second level replaces the first score card rather than stacking it', DEV, async ({ page }) => {
+test('showing a second level replaces the first score card rather than stacking it, its total singular at one point', DEV, async ({ page }) => {
   await levelWin(page, { countdownMs: 0, reduceMotion: true });
   await page.evaluate(() => {
     const w = (window as any);
