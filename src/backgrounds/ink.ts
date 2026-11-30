@@ -1,8 +1,5 @@
-// Ink bloom: drops of watercolour land and bloom outward, quickly then slower, irregular, with
-// a darker rim where the pigment gathers, then fade over seconds. Each drop is painted once at
-// half size and scaled up, which softens every edge. The seed picks the variant: single drops
-// scattered over the host, a few wandering brushes each leaving a trail of overlapping blooms
-// that shifts colour, or splatters, a big drop ringed by small and stretched satellite drops.
+// Ink bloom: watercolour drops, painted once at half size, bloom with darker rims and fade. Layouts:
+// scattered single drops; wandering brushes trailing blooms; splatters ringed by satellite drops.
 
 import { stage, TAU, clamp, byArea, smoothstep } from './stage.js';
 
@@ -45,8 +42,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       drops.push({ x, y, R, age: 0, life, tau: 0.6 + rng.random() * 0.8, a, spr, half });
     }
 
-    /** Paints a drop at full bloom: a wet halo, the body, the darker rim where pigment gathers,
-     * and a denser core. */
+    /** Paints a drop at full bloom: a wet halo, the body, its darker rim and a denser core. */
     function paint(spr: HTMLCanvasElement, R: number, sx: number, rot: number, color: string): void {
       const g = spr.getContext('2d');
       if (!g) return;
@@ -70,9 +66,8 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
     function spawn(): number {
       const m = unit;
       if (layout === 1) {
-        // Each brush wanders its own slow figure over the host, its colour turning every few
-        // seconds, and lets a drop fall each time it has moved on a little, so a slow brush
-        // does not pile them up.
+        // Each brush wanders its own slow figure, turning colour every 7 s, and drops once it has
+        // moved on a little, so a slow brush does not pile them up.
         const nb = s.W * s.H > 500000 ? 3 : 2, q = clock * 0.17;
         for (let b = 0; b < nb; b++) {
           const o = b * 4;
@@ -146,8 +141,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         const { ctx } = s;
         ctx.imageSmoothingEnabled = true;
         ctx.imageSmoothingQuality = 'low';
-        // Pigment over pigment: glowing on dark, deepening on light; a brush trail lays so many
-        // drops over each other that it simply covers.
+        // Pigment glows on dark and deepens on light; a brush trail's many drops simply cover.
         ctx.globalCompositeOperation = layout === 1 ? 'source-over' : s.dark ? 'lighter' : 'multiply';
         for (const d of drops) {
           // Out fast, then slower and slower, as a drop soaks into wet paper.
