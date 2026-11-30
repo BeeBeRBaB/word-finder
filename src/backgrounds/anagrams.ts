@@ -2,17 +2,10 @@
 // racks whose tiles hop past each other; loose piles that gather into a word; letter wheels.
 
 import { stage, TAU, clamp, mix, smoothstep } from './stage.js';
-import { roundRect, offscreen } from './paint.js';
+import { fillRoundRect, offscreen } from './paint.js';
 
-/** k 0 a row slot, 1 its scatter spot, 2 a ring slot */
-export type Place = {k:number, slot:number};
-/** u runs 0..1 from `from` to `to`; lift bows the path up or down; sx, sy, sr its scatter spot. */
-export type Tile = {ch:number, from:Place, to:Place, u:number, lift:number, sx:number, sy:number, sr:number};
-/** stage 0 a word showing, 1 mixed up, 2 fading out, 3 a new set fading in; wait counts down to
- * the next stage; lit 0..1 the underline. */
-export type Group = {cx:number, cy:number, fam:string[], wi:number, shown:number, tiles:Tile[], c:number,
-  stage:number, wait:number, dur:number, lit:number, spin:number, clock:number};
-
+/** A tile's place: k 0 a row slot, 1 its scatter spot, 2 a ring slot. */
+type Place = {k:number, slot:number};
 const SETS = ['LISTEN SILENT ENLIST TINSEL INLETS', 'STONE NOTES ONSET TONES', 'HEART EARTH HATER',
   'ANGEL GLEAN ANGLE', 'STARE TEARS RATES ASTER', 'PLATE PETAL LEAPT PLEAT', 'SPARE PEARS SPEAR PARSE',
   'LEMON MELON', 'NIGHT THING', 'DUSTY STUDY', 'ALERT ALTER LATER', 'TEAM MEAT MATE TAME',
@@ -30,14 +23,22 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
     const { rng, layout } = s;
     const nc = s.colors.length;
     let T = 0, P = 0;
+    /** u runs 0..1 from `from` to `to`; lift bows the path up or down; sx, sy, sr its scatter spot. */
+    type Tile = ReturnType<typeof tile>;
+    const tile = (ch: number, i: number) => ({ ch, from: { k: 0, slot: i }, to: { k: 0, slot: i }, u: 1, lift: 0,
+      sx: 0, sy: 0, sr: 0 });
+    /** stage 0 a word showing, 1 mixed up, 2 fading out, 3 a new set fading in; wait counts down to
+     * the next stage; lit 0..1 the underline. */
+    type Group = ReturnType<typeof group>;
+    const group = () => ({ cx: 0, cy: 0, fam: [] as string[], wi: 0, shown: 0, tiles: [] as Tile[], c: 0, stage: 0,
+      wait: 0, dur: 1.1 + rng.random() * 0.4, lit: 0, spin: rng.sign() * (0.2 + rng.random() * 0.12), clock: 0 });
     let groups: Group[] = [];
-    const atlases: Map<number,HTMLCanvasElement> = new Map();
+    const atlases = new Map<number, HTMLCanvasElement>();
     s.onDpr = () => atlases.clear();
     // Repaint the cached letters once the app's font arrives.
     document.fonts?.load("700 20px 'Space Grotesk'").then(() => {
       if (s.cv.isConnected) { atlases.clear(); s.paint(); }
     }, () => {});
-    const pos = [0, 0, 0], pos2 = [0, 0, 0];
 
     /** The colour's tile atlas, painted on first use. */
     function atlas(c: number): HTMLCanvasElement {
@@ -50,10 +51,11 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         g.font = `700 ${Math.round(P * 0.5)}px 'Space Grotesk',system-ui,sans-serif`;
         g.textAlign = 'center'; g.textBaseline = 'middle';
         g.lineWidth = Math.max(1.5, P * 0.05);
+        g.fillStyle = g.strokeStyle = col;
         for (let i = 0; i < 26; i++) {
-          g.beginPath(); roundRect(g, i * P + m, m, w, w, P * 0.18);
-          g.globalAlpha = s.dark ? 0.2 : 0.24; g.fillStyle = col; g.fill();
-          g.globalAlpha = s.dark ? 0.6 : 0.7; g.strokeStyle = col; g.stroke();
+          g.globalAlpha = s.dark ? 0.2 : 0.24;
+          fillRoundRect(g, i * P + m, m, w, w, P * 0.18);
+          g.globalAlpha = s.dark ? 0.6 : 0.7; g.stroke();
           g.globalAlpha = s.dark ? 0.85 : 0.9;
           g.fillText(String.fromCharCode(65 + i), i * P + P / 2, P * 0.54);
         }
@@ -62,19 +64,17 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       return cv;
     }
 
-    /** Where a tile sits in a place, into out: x, y, turn. */
-    function at(g: Group, t: Tile, p: Place, out: number[]) {
+    /** Where a tile sits in a place: x, y, turn. */
+    function at(g: Group, t: Tile, p: Place): number[] {
       const n = g.tiles.length;
-      if (p.k === 0) {
-        out[0] = g.cx + (p.slot - (n - 1) / 2) * T * 1.12; out[1] = g.cy; out[2] = 0;
-      } else if (p.k === 1) {
+      if (p.k === 0) return [g.cx + (p.slot - (n - 1) / 2) * T * 1.12, g.cy, 0];
+      if (p.k === 1) {
         const w = g.clock * 0.4 + p.slot * 1.7;
-        out[0] = g.cx + t.sx + Math.sin(w) * T * 0.12; out[1] = g.cy + t.sy + Math.cos(w * 0.8) * T * 0.1;
-        out[2] = t.sr + Math.sin(w * 0.6) * 0.08;
-      } else {
-        const a = g.clock * g.spin + p.slot * TAU / n - Math.PI / 2, R = T * (0.62 + n * 0.16);
-        out[0] = g.cx + Math.cos(a) * R; out[1] = g.cy + Math.sin(a) * R; out[2] = 0;
+        const x = g.cx + t.sx + Math.sin(w) * T * 0.12, y = g.cy + t.sy + Math.cos(w * 0.8) * T * 0.1;
+        return [x, y, t.sr + Math.sin(w * 0.6) * 0.08];
       }
+      const a = g.clock * g.spin + p.slot * TAU / n - Math.PI / 2, R = T * (0.62 + n * 0.16);
+      return [g.cx + Math.cos(a) * R, g.cy + Math.sin(a) * R, 0];
     }
 
     /** Sends every tile to a new place over the group's duration. */
@@ -90,7 +90,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
     /** Lines the tiles up as word wi, each to the slot of its letter. */
     function solve(g: Group): void {
       const word = g.fam[g.wi % g.fam.length], free = g.tiles.slice();
-      const slot: Map<Tile,number> = new Map();
+      const slot = new Map<Tile, number>();
       for (let j = 0; j < word.length; j++) {
         const ch = word.charCodeAt(j) - 65;
         // Prefer a tile that need not move, then the nearest one.
@@ -128,8 +128,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       let fam = SETS[rng.int(SETS.length)];
       for (let k = 0; k < 8 && used.has(fam); k++) fam = SETS[rng.int(SETS.length)];
       g.fam = fam; g.wi = rng.int(fam.length); g.shown = 0; g.c = rng.int(nc);
-      g.tiles = [...fam[g.wi]].map((ch, i) => ({ ch: ch.charCodeAt(0) - 65, from: { k: 0, slot: i }, to: { k: 0, slot: i },
-        u: 1, lift: 0, sx: 0, sy: 0, sr: 0 }));
+      g.tiles = [...fam[g.wi]].map((ch, i) => tile(ch.charCodeAt(0) - 65, i));
     }
 
     /** Runs a group's clock on. */
@@ -167,17 +166,14 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
           // Racks step in and out row by row; piles and wheels wobble about their cells.
           const jx = layout === 0 ? ((j % 2) - 0.5) * Math.max(0, gw - T * 7.2) * 0.8 : (rng.random() - 0.5) * Math.max(0, gw - cw) * 0.8;
           const jy = layout === 0 ? 0 : (rng.random() - 0.5) * Math.max(0, gh - ch) * 0.8;
-          const old = groups[out.length];
-          const g: Group = old ?? { cx: 0, cy: 0, fam: [], wi: 0, shown: 0, tiles: [], c: 0, stage: 0, wait: 0,
-            dur: 1.1 + rng.random() * 0.4, lit: 0, spin: rng.sign() * (0.2 + rng.random() * 0.12), clock: 0 };
+          const old = groups[out.length], g = old ?? group();
           g.cx = gw * (i + 0.5) + jx; g.cy = gh * (j + 0.5) + jy;
-          if (!old) {
-            newSet(g);
-            g.wait = 0.3 + rng.random() * 2;
-            out.push(g);
-            // Warm up so each starts at its own point of the cycle.
-            for (let k = rng.int(60); k > 0; k--) tick(g, 0.1);
-          } else out.push(g);
+          out.push(g);
+          if (old) continue;
+          newSet(g);
+          g.wait = 0.3 + rng.random() * 2;
+          // Warm up so each starts at its own point of the cycle.
+          for (let k = rng.int(60); k > 0; k--) tick(g, 0.1);
         }
       }
       groups = out;
@@ -202,12 +198,12 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
           if (g.lit > 0) {
             const w = n * T * 1.12 * smoothstep(g.lit);
             ctx.globalAlpha = a * 0.55; ctx.fillStyle = col;
-            ctx.beginPath(); roundRect(ctx, g.cx - w / 2, g.cy + T * 0.66, w, Math.max(2, T * 0.08), T * 0.04); ctx.fill();
+            fillRoundRect(ctx, g.cx - w / 2, g.cy + T * 0.66, w, Math.max(2, T * 0.08), T * 0.04);
           }
           ctx.globalAlpha = a;
           const sheet = atlas(g.c % nc);
           for (const t of g.tiles) {
-            at(g, t, t.from, pos); at(g, t, t.to, pos2);
+            const pos = at(g, t, t.from), pos2 = at(g, t, t.to);
             const u = smoothstep(t.u), b = Math.sin(Math.PI * t.u);
             const x = mix(pos[0], pos2[0], u), y = mix(pos[1], pos2[1], u) + t.lift * b, r = mix(pos[2], pos2[2], u);
             const co = Math.cos(r) * dpr, si = Math.sin(r) * dpr;

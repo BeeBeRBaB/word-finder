@@ -29,16 +29,18 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
     let order = new Int32Array(0), spot = new Uint16Array(0);
     const counts = new Int32Array(nc * LV + 1);
 
+    /** Brings cell X, Y to life in colour k: wrapped round, or skipped when off a grid that does not wrap. */
+    function birth(X: number, Y: number, k: number): void {
+      if (!wrap && (X < 0 || Y < 0 || X >= gw || Y >= gh)) return;
+      const p = ((Y + gh) % gh) * gw + (X + gw) % gw;
+      live[p] = 1; age[p] = 0; col[p] = k;
+    }
+
     /** Puts `rows` with its top-left at x, y, mirrored as asked, in colour k. */
     function put(rows: string[], x: number, y: number, fx: boolean, fy: boolean, k: number): void {
       const h = rows.length, w = rows[0].length;
       for (let j = 0; j < h; j++) {
-        for (let i = 0; i < w; i++) {
-          if (rows[fy ? h - 1 - j : j][fx ? w - 1 - i : i] !== 'O') continue;
-          const X = x + i, Y = y + j;
-          if (X < 0 || Y < 0 || X >= gw || Y >= gh) continue;
-          live[Y * gw + X] = 1; col[Y * gw + X] = k; age[Y * gw + X] = 0;
-        }
+        for (let i = 0; i < w; i++) if (rows[fy ? h - 1 - j : j][fx ? w - 1 - i : i] === 'O') birth(x + i, y + j, k);
       }
     }
 
@@ -47,11 +49,8 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       const r = 4 + rng.int(6), x0 = rng.int(gw), y0 = rng.int(gh);
       for (let j = -r; j <= r; j++) {
         for (let i = -r; i <= r; i++) {
-          if (i * i + j * j > r * r || rng.random() > 0.42) continue;
-          const X = x0 + i, Y = y0 + j;
-          if (!wrap && (X < 0 || Y < 0 || X >= gw || Y >= gh)) continue;
-          const p = ((Y + gh) % gh) * gw + (X + gw) % gw;
-          live[p] = 1; age[p] = 0; col[p] = k < 0 ? rng.int(nc) : k;
+          // Only the wrapping layouts make soup, so birth() never skips a cell here.
+          if (i * i + j * j <= r * r && rng.random() <= 0.42) birth(x0 + i, y0 + j, k < 0 ? rng.int(nc) : k);
         }
       }
     }
@@ -135,12 +134,12 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       age = new Uint16Array(n); shown = new Float32Array(n); ghost = new Float32Array(n);
       order = new Int32Array(n); spot = new Uint16Array(n);
       const dx = (was.gw - gw) >> 1, dy = (was.gh - gh) >> 1;
+      const kept = [[live, was.live], [col, was.col], [age, was.age], [shown, was.shown], [ghost, was.ghost]] as const;
       for (let y = 0; y < gh; y++) {
         for (let x = 0; x < gw; x++) {
           const X = x + dx, Y = y + dy;
           if (X < 0 || Y < 0 || X >= was.gw || Y >= was.gh) continue;
-          const p = y * gw + x, q = Y * was.gw + X;
-          live[p] = was.live[q]; col[p] = was.col[q]; age[p] = was.age[q]; shown[p] = was.shown[q]; ghost[p] = was.ghost[q];
+          for (const [to, from] of kept) to[y * gw + x] = from[Y * was.gw + X];
         }
       }
     }
@@ -179,8 +178,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         // Counting sort of the cells into (colour, level) buckets, one fill each.
         counts.fill(0);
         for (let p = 0; p < live.length; p++) {
-          let d = shown[p];
-          if (layout === 0) d = Math.max(d, ghost[p] * 0.3);
+          const d = layout === 0 ? Math.max(shown[p], ghost[p] * 0.3) : shown[p];
           const l = Math.ceil(d * LV - 0.25);
           if (l <= 0) { spot[p] = 0; continue; }
           const k = layout === 0 ? Math.min(nc - 1, age[p] < 2 ? 0 : age[p] < 6 ? 1 : age[p] < 18 ? 2 : 3) : col[p] % nc;

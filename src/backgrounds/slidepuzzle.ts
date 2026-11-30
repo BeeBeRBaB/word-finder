@@ -1,21 +1,17 @@
 // Slide puzzle: tiles slide into the gap, shuffling the picture, then slide back until whole. Layouts:
 // one big fifteen puzzle; small boards on their own clocks; a wall of tiles with a few gaps.
 
-import { roundRect } from './paint.js';
+import { fillRoundRect, roundRect } from './paint.js';
 import { stage, clamp, smoothstep } from './stage.js';
 
 const PAUSE = 1.2;   // s between shuffled and solving
 const HOLD = 3;      // s a solved board holds
 
 /** A shuffle move: gap g sat at a and the tile at b slid into it; st 0 to undo, 1 moving, 2 done. */
-export type Move = {g:number, a:number, b:number, st:number};
-export type Slide = {tile:number, from:number, to:number, u:number, m:Move};
-/** cells hold each place's tile, as the place it belongs (-1 a gap); phase 0 shuffling,
- * 1 pausing, 2 solving, 3 holding; goal the shuffle's length; band 0 rows, 1 diagonals. */
-export type Board = {cols:number, rows:number, x:number, y:number, cs:number, cells:Int32Array,
-  gaps:number[], last:number[], idle:number[], busy:Uint8Array, hist:Move[], moving:Slide[],
-  phase:number, pt:number, goal:number, band:number, label:Int32Array};
-
+const move = (g: number, a: number, b: number) => ({ g, a, b, st: 1 });
+type Move = ReturnType<typeof move>;
+/** A tile under way, u of the way from place `from` to `to`, for move m. */
+const sliding = (tile: number, from: number, to: number, m: Move) => ({ tile, from, to, u: 0, m });
 export function start(host: HTMLElement, opts: import('./stage.js').StageOptions): () => void {
   return stage(host, opts, (s) => {
     const { rng, layout } = s;
@@ -27,13 +23,16 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
     /** Settled tiles and frames, at device pixels. */
     const layer = document.createElement('canvas');
     const lg = (layer.getContext('2d') as CanvasRenderingContext2D);
+    /** cells hold each place's tile, as the place it belongs (-1 a gap); phase 0 shuffling,
+     * 1 pausing, 2 solving, 3 holding; goal the shuffle's length; band 0 rows, 1 diagonals. */
+    type Board = ReturnType<typeof board>;
     let boards: Board[] = [];
     let live = false;   // false while warming up: nothing is painted into the layer yet
     let stamp = 0;
-    let seen: Int32Array = new Int32Array(0);
+    let seen = new Int32Array(0);
 
     /** @param k gaps */
-    function board(cols: number, rows: number, k: number, band: number): Board {
+    function board(cols: number, rows: number, k: number, band: number) {
       const n = cols * rows;
       const cells = new Int32Array(n), label = new Int32Array(n);
       for (let i = 0; i < n; i++) cells[i] = i;
@@ -43,7 +42,8 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       for (const p of gaps) cells[p] = -1;
       for (let i = 0, l = 1; i < n; i++) if (cells[i] >= 0) label[i] = l++;
       return { cols, rows, x: 0, y: 0, cs: 0, cells, gaps, last: gaps.map(() => -1), idle: gaps.map(() => 0),
-        busy: new Uint8Array(n), hist: [], moving: [], phase: 0, pt: 0, goal: Math.round(n * (k > 1 ? 1.2 : 2.6)), band, label };
+        busy: new Uint8Array(n), hist: [] as Move[], moving: [] as ReturnType<typeof sliding>[], phase: 0, pt: 0,
+        goal: Math.round(n * (k > 1 ? 1.2 : 2.6)), band, label };
     }
 
     /** Runs b for a few seconds unseen, so the first frame is part way through. */
@@ -53,15 +53,15 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       for (let i = 0; i < n; i++) advance(b, 1 / 30);
     }
 
-    const at = (b: Board, p: number): [number,number] => [b.x + (p % b.cols) * b.cs, b.y + Math.floor(p / b.cols) * b.cs];
+    const at = (b: Board, p: number): [number, number] =>
+      [b.x + (p % b.cols) * b.cs, b.y + Math.floor(p / b.cols) * b.cs];
 
     function paintTile(ctx: CanvasRenderingContext2D, b: Board, tile: number, x: number, y: number) {
       const cs = b.cs, i = cs * 0.05, r = tile % b.cols, q = Math.floor(tile / b.cols);
       const c = b.band ? Math.floor((r + q) / 2) : q;
-      ctx.beginPath();
-      roundRect(ctx, x + i, y + i, cs - i * 2, cs - i * 2, cs * 0.14);
       ctx.fillStyle = ctx.strokeStyle = s.colors[c % nc];
-      ctx.globalAlpha = FILL; ctx.fill();
+      ctx.globalAlpha = FILL;
+      fillRoundRect(ctx, x + i, y + i, cs - i * 2, cs - i * 2, cs * 0.14);
       ctx.globalAlpha = EDGE; ctx.lineWidth = 1.5; ctx.stroke();
       ctx.globalAlpha = TEXT; ctx.fillStyle = s.ink;
       ctx.font = font(cs * (b.label[tile] > 99 ? 0.29 : 0.36) * (layout === 2 ? 0.9 : 1));
@@ -79,7 +79,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
     function slide(b: Board, tile: number, from: number, to: number, m: Move) {
       b.cells[to] = tile; b.cells[from] = -1;
       b.busy[to] = b.busy[from] = 1;
-      b.moving.push({ tile, from, to, u: 0, m });
+      b.moving.push(sliding(tile, from, to, m));
       settle(b, from);
     }
 
@@ -113,7 +113,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
           const opts = near(b, p).filter((q) => b.cells[q] >= 0 && !b.busy[q] && q !== b.last[g]);
           if (!opts.length) continue;
           const q = opts[rng.int(opts.length)];
-          const m: Move = { g, a: p, b: q, st: 1 };
+          const m = move(g, p, q);
           b.hist.push(m);
           slide(b, b.cells[q], q, p, m);
           b.last[g] = p; b.gaps[g] = q; b.idle[g] = SHUF + 0.05 + rng.random() * 0.1;
@@ -211,7 +211,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         for (const b of boards) {
           for (const m of b.moving) {
             const [x0, y0] = at(b, m.from), [x1, y1] = at(b, m.to);
-            const u = clamp(m.u, 0, 1), v = smoothstep(u);
+            const v = smoothstep(clamp(m.u, 0, 1));
             paintTile(ctx, b, m.tile, x0 + (x1 - x0) * v, y0 + (y1 - y0) * v);
           }
         }

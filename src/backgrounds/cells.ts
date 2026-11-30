@@ -3,12 +3,6 @@
 
 import { stage, TAU, clamp, mix, smoothstep } from './stage.js';
 
-/** Centre x, y and velocity (CSS px, px/s); radius r growing g px/s; colour c; p the division's
- * progress 0..1 (-1 when not dividing) along axis ax; die 0..1 how far it has shrunk away; l its
- * lobes [x0, y0, x1, y1, radius, count] and nb the cells near enough to press on it. */
-export type Cell = {x:number, y:number, vx:number, vy:number, r:number, g:number, c:number, p:number,
-  ax:number, age:number, die:number, l:number[], nb:Cell[]};
-
 const N = 32;           // membrane points
 const DIVIDE = 6;       // s a division takes
 const DIE = 5;          // s a cell takes to shrink away
@@ -17,22 +11,27 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
   return stage(host, opts, (s) => {
     const { rng, layout } = s;
     const nc = s.colors.length;
+    /** Centre x, y and velocity (CSS px, px/s); radius r growing g px/s; colour c; p the division's
+     * progress 0..1 (-1 when not dividing) along axis ax; die 0..1 how far it has shrunk away; l its
+     * lobes [x0, y0, x1, y1, radius, count] and nb the cells near enough to press on it. */
+    type Cell = ReturnType<typeof cell>;
     let cells: Cell[] = [];
     let rmax = 40, cap = 20, laid = false;
     const dir = s.seed & 4 ? -1 : 1;     // the current's way
     const rho = new Float32Array(N), ux = new Float32Array(N), uy = new Float32Array(N);
     for (let k = 0; k < N; k++) { ux[k] = Math.cos(k * TAU / N); uy[k] = Math.sin(k * TAU / N); }
 
-    const cell = (x: number, y: number, r: number, c: number): Cell => ({ x, y, vx: 0, vy: 0, r, g: rmax * (0.009 + rng.random() * 0.006), c,
-      p: -1, ax: rng.random() * TAU, age: 0, die: 0, l: [x, y, x, y, r, 1], nb: [] });
+    const cell = (x: number, y: number, r: number, c: number) => ({ x, y, vx: 0, vy: 0, r,
+      g: rmax * (0.009 + rng.random() * 0.006), c, p: -1, ax: rng.random() * TAU, age: 0, die: 0,
+      l: [x, y, x, y, r, 1], nb: [] as {x:number, y:number, l:number[]}[] });
 
     /** Sets a cell's lobes: one circle, or two while dividing. */
     function lobes(c: Cell): void {
       const k = c.die > 0 ? 1 - smoothstep(c.die) * 0.55 : 1;
-      if (c.p < 0) { c.l[0] = c.l[2] = c.x; c.l[1] = c.l[3] = c.y; c.l[4] = c.r * k; c.l[5] = 1; return; }
+      if (c.p < 0) { c.l = [c.x, c.y, c.x, c.y, c.r * k, 1]; return; }
       const u = smoothstep(c.p), rc = c.r * mix(1, 0.74, u), d = rc * u;
       const cx = Math.cos(c.ax) * d, cy = Math.sin(c.ax) * d;
-      c.l[0] = c.x + cx; c.l[1] = c.y + cy; c.l[2] = c.x - cx; c.l[3] = c.y - cy; c.l[4] = rc; c.l[5] = 2;
+      c.l = [c.x + cx, c.y + cy, c.x - cx, c.y - cy, rc, 2];
     }
 
     /** Where the current carries a cell at height y. */
@@ -201,7 +200,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
             if (k === 0) ctx.moveTo((x0 + x1) / 2, (y0 + y1) / 2);
             else ctx.quadraticCurveTo(x0, y0, (x0 + x1) / 2, (y0 + y1) / 2);
           }
-          ctx.fillStyle = col; ctx.strokeStyle = col;
+          ctx.fillStyle = ctx.strokeStyle = col;
           ctx.globalAlpha = (s.dark ? 0.13 : 0.16) * fade;
           ctx.fill();
           ctx.lineWidth = lw;
@@ -211,7 +210,6 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
           const nr = c.l[4] * 0.36;
           nuclei(c, (s.dark ? 0.3 : 0.32) * fade, 0, 0, nr);
           nuclei(c, (s.dark ? 0.45 : 0.5) * fade, nr * 0.25, -nr * 0.2, nr * 0.3);
-
         }
       },
     };

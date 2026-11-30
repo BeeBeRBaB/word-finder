@@ -12,8 +12,6 @@ const REST = 3;      // seconds of clear glass before it frosts again
 // A rime speck's neighbours, those below first.
 const NB = [[0, 1], [-1, 1], [1, 1], [-1, 0], [1, 0], [-1, -1], [0, -1], [1, -1]];
 
-export type Tip = {x:number, y:number, a:number, gen:number, left:number, k:number, side:number, root:number};
-
 export function start(host: HTMLElement, opts: import('./stage.js').StageOptions): () => void {
   return stage(host, opts, (s) => {
     const { rng, layout } = s;
@@ -22,7 +20,10 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
     const rime = s.dark ? '#dde8f0' : s.colors[nearestHue(rgb, 260)];
     let cap = 1, segs = new Float32Array(4), gens = new Uint8Array(1), n = 0, shown = 0;
     let chunks: Path2D[][] = [];
-    let tips: Tip[] = [];
+    /** A growing branch tip: k steps taken, `left` to go, which side it branches next, its crystal. */
+    const tip = (x: number, y: number, a: number, gen: number, left: number, side: number, root: number) =>
+      ({ x, y, a, gen, left, k: 0, side, root });
+    let tips: ReturnType<typeof tip>[] = [];
     let head = 0, nextId = 1, target = 1, budget = 1, m = 1, sp = 4, cell = 6, gw = 1, gh = 1;
     let grid = new Int32Array(1);
     let mode = 0, clock = 0, top = 0, cycles = 0;   // mode: 0 growing, 1 holding, 2 melting, 3 resting
@@ -37,11 +38,11 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       cell = layout === 2 ? clamp(m * 0.009, 4, 8) : sp * 1.6;
       gw = Math.ceil(s.W / cell) + 1; gh = Math.ceil(s.H / cell) + 1;
       grid = new Int32Array(gw * gh);
-      target = Math.round(s.W * s.H / (sp * sp * (layout === 0 ? 2.2 : 6)));
-      if (layout === 2) target = Math.round(gw * gh * 0.2);
+      target = Math.round(layout === 2 ? gw * gh * 0.2 : s.W * s.H / (sp * sp * (layout === 0 ? 2.2 : 6)));
       cap = target + 2000;
       segs = new Float32Array(cap * 4); gens = new Uint8Array(cap);
-      n = 0; shown = 0; chunks = []; tips = []; head = 0; nextId = 1; mode = 0; clock = 0;
+      n = shown = head = mode = clock = 0;
+      chunks = []; tips = []; nextId = 1;
       budget = Math.max(1, Math.ceil(target / (GROW * 30)));
       top = gh - 1;
       if (layout === 0) {
@@ -50,7 +51,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         for (let i = 0; i < per; i++) {
           const u = rng.random(), e = rng.int(4);
           const [x, y, a] = e === 0 ? [u * s.W, 0, Math.PI / 2] : e === 1 ? [u * s.W, s.H, -Math.PI / 2] : e === 2 ? [0, u * s.H, 0] : [s.W, u * s.H, Math.PI];
-          tips.push({ x, y, a: a + (rng.random() - 0.5) * 0.9, gen: 0, left: m * (0.25 + rng.random() * 0.35) / sp, k: 0, side: 1, root: nextId++ });
+          tips.push(tip(x, y, a + (rng.random() - 0.5) * 0.9, 0, m * (0.25 + rng.random() * 0.35) / sp, 1, nextId++));
         }
       } else if (layout === 1) {
         nucleate(); nucleate();
@@ -66,7 +67,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         const x = rng.random() * s.W, y = rng.random() * s.H;
         if (grid[cellAt(x, y)]) continue;
         const r0 = rng.random() * TAU, len = m * (0.07 + rng.random() * 0.1) / sp, id = nextId++;
-        for (let k = 0; k < 6; k++) tips.push({ x, y, a: r0 + k * TAU / 6, gen: 0, left: len, k: 0, side: 1, root: id });
+        for (let k = 0; k < 6; k++) tips.push(tip(x, y, r0 + k * TAU / 6, 0, len, 1, id));
         grid[cellAt(x, y)] = id * 4;
         return;
       }
@@ -94,18 +95,17 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
 
     /** Paints segments a..b into the pane, whole chunks from their cached paths. */
     function paint(a: number, b: number): void {
-      const g = pg;
       drawn = b;
-      if (!g || b <= a) return;
-      g.setTransform(s.dpr, 0, 0, s.dpr, 0, 0);
+      if (!pg || b <= a) return;
+      pg.setTransform(s.dpr, 0, 0, s.dpr, 0, 0);
       const w = clamp(m / 700, 0.8, 1.6);
       const c0 = Math.ceil(a / CHUNK), c1 = Math.max(c0, Math.min(Math.floor(b / CHUNK), chunks.length));
       const bits = c1 > c0 ? [paths(a, c0 * CHUNK), ...chunks.slice(c0, c1), paths(c1 * CHUNK, b)] : [paths(a, b)];
       for (let k = 0; k < 3; k++) {
-        g.strokeStyle = k === 2 ? rime : ice;
-        g.lineWidth = [2.2, 1.5, 1.1][k] * w;
-        g.globalAlpha = s.dark ? [0.55, 0.5, 0.42][k] : [0.6, 0.55, 0.5][k];
-        for (const p of bits) g.stroke(p[k]);
+        pg.strokeStyle = k === 2 ? rime : ice;
+        pg.lineWidth = [2.2, 1.5, 1.1][k] * w;
+        pg.globalAlpha = s.dark ? [0.55, 0.5, 0.42][k] : [0.6, 0.55, 0.5][k];
+        for (const p of bits) pg.stroke(p[k]);
       }
     }
 
@@ -132,11 +132,10 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         t.x = x; t.y = y; t.left--; t.k++;
         // Side branches at sixty degrees, alternating sides (both, on a star), shorter each time.
         if (t.gen < 2 && t.k % (layout === 1 || t.gen === 0 ? 3 : 2) === 0 && t.left > 1.5) {
-          const sides = layout === 1 ? [1, -1] : [t.side];
-          for (const sd of sides) {
-            const left = t.left * (layout === 1 ? 0.32 : t.gen === 0 ? 0.5 : 0.4);
-            if (left >= 1 && !(layout === 1 && t.gen === 1)) {
-              tips.push({ x, y, a: t.a + sd * (0.95 + rng.random() * 0.2), gen: t.gen + 1, left, k: 0, side: sd, root: t.root });
+          const left = t.left * (layout === 1 ? 0.32 : t.gen === 0 ? 0.5 : 0.4);
+          if (left >= 1 && !(layout === 1 && t.gen === 1)) {
+            for (const sd of layout === 1 ? [1, -1] : [t.side]) {
+              tips.push(tip(x, y, t.a + sd * (0.95 + rng.random() * 0.2), t.gen + 1, left, sd, t.root));
             }
           }
           t.side = -t.side;

@@ -3,12 +3,6 @@
 
 import { stage, TAU, clamp, byArea } from './stage.js';
 
-/** size 3 big .. 1 small; R its radius; shape the radius of each vertex as a share of R; z the depth
- * (1 nearest); fade 0..1 drawn alpha; life seconds a small rock has left, Infinity for the rest. */
-export type Rock = {x:number, y:number, vx:number, vy:number, a:number, spin:number, size:number, R:number,
-  shape:number[], c:number, z:number, fade:number, life:number};
-export type Grit = {x:number, y:number, vx:number, vy:number, t:number, c:number};
-
 const SPLIT = [0, 0, 0.58, 0.55]; // a child's radius as a share of its parent's, by parent size
 
 export function start(host: HTMLElement, opts: import('./stage.js').StageOptions): () => void {
@@ -18,13 +12,19 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
     const ship = s.layout === 1;
     const layered = s.layout === 2;
     let big = 60, target = 6, speed = 20, flow = 0;
+    /** size 3 big .. 1 small; R its radius; shape the radius of each vertex as a share of R; z the depth
+     * (1 nearest); fade 0..1 drawn alpha; life seconds a small rock has left, Infinity for the rest. */
+    type Rock = ReturnType<typeof rock>;
     let rocks: Rock[] = [];
-    let grit: Grit[] = [];
+    /** A speck of grit or a shot, t seconds old, flying at angle a. */
+    const mote = (x: number, y: number, a: number, v: number, c: number) =>
+      ({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, t: 0, c });
+    const fly = (m: ReturnType<typeof mote>, dt: number): void => { m.x += m.vx * dt; m.y += m.vy * dt; m.t += dt; };
+    let grit: ReturnType<typeof mote>[] = [], shots: typeof grit = [];
     const me = { x: 0, y: 0, vx: 0, vy: 0, a: 0, cool: 1 };
-    let shots: { x: number; y: number; vx: number; vy: number; t: number; }[] = [];
     const depth = (): number => layered ? [0.25, 0.6, 1][rng.int(3)] : 1;
 
-    function rock(size: number, z: number, x: number, y: number): Rock {
+    function rock(size: number, z: number, x: number, y: number) {
       const n = 9 + rng.int(4);
       const shape = [];
       // Lumpy, with the odd deep notch, like the arcade rocks.
@@ -54,7 +54,8 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
      * @param ny unit normal of the blow */
     function split(r: Rock, nx: number, ny: number) {
       puff(r.x, r.y, r.c, r.size * 3);
-      if (r.size === 1) { r.life = 0; r.fade = 0; return; }
+      r.life = 0; r.fade = 0;
+      if (r.size === 1) return;
       const kick = speed * 0.7;
       for (const k of [-1, 1]) {
         const c = rock(r.size - 1, r.z, r.x - ny * k * r.R * 0.35, r.y + nx * k * r.R * 0.35);
@@ -64,13 +65,12 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         c.c = r.c; c.fade = 1;
         rocks.push(c);
       }
-      r.life = 0; r.fade = 0;
     }
 
     function puff(x: number, y: number, c: number, n: number) {
       for (let i = 0; i < n; i++) {
-        const a = rng.random() * TAU, v = 10 + rng.random() * 30;
-        grit.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, t: 0, c });
+        const a = rng.random() * TAU;
+        grit.push(mote(x, y, a, 10 + rng.random() * 30, c));
       }
     }
 
@@ -97,20 +97,16 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
             const nx = dx / d, ny = dy / d;
             const closing = (p.vx - q.vx) * nx + (p.vy - q.vy) * ny;
             if (closing <= 0) continue;
-            // Small rocks just bounce; anything bigger breaks.
-            if (p.size === 1 && q.size === 1) {
-              p.vx -= closing * nx; p.vy -= closing * ny; q.vx += closing * nx; q.vy += closing * ny;
-              continue;
-            }
+            // Small rocks just bounce; anything bigger breaks, and is done colliding.
             if (p.size > 1) split(p, nx, ny); else { p.vx -= closing * nx; p.vy -= closing * ny; }
             if (q.size > 1) split(q, -nx, -ny); else { q.vx += closing * nx; q.vy += closing * ny; }
-            break;
+            if (p.size > 1 || q.size > 1) break;
           }
         }
       } else steer(dt);
       rocks = rocks.filter((r) => r.life > 0 || r.fade > 0);
       if (mass() < target && !rocks.some((r) => r.fade < 1 && r.size === 3 && r.life > 3)) arrive();
-      for (const g of grit) { g.x += g.vx * dt; g.y += g.vy * dt; g.t += dt; }
+      for (const g of grit) fly(g, dt);
       grit = grit.filter((g) => g.t < 1.1);
     }
 
@@ -131,7 +127,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         me.a += clamp(da, -1.6 * dt, 1.6 * dt);
         me.cool -= dt;
         if (Math.abs(da) < 0.06 && me.cool <= 0 && best < Math.min(s.W, s.H) * 0.6) {
-          shots.push({ x: me.x + Math.cos(me.a) * 12, y: me.y + Math.sin(me.a) * 12, vx: Math.cos(me.a) * bv, vy: Math.sin(me.a) * bv, t: 0 });
+          shots.push(mote(me.x + Math.cos(me.a) * 12, me.y + Math.sin(me.a) * 12, me.a, bv, 0));
           me.cool = 0.9 + rng.random() * 0.8;
         }
         // Too close: slide away from it; otherwise ease back toward the middle.
@@ -143,7 +139,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       me.vx *= 1 - 0.6 * dt; me.vy *= 1 - 0.6 * dt;
       me.x += me.vx * dt; me.y += me.vy * dt;
       for (const b of shots) {
-        b.x += b.vx * dt; b.y += b.vy * dt; b.t += dt;
+        fly(b, dt);
         for (const r of rocks) {
           if (r.life <= 0 || r.fade < 1) continue;
           const dx = b.x - r.x, dy = b.y - r.y, d = Math.hypot(dx, dy);
