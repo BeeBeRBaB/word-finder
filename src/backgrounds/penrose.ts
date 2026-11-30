@@ -1,9 +1,5 @@
-// Penrose: a Penrose rhomb tiling, never repeating, grows out from the centre of the screen tile
-// by tile, each tile easing in, until the screen is covered; then it fades and grows again turned
-// a little. The seed picks the variant: fat and thin rhombs in two colours, laid in widening rings;
-// pale outlined rhombs carrying the matching-rule arcs, which join into circles and long curves,
-// laid along five spiral arms; or rhombs coloured by which of the five ways they point, laid in a
-// growing five-pointed star.
+// Penrose: a rhomb tiling grows from the centre until it covers the screen, then regrows turned.
+// Layouts: two-colour rhombs in rings; outlined rhombs with matching arcs, in spirals; a five-point star.
 
 import { stage, TAU, clamp, smoothstep } from './stage.js';
 

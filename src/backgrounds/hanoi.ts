@@ -1,8 +1,5 @@
-// Tower of Hanoi: discs move one at a time from peg to peg, never a larger on a smaller, until the
-// tower stands on a new peg; then a larger disc fades in under it and it is solved again, and
-// after the largest it clears and starts small. The seed picks the variant: one big puzzle seen
-// side on; a grid of small ones, each on its own clock; or one seen from above, the discs as
-// rings round three pegs set in a triangle.
+// Tower of Hanoi: discs move peg to peg until the tower is solved, then a larger disc joins. Layouts:
+// one big puzzle side on; a grid of small ones on their own clocks; one from above, discs as rings.
 
 import { roundRect } from './paint.js';
 import { stage, TAU, clamp, mix, smoothstep } from './stage.js';

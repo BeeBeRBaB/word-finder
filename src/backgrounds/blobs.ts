@@ -1,7 +1,5 @@
-// Blobs: soft metaballs in the look's colours that merge where they meet and pinch apart as they
-// part, each with a brighter rim. The field is summed on a coarse grid and scaled up smooth. The
-// seed picks the variant: blobs wandering freely, blobs orbiting a centre that gather into one
-// and spread out again, or pairs of cells that drift and divide, merging and splitting in turn.
+// Blobs: soft metaballs, rimmed brighter, merge and pinch apart on a coarse grid scaled up. Layouts:
+// free wanderers; orbits that gather into one and spread; pairs of cells drifting and dividing.
 
 import { stage, TAU, clamp, mix, byArea, smoothstep } from './stage.js';
 import { rgbOf } from './paint.js';

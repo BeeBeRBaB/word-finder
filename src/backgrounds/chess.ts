@@ -1,8 +1,5 @@
-// Chess: a game plays itself in the look's colours. Each side picks a legal move (no castling or
-// en passant), the piece glides to its square, a taken piece fades as the taker lands, and after
-// mate, stalemate or a long game the set fades and stands up again. The seed picks the variant:
-// one large board in the middle of the page; a simultaneous display of small boards, each its own
-// game at its own pace; or one board seen in perspective from a player's side, far rows small.
+// Chess: a game plays itself, pieces gliding to legal moves, the set resetting after mate. Layouts:
+// one large board; a simultaneous display of small boards; one board in perspective.
 
 import { stage, clamp } from './stage.js';
 

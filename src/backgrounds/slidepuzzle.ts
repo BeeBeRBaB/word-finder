@@ -1,7 +1,5 @@
-// Slide puzzle: numbered tiles in a frame slide one at a time into the gap, shuffling the
-// picture their colours make, then slide back tile by tile until it is whole again, and hold.
-// The seed picks the variant: one big fifteen puzzle; a scatter of small boards (eight, fifteen
-// and twenty-four), each on its own clock; or a wall of tiles over the whole page with a few gaps.
+// Slide puzzle: tiles slide into the gap, shuffling the picture, then slide back until whole. Layouts:
+// one big fifteen puzzle; small boards on their own clocks; a wall of tiles with a few gaps.
 
 import { roundRect } from './paint.js';
 import { stage, clamp, smoothstep } from './stage.js';

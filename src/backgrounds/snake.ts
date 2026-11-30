@@ -1,7 +1,5 @@
-// Snake: a self-playing snake game on a coarse grid, gliding cell to cell to eat dots and growing,
-// fading out and starting over when it is long or boxed in. The seed picks the variant: one snake
-// chasing one dot in a walled field, three snakes racing for a few dots, or one snake on a
-// wrap-around field grazing rows of small dots that grow back once it has cleared them.
+// Snake: a self-playing snake glides cell to cell eating dots, restarting when long or boxed in.
+// Layouts: one snake in a walled field; three racing for dots; one grazing a wrap-around field.
 
 import { stage, clamp } from './stage.js';
 

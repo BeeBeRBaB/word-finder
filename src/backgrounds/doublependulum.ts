@@ -1,8 +1,5 @@
-// Double pendulum: two-armed pendulums swing chaotically under slow gravity, the end of each
-// tracing a path that fades behind it. The seed picks the variant: two pendulums side by side,
-// each with a long trace; a fan of pendulums from one pivot, started a hair apart so they swing
-// as one and then split (begun again every so often with a slow crossfade); or a row of
-// pendulums of different proportions hanging from a beam.
+// Double pendulum: two-armed pendulums swing chaotically, their ends tracing fading paths. Layouts:
+// two side by side; a fan from one pivot started a hair apart; a row of mixed ones from a beam.
 
 import { stage, TAU, clamp } from './stage.js';
 

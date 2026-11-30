@@ -2,7 +2,7 @@
 // with trees and clouds; jagged ridges with pines; karst peaks in bands of mist.
 
 import { stage, TAU, clamp, mix } from './stage.js';
-import { rgbOf, offscreen } from './paint.js';
+import { rgbOf, offscreen, css } from './paint.js';
 
 const NL = 4;          // paper layers
 const KNOTS = 64;      // ridge points kept per layer for the mountains
@@ -28,15 +28,13 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       r: 0.7 + rng.random() * 0.5, v: 0.6 + rng.random() * 0.6, cv: null }));
     let m = 1, cyc = 1, rd = 1;
 
-    /** Layer i's colour: its look colour, faded toward the sky the farther back it is.
-     * @param lift extra fade */
+    /** Layer i's colour, faded toward the sky the farther back it is, plus `lift`. */
     function tone(i: number, lift: number = 0): string {
       const c = rgb[(first + i) % C], u = clamp((1 - (i + 1) / NL) * 0.62 + lift, 0, 1);
-      return `rgb(${Math.round(mix(c[0], sky[0], u))},${Math.round(mix(c[1], sky[1], u))},${Math.round(mix(c[2], sky[2], u))})`;
+      return css(c.map((v, k) => Math.round(mix(v, sky[k], u))));
     }
 
-    /** Layer i's ground height above its base at u (0..1 across one tile, periodic), as a
-     * fraction of its amplitude. */
+    /** Layer i's ground height above its base at u (0..1 across one tile), in amplitudes. */
     function ground(i: number, u: number): number {
       if (layout === 1) {
         const K = Math.min(KNOTS, 6 * cyc + i * 2 * cyc), x = u * K, k = Math.floor(x), f = x - k;

@@ -1,9 +1,5 @@
-// Drips: paint runs down in drips that slow as they go, their heads swelling into beads; the
-// glossy ones are wet, and the shine goes as they dry; a drip that reaches the floor pools there.
-// Old paint fades and fresh paint takes its place. The seed picks the variant: paint poured
-// along the top edge in bands of colour, dripping down the wall; stripes brushed across the
-// screen one by one, each dripping below itself; or splats thrown at the wall, dripping from
-// their lower edges.
+// Drips: paint runs down in slowing drips with glossy beads, pooling at the floor. Layouts: bands
+// poured along the top; stripes brushed across, dripping below; splats dripping from their edges.
 
 import { stage, TAU, clamp, mix, byArea, smoothstep } from './stage.js';
 
