@@ -1,20 +1,19 @@
 // Vines: stems curl in, leaves unfurling behind the tip, ending in a tendril; grown vines fade and regrow.
-// Layouts: vines creeping in from all four edges; a swaying curtain hanging from the top; ivy climbing with side shoots.
+// Layouts: creeping in from all four edges; a swaying curtain hanging from the top; ivy climbing with side shoots.
 
 import { stage, TAU, clamp, mix, byArea } from './stage.js';
 
-export type Leaf = {i:number, side:number, born:number, L:number};
-export type Vine = {x:number[], y:number[], d0:number, h:number, k:number, aim:number, sg:number, len:number,
-  max:number, acc:number, w:number, leaves:Leaf[], kids:Vine[], age:number, done:boolean};
+type Vine = {x:number[], y:number[], d0:number, h:number, k:number, aim:number, sg:number, len:number,
+  max:number, acc:number, w:number, leaves:{i:number, side:number, born:number, L:number}[], kids:Vine[], age:number,
+  done:boolean};
 /** A Vine is one stem (root or side shoot); d0 is its arc length from the plant's root, for sway.
  * A Plant's state: 0 growing, 1 holding, 2 fading; ax, ay its sway direction. */
-export type Plant = {root:Vine, state:number, hold:number, a:number, c:number, lc:number, ph:number,
+type Plant = {root:Vine, state:number, hold:number, a:number, c:number, lc:number, ph:number,
   ax:number, ay:number, slot:number, v:number};
 
 export function start(host: HTMLElement, opts: import('./stage.js').StageOptions): () => void {
   return stage(host, opts, (s) => {
-    const { rng } = s;
-    const L = s.layout;
+    const { rng, layout: L } = s;
     const nc = s.colors.length;
     let plants: Plant[] = [];
     let u = 12, oW = 0, oH = 0;
@@ -41,8 +40,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         else { x = s.W + 4; y = per - 2 * s.W - s.H; h = Math.PI; }
         root = vine(x, y, h + (rng.random() - 0.5) * 1.6, m * (0.38 + rng.random() * 0.4), 0, 1);
       } else {
-        const n = count();
-        const x = (slot + 0.2 + rng.random() * 0.6) / n * s.W;
+        const x = (slot + 0.2 + rng.random() * 0.6) / count() * s.W;
         if (L === 1) root = vine(x, -4, TAU / 4 + (rng.random() - 0.5) * 0.5, s.H * (0.25 + rng.random() * 0.6), 0, 1);
         else root = vine(x, s.H + 4, -TAU / 4 + (rng.random() - 0.5) * 0.6, s.H * (0.55 + rng.random() * 0.4), 0, 1.15);
       }
@@ -66,8 +64,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       while (v.acc >= seg && !v.done) {
         v.acc -= seg;
         const f = v.len / v.max;
-        const n = v.x.length - 1;
-        const x = v.x[n], y = v.y[n];
+        const n = v.x.length - 1, x = v.x[n], y = v.y[n];
         if (f > 0.8) {
           // The tendril: curvature climbs, so the tip winds into a tightening coil.
           v.k = v.sg * mix(0.15, 1.6, (f - 0.8) / 0.2) / u;
@@ -76,10 +73,10 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
           // Lean back toward the aim, harder near an edge it is heading out of.
           let aim = v.aim;
           const edge = 2.5 * u;
-          if ((x < edge || x > s.W - edge || y < edge || y > s.H - edge) && n > 6) aim = Math.atan2(s.H / 2 - y, s.W / 2 - x);
-          let dh = aim - v.h;
-          dh = Math.atan2(Math.sin(dh), Math.cos(dh));
-          v.h += dh * (L === 1 ? 0.06 : 0.035);
+          const near = x < edge || x > s.W - edge || y < edge || y > s.H - edge;
+          if (near && n > 6) aim = Math.atan2(s.H / 2 - y, s.W / 2 - x);
+          const dh = aim - v.h;
+          v.h += Math.atan2(Math.sin(dh), Math.cos(dh)) * (L === 1 ? 0.06 : 0.035);
           if (f > 0.7) v.sg = v.k < 0 ? -1 : 1;
         }
         v.h += v.k * seg;
@@ -121,9 +118,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
     /** Strokes one stem and its shoots, swayed, tapering toward the tip. */
     function stem(v: Vine, ox: number, oy: number, D: number, leaves: Path2D, ribs: Path2D) {
       const { ctx } = s;
-      const n = v.x.length;
-      const seg = u * 0.5;
-      const w0 = Math.max(1.5, u * 0.2 * v.w);
+      const n = v.x.length, seg = u * 0.5, w0 = Math.max(1.5, u * 0.2 * v.w);
       const sw = (i: number): number => Math.min(1, (v.d0 + i * seg) / D);
       for (let a = 0; a < n - 1; a += 10) {
         const b = Math.min(n - 1, a + 10);
@@ -145,10 +140,10 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         if (g <= 0.02) continue;
         const j0 = Math.max(0, i - 1), j1 = Math.min(n - 1, i + 1);
         const h = Math.atan2(v.y[j1] - v.y[j0], v.x[j1] - v.x[j0]);
-        // Unfurling: the leaf opens away from the stem as it grows.
-        const ang = h + lf.side * mix(0.15, 0.95, g);
         const q = sw(i);
-        leaf(leaves, ribs, v.x[i] + ox * q, v.y[i] + oy * q, ang, lf.L * g, lf.L * 0.42 * g * g);
+        // Unfurling: the leaf opens away from the stem as it grows.
+        leaf(leaves, ribs, v.x[i] + ox * q, v.y[i] + oy * q, h + lf.side * mix(0.15, 0.95, g), lf.L * g,
+          lf.L * 0.42 * g * g);
       }
       for (const k of v.kids) stem(k, ox, oy, D, leaves, ribs);
     }
@@ -159,8 +154,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         if (oW && (oW !== s.W || oH !== s.H)) for (const p of plants) scale(p.root, s.W / oW, s.H / oH);
         oW = s.W; oH = s.H;
         const n = count();
-        const old = plants.length;
-        plants.length = Math.min(old, n);
+        plants.length = Math.min(plants.length, n);
         for (let i = plants.length; i < n; i++) {
           plants.push(plant(i));
           // Staggered starts, up to 16 s on: some still growing, some grown, a few fading.
@@ -200,13 +194,9 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
 function leaf(body: Path2D, rib: Path2D, x: number, y: number, a: number, l: number, w: number) {
   const c = Math.cos(a), n = Math.sin(a);
   const at = (lx: number, ly: number): [number,number] => [x + lx * c - ly * n, y + lx * n + ly * c];
-  const [tx, ty] = at(l, 0);
-  const [ax, ay] = at(l * 0.45, -w * 1.9);
-  const [bx, by] = at(l * 0.45, w * 1.9);
   body.moveTo(x, y);
-  body.quadraticCurveTo(ax, ay, tx, ty);
-  body.quadraticCurveTo(bx, by, x, y);
-  const [mx, my] = at(l * 0.8, 0);
+  body.quadraticCurveTo(...at(l * 0.45, -w * 1.9), ...at(l, 0));
+  body.quadraticCurveTo(...at(l * 0.45, w * 1.9), x, y);
   rib.moveTo(x, y);
-  rib.lineTo(mx, my);
+  rib.lineTo(...at(l * 0.8, 0));
 }
