@@ -1,7 +1,8 @@
-// Fireflies: soft glowing points wander on slow curving paths, each brightening and dimming on
-// its own slow beat, in the look's colours. Never a flash: a glow takes over a second to rise.
+// Fireflies: soft glows wander on slow curving paths, each pulsing on its own slow beat (never a
+// flash: a glow takes over a second to rise).
 
 import { stage, TAU, clamp } from './stage.js';
+import { softDot } from './paint.js';
 
 export type Fly = {x:number, y:number, a:number, turn:number, v:number, ph:number, f:number, c:number, r:number};
 
@@ -9,7 +10,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
   return stage(host, opts, (s) => {
     const { rng } = s;
     let flies: Fly[] = [];
-    const glows: HTMLCanvasElement[] = s.colors.map((c) => glow(c));
+    const glows = s.colors.map((c) => softDot(c, 64, [[0, 1], [0.18, 0.9], [0.5, 0.25], [1, 0]]));
 
     return {
       lay() {
@@ -45,24 +46,4 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       },
     };
   });
-}
-
-/** A round glow with a bright core, as a sprite. */
-function glow(color: string): HTMLCanvasElement {
-  const c = document.createElement('canvas');
-  c.width = c.height = 64;
-  const g = c.getContext('2d');
-  if (!g) return c;
-  g.fillStyle = color;
-  g.fillRect(0, 0, 64, 64);
-  // Alpha alone falls off, so any colour string works and the rim never darkens.
-  const grad = g.createRadialGradient(32, 32, 0, 32, 32, 32);
-  grad.addColorStop(0, 'rgba(0,0,0,1)');
-  grad.addColorStop(0.18, 'rgba(0,0,0,.9)');
-  grad.addColorStop(0.5, 'rgba(0,0,0,.25)');
-  grad.addColorStop(1, 'rgba(0,0,0,0)');
-  g.globalCompositeOperation = 'destination-in';
-  g.fillStyle = grad;
-  g.fillRect(0, 0, 64, 64);
-  return c;
 }

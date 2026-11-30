@@ -1,16 +1,10 @@
-// DNA: double helices turn slowly, base pairs as rungs in the look's colours. Now and then a fork
-// runs along one helix, unzipping it; each old strand keeps its half of every rung, new bases
-// pair up behind the fork and a new strand closes over them, so one helix becomes two.
-// The seed picks the variant: helices lying in rows across the page, copied one at a time; one
-// large helix on a slant between two faint small ones, copying itself over and over; or upright
-// helices sliding slowly up the page, any of them copying.
+// DNA: turning double helices; now and then a fork unzips one and it copies itself into two.
+// Layouts: helices in rows, copied in turn; one big slanted helix between two faint ones; upright ones sliding up.
 
 import { stage, TAU, clamp } from './stage.js';
 
-/** Axis origin x, y and angle a, length L (CSS px), radius r; ph, w its turn and turn rate; scroll
- * and sv how far and how fast its material has slid along the axis; seq its bases. mode is
- * 0 resting, 1 copying (fork at material position fork, moving fs px/s), 2 parted and fading,
- * 3 fading back in; wait counts down to the next copy; fade 0..1; dim its alpha scale. */
+/** Axis from x, y at angle a, L long (CSS px); scroll, sv its material's slide and speed. mode: 0 resting,
+ * 1 copying (fork at material position fork, fs px/s), 2 parted and fading, 3 fading back in. */
 export type Helix = {x:number, y:number, a:number, L:number, r:number, ph:number, w:number,
   scroll:number, sv:number, seq:Uint8Array, mode:number, fork:number, fs:number, wait:number,
   fade:number, dim:number, apart:number};

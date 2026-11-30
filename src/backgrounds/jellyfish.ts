@@ -1,11 +1,8 @@
-// Jellyfish: translucent drawn jellyfish pulse their bells, each beat a push upward that the
-// water slows, tentacles trailing on chains that follow the rim. They rise out of the top and
-// come back in from below.
-// Layout 0: a mixed bloom at several depths, small faint ones far behind. 1: a few large moon
-// jellies, flat bells with four rings inside and a short fringe. 2: sea nettles, tall bells with
-// long trailing tentacles and frilled arms, carried sideways on a current.
+// Jellyfish pulse upward, tentacles trailing, and come back in from below. Layouts: a mixed bloom
+// at several depths; a few large moon jellies; sea nettles with long tentacles on a current.
 
 import { stage, TAU, clamp } from './stage.js';
+import { softDot } from './paint.js';
 
 export type Chain = {x:Float32Array, y:Float32Array, ax:number, arm:boolean};
 /** A chain's ax is where it hangs on the rim, -1..1 across; seg its link length. p is the pulse,
@@ -18,27 +15,25 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
     const { rng } = s;
     const L = s.layout;
     const nc = s.colors.length;
-    const glows = s.colors.map((c) => sprite(c));
+    const glows = s.colors.map((c) => softDot(c, 64, [[0, 0.8], [0.45, 0.3], [1, 0]]));
     const drift = L === 2 ? (rng.random() < 0.5 ? -1 : 1) : 0;
     let jellies: Jelly[] = [];
     let u = 8, oW = 0, oH = 0;
 
-    const count = () => L === 0 ? clamp(Math.round(s.W * s.H / 55000), 7, 16)
-      : L === 1 ? clamp(Math.round(s.W * s.H / 90000), 7, 10) : clamp(Math.round(s.W * s.H / 130000), 3, 8);
+    const [per, lo, hi, k, m, sf, hf] = [[55000, 7, 16, 7, 14, 0.26, 0.8], [90000, 7, 10, 16, 6, 0.1, 0.55],
+      [130000, 3, 8, 8, 26, 0.3, 1.05]][L];
 
     /** A jelly below the bottom edge, or for a first frame the i-th of n spread over the screen. */
     function jelly(i?: number, n?: number): Jelly {
       const anywhere = i !== undefined && n !== undefined;
       const z = L === 0 ? rng.random() : 1;
       const w = L === 0 ? u * (1.3 + 2.6 * z) : L === 1 ? u * (3.6 + rng.random() * 2) : u * (2 + rng.random() * 1.1);
-      const h = w * (L === 1 ? 0.55 : L === 2 ? 1.05 : 0.8);
+      const h = w * hf;
       // Spread a first frame's jellies: columns in order, rows by a golden-ratio stride.
       const x = anywhere ? (i + 0.15 + rng.random() * 0.7) / n * s.W : rng.random() * s.W;
       const y = anywhere ? ((i * 0.618 + rng.random() * 0.3) % 1) * (s.H + w) + w * 0.5 : s.H + w * 1.5;
       const ch: Chain[] = [];
-      const k = L === 1 ? 16 : L === 2 ? 8 : 7;
-      const m = L === 1 ? 6 : L === 2 ? 26 : 14;
-      const seg = L === 1 ? w * 0.1 : L === 2 ? w * 0.3 : w * 0.26;
+      const seg = w * sf;
       for (let i = 0; i < k; i++) ch.push(chain(x, y, -0.9 + 1.8 * i / (k - 1), m, seg, false));
       if (L === 2) for (let i = 0; i < 4; i++) ch.push(chain(x, y, -0.3 + 0.2 * i, 14, w * 0.26, true));
       return { x, y, vx: 0, vy: 0, w, h, z, p: rng.random(), f: 0.3 + rng.random() * 0.15, ph: rng.random() * TAU,
@@ -72,8 +67,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         if (b.y < -tail - b.h) { jellies[j] = jelly(); continue; }
         if (b.x < -b.w * 3) moveBy(b, s.W + b.w * 6, 0);
         else if (b.x > s.W + b.w * 3) moveBy(b, -s.W - b.w * 6, 0);
-        // Chains: the first link sits on the rim, the rest follow it at link length, sway a little
-        // and settle downward when the jelly stops.
+        // Chains: the first link on the rim, the rest following at link length, swaying and sinking.
         const cs = Math.cos(b.tilt), sn = Math.sin(b.tilt);
         const bw = b.w * (1 - 0.22 * squeeze(b.p));
         for (let k = 0; k < b.ch.length; k++) {
@@ -104,7 +98,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
           const sx = s.W / oW, sy = s.H / oH;
           moveBy(b, b.x * (sx - 1), b.y * (sy - 1));
         }
-        const n = count();
+        const n = clamp(Math.round(s.W * s.H / per), lo, hi);
         const first = !jellies.length;
         jellies.length = Math.min(jellies.length, n);
         while (jellies.length < n) jellies.push(jelly(jellies.length, n));
@@ -191,22 +185,4 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       },
     };
   });
-}
-
-/** A soft round glow, as a sprite. */
-function sprite(color: string): HTMLCanvasElement {
-  const c = document.createElement('canvas');
-  c.width = c.height = 64;
-  const g = c.getContext('2d');
-  if (!g) return c;
-  g.fillStyle = color;
-  g.fillRect(0, 0, 64, 64);
-  const grad = g.createRadialGradient(32, 32, 0, 32, 32, 32);
-  grad.addColorStop(0, 'rgba(0,0,0,.8)');
-  grad.addColorStop(0.45, 'rgba(0,0,0,.3)');
-  grad.addColorStop(1, 'rgba(0,0,0,0)');
-  g.globalCompositeOperation = 'destination-in';
-  g.fillStyle = grad;
-  g.fillRect(0, 0, 64, 64);
-  return c;
 }

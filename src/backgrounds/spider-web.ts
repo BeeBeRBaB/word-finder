@@ -1,22 +1,17 @@
-// Spider web: a small drawn spider spins an orb web in the order a real one does: the frame and
-// mooring lines, then radial threads out from the hub, then the sticky spiral from the rim inward.
-// Dew beads gather and glint slowly; then the web fades and is spun again. The seed picks the
-// variant: one large web moored to the edges of the host; a few small webs about the host, spun
-// at staggered times; or a web hung from a branch along the top that sways in a breeze, the
-// spider first dropping to the hub on its dragline.
+// Spider web: a spider spins an orb web as a real one does, dew gathers, and it fades. Layouts: one
+// large web moored to the edges; a few small staggered webs; a web swaying from a branch.
 
 import { stage, TAU, clamp } from './stage.js';
+import { softDot } from './paint.js';
 import { makeRng } from '../rng.js';
 
 // Phase lengths, seconds: frame, per radial, per spiral step, dew gathering, hold, fade, gap.
 const T_FRAME = 4, T_SPOKE = 1, T_STEP = 0.22, T_DEW = 5, T_HOLD = 12, T_FADE = 4, T_GAP = 2;
 
 export type Web = {hx:number, hy:number, rf:number, seed:number, clock:number};
+/** Geometry in px, rebuilt from a web's seed for each size. */
 export type Geo = {x:number, y:number, R:number, frame:number[], moor:number[], spokes:number[], spiral:number[],
   hub:number[], beads:{x:number, y:number, r:number, u:number, c:number}[], times:number[]};
-/**
- * Geometry in px, rebuilt from a web's seed for each size.
- */
 
 export function start(host: HTMLElement, opts: import('./stage.js').StageOptions): () => void {
   return stage(host, opts, (s) => {
@@ -25,7 +20,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
     let geos: Geo[] = [];
     const thread = s.colors[0], body = s.dark ? s.colors[1 % s.colors.length] : s.ink;
     const branchColor = s.colors[2 % s.colors.length];
-    const dews = s.colors.map((c) => glow(c));
+    const dews = s.colors.map((c) => softDot(c, 32, [[0, 1], [0.35, 0.85], [0.45, 0.3], [1, 0]]));
     const branchY = () => Math.max(18, s.H * 0.05);
 
     /** Builds a web's geometry for the current size. */
@@ -200,8 +195,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       drawSpider(spider, g.R, fade, moving);
     }
 
-    /** A spider: abdomen, head and eight bent legs. @param p x, y, heading
-     * @param R web radius */
+    /** A spider at p (x, y, heading) on a web of radius R: abdomen, head and eight bent legs. */
     function drawSpider(p: [number,number,number], R: number, fade: number, moving: boolean): void {
       const { ctx } = s;
       const [x, y, a] = p, z = clamp(R / 22, 6, 14), ux = Math.cos(a), uy = Math.sin(a);
@@ -296,23 +290,4 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       },
     };
   });
-}
-
-/** A round glow with a bright core, as a sprite. */
-function glow(color: string): HTMLCanvasElement {
-  const c = document.createElement('canvas');
-  c.width = c.height = 32;
-  const g = c.getContext('2d');
-  if (!g) return c;
-  g.fillStyle = color;
-  g.fillRect(0, 0, 32, 32);
-  const grad = g.createRadialGradient(16, 16, 0, 16, 16, 16);
-  grad.addColorStop(0, 'rgba(0,0,0,1)');
-  grad.addColorStop(0.35, 'rgba(0,0,0,.85)');
-  grad.addColorStop(0.45, 'rgba(0,0,0,.3)');
-  grad.addColorStop(1, 'rgba(0,0,0,0)');
-  g.globalCompositeOperation = 'destination-in';
-  g.fillStyle = grad;
-  g.fillRect(0, 0, 32, 32);
-  return c;
 }

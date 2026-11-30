@@ -1,20 +1,16 @@
-// Traffic: a street grid seen from above. Cars keep to the right, follow one another, queue at
-// the stop line when their way is closed, and go straight on or turn right through the junction,
-// brake lights showing while they slow. The seed picks the variant: a city grid of signalled
-// junctions whose lights change in a green wave; a quiet town of houses and trees where every
-// junction is a four-way stop, cars taking turns; or one big crossroads close up, its lights
-// closing every road in turn so people can cross on the zebra crossings.
+// Traffic: a street grid from above, cars queueing, turning right and braking. Layouts: a city of
+// lights in a green wave; a town of four-way stops; one crossroads with zebra crossings.
 
 import { stage, clamp, TAU } from './stage.js';
-import { makeRng } from '../rng.js';
-import { roundRect } from './paint.js';
+import { makeRng, type Rng } from '../rng.js';
+import { offscreen, roundRect } from './paint.js';
 
 export type Junction = {x:number, y:number, off:number, occ:Car|null};
 export type Lane = {h:boolean, sgn:number, c:number, L:number, js:{p:number, j:Junction}[], cars:Car[]};
 export type Arc = {cx:number, cy:number, r:number, a0:number, len:number, end:number};
 export type Car = {lane:Lane, p:number, v:number, col:number, arc:Arc|null, plan:{j:Junction, p:number, turn:boolean}|null,
   wait:number, held:Junction|null, brake:number};
-export type Walker = {x:number, y:number, tx:number, ty:number, fx:number, fy:number, u:number, walking:boolean, col:number, alt:number[][]};
+export type Walker = {x:number, y:number, tx:number, ty:number, fx:number, fy:number, u:number, walking:boolean, col:number};
 
 export function start(host: HTMLElement, opts: import('./stage.js').StageOptions): () => void {
   return stage(host, opts, (s) => {
@@ -117,7 +113,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
           const [x, y] = c[a], [tx, ty] = c[1 - a];
           const jx = k % 4 < 2 ? -Math.sign(x - X) * r.random() * 8 : sx, jy = k % 4 < 2 ? sx : -Math.sign(y - Y) * r.random() * 8;
           walkers.push({ x: x - jx, y: y - jy, fx: x - jx, fy: y - jy, tx: tx + jx, ty: ty + jy, u: 0, walking: false,
-            col: r.int(s.colors.length), alt: ends.flat() });
+            col: r.int(s.colors.length) });
         }
       }
       stale = true;
@@ -126,10 +122,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
     /** Car sprites, one per colour, at device pixels, pointing along +x. */
     function makeSprites() {
       sprites = s.colors.map((col) => {
-        const c = document.createElement('canvas');
-        const d = s.dpr;
-        c.width = Math.ceil(cl * d) + 2; c.height = Math.ceil(cw * d) + 2;
-        const g = c.getContext('2d');
+        const d = s.dpr, [c, g] = offscreen(Math.ceil(cl * d) + 2, Math.ceil(cw * d) + 2);
         if (!g) return c;
         g.setTransform(d, 0, 0, d, 1, 1);
         g.fillStyle = col;
@@ -165,9 +158,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
           c.fillStyle = s.ink;
           c.beginPath(); roundRect(c, x0, y0, x1 - x0, y1 - y0, R * 0.3); c.fill();
           const pad = Math.max(5, R * 0.18);
-          if (mode === 0) blockBuildings(c, r, x0 + pad, y0 + pad, x1 - pad, y1 - pad);
-          else if (mode === 1) blockHouses(c, r, x0 + pad, y0 + pad, x1 - pad, y1 - pad);
-          else blockPlaza(c, r, x0 + pad, y0 + pad, x1 - pad, y1 - pad);
+          [blockBuildings, blockHouses, blockPlaza][mode](c, r, x0 + pad, y0 + pad, x1 - pad, y1 - pad);
         }
       }
       // Centre lines, dashed between junctions.
@@ -230,7 +221,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
     }
 
     /** City buildings: a few footprints filling a block. */
-    function blockBuildings(c: CanvasRenderingContext2D, r: import('../rng.js').Rng, x0: number, y0: number, x1: number, y1: number) {
+    function blockBuildings(c: CanvasRenderingContext2D, r: Rng, x0: number, y0: number, x1: number, y1: number) {
       const w = x1 - x0, hh = y1 - y0;
       const split = w > hh;
       const n = 2 + r.int(2);
@@ -252,7 +243,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
     }
 
     /** Town houses with ridged roofs, and trees. */
-    function blockHouses(c: CanvasRenderingContext2D, r: import('../rng.js').Rng, x0: number, y0: number, x1: number, y1: number) {
+    function blockHouses(c: CanvasRenderingContext2D, r: Rng, x0: number, y0: number, x1: number, y1: number) {
       const hs = R * 0.75;
       const cols = Math.max(1, Math.floor((x1 - x0) / (hs * 1.7)));
       const rows = Math.max(1, Math.floor((y1 - y0) / (hs * 1.7)));
@@ -295,7 +286,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
     }
 
     /** Corner plazas: paving squares and a few planters. */
-    function blockPlaza(c: CanvasRenderingContext2D, r: import('../rng.js').Rng, x0: number, y0: number, x1: number, y1: number) {
+    function blockPlaza(c: CanvasRenderingContext2D, r: Rng, x0: number, y0: number, x1: number, y1: number) {
       c.globalAlpha = s.dark ? 0.1 : 0.12;
       c.strokeStyle = s.ink;
       c.lineWidth = 1;
