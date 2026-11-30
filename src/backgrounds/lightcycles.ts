@@ -4,42 +4,37 @@
 import { stage, TAU, clamp } from './stage.js';
 import { softDot } from './paint.js';
 
-/** a cell centre a bike passed, and when */
-export type Mark = {x:number, y:number, t:number};
-/** at, to: the cells it rides from and to; d its heading 0..3; ph 0..1 between them;
- * dead: seconds since it broke up (-1 alive); wait: seconds until it rides again. */
-export type Bike = {c:number, at:number, to:number, d:number, ph:number, marks:Mark[], dead:number, wait:number};
-/** a break-up, fading out */
-export type Ring = {x:number, y:number, t:number, c:number};
-
 const DX = [1, 0, -1, 0], DY = [0, 1, 0, -1];
 const BANDS = 6;
 
 export function start(host: HTMLElement, opts: import('./stage.js').StageOptions): () => void {
   return stage(host, opts, (s) => {
-    const { rng, layout } = s;
-    const nc = s.colors.length;
-    const persp = layout === 1, duel = layout === 2;
+    const { rng, layout, ctx } = s;
+    const nc = s.colors.length, persp = layout === 1, duel = layout === 2;
     const LIFE = duel ? Infinity : persp ? 8 : 7; // seconds a wall stands
     const RATE = duel ? 5.5 : 5; // cells per second
     let g = 24, cols = 0, rows = 0, ox = 0, oy = 0;
     // Perspective: depth of the nearest row, scale, camera height and horizon.
     let D = 1, K = 1, camH = 1, hy = 0;
-    /** Time a wall was laid on each cell, -1 when clear. */
-    let laid: Float32Array = new Float32Array(0);
-    /** Cells on the playing field (the part of the floor on screen). */
-    let field: Uint8Array = new Uint8Array(0);
-    let queue: Int32Array = new Int32Array(0);
-    let seen: Uint8Array = new Uint8Array(0);
+    // laid: the time a wall was laid on each cell, -1 when clear; field: cells on screen.
+    let laid = new Float32Array(0), field = new Uint8Array(0), queue = new Int32Array(0), seen = new Uint8Array(0);
+    /** A cell centre a bike passed, and when. */
+    const mark = (i: number) => ({ x: i % cols, y: Math.floor(i / cols), t: clock });
+    type Mark = ReturnType<typeof mark>;
+    /** at, to: the cells it rides from and to; d its heading 0..3; ph 0..1 between them;
+     * dead: seconds since it broke up (-1 alive); wait: seconds until it rides again. */
+    const newBike = (c: number) => ({ c, at: 0, to: 0, d: 0, ph: 0, marks: [] as Mark[], dead: -1, wait: 0 });
+    type Bike = ReturnType<typeof newBike>;
     let bikes: Bike[] = [];
-    const rings: Ring[] = [];
+    /** Break-ups, fading out. */
+    const rings: (Mark & {c:number})[] = [];
     let clock = 0, round = 0, ending = -1, began = 0;
     const base = rng.int(nc);
     const col = s.colors.map((_, i) => s.colors[(base + i) % nc]);
     const glows = col.map((c) => softDot(c, 64, [[0, 0.9], [0.3, 0.35], [1, 0]]));
 
     /** Screen point of floor position (x, y) in cells at height z. */
-    function proj(x: number, y: number, z: number = 0): number[] {
+    function proj(x: number, y: number, z = 0) {
       if (!persp) return [ox + x * g, oy + y * g];
       const d = D + (rows - y);
       return [s.W / 2 + K * (x - cols / 2) / d, hy + K * (camH - z) / d];
@@ -107,7 +102,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         }
         b.at = i; b.to = next(i, d) >= 0 && !blocked(next(i, d)) ? next(i, d) : i;
         b.d = d; b.ph = 0; b.dead = -1; b.wait = 0;
-        b.marks = [{ x: i % cols, y: Math.floor(i / cols), t: clock }];
+        b.marks = [mark(i)];
         laid[i] = clock;
         return true;
       }
@@ -131,14 +126,13 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       began = clock;
       round++;
       const y = Math.floor(rows / 2);
-      bikes = [0, 1].map((k) => ({ c: (round + k * 2) % nc, at: 0, to: 0, d: 0, ph: 0, marks: [], dead: -1, wait: 0 }));
+      bikes = [0, 1].map((k) => newBike((round + k * 2) % nc));
       spawn(bikes[0], y * cols + Math.floor(cols * 0.2), 0);
       spawn(bikes[1], (y - 1 + (rows % 2)) * cols + Math.ceil(cols * 0.8) - 1, 2);
     }
 
     function breakUp(b: Bike) {
-      const [x, y] = [b.at % cols, Math.floor(b.at / cols)];
-      rings.push({ x, y, t: 0, c: b.c });
+      rings.push({ x: b.at % cols, y: Math.floor(b.at / cols), t: 0, c: b.c });
       b.dead = 0; b.wait = 1.8;
     }
 
@@ -165,7 +159,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
           b.ph -= 1;
           b.at = b.to;
           laid[b.at] = clock;
-          b.marks.push({ x: b.at % cols, y: Math.floor(b.at / cols), t: clock });
+          b.marks.push(mark(b.at));
           const d = choose(b);
           if (d < 0) { breakUp(b); break; }
           b.d = d; b.to = next(b.at, d);
@@ -175,40 +169,33 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       }
       for (const r of rings) r.t += dt;
       while (rings.length && rings[0].t > 1.6) rings.shift();
-      if (duel && bikes.some((b) => b.dead > 2)) ending = 0;
-      if (duel && clock - began > 70) ending = 0;
+      if (duel && (bikes.some((b) => b.dead > 2) || clock - began > 70)) ending = 0;
     }
 
     /** Strokes the floor grid: a few dozen lines, cheaper each frame than a full-host cache. */
     function paintFloor() {
-      const f = s.ctx;
-      f.strokeStyle = s.ink;
-      f.lineWidth = 1;
-      f.globalAlpha = s.dark ? 0.11 : 0.1;
-      f.beginPath();
+      ctx.strokeStyle = s.ink;
+      ctx.lineWidth = 1;
+      ctx.globalAlpha = s.dark ? 0.11 : 0.1;
+      ctx.beginPath();
       if (!persp) {
         const x0 = ox - g / 2, y0 = oy - g / 2;
-        for (let x = 0; x <= cols; x++) { f.moveTo(x0 + x * g, y0); f.lineTo(x0 + x * g, y0 + rows * g); }
-        for (let y = 0; y <= rows; y++) { f.moveTo(x0, y0 + y * g); f.lineTo(x0 + cols * g, y0 + y * g); }
-        f.stroke();
+        for (let x = 0; x <= cols; x++) { ctx.moveTo(x0 + x * g, y0); ctx.lineTo(x0 + x * g, y0 + rows * g); }
+        for (let y = 0; y <= rows; y++) { ctx.moveTo(x0, y0 + y * g); ctx.lineTo(x0 + cols * g, y0 + y * g); }
+        ctx.stroke();
         if (duel) {
-          f.globalAlpha = s.dark ? 0.3 : 0.32;
-          f.lineWidth = 1.5;
-          f.strokeRect(x0, y0, cols * g, rows * g);
+          ctx.globalAlpha = s.dark ? 0.3 : 0.32;
+          ctx.lineWidth = 1.5;
+          ctx.strokeRect(x0, y0, cols * g, rows * g);
         }
-        f.globalAlpha = 1;
+        ctx.globalAlpha = 1;
         return;
       }
-      for (let x = 0; x <= cols; x++) {
-        const [ax, ay] = proj(x - 0.5, -0.5), [bx, by] = proj(x - 0.5, rows - 0.5);
-        f.moveTo(ax, ay); f.lineTo(bx, by);
-      }
-      for (let y = 0; y <= rows; y++) {
-        const [ax, ay] = proj(-0.5, y - 0.5), [bx, by] = proj(cols - 0.5, y - 0.5);
-        f.moveTo(ax, ay); f.lineTo(bx, by);
-      }
-      f.stroke();
-      f.globalAlpha = 1;
+      const line = (a: number[], b: number[]) => { ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); };
+      for (let x = 0; x <= cols; x++) line(proj(x - 0.5, -0.5), proj(x - 0.5, rows - 0.5));
+      for (let y = 0; y <= rows; y++) line(proj(-0.5, y - 0.5), proj(cols - 0.5, y - 0.5));
+      ctx.stroke();
+      ctx.globalAlpha = 1;
     }
 
     /** Head position of `b` in cells. */
@@ -227,7 +214,6 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
 
     /** Walls of `b`, a few alpha bands at a time. */
     function walls(b: Bike) {
-      const { ctx } = s;
       const m = b.marks;
       if (!m.length) return;
       const tip = b.dead < 0 ? head(b) : [m[m.length - 1].x, m[m.length - 1].y];
@@ -277,11 +263,8 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
     /** The bike itself: a glow and a short capsule along its heading. */
     function bike(b: Bike) {
       if (b.dead >= 0) return;
-      const { ctx } = s;
-      const [hx, hy2] = head(b);
-      const [x, y] = proj(hx, hy2, persp ? 0.35 : 0);
-      const sc = persp ? K / (D + rows - hy2) : g;
-      const r = sc * (persp ? 0.8 : 1.1);
+      const [hx, hy2] = head(b), [x, y] = proj(hx, hy2, persp ? 0.35 : 0);
+      const sc = persp ? K / (D + rows - hy2) : g, r = sc * (persp ? 0.8 : 1.1);
       if (s.dark) ctx.globalCompositeOperation = 'lighter';
       ctx.globalAlpha = s.dark ? 0.45 : 0.3;
       ctx.drawImage(glows[b.c], x - r, y - r, r * 2, r * 2);
@@ -326,37 +309,30 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         field = new Uint8Array(n);
         queue = new Int32Array(n);
         seen = new Uint8Array(n);
+        const pad = persp ? 6 : 0;
         for (let i = 0; i < n; i++) {
           const [x, y] = proj(i % cols, Math.floor(i / cols));
-          const pad = persp ? 6 : 0;
           field[i] = x > pad && x < s.W - pad && y > pad && y < s.H - pad ? 1 : 0;
         }
         rings.length = 0;
         if (duel) newRound();
         else {
           const want = clamp(Math.round(s.W * s.H / (persp ? 220000 : 150000)), persp ? 4 : 3, persp ? 6 : 7);
-          bikes = [];
-          for (let k = 0; k < want; k++) {
-            const b = { c: k % nc, at: 0, to: 0, d: 0, ph: 0, marks: [], dead: -1, wait: 0 };
-            bikes.push(b);
-            spawn(b);
-          }
+          bikes = Array.from({ length: want }, (_, k) => newBike(k % nc));
+          for (const b of bikes) spawn(b);
         }
         // Every size starts a fresh race; run it a while so a still frame has walls up.
         for (let i = 0; i < (duel ? 420 : 150); i++) advance(1 / 30);
       },
       step: advance,
       draw() {
-        const { ctx } = s;
         paintFloor();
         ctx.lineCap = 'butt';
         ctx.lineJoin = 'round';
         for (const b of bikes) walls(b);
         for (const b of bikes) bike(b);
         for (const r of rings) {
-          const [x, y] = proj(r.x, r.y);
-          const u = r.t / 1.6;
-          const sc = persp ? K / (D + rows - r.y) : g;
+          const [x, y] = proj(r.x, r.y), u = r.t / 1.6, sc = persp ? K / (D + rows - r.y) : g;
           ctx.strokeStyle = col[r.c];
           ctx.globalAlpha = 0.45 * Math.sin(Math.PI * Math.min(1, u * 1.4)) * (1 - u);
           ctx.lineWidth = 2;
