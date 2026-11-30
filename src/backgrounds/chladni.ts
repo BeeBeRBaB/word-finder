@@ -37,10 +37,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
     let mode = rng.int(deck.length), next = mode, w = 0, clock = 0, rot = rng.random() * TAU;
 
     /** A new mode unlike the last. */
-    const pick = (): number => {
-      const k = rng.int(deck.length - 1);
-      return k >= mode ? k + 1 : k;
-    };
+    const pick = (): number => { const k = rng.int(deck.length - 1); return k >= mode ? k + 1 : k; };
 
     // Each mode is separable into 1D waves, so it is tabled once: TN steps of cos and sin for
     // each of its two wavenumbers, over the plate's width (square) or radius and turn (round).
