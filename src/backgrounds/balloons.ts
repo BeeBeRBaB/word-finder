@@ -14,9 +14,8 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
     const rgb = cols[warm].join(',');
     const flame = radial(64, [[0, 'rgba(255,250,235,.95)'], [0.2, `rgba(${rgb},.7)`], [0.55, `rgba(${rgb},.2)`],
       [1, `rgba(${rgb},0)`]]);
-    /** A balloon: z its envelope height in CSS px, d its nearness 0..1, sp its sprite; burn the burner's
-     * glow 0..1, fire how long it still burns, next the seconds until it fires again; inf how inflated
-     * (layout 1). */
+    /** A balloon: z its envelope height in CSS px, d its nearness 0..1, sp its sprite; burn the burner's glow
+     * 0..1, fire how long it still burns, next seconds till it fires again; inf how inflated (layout 1). */
     const balloon = (d: number, c: number) => ({ x: 0, y: 0, z: 0, d, vy: 0, burn: 0, next: 2 + rng.random() * 8,
       fire: 0, sp: null as HTMLCanvasElement | null, c, inf: 1, ph: rng.random() * TAU });
     type Balloon = ReturnType<typeof balloon>;
@@ -204,10 +203,8 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
   });
 }
 
-/**
- * A balloon as a sprite at device pixels: an envelope of alternating gores with a zigzag band,
- * shaded as a round body lit from the upper left, ropes and a basket below.
- * @param c first gore colour @param z envelope height, CSS px */
+/** A balloon as a sprite at device pixels: alternating gores with a zigzag band, shaded as a round body lit
+ * from the upper left, ropes and a basket below. @param c first gore colour @param z envelope height, CSS px */
 function envelope(cols: RGB[], c: number, z: number, dpr: number, ink: string): HTMLCanvasElement {
   const nc = cols.length, k = z * dpr;
   const [cv, g] = offscreen(Math.ceil(k * 0.84), Math.ceil(k * 1.22));

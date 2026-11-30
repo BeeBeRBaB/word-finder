@@ -19,16 +19,8 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
     const wx = new Float32Array(STEPS * 2 + 2), wy = new Float32Array(STEPS * 2 + 2);
     const cx = new Float32Array(STEPS * 4 + 8), cy = new Float32Array(STEPS * 4 + 8);
 
-    /**
-     * A glass with its neck at x, y and bulbs hb high, rb in half width; colour c; the upper bulb's
-     * outline px, py about the neck (the lower bulb is its mirror) and its area cap; sand area a in the
-     * bulb drawn above the neck at phi 0 and b in the other; area per second through the neck; the
-     * turn phi and, while turning (mode 2, u 0..1), where from and which way; running (0), waiting to
-     * turn (1, wait seconds); seconds it has been running. At rest it is drawn from its sprite spr at
-     * ox, oy, made with sand areas da, db and pile growth dg (da -1: remake it); end is the y its
-     * stream falls to.
-     * @param time seconds to run through
-     */
+    /** A glass, its neck at x, y, bulbs hb high and rb in half width, the upper bulb's outline px, py about
+     * the neck (the lower mirrors it) and its area cap. @param time seconds to run through */
     function glass(x: number, y: number, hb: number, time: number) {
       const rb = hb * 0.6, nw = Math.max(1.2, hb * 0.045), n = STEPS * 2 + 2;
       const px = new Float32Array(n), py = new Float32Array(n);
@@ -40,8 +32,12 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         px[n - 1 - i] = -w; py[n - 1 - i] = -t * hb;
       }
       const cap = area(px, py, n), sand = cap * 0.72, f = rng.random();
+      // Sand area a in the bulb above the neck at phi 0, b in the other. The turn phi and, while turning
+      // (mode 2, u 0..1), where from and which way; mode 0 runs (run seconds so far), 1 waits to turn.
       return { x, y, hb, rb, c: rng.int(s.colors.length), px, py, cap, a: sand * (1 - f), b: sand * f,
         rate: sand / time, phi: 0, from: 0, way: 1, mode: 0, u: 0, wait: 0, run: 9,
+        // At rest drawn from sprite spr at ox, oy, made at sand da, db and pile growth dg (da -1: remake
+        // it); end is the y its stream falls to.
         spr: null as HTMLCanvasElement | null, ox: 0, oy: 0, da: -1, db: 0, dg: 0, end: NaN };
     }
 

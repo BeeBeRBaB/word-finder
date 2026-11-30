@@ -2,38 +2,36 @@
 // koi roaming at will; koi circling a cluster of pads; feeding, koi rising to take crumbs.
 
 import { stage, TAU, clamp, mix, byArea } from './stage.js';
+import { disc } from './paint.js';
 
 const SEGS = 10;   // spine points per fish
-
-/** xs, ys the spine head first; z depth 0 deep .. 1 at the surface; rise > 0 while coming up. */
-export type Koi = {xs:Float32Array, ys:Float32Array, a:number, want:number, v:number, len:number,
-  z:number, rise:number, c:number, spot:number, ph:number, dir:number};
-export type Pad = {x:number, y:number, r:number, a:number, spin:number, notch:number, bloom:boolean};
-export type Ring = {x:number, y:number, age:number, size:number};
-export type Crumb = {x:number, y:number, age:number};
+/** A spot on the water: a ring spreading (size its scale) or a crumb floating, age seconds old. */
+const dot = (x: number, y: number, age = 0, size = 0) => ({ x, y, age, size });
 
 export function start(host: HTMLElement, opts: import('./stage.js').StageOptions): () => void {
   return stage(host, opts, (s) => {
-    const { rng, layout, colors } = s;
-    const fish: Koi[] = [];
-    const pads: Pad[] = [];
-    const rings: Ring[] = [];
-    const crumbs: Crumb[] = [];
+    const { rng, layout, colors, ctx } = s;
+    type Koi = ReturnType<typeof koi>;
+    const fish: Koi[] = [], pads: ReturnType<typeof pad>[] = [];
+    const rings: ReturnType<typeof dot>[] = [], crumbs: ReturnType<typeof dot>[] = [];
     const padColor = colors[colors.length - 1];
     let m = 0, oldW = 0, oldH = 0, nextCrumb = 3, warm = true;
 
-    function koi(x: number, y: number): Koi {
+    /** A koi: xs, ys its spine head first; z its depth, 0 deep .. 1 at the surface; rise > 0 while
+     * coming up. */
+    function koi(x: number, y: number) {
       const len = clamp(m * 0.16, 46, 120) * (0.75 + rng.random() * 0.45);
       const a = rng.random() * TAU;
       const xs = new Float32Array(SEGS), ys = new Float32Array(SEGS);
-      for (let i = 0; i < SEGS; i++) { xs[i] = x - Math.cos(a) * i * len / SEGS; ys[i] = y - Math.sin(a) * i * len / SEGS; }
+      for (let i = 0; i < SEGS; i++) {
+        xs[i] = x - Math.cos(a) * i * len / SEGS;
+        ys[i] = y - Math.sin(a) * i * len / SEGS;
+      }
       const c = rng.int(colors.length);
       return { xs, ys, a, want: a, v: len * (0.35 + rng.random() * 0.2), len, z: rng.random() * 0.6,
         rise: 0, c, spot: (c + 1 + rng.int(Math.max(1, colors.length - 1))) % colors.length,
         ph: rng.random() * TAU, dir: rng.sign() };
     }
-
-    function ring(x: number, y: number, size: number) { rings.push({ x, y, age: 0, size }); }
 
     /** Turns `f` toward heading `to` at most `rate` rad/s. */
     function steer(f: Koi, to: number, rate: number, dt: number) {
@@ -55,11 +53,14 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
           to = ang + f.dir * (Math.PI / 2 + clamp((rad - 0.68) * 2.2, -0.6, 0.6)) + Math.sin(s.t * 0.3 + f.ph) * 0.25;
         } else if (layout === 2 && crumbs.length) {
           let best = null, bd = m * 0.6;
-          for (const c of crumbs) { const d = Math.hypot(c.x - f.xs[0], c.y - f.ys[0]); if (d < bd) { bd = d; best = c; } }
+          for (const c of crumbs) {
+            const d = Math.hypot(c.x - f.xs[0], c.y - f.ys[0]);
+            if (d < bd) { bd = d; best = c; }
+          }
           if (best) {
             to = Math.atan2(best.y - f.ys[0], best.x - f.xs[0]);
             if (bd < f.len * 0.6) f.rise = Math.max(f.rise, 0.01);
-            if (bd < f.len * 0.15) { crumbs.splice(crumbs.indexOf(best), 1); ring(best.x, best.y, 1); }
+            if (bd < f.len * 0.15) { crumbs.splice(crumbs.indexOf(best), 1); rings.push(dot(best.x, best.y, 0, 1)); }
           }
         }
         const x = f.xs[0], y = f.ys[0];
@@ -81,7 +82,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         if (f.rise > 0) {
           f.rise += dt / 5;
           f.z = Math.sin(Math.min(1, f.rise) * Math.PI);
-          if (f.rise >= 0.5 && f.rise - dt / 5 < 0.5) ring(f.xs[0], f.ys[0], f.len / 90);
+          if (f.rise >= 0.5 && f.rise - dt / 5 < 0.5) rings.push(dot(f.xs[0], f.ys[0], 0, f.len / 90));
           if (f.rise >= 1) { f.rise = 0; f.z = 0; }
         } else if (layout !== 2 && rng.random() < dt / 14) f.rise = 0.01;
         else f.z = mix(f.z, 0.25 + 0.2 * Math.sin(s.t * 0.2 + f.ph), dt * 0.5);
@@ -99,15 +100,14 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         nextCrumb -= dt;
         if (nextCrumb <= 0) {
           nextCrumb = 4 + rng.random() * 4;
-          const c = { x: mix(0.15, 0.85, rng.random()) * s.W, y: mix(0.15, 0.85, rng.random()) * s.H, age: 0 };
+          const c = dot(mix(0.15, 0.85, rng.random()) * s.W, mix(0.15, 0.85, rng.random()) * s.H);
           crumbs.push(c);
-          ring(c.x, c.y, 0.6);
+          rings.push(dot(c.x, c.y, 0, 0.6));
         }
       }
     }
 
     function drawKoi(f: Koi) {
-      const { ctx } = s;
       const { xs, ys, len } = f;
       const k = 0.85 + f.z * 0.25, wMax = len * 0.13 * k;
       ctx.globalAlpha = (s.dark ? 0.26 : 0.3) + f.z * (s.dark ? 0.28 : 0.3);
@@ -129,7 +129,8 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         const j = Math.min(i + 1, SEGS - 1), h = Math.max(i - 1, 0);
         const dx = xs[h] - xs[j], dy = ys[h] - ys[j], d = Math.hypot(dx, dy) || 1;
         const u = i / (SEGS - 1);
-        const w = wMax * (u < 0.22 ? 0.55 + 0.45 * Math.sin(u / 0.22 * Math.PI / 2) : 1 - 0.85 * Math.pow((u - 0.22) / 0.78, 1.3));
+        const w = wMax * (u < 0.22 ? 0.55 + 0.45 * Math.sin(u / 0.22 * Math.PI / 2)
+          : 1 - 0.85 * Math.pow((u - 0.22) / 0.78, 1.3));
         L.push(xs[i] - dy / d * w, ys[i] + dx / d * w);
         R.push(xs[i] + dy / d * w, ys[i] - dx / d * w);
       }
@@ -163,8 +164,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       }
     }
 
-    function drawPad(p: Pad) {
-      const { ctx } = s;
+    function drawPad(p: typeof pads[number]) {
       ctx.globalAlpha = s.dark ? 0.26 : 0.32;
       ctx.fillStyle = padColor;
       ctx.beginPath();
@@ -186,16 +186,34 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       if (p.bloom) {
         // A lotus flower: two rings of petals.
         ctx.globalAlpha = s.dark ? 0.45 : 0.5;
-        for (const [n, rr, col] of ([[8, 0.42, colors[3 % colors.length]], [6, 0.26, colors[1 % colors.length]]] as [number, number, string][])) {
+        const petals = [[8, 0.42, colors[3 % colors.length]], [6, 0.26, colors[1 % colors.length]]] as const;
+        for (const [n, rr, col] of petals) {
           ctx.fillStyle = col;
           ctx.beginPath();
           for (let i = 0; i < n; i++) {
             const a = p.a * 2 + i * TAU / n;
-            ctx.ellipse(p.x + Math.cos(a) * p.r * rr * 0.55, p.y + Math.sin(a) * p.r * rr * 0.55, p.r * rr * 0.6, p.r * rr * 0.24, a, 0, TAU);
+            ctx.ellipse(p.x + Math.cos(a) * p.r * rr * 0.55, p.y + Math.sin(a) * p.r * rr * 0.55, p.r * rr * 0.6,
+              p.r * rr * 0.24, a, 0, TAU);
           }
           ctx.fill();
         }
       }
+    }
+
+    /** Pad i of np, of radius about pr: free pads on a jittered grid, so none of the pond is left bare,
+     * or (layout 1) the first half in a cluster in the middle for the koi to circle. */
+    function pad(i: number, np: number, pr: number) {
+      const cols = Math.max(1, Math.round(Math.sqrt(np * s.W / s.H))), rows = Math.ceil(np / cols);
+      let x, y;
+      if (layout === 1 && i < Math.ceil(np / 2)) {
+        const a = i * TAU / Math.ceil(np / 2) + rng.random() * 0.6;
+        x = s.W / 2 + Math.cos(a) * m * 0.12 * (i ? 1 : 0); y = s.H / 2 + Math.sin(a) * m * 0.12 * (i ? 1 : 0);
+      } else {
+        x = mix(0.05, 0.95, (i % cols + 0.2 + rng.random() * 0.6) / cols) * s.W;
+        y = mix(0.05, 0.95, (Math.floor(i / cols) + 0.2 + rng.random() * 0.6) / rows) * s.H;
+      }
+      return { x, y, r: pr * (0.6 + rng.random() * 0.7), a: rng.random() * TAU, spin: (rng.random() - 0.5) * 0.04,
+        notch: 0.16 + rng.random() * 0.1, bloom: i % 4 === 1 };
     }
 
     return {
@@ -209,48 +227,33 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         }
         oldW = s.W; oldH = s.H;
         const nf = byArea(s, 70000, 6, 12);
-        while (fish.length < nf) fish.push(koi(mix(0.15, 0.85, rng.random()) * s.W, mix(0.15, 0.85, rng.random()) * s.H));
+        while (fish.length < nf) {
+          fish.push(koi(mix(0.15, 0.85, rng.random()) * s.W, mix(0.15, 0.85, rng.random()) * s.H));
+        }
         fish.length = nf;
         const np = byArea(s, 100000, 4, 10);
         const pr = clamp(m * 0.075, 22, 70);
         pads.length = 0;
-        // Free pads on a jittered grid, so none of the pond is left bare.
-        const cols = Math.max(1, Math.round(Math.sqrt(np * s.W / s.H))), rows = Math.ceil(np / cols);
-        for (let i = 0; i < np; i++) {
-          let x, y;
-          if (layout === 1 && i < Math.ceil(np / 2)) {
-            // A cluster in the middle for the koi to circle.
-            const a = i * TAU / Math.ceil(np / 2) + rng.random() * 0.6;
-            x = s.W / 2 + Math.cos(a) * m * 0.12 * (i ? 1 : 0); y = s.H / 2 + Math.sin(a) * m * 0.12 * (i ? 1 : 0);
-          } else {
-            x = mix(0.05, 0.95, (i % cols + 0.2 + rng.random() * 0.6) / cols) * s.W;
-            y = mix(0.05, 0.95, (Math.floor(i / cols) + 0.2 + rng.random() * 0.6) / rows) * s.H;
-          }
-          pads.push({ x, y, r: pr * (0.6 + rng.random() * 0.7), a: rng.random() * TAU, spin: (rng.random() - 0.5) * 0.04,
-            notch: 0.16 + rng.random() * 0.1, bloom: i % 4 === 1 });
-        }
+        for (let i = 0; i < np; i++) pads.push(pad(i, np, pr));
         if (warm) {
           // Give a still frame bodies already bent mid-swim, and a ring or two on the water.
           warm = false;
           for (let i = 0; i < 90; i++) { advance(1 / 30); s.t += 1 / 30; }
-          for (let i = 0; i < 2; i++) rings.push({ x: mix(0.2, 0.8, rng.random()) * s.W, y: mix(0.2, 0.8, rng.random()) * s.H, age: 0.6 + i * 1.3, size: 0.8 });
-          if (layout === 2 && !crumbs.length) crumbs.push({ x: s.W * 0.4, y: s.H * 0.6, age: 0 });
+          for (let i = 0; i < 2; i++) {
+            rings.push(dot(mix(0.2, 0.8, rng.random()) * s.W, mix(0.2, 0.8, rng.random()) * s.H, 0.6 + i * 1.3, 0.8));
+          }
+          if (layout === 2 && !crumbs.length) crumbs.push(dot(s.W * 0.4, s.H * 0.6));
         }
       },
       step: advance,
       draw() {
-        const { ctx } = s;
         const order = fish.slice().sort((a, b) => a.z - b.z);
         for (const f of order) drawKoi(f);
         for (const p of pads) drawPad(p);
         // Crumbs: small floating dots.
         ctx.fillStyle = colors[1 % colors.length];
         ctx.globalAlpha = s.dark ? 0.55 : 0.6;
-        for (const c of crumbs) {
-          ctx.beginPath();
-          ctx.arc(c.x, c.y, Math.max(2, m * 0.006), 0, TAU);
-          ctx.fill();
-        }
+        for (const c of crumbs) disc(ctx, c.x, c.y, Math.max(2, m * 0.006));
         // Rings: two circles spreading and thinning out over four seconds.
         ctx.strokeStyle = s.dark ? colors[2 % colors.length] : s.ink;
         for (const r of rings) {
