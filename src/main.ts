@@ -280,10 +280,10 @@ function startLevel(deal: Deal): void {
   const events = play.start(deal, puzzle.words, state.size, document.hidden);
   // A sign-out since it was dealt (before an Undo, say) is news; a level the account moved past is not.
   if (!play.playing()) { letLevelGo(play.account() ? '' : SIGNED_OUT); return; }
-  const won = state.foundOrder.length === puzzle.words.length;
+  const won = solved();
   addFinds(events);
   play.carry(state.foundOrder.map(w => ({ word: w, revealed: !!state.found[w].revealed })));
-  if (state.foundOrder.length === puzzle.words.length) completeLevel(deal, won);
+  if (solved()) completeLevel(deal, won);
 }
 /** Bank a level completed other than by a find here (account finds, or `won` as an ordinary
  * board). Only a find-driven completion counts a solve and shows a score card. */
@@ -296,6 +296,8 @@ function completeLevel(deal: Deal, won: boolean): void {
   if (finished) showLevelCard(finished, deal.level, paneOpen());
 }
 
+/** Whether every word of the board is found. */
+const solved = (): boolean => !!state.puzzle && state.foundOrder.length === state.puzzle.words.length;
 /** Put recorded finds back on the board, skipping words already there, then redraw and save.
  * Never raises the win card. @returns whether any were added */
 function addFinds(events: { word: string; revealed?: boolean; }[]): boolean {
@@ -355,7 +357,7 @@ const boardPad = (): number => cellsBox().left - els.gridbox.getBoundingClientRe
 function list(): void {
   if (!state.puzzle) return;
   renderList(els, state.puzzle, state, justFound);
-  revealBtn.disabled = state.foundOrder.length === state.puzzle.words.length;
+  revealBtn.disabled = solved();
   fitWords();
 }
 
@@ -418,7 +420,7 @@ function claim(hit: string, s: Selection, revealed: boolean = false): void {
   const level = levelBoard;
   if (level) play.note(hit, revealed);
   renderFoundCells(els, state, state.size);
-  const won = state.foundOrder.length === puzzle.words.length;
+  const won = solved();
   if (won) progress.addSolve();
   // Banked at the find, not when the card shows: a reload in between must not lose the level.
   const finished = won && level ? play.finish() : null;
@@ -591,7 +593,7 @@ const picker = makePicker({
     render: (host) => renderLevels(host, play, {
       difficulty: cfg.get().difficulty,
       onSignIn: openSignIn,
-      onRetry: () => { void play.sync().then(afterSync); },
+      onRetry: syncAccount,
       onSignOut: signedOut,
     }),
     onLevel: async () => { if (await dealLevel() === null) throw new Error('signed out'); },
@@ -608,7 +610,7 @@ function anchorPane(pane: HTMLElement): void {
   if (card) card.style.maxHeight = '';
   // Queried fresh: WebKit reports a stored MediaQueryList's previous state inside resize.
   if (innerWidth < 600 || (card && matchMedia(SETTINGS_PAGE).matches)) return;
-  const r = must(card ? 'hdr' : 'bar').getBoundingClientRect();
+  const r = (card ? els.hdr : must('bar')).getBoundingClientRect();
   pane.style.paddingRight = Math.max(8, innerWidth - r.right) + 'px';
   if (innerHeight > 420) {
     if (r.top < innerHeight / 2) {
@@ -638,7 +640,7 @@ function openLevels(): void {
   // A save that failed is tried again when the player looks. One merely waiting is not: it goes when
   // the level is left or the page hidden, and a deal from here is what hears its answer.
   const st = play.status();
-  if (st.signedIn && st.error) void play.sync().then(afterSync);
+  if (st.signedIn && st.error) syncAccount();
   openPicker('levels');
 }
 /** Whether a new deal would throw finds away: those on the board showing or, with none showing,
@@ -869,7 +871,7 @@ document.addEventListener('visibilitychange', () => {
 /** Another device may have played on meanwhile: read the cloud before this one saves over it.
  * A session that lapsed while the page was away (a save was refused) says so on the board. */
 function catchUp(): void {
-  if (play.account()) void play.sync().then(afterSync);
+  if (play.account()) syncAccount();
   else if (levelBoard) afterSync();
 }
 
@@ -969,9 +971,10 @@ function syncBg(): void {
   bgPickNow.innerHTML = dropMarkup(s.art);
   checkValue(bgMenu, s.art);
 }
+const bgMenuOpen = (): boolean => bgDrop.getAttribute('aria-expanded') === 'true';
 /** Close the menu, if open, and focus its dropdown when `refocus`. */
 function closeBgMenu(refocus: boolean = true): void {
-  if (bgDrop.getAttribute('aria-expanded') !== 'true') return;
+  if (!bgMenuOpen()) return;
   bgDrop.setAttribute('aria-expanded', 'false');
   bgMenu.hidden = true;
   if (refocus) bgDrop.focus({ preventScroll: true });
@@ -988,7 +991,7 @@ function openBgMenu(): void {
 }
 bgManual.addEventListener('click', (e) => {
   if (e.target instanceof Element && e.target.closest('#bgdrop')) {
-    if (bgDrop.getAttribute('aria-expanded') === 'true') closeBgMenu(); else openBgMenu();
+    if (bgMenuOpen()) closeBgMenu(); else openBgMenu();
     return;
   }
   if (!(e.target instanceof HTMLInputElement && e.target.name === 'bg')) return;
@@ -999,7 +1002,7 @@ bgManual.addEventListener('click', (e) => {
 // Escape closes an open menu rather than the pane; Enter on an option closes it too.
 bgManual.addEventListener('keydown', (e) => {
   const inMenu = e.target instanceof HTMLInputElement && e.target.name === 'bg';
-  if (!(e.key === 'Escape' || (e.key === 'Enter' && inMenu)) || bgDrop.getAttribute('aria-expanded') !== 'true') return;
+  if (!(e.key === 'Escape' || (e.key === 'Enter' && inMenu)) || !bgMenuOpen()) return;
   e.preventDefault();
   e.stopPropagation();
   closeBgMenu();
@@ -1090,12 +1093,10 @@ function signedOut(): void {
 /** Reconcile the board with the account's progress: link it to its level, pick up other devices'
  * finds, or let it go. Not while the win card shows or waits to. */
 function reconcileLevel(): void {
-  const puzzle = state.puzzle;
-  if (!puzzle || winShown() || state.winTimer) return;
+  if (!state.puzzle || winShown() || state.winTimer) return;
   if (levelBoard && (!play.account() || !play.playing())) {
     // A level won here was banked at its last find, so letting it go then is no news.
-    const solved = state.foundOrder.length === puzzle.words.length;
-    letLevelGo(solved ? '' : !play.account() ? SIGNED_OUT : LET_GO[play.lost(levelBoard)]);
+    letLevelGo(solved() ? '' : !play.account() ? SIGNED_OUT : LET_GO[play.lost(levelBoard)]);
     return;
   }
   if (!levelBoard) {
@@ -1105,7 +1106,7 @@ function reconcileLevel(): void {
     return;
   }
   // Finds another device made on this level, which the sync folded into it.
-  if (addFinds(play.events()) && state.foundOrder.length === puzzle.words.length) completeLevel(levelBoard, false);
+  if (addFinds(play.events()) && solved()) completeLevel(levelBoard, false);
 }
 const SIGNED_OUT = "You've been signed out, so this game no longer counts as a level.";
 // Why a sync let go of the level on the board, by play.lost().
@@ -1120,6 +1121,10 @@ function letLevelGo(why: string): void {
   levelBoard = null;
   showCategory();
   if (why) showToast(why, false);
+}
+/** Read the account's progress from the cloud, then bring the board and the Levels key up to date. */
+function syncAccount(): void {
+  void play.sync().then(afterSync);
 }
 function afterSync(): void {
   reconcileLevel();   // first: it can bank a level, which the Levels key and dialog then show
