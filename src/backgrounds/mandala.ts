@@ -3,36 +3,34 @@
 
 import { stage, TAU, clamp, byArea, smoothstep } from './stage.js';
 
-export type Kind = 'petal'|'dots'|'circle'|'scallop'|'zigzag'|'rays';
-export type Ring = {kind:Kind, r0:number, r1:number, k:number, off:number, c:number, spin:number};
-export type Mandala = {x:number, y:number, R:number, rings:Ring[], t0:number, life:number};
-
 const RING_T = 0.9;   // seconds between ring starts
 const GROW = 1.6;     // seconds a ring takes to draw
 const HOLD = 6;       // seconds the finished mandala rests
 const FADE = 3;       // seconds it takes to fade
+const KINDS = ['petal', 'dots', 'circle', 'scallop', 'zigzag', 'rays'] as const;
 
 const ease = (u: number): number => smoothstep(clamp(u, 0, 1));
 
 export function start(host: HTMLElement, opts: import('./stage.js').StageOptions): () => void {
   return stage(host, opts, (s) => {
-    const { rng } = s;
+    const { rng, layout } = s;
     let ms: Mandala[] = [];
-    let warmed = false, pw = 1, ph = 1;
+    let pw = 1, ph = 1;
+    type Mandala = ReturnType<typeof make>;
 
     /** Builds a mandala's rings out to radius R. */
-    function make(x: number, y: number, R: number, t0: number): Mandala {
+    function make(x: number, y: number, R: number, t0: number) {
       const n = [6, 8, 8, 10, 12, 12, 16][rng.int(7)];
-      const kinds = (['petal', 'dots', 'circle', 'scallop', 'zigzag', 'rays'] as Kind[]);
-      const rings: Ring[] = [];
+      const rings = [];
       const count = clamp(Math.round(R / 34), 6, 11);
       let r = R * 0.06;
       const c0 = rng.int(s.colors.length);
       for (let i = 0; i < count && r < R; i++) {
-        // Petal rings take the most room; plain circles the least.
-        let kind = ('petal' as Kind);
-        while (i > 0 && kind === rings[i - 1].kind) kind = kinds[rng.int(kinds.length)];
-        const w = (kind === 'circle' ? 0.25 : kind === 'petal' ? 1.4 : 0.8 + rng.random() * 0.5) * (R - R * 0.06) / count;
+        // Every other ring is petals, which take the most room; plain circles take the least.
+        let kind: typeof KINDS[number] = 'petal';
+        while (i % 2 && kind === 'petal') kind = KINDS[rng.int(KINDS.length)];
+        const w = (kind === 'circle' ? 0.25 : kind === 'petal' ? 1.4 : 0.8 + rng.random() * 0.5)
+          * (R - R * 0.06) / count;
         const r1 = Math.min(R, r + w);
         // Outer rings repeat more often than the symmetry, so their copies stay close together.
         const gap = clamp(R / 8, 28, 76) * (kind === 'dots' || kind === 'rays' ? 0.6 : 1);
@@ -41,17 +39,15 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
           spin: (i % 2 ? -1 : 1) * 0.018 });
         r = r1 + (kind === 'circle' ? 0 : w * 0.12);
       }
-      const life = rings.length * RING_T + GROW + HOLD + FADE;
-      return { x, y, R, rings, t0, life };
+      return { x, y, R, rings, t0, life: rings.length * RING_T + GROW + HOLD + FADE };
     }
 
     /** Where the mandalas sit for this size and variant, new ones from `t`. */
     function place(t: number) {
-      const m = Math.min(s.W, s.H);
-      if (s.layout === 0) {
+      if (layout === 0) {
         ms = [make(s.W / 2, s.H / 2, clamp(Math.hypot(s.W, s.H) * 0.33, 150, 760), t)];
-      } else if (s.layout === 2) {
-        const R = clamp(Math.max(m * 0.8, Math.max(s.W, s.H) * 0.5), 200, 900);
+      } else if (layout === 2) {
+        const R = clamp(Math.max(Math.min(s.W, s.H) * 0.8, Math.max(s.W, s.H) * 0.5), 200, 900);
         const a = make(0, 0, R, t), b = make(s.W, s.H, R, t);
         b.t0 = t - a.life / 2;
         ms = [a, b];
@@ -64,39 +60,34 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
 
     /** A smaller mandala at a free spot. */
     function scatter(t0: number): Mandala {
-      const m = Math.min(s.W, s.H);
-      const R = clamp(m * (0.17 + rng.random() * 0.12), 70, 260);
+      const R = clamp(Math.min(s.W, s.H) * (0.17 + rng.random() * 0.12), 70, 260);
       let best = { x: s.W / 2, y: s.H / 2 }, bestD = -1;
       for (let j = 0; j < 14; j++) {
         const x = R * 0.5 + rng.random() * (s.W - R), y = R * 0.5 + rng.random() * (s.H - R);
-        let d = Infinity;
-        for (const o of ms) d = Math.min(d, Math.hypot(o.x - x, o.y - y) - o.R);
+        const d = Math.min(...ms.map((o) => Math.hypot(o.x - x, o.y - y) - o.R));
         if (d > bestD) { bestD = d; best = { x, y }; }
       }
       return make(best.x, best.y, R, t0);
     }
 
     /** @param p 0..1 drawn @param a alpha */
-    function ring(g: Ring, M: Mandala, p: number, a: number) {
+    function ring(g: Mandala['rings'][number], M: Mandala, p: number, a: number) {
       const { ctx } = s;
       const step = TAU / g.k, rot = s.t * g.spin + g.off * step;
       const mid = (g.r0 + g.r1) / 2, w = g.r1 - g.r0;
       const lw = clamp(M.R / 190, 1.5, 2.6);
       ctx.beginPath();
-      let fill = false;
       for (let i = 0; i < g.k; i++) {
         const t = rot + i * step, cs = Math.cos(t), sn = Math.sin(t);
         // Local frame: u outward along the spoke, v across it.
         const P = (u: number, v: number): [number,number] => [M.x + cs * u - sn * v, M.y + sn * u + cs * v];
         if (g.kind === 'petal') {
-          fill = true;
           const tip = g.r0 + w * p, half = Math.min(w * 0.4, mid * step * 0.5) * p;
           const m1 = g.r0 + w * p * 0.5;
           ctx.moveTo(...P(g.r0, 0));
           ctx.quadraticCurveTo(...P(m1, half * 2), ...P(tip, 0));
           ctx.quadraticCurveTo(...P(m1, -half * 2), ...P(g.r0, 0));
         } else if (g.kind === 'dots') {
-          fill = true;
           const r = Math.min(w * 0.42, mid * step * 0.32) * p;
           if (r > 0.3) { const [x, y] = P(mid, 0); ctx.moveTo(x + r, y); ctx.arc(x, y, r, 0, TAU); }
         } else if (g.kind === 'circle') {
@@ -122,19 +113,14 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
           ctx.moveTo(x + r, y); ctx.arc(x, y, r, 0, TAU);
         }
       }
-      const col = s.colors[g.c];
-      if (g.kind === 'dots') {
-        // Dots are filled solid and not outlined: an outline round each costs more than it shows.
+      const col = s.colors[g.c], dots = g.kind === 'dots';
+      if (dots || g.kind === 'petal') {
         ctx.fillStyle = col;
-        ctx.globalAlpha = a * (s.dark ? 0.45 : 0.5);
-        ctx.fill();
-        return;
-      }
-      if (fill) {
-        ctx.fillStyle = col;
-        ctx.globalAlpha = a * (s.dark ? 0.2 : 0.24);
+        ctx.globalAlpha = a * (dots ? (s.dark ? 0.45 : 0.5) : s.dark ? 0.2 : 0.24);
         ctx.fill();
       }
+      // Dots are filled solid and not outlined: an outline round each costs more than it shows.
+      if (dots) return;
       ctx.strokeStyle = col;
       ctx.lineWidth = lw;
       ctx.globalAlpha = a * (s.dark ? 0.55 : 0.6);
@@ -143,12 +129,11 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
 
     return {
       lay() {
-        if (warmed) {
+        if (ms.length) {
           // A resize keeps each mandala where it was in the frame; new ones take the new size.
           for (const M of ms) { M.x = M.x * s.W / pw; M.y = M.y * s.H / ph; }
         } else {
           place(s.t);
-          warmed = true;
           // Start part-way through, so the first frame already shows rings.
           for (const M of ms) M.t0 -= M.rings.length * RING_T * 0.6;
         }
@@ -158,7 +143,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         for (let i = 0; i < ms.length; i++) {
           const M = ms[i];
           if (s.t - M.t0 < M.life) continue;
-          if (s.layout === 1) { ms.splice(i, 1); ms.splice(i, 0, scatter(s.t)); }
+          if (layout === 1) { ms.splice(i, 1); ms.splice(i, 0, scatter(s.t)); }
           else ms[i] = make(M.x, M.y, M.R, s.t);
         }
       },

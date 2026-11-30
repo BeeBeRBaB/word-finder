@@ -4,11 +4,6 @@
 import { iconStage } from './icon-stage.js';
 import { TAU, clamp } from './stage.js';
 
-/** A wandering line: the head's past points (oldest first), the head and its heading, and the
- * icons from head to tail; lead scales the first icon; px, py phase the target it chases. */
-type Line = {xs:number[], ys:number[], x:number, y:number, a:number, ph:number, px:number, py:number,
-  ks:number[], lead:number};
-
 const STEP = 2;    // px between recorded points of a head's path
 const DT = 1 / 15; // seconds per warm-up step
 
@@ -16,18 +11,21 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
   return iconStage(host, opts, (s) => {
     const { rng, layout } = s;
     const pick = () => rng.random() < 0.15 ? 0 : 1 + rng.int(Math.max(1, s.n - 1));
-    const lines: Line[] = [];
+    const lines: ReturnType<typeof line>[] = [];
     let size = 40, gap = 44, v = 60, clock = 0, W0 = 0, H0 = 0;
     // The track (variant 1): sampled points, their running length, and the drawn rails.
-    let tx: number[] = [];
-    let ty: number[] = [];
-    let tl: number[] = [];
+    let tx: number[] = [], ty: number[] = [], tl: number[] = [];
     let L = 1, along = 0;
-    let rails: Path2D|null = null;
+    let rails = new Path2D();
     const trains: number[][] = [[], []];
     const shape = rng.random() * TAU, lobes = 2 + rng.int(2);
 
-    const ksOf = (n: number): number[] => { const ks = []; for (let i = 0; i < n; i++) ks.push(pick()); return ks; };
+    /** A wandering line: the head's past points (oldest first), the head and its heading, and the
+     * icons from head to tail; lead scales the first icon; px, py phase the target it chases. */
+    function line(x: number, y: number, ks: number[], px: number, py: number) {
+      return { xs: [] as number[], ys: [] as number[], x, y, a: rng.random() * TAU, ph: rng.random() * TAU,
+        px, py, ks, lead: layout === 2 ? 1.35 : 1 };
+    }
 
     /** Builds the track to fit the host. */
     function track(): void {
@@ -61,7 +59,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
     }
 
     /** Point and heading at distance d along the track. */
-    function onTrack(d: number): [number,number,number,number] {
+    function onTrack(d: number) {
       d = ((d % L) + L) % L;
       let lo = 0, hi = tl.length - 1;
       while (hi - lo > 1) { const m = (lo + hi) >> 1; if (tl[m] <= d) lo = m; else hi = m; }
@@ -76,8 +74,8 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       for (const l of lines) {
         // Chases a target that roams the whole host on a slow Lissajous, so the line keeps
         // out at the sides as much as across the middle, turning no tighter than it can.
-        const gx = W * (0.5 + 0.4 * Math.sin(clock * 0.071 + l.px)), gy = H * (0.5 + 0.4 * Math.sin(clock * 0.053 + l.py));
-        let d = Math.atan2(gy - l.y, gx - l.x) - l.a;
+        const gx = W * (0.5 + 0.4 * Math.sin(clock * 0.071 + l.px));
+        let d = Math.atan2(H * (0.5 + 0.4 * Math.sin(clock * 0.053 + l.py)) - l.y, gx - l.x) - l.a;
         d = ((d % TAU) + TAU + Math.PI) % TAU - Math.PI;
         const out = l.x < m || l.x > W - m || l.y < m || l.y > H - m;
         l.a += (clamp(d * 0.8, -0.45, 0.45) * (out ? 2 : 1) + 0.25 * Math.sin(clock * 0.4 + l.ph)) * dt;
@@ -94,8 +92,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
     /** Draws one icon facing along (dx, dy). */
     function put(k: number, x: number, y: number, dx: number, dy: number, sz: number, alpha: number): void {
       const dir = dx < 0 ? -1 : 1;
-      const rot = clamp(Math.atan2(dy * dir, dx * dir), -0.8, 0.8);
-      s.icon(k, x, y, sz, rot, alpha, dir);
+      s.icon(k, x, y, sz, clamp(Math.atan2(dy * dir, dx * dir), -0.8, 0.8), alpha, dir);
     }
 
     return {
@@ -111,26 +108,24 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
           return;
         }
         if (!lines.length) {
-          const count = layout === 2 ? 3 : 1;
           const n = layout === 2 ? clamp(Math.round(W * H / (size * size * 60)), 4, 8)
             : clamp(Math.round(W * H / (size * size * 16)), 12, 30);
           // Run long enough that every line is out at full length in the first frame, its
           // target then out at one side, not behind the board in the middle.
           const warm = (n + 2) * gap * 1.3 / v;
           const side = rng.random() < 0.5 ? 0 : Math.PI;
-          for (let j = 0; j < count; j++) {
-            const ks = ksOf(n + (layout === 2 ? 1 : 0));
+          for (let j = 0; j < (layout === 2 ? 3 : 1); j++) {
+            const ks = Array.from({ length: n + (layout === 2 ? 1 : 0) }, pick);
             if (layout === 2) ks[0] = j ? 1 + rng.int(Math.max(1, s.n - 1)) : 0;
-            lines.push({ xs: [], ys: [], x: W * (0.25 + 0.25 * j), y: H * (0.3 + 0.2 * j), a: rng.random() * TAU,
-              ph: rng.random() * TAU, px: Math.PI / 2 + side + j * Math.PI - warm * 0.071,
-              py: (j - 1) * 0.9 - warm * 0.053, ks, lead: layout === 2 ? 1.35 : 1 });
+            lines.push(line(W * (0.25 + 0.25 * j), H * (0.3 + 0.2 * j), ks,
+              Math.PI / 2 + side + j * Math.PI - warm * 0.071, (j - 1) * 0.9 - warm * 0.053));
           }
           for (let t = 0; t < warm; t += DT) wander(DT);
         } else if (W0 && H0) {
           // A resize stretches the paths rather than restarting them.
           for (const l of lines) {
             l.x *= W / W0; l.y *= H / H0;
-            for (let i = 0; i < l.xs.length; i++) { l.xs[i] *= W / W0; l.ys[i] *= H / H0; }
+            l.xs = l.xs.map((x) => x * (W / W0)); l.ys = l.ys.map((y) => y * (H / H0));
           }
         }
         W0 = W; H0 = H;
@@ -145,7 +140,8 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         ctx.lineWidth = 1.5;
         ctx.lineJoin = ctx.lineCap = 'round';
         if (layout === 1) {
-          if (rails) { ctx.globalAlpha = 0.14; ctx.stroke(rails); }
+          ctx.globalAlpha = 0.14;
+          ctx.stroke(rails);
           trains.forEach((tr, j) => {
             const head = along + j * L / 2;
             for (let i = tr.length - 1; i >= 0; i--) {
@@ -162,18 +158,22 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
           let want = 0, run = 0;
           for (let i = n - 1; i > 0 && at.length < l.ks.length; i--) {
             const d = Math.hypot(l.xs[i] - l.xs[i - 1], l.ys[i] - l.ys[i - 1]);
-            while (at.length < l.ks.length && run + d >= want) { at.push(i); want += (at.length === 1 ? gap * (l.lead + 1) / 2 : gap); }
+            while (at.length < l.ks.length && run + d >= want) {
+              at.push(i);
+              want += at.length === 1 ? gap * (l.lead + 1) / 2 : gap;
+            }
             run += d;
           }
           ctx.globalAlpha = 0.14;
           ctx.beginPath();
           const end = at.length ? at[at.length - 1] : n - 1;
-          for (let i = n - 1; i >= end; i -= 2) i === n - 1 ? ctx.moveTo(l.xs[i], l.ys[i]) : ctx.lineTo(l.xs[i], l.ys[i]);
+          ctx.moveTo(l.xs[n - 1], l.ys[n - 1]);
+          for (let i = n - 3; i >= end; i -= 2) ctx.lineTo(l.xs[i], l.ys[i]);
           ctx.stroke();
           for (let j = at.length - 1; j >= 0; j--) {
             const i = at[j], h = Math.max(0, i - 3);
-            const fade = 1 - j / Math.max(1, l.ks.length) * 0.35;
-            put(l.ks[j], l.xs[i], l.ys[i], l.xs[i] - l.xs[h], l.ys[i] - l.ys[h], size * (j ? 1 : l.lead), (j ? 0.5 : 0.58) * fade);
+            put(l.ks[j], l.xs[i], l.ys[i], l.xs[i] - l.xs[h], l.ys[i] - l.ys[h], size * (j ? 1 : l.lead),
+              (j ? 0.5 : 0.58) * (1 - j / Math.max(1, l.ks.length) * 0.35));
           }
         }
       },
