@@ -1,12 +1,8 @@
-// Falling sand: a coarse grid of grains, each falling straight down or sliding off diagonally,
-// so streams pour from spouts and settle into 45-degree piles. The seed picks the variant:
-// spouts sweeping slowly along the top lay down coloured strata until the floor turns to a
-// sieve and the piles sink away; fixed spouts pour onto slanting shelves that fill, spill over their
-// low ends and cascade to the floor; or a row of hourglasses that run through their necks, then
-// empty out below while a spout refills the top.
+// Falling sand: grains fall or slide diagonally, pouring from spouts into 45-degree piles. Layouts:
+// sweeping spouts laying strata over a sieve floor; spouts onto spilling shelves; a row of hourglasses.
 
 import { stage, clamp, byArea } from './stage.js';
-import { rgbOf } from './paint.js';
+import { rgbOf, offscreen } from './paint.js';
 
 const WALL = 255;
 const SHADES = 8;
@@ -21,8 +17,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
   return stage(host, opts, (s) => {
     const { rng, layout } = s;
     const nc = s.colors.length;
-    const off = document.createElement('canvas');
-    const g = (off.getContext('2d') as CanvasRenderingContext2D);
+    const [off, g] = offscreen(1) as [HTMLCanvasElement, CanvasRenderingContext2D];
     let cs = 5, gw = 0, gh = 0, ox = 0, oy = 0, frame = 0, seedBits = (s.seed * 2654435761) >>> 0 || 1;
     let grid = new Uint8Array(0), sink = new Uint8Array(0);
     let img: ImageData|null = null;
@@ -40,11 +35,9 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       return le ? ((A << 24) | (b << 16) | (gg << 8) | r) >>> 0 : ((r << 24) | (gg << 16) | (b << 8) | A) >>> 0;
     };
     const rgbs = s.colors.map(rgbOf);
-    for (let k = 0; k < nc && k < 30; k++) {
-      for (let j = 0; j < SHADES; j++) {
-        const f = 0.8 + 0.06 * j;
-        lut[1 + k * SHADES + j] = pack(rgbs[k].map((v) => v * f), s.dark ? 0.44 : 0.42);
-      }
+    for (let k = 0; k < nc && k < 30; k++) for (let j = 0; j < SHADES; j++) {
+      const f = 0.8 + 0.06 * j;
+      lut[1 + k * SHADES + j] = pack(rgbs[k].map((v) => v * f), s.dark ? 0.44 : 0.42);
     }
     lut[WALL] = pack(rgbOf(s.ink), s.dark ? 0.3 : 0.32);
 
@@ -111,9 +104,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
 
     /** Sets the hourglass gates: the neck open while it runs, the caps while it refills. */
     function gates(q: Glass): void {
-      for (let i = -q.n0; i < q.n0; i++) {
-        grid[q.mid * gw + q.cx + i] = q.run ? 0 : WALL;
-      }
+      for (let i = -q.n0; i < q.n0; i++) grid[q.mid * gw + q.cx + i] = q.run ? 0 : WALL;
       for (let i = -2; i < 2; i++) grid[(q.t0 - 1) * gw + q.cx + i] = q.run ? WALL : 0;
       // The bottom is a trapdoor: it drops the whole bulb's sand out at once.
       const h = q.hw[q.b0 - q.t0];
@@ -122,9 +113,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
 
     /** Whether any of the spout's grains are still on their way to the top of glass q. */
     function falling(q: Glass): boolean {
-      for (let y = 0; y < q.t0; y++) {
-        for (let x = q.cx - 3; x < q.cx + 3; x++) { const v = grid[y * gw + x]; if (v && v !== WALL) return true; }
-      }
+      for (let y = 0; y < q.t0; y++) for (let x = q.cx - 3; x < q.cx + 3; x++) { const v = grid[y * gw + x]; if (v && v !== WALL) return true; }
       return false;
     }
 
@@ -158,8 +147,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
           const t0 = Math.round(gh * 0.12), b0 = gh - Math.round(gh * 0.08), mid = Math.round((t0 + b0) / 2);
           const wb = Math.round(Math.min(slot * 0.38, (b0 - t0) * 0.3)), n0 = cs > 4 ? 2 : 3;
           const hw = new Int16Array(b0 - t0 + 1);
-          // Walls steeper than 45 degrees by the neck, rounding out to upright: a pile's own slope
-          // is 45, so then every grain lies above the neck and each bulb empties.
+          // Walls steeper than a pile's 45 degrees by the neck, rounding out to upright, so each bulb empties.
           for (let y = t0; y <= b0; y++) {
             const u = Math.min(1, Math.abs(y - mid) * 0.7 / (2 * (wb - n0)));
             hw[y - t0] = Math.round(n0 + (wb - n0) * (1 - (1 - u) * (1 - u)));
@@ -173,13 +161,9 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
           // Part run already: the top holds a share of the sand, the bottom the rest, in strata.
           const share = 0.25 + rng.random() * 0.5;
           for (let y = t0; y < mid; y++) q.full += 2 * hw[y - t0];
-          for (let x = q.cx - wb; x < q.cx + wb; x++) {
-            heap(x, mid - 1, Math.round((mid - t0) * share), band, q.k);
-          }
-          for (let x = q.cx - wb; x < q.cx + wb; x++) {
-            const peak = Math.round((b0 - mid) * (1 - share) * 0.8);
-            heap(x, b0, clamp(peak - Math.abs(x - q.cx) + Math.round(wb * 0.3), 0, b0 - mid), band, q.k + 2);
-          }
+          const peak = Math.round((b0 - mid) * (1 - share) * 0.8);
+          for (let x = q.cx - wb; x < q.cx + wb; x++) heap(x, mid - 1, Math.round((mid - t0) * share), band, q.k);
+          for (let x = q.cx - wb; x < q.cx + wb; x++) heap(x, b0, clamp(peak - Math.abs(x - q.cx) + Math.round(wb * 0.3), 0, b0 - mid), band, q.k + 2);
           glasses.push(q);
         }
         // Clip what heap() put outside each glass, and redraw its walls.
@@ -235,11 +219,6 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
       }
     }
 
-    /** Opens the floor into a sieve, or closes it. */
-    function holes(open: boolean): void {
-      sink.fill(open ? 1 : 0);
-    }
-
     /** One step: pour, run the gates and floor, then the grains. */
     function step(dt: number): void {
       clock += dt;
@@ -261,10 +240,10 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
           if (frame % 240 === 0) sp.k++;
           pour(sp.x - 1, sp.k);
         }
-        if (grains > gw * gh * 0.3 || clock > 110) { draining = true; clock = 0; holes(true); quietFor = 0; }
+        if (grains > gw * gh * 0.3 || clock > 110) { draining = true; clock = 0; sink.fill(1); quietFor = 0; }
       } else {
         quietFor = grains < lastGrains - 1 ? 0 : quietFor + dt;
-        if (quietFor > 2 || clock > 45) { draining = false; clock = 0; holes(false); }
+        if (quietFor > 2 || clock > 45) { draining = false; clock = 0; sink.fill(0); }
       }
       lastGrains = grains;
       update();

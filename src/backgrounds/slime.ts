@@ -1,12 +1,8 @@
-// Slime mould: a physarum simulation. Thousands of unseen agents each sniff a trail map ahead,
-// left and right, turn toward the strongest scent and lay their own, while the map spreads and
-// fades; veins branch, thicken and reconnect. Low-res map, scaled up smooth. The seed picks the
-// variant: an open network that keeps re-wiring, wrapping round the edges; a colony that grows
-// out from a seed point in branching veins, thins away and re-roots elsewhere; or oat flakes the
-// mould links up with the shortest veins it can find, a flake now and then eaten and replaced.
+// Slime mould: physarum agents follow and lay scent on a fading trail map, growing veins. Layouts: an
+// open network re-wiring round the edges; a colony growing from a seed and re-rooting; oat flakes linked up.
 
 import { stage, TAU, clamp, byArea, smoothstep } from './stage.js';
-import { rgbOf } from './paint.js';
+import { rgbOf, offscreen } from './paint.js';
 
 const LUT = 256;
 const SA = 0.5;      // sensor angle either side, radians
@@ -21,8 +17,7 @@ const SHARE = 0.07;  // agents per cell
 export function start(host: HTMLElement, opts: import('./stage.js').StageOptions): () => void {
   return stage(host, opts, (s) => {
     const { layout, rng } = s;
-    const off = document.createElement('canvas');
-    const g = (off.getContext('2d') as CanvasRenderingContext2D);
+    const [off, g] = offscreen(1) as [HTMLCanvasElement, CanvasRenderingContext2D];
     let img: ImageData|null = null;
     let cell = 6, gw = 0, gh = 0, n = 0;
     let T = new Float32Array(0), T2 = T, D = T;
@@ -128,11 +123,9 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         // Each flake leaks scent into the cells round it.
         for (const fl of flakes) {
           const X = Math.round(fl.x * (gw - 1)), Y = Math.round(fl.y * (gh - 1));
-          for (let y = -2; y <= 2; y++) {
-            for (let x = -2; x <= 2; x++) {
-              const px = X + x, py = Y + y;
-              if (x * x + y * y <= 5 && px >= 0 && py >= 0 && px < gw && py < gh) T[py * gw + px] += 2 * fl.life;
-            }
+          for (let y = -2; y <= 2; y++) for (let x = -2; x <= 2; x++) {
+            const px = X + x, py = Y + y;
+            if (x * x + y * y <= 5 && px >= 0 && py >= 0 && px < gw && py < gh) T[py * gw + px] += 2 * fl.life;
           }
         }
       }
@@ -176,9 +169,7 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
         gw = Math.ceil(s.W / cell) + 1; gh = Math.ceil(s.H / cell) + 1; n = gw * gh;
         T = new Float32Array(n); T2 = new Float32Array(n); D = new Float32Array(n);
         if (ow) {
-          for (let y = 0; y < gh; y++) {
-            for (let x = 0; x < gw; x++) T[y * gw + x] = oT[Math.min(oh - 1, Math.floor(y * oh / gh)) * ow + Math.min(ow - 1, Math.floor(x * ow / gw))];
-          }
+          for (let y = 0; y < gh; y++) for (let x = 0; x < gw; x++) T[y * gw + x] = oT[Math.min(oh - 1, Math.floor(y * oh / gh)) * ow + Math.min(ow - 1, Math.floor(x * ow / gw))];
           // Agents keep their place as a fraction of the map.
           for (let i = 0; i < ax.length; i++) { ax[i] *= gw / ow; ay[i] *= gh / oh; }
           cx *= gw / ow; cy *= gh / oh;
