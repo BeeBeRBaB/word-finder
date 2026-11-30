@@ -1,17 +1,15 @@
-// Ferris wheel: the subject's icons ride in gondolas round a slowly turning wheel, the gondolas
-// hanging upright from the rim and swinging as pendulums in the breeze and as the wheel speeds up
-// or slows. The seed picks the variant: one big wheel, two or three wheels of different sizes at
-// a fair, or a close-up of a huge wheel's top that moves one car along at a time and stops.
+// Ferris wheel: the subject's icons ride gondolas that swing as pendulums round a turning wheel.
+// Layouts: one big wheel, two or three wheels at a fair, or a huge wheel's top moving a car at a time.
 
 import { iconStage } from './icon-stage.js';
 import { TAU, clamp } from './stage.js';
 
 /** A gondola: the icon in it and its swing, th radians from hanging straight down and om rad/s. */
-export type Car = {k:number, th:number, om:number};
+type Car = {k:number, th:number, om:number};
 /** A wheel round hub cx, cy of radius R standing on `ground`; rel its size among the fair's
  * wheels, w its turning speed (rad/s), ang0 its angle at the start, and ang, om, al its angle,
  * speed and acceleration now. */
-export type Wheel = {cx:number, cy:number, R:number, size:number, ground:number, rel:number, w:number,
+type Wheel = {cx:number, cy:number, R:number, size:number, ground:number, rel:number, w:number,
   ang0:number, ang:number, om:number, al:number, cars:Car[]};
 
 const ALPHA = 0.58;
@@ -130,8 +128,8 @@ export function start(host: HTMLElement, opts: import('./stage.js').StageOptions
             const dx = Math.sin(c.th), dy = Math.cos(c.th);
             const x = px + dx * L, y = py + dy * L;
             // The gondola: a hanger to its roof, and a tub under the icon, all tilted with the swing.
-            ctx.strokeStyle = s.hue(c.k);
-            ctx.fillStyle = s.hue(c.k);
+            ctx.strokeStyle = ctx.fillStyle = s.hue(c.k);
+
             ctx.globalAlpha = s.dark ? 0.4 : 0.5;
             ctx.lineWidth = 2;
             ctx.beginPath();

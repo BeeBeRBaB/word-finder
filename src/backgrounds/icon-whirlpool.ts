@@ -1,16 +1,14 @@
-// Whirlpool: the subject's icons circle slowly in toward a centre on a log spiral, shrinking and
-// fading as they near it, and come back in at the rim as another icon; faint swirl lines turn
-// with them. The seed picks the variant: one vortex with icons scattered round it, two vortices
-// turning opposite ways, or one vortex whose icons stream in along three spiral arms.
+// Whirlpool: the subject's icons spiral in toward a centre, shrinking, and return at the rim.
+// Layouts: one vortex, two turning opposite ways, or one fed along three spiral arms.
 
 import { iconStage } from './icon-stage.js';
 import { TAU, clamp } from './stage.js';
 
 /** An icon on its way in: the angle it came in at, where along its life it started (0 rim .. 1
  * centre) and which vortex it is in; last is its life a frame ago, to see it wrap. */
-export type Drop = {k:number, a0:number, u0:number, v:number, last:number};
+type Drop = {k:number, a0:number, u0:number, v:number, last:number};
 /** Its centre, its rim's half-width and half-height (an ellipse, to fill the host), which way it turns. */
-export type Vortex = {x:number, y:number, rx:number, ry:number, way:number};
+type Vortex = {x:number, y:number, rx:number, ry:number, way:number};
 
 const CURL = 3;      // turn per e-fold of radius: the spiral's tightness
 const SPIN = 0.03;   // rad/s the whole pattern turns

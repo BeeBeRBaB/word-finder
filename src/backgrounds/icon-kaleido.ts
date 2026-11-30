@@ -1,15 +1,13 @@
-// Kaleidoscope: a few seed icons drift inside one wedge and are mirrored into every wedge of a
-// slowly turning rosette, so pairs meet and part at each mirror line as the pattern shifts. The
-// seed picks the variant: one centred 6-fold rosette, an 8-fold one whose centre wanders round
-// the host, or twin 6-fold rosettes turning opposite ways.
+// Kaleidoscope: icons drifting in one wedge are mirrored into every wedge of a turning rosette.
+// Layouts: one centred 6-fold rosette, an 8-fold one whose centre wanders, or twin 6-fold ones.
 
 import { iconStage } from './icon-stage.js';
 import { TAU, clamp } from './stage.js';
 
 /** A seed icon: its radial band (0 inner .. 1 outer), the beats of its slide across the wedge and
  * in and out, and how long it shows before it fades and comes back as another icon. */
-export type Piece = {k:number, band:number, f:number, ph:number, g:number, ph2:number, life:number, age:number, spin:number};
-export type Rosette = {x:number, y:number, R:number, folds:number, turn:number, pieces:Piece[]};
+type Piece = {k:number, band:number, f:number, ph:number, g:number, ph2:number, life:number, age:number, spin:number};
+type Rosette = {x:number, y:number, R:number, folds:number, turn:number, pieces:Piece[]};
 
 const FADE = 2;   // seconds a piece takes to fade out or in when it changes icon
 

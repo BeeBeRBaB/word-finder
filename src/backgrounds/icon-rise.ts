@@ -1,21 +1,19 @@
-// Rising icons: the subject's icons float up the host at three depths, wobbling side to side
-// with a slight tilt. The seed picks the variant: balloons that pop near the top, quick
-// bubbles, or slow lanterns whose glow breathes. Each icon is rasterised once into a sprite.
+// Rising icons: the subject's icons float up at three depths, wobbling with a slight tilt.
+// Layouts: balloons that pop near the top, quick bubbles, or slow lanterns whose glow breathes.
 
-import { makeRng } from '../rng.js';
-import { frameLoop, hostCanvas, hostSize } from './frame-loop.js';
-import { iconSprites, iconsFor, sceneColors, variantOf, withHero } from './icon-scene.js';
+import { hostSize } from './frame-loop.js';
+import { iconBase, type IconOptions } from './icon-scene.js';
+import { offscreen, softDot } from './paint.js';
+import { TAU } from './stage.js';
 
-export type BackgroundOptions = {colors:string[], dark:boolean, reducedMotion:boolean, subject:string, seed?:number};
 /** rise is the distance climbed from just below the bottom edge, x the centre across. f2 is the
  * bubble's wiggle or the lantern's breath in Hz; top is where a balloon pops, as a fraction of
  * the height from the top, and pop the seconds since it began to, or -1. */
-export type Riser = {k:number, size:number, speed:number, rise:number, x:number, sway:number, swayF:number,
+type Riser = {k:number, size:number, speed:number, rise:number, x:number, sway:number, swayF:number,
   f2:number, tilt:number, ph:number, alpha:number, grow:number, top:number, pop:number};
 
 const SPRITE = 80;   // largest drawn edge in CSS px
 const POP = 0.45;    // seconds a pop takes to swell and fade
-const TAU = Math.PI * 2;
 
 /** Per variant: edge range px, climb px/s, sway px and Hz, tilt degrees, icons made, host px²
  * per icon shown and the fewest shown, and how far below the edge (in edges) one starts. */
@@ -25,43 +23,18 @@ const KINDS = [
   { min: 32, max: 76, v0: 7, v1: 15, s0: 4, s1: 10, f0: 0.04, f1: 0.08, tilt: 3, make: 18, per: 40000, least: 6, reach: 1.15 },
 ];
 
-/**
- * @param host positioned element the canvas fills
- * @returns stop: undoes everything start did
- */
-export function start(host: HTMLElement, opts: BackgroundOptions): () => void {
-  const subject = opts.subject;
+export function start(host: HTMLElement, opts: IconOptions): () => void {
   const dark = opts.dark !== false;
-  const colors = sceneColors(opts.colors, dark ? '#bbb' : '#555');
-  const reduced = !!opts.reducedMotion;
-  const { layout, hero, seed } = variantOf(subject, opts.seed ?? 0);
-  const ids = withHero(iconsFor(subject), hero);
-  const rng = makeRng(seed);
-  const hue0 = rng.int(colors.length);
+  const kit = iconBase(host, opts);
+  if (!kit) return () => {};
+  const { cv, ctx, reduced, ids, rng, sprites, load, hue: colorOf } = kit;
   // 0 balloons, 1 bubbles, 2 lanterns.
-  const kind = layout, K = KINDS[kind];
-  const colorOf = (i: number): string => colors[(hue0 + i) % colors.length];
-
-  const layer = hostCanvas(host);
-  if (!layer) return () => {};
-  const { cv, ctx } = layer;
-  const sprites: (HTMLCanvasElement|null)[] = ids.map(() => null);
-  // Lanterns glow through a soft disc in their own colour, made once: it has no edges to blur.
-  const halos = kind === 2 ? ids.map((_, i) => halo(colorOf(i))) : [];
+  const kind = kit.layout, K = KINDS[kind];
+  // Lanterns glow through a soft disc in their own colour, opaque at the middle and gone at the rim.
+  const halos = kind === 2 ? ids.map((_, i) => softDot(colorOf(i), 64, [[0, 1], [0.4, 0.5], [1, 0]])) : [];
   const parts: Riser[] = [];
   let shown: boolean[] = [];
   let W = 0, H = 0, dpr = 1, t = 0, next = 0;
-  let cancel = () => {};
-
-  /** Sprites are drawn at the device pixel ratio of the last resize that changed it. */
-  function makeSprites(): void {
-    // One still loading from before a density change would land over the new one.
-    cancel();
-    cancel = iconSprites(ids, colorOf, Math.round(SPRITE * dpr), (i, s) => {
-      sprites[i] = kind === 1 ? bubble(s, colorOf(i)) : s;
-      draw();
-    }, opts);
-  }
 
   /** @returns how far below the bottom edge its centre starts */
   const reach = (p: Riser): number => p.size * K.reach;
@@ -97,8 +70,7 @@ export function start(host: HTMLElement, opts: BackgroundOptions): () => void {
     return best;
   }
 
-  /** @param at 0..1 of the way up on the first size; below 0, enter
-   * from under the bottom edge */
+  /** @param at 0..1 of the way up on the first size; below 0, enter from under the bottom edge */
   function spawn(p: Riser, at: number): void {
     p.pop = -1;
     p.top = 0.03 + rng.random() * 0.17;
@@ -115,8 +87,7 @@ export function start(host: HTMLElement, opts: BackgroundOptions): () => void {
     const d = Math.min(3, devicePixelRatio || 1);
     if (w === W && h === H && d === dpr && parts.length) return;
     const remake = d !== dpr || !parts.length;
-    // Icons in flight keep their place, scaled to the new size, so dragging a window edge
-    // does not reshuffle the field.
+    // Icons in flight keep their place, scaled to the new size.
     const sx = W ? w / W : 1, sy = H ? h / H : 1;
     for (const p of parts) { p.rise *= sy; p.x *= sx; }
     W = w; H = h; dpr = d;
@@ -138,7 +109,7 @@ export function start(host: HTMLElement, opts: BackgroundOptions): () => void {
       const off = [rng.random(), rng.random()], rank = [0, 0];
       parts.forEach((p, i) => { const s = shown[i] ? 0 : 1; spawn(p, (off[s] + rank[s]++ * 0.618034) % 1); });
     }
-    if (remake) makeSprites(); else draw();
+    if (remake) load(SPRITE * dpr, draw, colorOf, ids, (s, i) => kind === 1 ? bubble(s, colorOf(i)) : s); else draw();
   }
 
   /** @param dt seconds */
@@ -184,8 +155,8 @@ export function start(host: HTMLElement, opts: BackgroundOptions): () => void {
       const r = tilt * Math.PI / 180, cos = Math.cos(r) * dpr, sin = Math.sin(r) * dpr;
       ctx.setTransform(cos * sx, sin * sx, -sin * sy, cos * sy, x * dpr, y * dpr);
       if (kind === 2) {
-        const h = halos[p.k];
-        if (h) { ctx.globalAlpha = a * (dark ? 0.5 : 0.4) * (0.45 + 0.55 * glow); ctx.drawImage(h, -s * 1.2, -s * 1.2, s * 2.4, s * 2.4); }
+        ctx.globalAlpha = a * (dark ? 0.5 : 0.4) * (0.45 + 0.55 * glow);
+        ctx.drawImage(halos[p.k], -s * 1.2, -s * 1.2, s * 2.4, s * 2.4);
       } else if (kind === 0) {
         // The string hangs from the icon's foot and trails the sway; a pop sheds a ring of dashes.
         const foot = s * 0.4, len = s * 0.8, kink = Math.sin(w * 1.7 + p.ph) * s * 0.08;
@@ -213,17 +184,15 @@ export function start(host: HTMLElement, opts: BackgroundOptions): () => void {
 
   resize();
   if (!reduced) t = rng.random() * 20;
-  const stop = frameLoop(host, resize, (dt) => {
+  return kit.run(resize, (dt) => {
     step(dt);
     draw();
-  }, reduced);
-  return () => { cancel(); stop(); cv.remove(); parts.length = 0; };
+  });
 }
 
 /** The icon inside a thin soap film: a ring, a faint wash and a glint, drawn once. */
 function bubble(icon: HTMLCanvasElement, color: string): HTMLCanvasElement {
-  const px = icon.width, c = document.createElement('canvas'), g = c.getContext('2d');
-  c.width = c.height = px;
+  const px = icon.width, [c, g] = offscreen(px);
   if (!g) return icon;
   g.strokeStyle = g.fillStyle = color;
   g.lineWidth = px * 0.03;
@@ -243,20 +212,3 @@ function bubble(icon: HTMLCanvasElement, color: string): HTMLCanvasElement {
   return c;
 }
 
-/** A soft disc of `color`, opaque at the middle and gone at the rim. */
-function halo(color: string): HTMLCanvasElement|null {
-  const c = document.createElement('canvas'), g = c.getContext('2d');
-  if (!g) return null;
-  c.width = c.height = 64;
-  g.fillStyle = color;
-  g.fillRect(0, 0, 64, 64);
-  // Fading by mask keeps the colour true; a gradient to transparent black would grey it.
-  const fade = g.createRadialGradient(32, 32, 0, 32, 32, 32);
-  fade.addColorStop(0, 'rgba(0,0,0,1)');
-  fade.addColorStop(0.4, 'rgba(0,0,0,0.5)');
-  fade.addColorStop(1, 'rgba(0,0,0,0)');
-  g.globalCompositeOperation = 'destination-in';
-  g.fillStyle = fade;
-  g.fillRect(0, 0, 64, 64);
-  return c;
-}

@@ -1,12 +1,11 @@
-// Warp: the subject's icons fly out of a far vanishing point toward the viewer, growing and
-// fading in as they near, with a faint streak behind each. The seed picks the variant: a
-// straight run from the centre, a slow spiral out, or a point that drifts round the host.
+// Warp: the subject's icons fly out of a vanishing point toward the viewer, each with a faint streak.
+// Layouts: a straight run from the centre, a slow spiral out, or a point drifting round the host.
 
 import { iconStage } from './icon-stage.js';
 import { TAU, clamp } from './stage.js';
 
 /** An icon in flight: its angle and lateral offset from the axis, depth z (1 far .. 0 here), speed. */
-export type Star = {k:number, a:number, r:number, z:number, v:number};
+type Star = {k:number, a:number, r:number, z:number, v:number};
 
 const COUNT = 26;
 const NEAR = 0.08;   // depth an icon leaves at

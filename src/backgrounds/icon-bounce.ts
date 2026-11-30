@@ -1,20 +1,17 @@
-// Bouncing icons: the subject's icons bounce, squashing as they land and stretching as they take
-// off, each over a soft shadow in its own colour. The seed picks the variant: hopping along the
-// ground, bouncing in place in rows, or travelling diagonally off all four edges. One drawn
-// facing a side faces the way it hops or travels.
+// Bouncing icons: the subject's icons bounce, squashing and stretching over soft shadows in their colour.
+// Layouts: hopping along the ground, bouncing in place in rows, or travelling off all four edges.
 
 import { makeRng } from '../rng.js';
-import { frameLoop, hostCanvas, hostSize } from './frame-loop.js';
-import { facingOf, iconSprites, iconsFor, sceneColors, variantOf, withHero } from './icon-scene.js';
+import { hostSize } from './frame-loop.js';
+import { facingOf, iconBase, type IconOptions } from './icon-scene.js';
+import { softDot } from './paint.js';
 
-export type BackgroundOptions = {colors:string[], dark:boolean, reducedMotion:boolean, subject:string, seed?:number};
 /** One icon of the hopping (0) or travelling (2) variant: x, y in CSS px, hops the heights it cycles
  * through in multiples of its size, n the hop it is on and u the seconds since it last landed. */
-export type Bouncer = {k:number, z:number, size:number, alpha:number, x:number, y:number, vx:number, vy:number,
+type Bouncer = {k:number, z:number, size:number, alpha:number, x:number, y:number, vx:number, vy:number,
   hops:number[], n:number, u:number, rest:number, stride:number, wall:number, hit:number};
 /** One icon of the rows variant, bouncing f sizes high every T seconds from its ground at x, base. */
-export type Juggler = {k:number, x:number, base:number, size:number, alpha:number, f:number, T:number, ph:number};
-export type Row = {T:number, step:number, f:number, s:number, ph:number};
+type Juggler = {k:number, x:number, base:number, size:number, alpha:number, f:number, T:number, ph:number};
 
 const SPRITE = 80;   // largest drawn edge in CSS px
 const MAX = 22;      // hoppers made; a small host draws an even spread of them over depth
@@ -49,61 +46,20 @@ function poseAt(u: number, ground: number, air: number): void {
   }
 }
 
-/** A soft round blot in `color`, squeezed flat when drawn as a shadow. */
-function blot(color: string): HTMLCanvasElement {
-  const s = document.createElement('canvas');
-  s.width = s.height = 64;
-  const g = s.getContext('2d');
-  if (g) {
-    g.fillStyle = color;
-    g.fillRect(0, 0, 64, 64);
-    g.globalCompositeOperation = 'destination-in';
-    const r = g.createRadialGradient(32, 32, 0, 32, 32, 32);
-    r.addColorStop(0, '#000'); r.addColorStop(0.45, 'rgba(0,0,0,.7)'); r.addColorStop(1, 'rgba(0,0,0,0)');
-    g.fillStyle = r;
-    g.fillRect(0, 0, 64, 64);
-  }
-  return s;
-}
-
-/**
- * @param host positioned element the canvas fills
- * @returns stop: undoes everything start did
- */
-export function start(host: HTMLElement, opts: BackgroundOptions): () => void {
-  const subject = opts.subject;
-  const colors = sceneColors(opts.colors, opts.dark === false ? '#555' : '#bbb');
-  const reduced = !!opts.reducedMotion;
-  const { layout, hero, seed } = variantOf(subject, opts.seed ?? 0);
-  const ids = withHero(iconsFor(subject), hero);
+export function start(host: HTMLElement, opts: IconOptions): () => void {
+  const kit = iconBase(host, opts);
+  if (!kit) return () => {};
+  const { cv, ctx, seed, ids, rng, sprites, load } = kit;
   const facing = ids.map(id => facingOf(id));
-  const rng = makeRng(seed);
-  const hue0 = rng.int(colors.length);
   // 0 hops along the ground (rightwards or back, by seed), 1 bounces in place in rows, 2 travels.
-  const mode = layout, dir = rng.random() < 0.5 ? 1 : -1;
-  const colorOf = (i: number) => colors[(hue0 + i) % colors.length];
-
-  const layer = hostCanvas(host);
-  if (!layer) return () => {};
-  const { cv, ctx } = layer;
-  const sprites: (HTMLCanvasElement|null)[] = ids.map(() => null);
-  const shadows = ids.map((_, i) => blot(colorOf(i)));
+  const mode = kit.layout, dir = rng.random() < 0.5 ? 1 : -1;
+  // Soft round blots, squeezed flat when drawn as shadows.
+  const shadows = ids.map((_, i) => softDot(kit.hue(i), 64, [[0, 1], [0.45, 0.7], [1, 0]]));
   const parts: Bouncer[] = [];
   let shown: boolean[] = [];
   let cells: Juggler[] = [];
   let W = 0, H = 0, dpr = 1, t = rng.random() * 20, made = false;
   const o1 = rng.random(), o2 = rng.random();
-  let cancel = () => {};
-
-  /** Sprites are drawn at the device pixel ratio of the last resize that changed it. */
-  function makeSprites(): void {
-    // One still loading from before a density change would land over the new one.
-    cancel();
-    cancel = iconSprites(ids, colorOf, Math.round(SPRITE * dpr), (i, s) => {
-      sprites[i] = s;
-      draw();
-    }, opts);
-  }
 
   /** Ground seconds before hop `n`: every third waits a little longer. */
   const groundOf = (p: Bouncer, n: number): number => GROUND + (n % 3 ? 0 : p.rest);
@@ -126,14 +82,13 @@ export function start(host: HTMLElement, opts: BackgroundOptions): () => void {
   }
 
   /** The rows variant's tempo and look for row r, the same whatever the host's size. */
-  function rowOf(r: number): Row {
+  function rowOf(r: number) {
     const q = makeRng((seed ^ Math.imul(r + 31, 0x27D4EB2F)) >>> 0);
     return { T: 1.4 + q.random() * 0.6, step: [0.5, 1 / 3, -1 / 3, 0.25, -0.25][q.int(5)],
       f: 0.5 + q.random() * 0.35, s: 0.26 + q.random() * 0.1, ph: q.random() };
   }
 
-  /** Lays the rows variant over the host: rows stacked up from its floor, centred across, so a
-   * dragged edge slides them and adds or drops whole slots at the edges rather than reshuffling. */
+  /** Lays the rows up from the floor, centred across, so a dragged edge adds or drops whole slots. */
   function layRows(): void {
     // About one per 42000px², 6 to 26 of them, at least two across a narrow host.
     const n = Math.max(6, Math.min(26, W * H / 42000));
@@ -161,8 +116,7 @@ export function start(host: HTMLElement, opts: BackgroundOptions): () => void {
     if (w === W && h === H && d === dpr && made) return;
     const remake = d !== dpr || !made;
     made = true;
-    // Icons keep their place, scaled to the new size, so dragging a window edge does not
-    // reshuffle them.
+    // Icons keep their place, scaled to the new size.
     const sx = W ? w / W : 1, sy = H ? h / H : 1;
     for (const p of parts) { p.x *= sx; p.y *= sy; }
     W = w; H = h; dpr = d;
@@ -179,7 +133,7 @@ export function start(host: HTMLElement, opts: BackgroundOptions): () => void {
       let lead = 0, rest = n;
       for (let i = parts.length; i < max; i++) parts.push(make((i + rng.random()) / max, i, max, shown[i] ? leads[lead++] : rest++));
     }
-    if (remake) makeSprites(); else draw();
+    if (remake) load(SPRITE * dpr, draw); else draw();
   }
 
   /** @param dt seconds */
@@ -286,9 +240,9 @@ export function start(host: HTMLElement, opts: BackgroundOptions): () => void {
   }
 
   resize();
-  const stop = frameLoop(host, resize, (dt) => {
+  return kit.run(resize, (dt) => {
     step(dt);
     draw();
-  }, reduced);
-  return () => { cancel(); stop(); cv.remove(); parts.length = 0; cells = []; };
+  });
+
 }

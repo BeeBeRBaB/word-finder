@@ -2,12 +2,12 @@
 // with a few soft out-of-focus circles rising slowly past them.
 import { makeRng } from '../rng.js';
 import { frameLoop, hostCanvas, hostSize } from './frame-loop.js';
+import { radial, rgbOf } from './paint.js';
+import { TAU } from './stage.js';
 
-export type BackgroundOptions = {colors:string[], dark:boolean, reducedMotion:boolean};
-export type Ribbon = {y:number, tilt:number, amp:number, len:number, sp:number, ph:number, twist:number, spread:number};
-export type Dot = {img:HTMLCanvasElement, x:number, y:number, r:number, vy:number, sway:number, ph:number, tw:number};
+type Ribbon = {y:number, tilt:number, amp:number, len:number, sp:number, ph:number, twist:number, spread:number};
+type Dot = {img:HTMLCanvasElement, x:number, y:number, r:number, vy:number, sway:number, ph:number, tw:number};
 
-const TAU = Math.PI * 2;
 const STRANDS = 9;
 const STEP = 14; // CSS px between path points
 
@@ -31,34 +31,13 @@ const RIBBONS: Ribbon[] = [
   { y: 0.86, tilt: 0.1, amp: 0.05, len: 1.5, sp: 0.00018, ph: 4.1, twist: 0.65, spread: 0.06 },
 ];
 
-/** @param hex '#rrggbb' @returns 'r,g,b' */
-function rgb(hex: string): string {
-  const n = parseInt(hex.slice(1), 16);
-  return `${(n >> 16) & 255},${(n >> 8) & 255},${n & 255}`;
-}
-
 /** A bokeh disc: flat soft body, slightly brighter rim, feathered edge. */
 function sprite(hex: string): HTMLCanvasElement {
-  const s = 96, r = s / 2, c = document.createElement('canvas');
-  c.width = c.height = s;
-  const g = c.getContext('2d'), col = rgb(hex);
-  if (!g) return c;
-  const grad = g.createRadialGradient(r, r, 0, r, r, r);
-  grad.addColorStop(0, `rgba(${col},0.55)`);
-  grad.addColorStop(0.62, `rgba(${col},0.62)`);
-  grad.addColorStop(0.8, `rgba(${col},0.85)`);
-  grad.addColorStop(0.9, `rgba(${col},0.35)`);
-  grad.addColorStop(1, `rgba(${col},0)`);
-  g.fillStyle = grad;
-  g.fillRect(0, 0, s, s);
-  return c;
+  const col = rgbOf(hex).join(',');
+  return radial(96, [[0, 0.55], [0.62, 0.62], [0.8, 0.85], [0.9, 0.35], [1, 0]].map(([o, a]) => [o, `rgba(${col},${a})`] as const));
 }
 
-/**
- * @param host positioned element the canvas fills
- * @returns stop: undoes everything start did
- */
-export function start(host: HTMLElement, opts: BackgroundOptions): () => void {
+export function start(host: HTMLElement, opts: {dark:boolean, reducedMotion:boolean}): () => void {
   const dark = opts.dark !== false;
   const reduced = !!opts.reducedMotion;
   const P = dark ? PAL.dark : PAL.light;
@@ -85,8 +64,8 @@ export function start(host: HTMLElement, opts: BackgroundOptions): () => void {
   let grads: CanvasGradient[] = [];
   let ys = new Float32Array(0), top = new Float32Array(0);
 
-  /** @param s ms @param u share of width
-   * @param off -0.5..0.5 across the ribbon */
+  /** @param s ms @param u share of width @param off -0.5..0.5 across the ribbon */
+
   function strandY(r: Ribbon, s: number, u: number, off: number): number {
     return H * (r.y + r.tilt * (u - 0.5))
       + H * r.amp * Math.sin((TAU * u) / r.len + s * r.sp + r.ph)

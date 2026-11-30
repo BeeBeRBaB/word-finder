@@ -1,14 +1,12 @@
-// Stack: the subject's icons drop one at a time into columns and pile up; when a row is full it
-// fades away and everything above it settles into the gap, like a falling-block game. The seed
-// picks the variant: a narrow walled well in the middle, a low pile across the whole floor with
-// several drops in the air at once, or a pile against the left wall that icons slide in to sideways.
+// Stack: icons drop into columns and pile up, and full rows clear like a falling-block game.
+// Layouts: a narrow walled well, a low pile across the floor, or a pile icons slide into sideways.
 
 import { iconStage } from './icon-stage.js';
 import { clamp } from './stage.js';
 
 /** An icon in a column, its slot its index there: y is where it is now in cells from the floor
  * (above its slot while it falls), v its speed in cells/s and land the seconds since it landed. */
-export type Cell = {k:number, y:number, v:number, land:number};
+type Cell = {k:number, y:number, v:number, land:number};
 
 const ACCEL = 9;     // cells/s²
 const VMAX = 4.5;    // cells/s

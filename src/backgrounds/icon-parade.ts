@@ -1,16 +1,12 @@
-// Icon parade: the subject's icons march along lanes across the host, each lane at its own
-// pace, hopping a step at a time and leaning into the way they go. The seed picks the variant:
-// lanes alternating left and right, all one way at staggered speeds, or columns up and down.
-// One drawn facing a side faces the way its lane goes.
+// Icon parade: the subject's icons march along lanes, each at its own pace, hopping and leaning.
+// Layouts: lanes alternating left and right, all one way at staggered speeds, or columns up and down.
 
-import { makeRng } from '../rng.js';
-import { frameLoop, hostCanvas, hostSize } from './frame-loop.js';
-import { facingOf, iconSprites, iconsFor, sceneColors, variantOf, withHero } from './icon-scene.js';
+import { hostSize } from './frame-loop.js';
+import { facingOf, iconBase, type IconOptions } from './icon-scene.js';
 
-export type BackgroundOptions = {colors:string[], dark:boolean, reducedMotion:boolean, subject:string, seed?:number};
 /** A lane is an endless procession: icon k sits at (k + dir*s) gaps from the anchor edge, so it
  * wraps with no seam. at is the lane's place across the host (a fraction), vis its fade. */
-export type Lane = {z:number, dir:number, speed:number, salt:number, seq:number[], s:number, ph:number,
+type Lane = {z:number, dir:number, speed:number, salt:number, seq:number[], s:number, ph:number,
   at:number, vis:number, size:number, gap:number, stride:number, alpha:number};
 
 const SPRITE = 80;   // largest drawn edge in CSS px
@@ -20,28 +16,14 @@ const SPACE = 3.0;   // spacing along a lane, in icon edges, at the closest
 const MOST = 46;     // about the most icons on screen; a bigger host spaces them out instead
 const WRAP = 1024;   // the jitter repeats every WRAP icons, so s can wrap without a seam
 
-/**
- * @param host positioned element the canvas fills
- * @returns stop: undoes everything start did
- */
-export function start(host: HTMLElement, opts: BackgroundOptions): () => void {
-  const subject = opts.subject;
-  const colors = sceneColors(opts.colors, opts.dark === false ? '#555' : '#bbb');
-  const reduced = !!opts.reducedMotion;
-  const { layout, hero, seed } = variantOf(subject, opts.seed ?? 0);
-  const ids = withHero(iconsFor(subject), hero);
+export function start(host: HTMLElement, opts: IconOptions): () => void {
+  const kit = iconBase(host, opts);
+  if (!kit) return () => {};
+  const { cv, ctx, reduced, layout, ids, rng, sprites, load } = kit;
   const facing = ids.map(id => facingOf(id));
-  const rng = makeRng(seed);
-  const hue0 = rng.int(colors.length);
   // 0 alternates left and right, 1 all one way at staggered speeds, 2 columns up and down.
   const vert = layout === 2, dir0 = rng.random() < 0.5 ? 1 : -1;
-
-  const layer = hostCanvas(host);
-  if (!layer) return () => {};
-  const { cv, ctx } = layer;
-  const sprites: (HTMLCanvasElement|null)[] = ids.map(() => null);
   let W = 0, H = 0, dpr = 1, n = 0, pitch = 0;
-  let cancel = () => {};
 
   // Depths step by the golden ratio, so the first three lanes (a small host's) span near to far.
   const z0 = rng.random();
@@ -63,15 +45,6 @@ export function start(host: HTMLElement, opts: BackgroundOptions): () => void {
   // Far lanes first, so a near one's hop passes in front.
   const order = lanes.slice().sort((a, b) => a.z - b.z);
 
-  /** Sprites are drawn at the device pixel ratio of the last resize that changed it. */
-  function makeSprites(): void {
-    // One still loading from before a density change would land over the new one.
-    cancel();
-    cancel = iconSprites(ids, i => colors[(hue0 + i) % colors.length], Math.round(SPRITE * dpr), (i, s) => {
-      sprites[i] = s;
-      draw();
-    }, opts);
-  }
 
   /** Sizes follow the host smoothly; only the lane count steps, and lanes glide to their new place.
    * @param snap place lanes at once (first paint, reduced motion) */
@@ -100,10 +73,9 @@ export function start(host: HTMLElement, opts: BackgroundOptions): () => void {
     const first = !W, remake = first || d !== dpr;
     W = w; H = h; dpr = d;
     cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
-    // Lanes keep their icons and their place along, so dragging a window edge only reveals
-    // more of the parade; a change in lane count glides the lanes over.
+    // Lanes keep their icons and place along; a change in lane count glides them over.
     fit(first || reduced);
-    if (remake) makeSprites(); else draw();
+    if (remake) load(SPRITE * dpr, draw); else draw();
   }
 
   /** @param dt seconds */
@@ -159,9 +131,9 @@ export function start(host: HTMLElement, opts: BackgroundOptions): () => void {
   }
 
   resize();
-  const stop = frameLoop(host, resize, (dt) => {
+  return kit.run(resize, (dt) => {
     step(dt);
     draw();
-  }, reduced);
-  return () => { cancel(); stop(); cv.remove(); lanes.length = order.length = 0; };
+  });
+
 }
